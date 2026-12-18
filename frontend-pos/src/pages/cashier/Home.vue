@@ -6,14 +6,16 @@ import AlertBanner from '@/components/common/AlertBanner.vue';
 const shiftStore = useShiftStore(); // Initialize Shift Store
 
 type NoticeType = 'error' | 'warning' | 'success';
-const notice = ref<{ message: string; type: NoticeType } | null>(null);
+const notices = ref<{ message: string; type: NoticeType }[]>([]);
+
+const activeNotice = computed(() => notices.value[0] ?? null);
 
 const showNotice = (message: string, type: NoticeType = 'warning') => {
-  notice.value = { message, type };
+  notices.value.push({ message, type });
 };
 
 const dismissNotice = () => {
-  notice.value = null;
+  notices.value.shift();
 };
 
 // ==========================================
@@ -95,10 +97,12 @@ const checkout = () => {
   // ==========================================
   // OVERTIME & GRACE PERIOD LOGIC
   // ==========================================
+  let isGraceTransaction = false;
   if (shiftStore.shiftStatus === 'overtime') {
     if (!shiftStore.hasUsedGracePeriod) {
       shiftStore.isFinishingOvertimeTransaction = true;
       shiftStore.hasUsedGracePeriod = true;
+      isGraceTransaction = true;
       showNotice(
         'Warning: Your shift time has ended! The system allows this 1 final transaction. After this, you must perform an End Shift.',
         'warning',
@@ -119,17 +123,16 @@ const checkout = () => {
   // Reset cart after 'payment'
   clearCart();
 
-  // End Shift reminder if this was the final grace period transaction
-  if (shiftStore.isFinishingOvertimeTransaction) {
-    shiftStore.isFinishingOvertimeTransaction = false;
-    showNotice('Final transaction completed. The End Shift screen will open automatically.', 'warning');
-    return;
-  }
-
   showNotice(
     `Payment of ${totalText} processed.${noteText ? ` ${noteText}` : ''} (Simulation successful)`,
     'success',
   );
+
+  // End Shift reminder if this was the final grace period transaction
+  if (isGraceTransaction) {
+    shiftStore.isFinishingOvertimeTransaction = false;
+    showNotice('Final transaction completed. The End Shift screen will open automatically.', 'warning');
+  }
 };
 </script>
 
@@ -174,10 +177,10 @@ const checkout = () => {
       </div>
 
       <!-- IN-APP NOTICE (replaces browser alert()) -->
-      <div v-if="notice" class="mx-5 mt-5 shrink-0">
+      <div v-if="activeNotice" class="mx-5 mt-5 shrink-0">
         <AlertBanner
-          :message="notice.message"
-          :type="notice.type"
+          :message="activeNotice.message"
+          :type="activeNotice.type"
           dismissible
           @dismiss="dismissNotice"
         />

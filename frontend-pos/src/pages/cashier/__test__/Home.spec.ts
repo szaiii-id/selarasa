@@ -317,6 +317,22 @@ describe('Home Component', () => {
     expect(mockShiftStore.isFinishingOvertimeTransaction).toBe(false);
     
     expect(alertMock).not.toHaveBeenCalled();
+
+    // 1) warning notice is shown first
+    expect(wrapper.text()).toContain('1 final transaction');
+    expect(wrapper.text()).not.toContain('Final transaction completed');
+
+    // 2) dismiss -> payment result
+    const dismiss1 = wrapper.find('button[aria-label="Dismiss message"]');
+    await dismiss1.trigger('click');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('Payment');
+    expect(wrapper.text()).not.toContain('Final transaction completed');
+
+    // 3) dismiss -> completion notice
+    const dismiss2 = wrapper.find('button[aria-label="Dismiss message"]');
+    await dismiss2.trigger('click');
+    await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain('Final transaction completed');
     });
 

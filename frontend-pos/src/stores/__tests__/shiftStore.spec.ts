@@ -114,7 +114,7 @@ describe('Shift Store (useShiftStore)', () => {
       expect(store.isCheckingSession).toBe(false);
     });
 
-    it('[Edge Case - Force Closed] Menampilkan system message dan logout jika shift di-force close', async () => {
+    it('[Edge Case - Force Closed] Menampilkan system message tanpa alert ketika shift di-force close', async () => {
       store.currentShift = createMockCashierShift();
       
       const mock404Error = { response: { status: 404 } };
@@ -127,8 +127,33 @@ describe('Shift Store (useShiftStore)', () => {
 
       expect(global.alert).not.toHaveBeenCalled();
       expect(store.systemMessage).toContain('force-closed');
-      expect(mockLogout).toHaveBeenCalled();
+      expect(mockLogout).not.toHaveBeenCalled();
       expect(store.currentShift).toBeNull();
+    });
+
+    it('[Regression] system message dibersihkan saat sesi shift baru berhasil di-fetch', async () => {
+      store.systemMessage = 'System Alert: Your shift has been force-closed by Management. You will be logged out securely.';
+      const mockShift = createMockCashierShift();
+      vi.mocked(shiftApi.getCurrentPosShift).mockResolvedValue({
+        data: { data: mockShift },
+      } as any);
+
+      await store.fetchCurrentShift();
+
+      expect(store.systemMessage).toBeNull();
+      expect(store.currentShift).toEqual(mockShift);
+    });
+
+    it('[Regression] system message dibersihkan saat start shift baru berhasil', async () => {
+      store.systemMessage = 'stale force-close message';
+      const mockShift = createMockCashierShift();
+      vi.mocked(shiftApi.startPosShift).mockResolvedValue({
+        data: { data: mockShift },
+      } as any);
+
+      await store.startShift({ shift_id: 1, opening_balance: 500000, pin_code: '123456' });
+
+      expect(store.systemMessage).toBeNull();
     });
 
     it('[Happy Path] dismissSystemMessage menghapus system message', () => {

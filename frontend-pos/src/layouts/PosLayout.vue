@@ -2,8 +2,19 @@
 import PosTopbar from '@/components/layout/PosTopbar.vue';
 import AlertBanner from '@/components/common/AlertBanner.vue';
 import { useShiftStore } from '@/stores/shiftStore';
+import { useAuthStore } from '@/stores/authStore';
 
 const shiftStore = useShiftStore();
+const authStore = useAuthStore();
+
+const dismissSystemMessage = async () => {
+  shiftStore.dismissSystemMessage();
+  if (!authStore.isAuthenticated) {
+    return;
+  }
+
+  await authStore.logout();
+};
 </script>
 
 <template>
@@ -25,7 +36,7 @@ const shiftStore = useShiftStore();
         :message="shiftStore.systemMessage"
         type="error"
         dismissible
-        @dismiss="shiftStore.dismissSystemMessage()"
+        @dismiss="dismissSystemMessage"
       />
       <router-view /> 
     </main>

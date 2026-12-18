@@ -119,6 +119,7 @@ export const useShiftStore = defineStore('shift', () => {
     try {
       const response = await shiftApi.getCurrentPosShift();
       currentShift.value = response.data.data;
+      systemMessage.value = null;
       return true;
     } catch (error: unknown) {
       currentShift.value = null;
@@ -130,10 +131,8 @@ export const useShiftStore = defineStore('shift', () => {
 
       if (status === 404) {
         if (hasActiveShiftPreviously) {
-          const authStore = useAuthStore();
           systemMessage.value =
             'System Alert: Your shift has been force-closed by Management. You will be logged out securely.';
-          await authStore.logout();
         }
       } else {
         handleApiError(error, 'Failed to verify active shift session.');
@@ -173,6 +172,7 @@ export const useShiftStore = defineStore('shift', () => {
     try {
       const response = await shiftApi.startPosShift(payload);
       currentShift.value = response.data.data;
+      systemMessage.value = null;
       hasUsedGracePeriod.value = false; 
       isFinishingOvertimeTransaction.value = false;
       return true;
@@ -191,6 +191,7 @@ export const useShiftStore = defineStore('shift', () => {
     try {
       await shiftApi.closePosShift(currentShift.value.id, payload);
       currentShift.value = null;
+      systemMessage.value = null;
       return true;
     } catch (error) {
       handleApiError(error, 'Failed to close shift.');
@@ -207,6 +208,7 @@ export const useShiftStore = defineStore('shift', () => {
     try {
       const response = await shiftApi.handoverPosShift(currentShift.value.id, payload);
       currentShift.value = response.data.data;
+      systemMessage.value = null;
       hasUsedGracePeriod.value = false; 
       isFinishingOvertimeTransaction.value = false;
       return true;
@@ -222,6 +224,7 @@ export const useShiftStore = defineStore('shift', () => {
     isLoading.value = true;
     try {
       currentShift.value = null;
+      systemMessage.value = null;
       return true;
     } catch (error) {
       return false;
