@@ -34,8 +34,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         $middleware->append(SecurityHeaders::class);
-        $middleware->web(append: [SecurityHeaders::class]);
-        $middleware->api(append: [SecurityHeaders::class]);
 
         /**
          * Register application middleware aliases for route assignment.
