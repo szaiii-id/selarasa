@@ -396,7 +396,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
       expect(store.isLoading).toBe(false);
     });
 
-    it('[Edge Case - Unknown Error Structure] fetchCategoryById() fallback ke default message saat error tanpa response', async () => {
+    it('[Edge Case - Unknown Error Structure] fetchCategoryById() uses plain Error message when error has no response', async () => {
       const store = useRawMaterialCategoryStore();
 
       vi.mocked(inventoryApi.getCategoryById).mockRejectedValueOnce(
@@ -405,7 +405,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       await store.fetchCategoryById(1);
 
-      expect(store.errorMessage).toBe('Failed to fetch category details.');
+      expect(store.errorMessage).toBe('Native error');
     });
 
     it('[Corner Case - Validation Reset] createCategory() sukses mengosongkan validationErrors sebelumnya', async () => {

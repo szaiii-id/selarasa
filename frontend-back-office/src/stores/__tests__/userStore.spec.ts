@@ -205,17 +205,16 @@ describe('useUserStore (Function-Level Unit Testing)', () => {
       expect(result).toEqual(mockRawData);
     });
 
-    it('[Edge Case - Unknown Error Structure] handleError() memberikan default message jika response body sama sekali tidak terbaca', async () => {
+    it('[Edge Case - Unknown Error Structure] handleError() uses plain Error message when error has no response', async () => {
       const store = useUserStore();
 
-      // Error aneh tanpa format Axios yang standar
+      // Plain Error (non-axios) should surface its message per getErrorMessage contract.
       vi.mocked(userApi.activateUser).mockRejectedValueOnce(new Error('Unknown native error'));
 
       const success = await store.activateUser('1');
 
       expect(success).toBe(false);
-      // Memastikan fallback default message yang dipassing ke handleError bekerja
-      expect(store.errorMessage).toBe('Failed to activate user.');
+      expect(store.errorMessage).toBe('Unknown native error');
     });
 
   });

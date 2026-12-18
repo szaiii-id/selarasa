@@ -78,9 +78,7 @@ export function useMaterialOptions(config: UseMaterialOptionsConfig = {}) {
       });
       hasFetched.value = true;
     } catch (error: unknown) {
-      const fallback =
-        error instanceof Error && error.message ? error.message : 'Failed to load materials.';
-      localError.value = getErrorMessage(error, fallback);
+      localError.value = getErrorMessage(error, 'Failed to load materials.');
     } finally {
       isLoading.value = false;
     }

@@ -309,7 +309,7 @@ describe('useCategoryOptions Composable (Function-Level Unit Testing)', () => {
       expect(error.value).toBe('Native only');
     });
 
-    it('[Corner Case - error dengan response.data.message Kosong] fallback ke error.message', async () => {
+    it('[Corner Case - error dengan response.data.message Kosong] fallback ke default message', async () => {
       mockFetchCategories.mockRejectedValueOnce({
         response: { data: { message: '' } },
         message: 'Fallback message',
@@ -318,8 +318,7 @@ describe('useCategoryOptions Composable (Function-Level Unit Testing)', () => {
       const { load, error } = useCategoryOptions();
       await load();
 
-      // Karena '' falsy → jatuh ke error.message
-      expect(error.value).toBe('Fallback message');
+      expect(error.value).toBe('Failed to load categories.');
     });
 
     it('[Corner Case - error Object Kosong] fallback ke default hardcoded message', async () => {

@@ -54,9 +54,7 @@ export function useCategoryOptions() {
       await store.fetchCategories({ all: 'true' });
       hasFetchedOnce = true;
     } catch (error: unknown) {
-      const fallback =
-        error instanceof Error && error.message ? error.message : 'Failed to load categories.';
-      localError.value = getErrorMessage(error, fallback);
+      localError.value = getErrorMessage(error, 'Failed to load categories.');
     } finally {
       isLoading.value = false;
     }
