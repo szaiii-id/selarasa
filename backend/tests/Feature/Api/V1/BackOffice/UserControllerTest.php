@@ -582,6 +582,18 @@ describe('per_page capping', function () {
             ->assertOk()
             ->assertJsonPath('meta.per_page', 100);
     });
+
+    it('clamps per_page to at least 1 on the user list', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/backoffice/users?per_page=0')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 1);
+
+        $this->getJson('/api/v1/backoffice/users?per_page=-5')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 1);
+    });
 });
 
 describe('PIN single-display', function () {

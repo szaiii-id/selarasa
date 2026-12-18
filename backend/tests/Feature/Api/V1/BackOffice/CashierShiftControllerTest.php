@@ -646,3 +646,15 @@ it('caps per_page at 100 on the cashier shift history', function () {
         ->assertOk()
         ->assertJsonPath('meta.per_page', 100);
 });
+
+it('clamps per_page to at least 1 on the cashier shift history', function () {
+    Sanctum::actingAs($this->admin);
+
+    $this->getJson('/api/v1/backoffice/cashier-shifts?per_page=0')
+        ->assertOk()
+        ->assertJsonPath('meta.per_page', 1);
+
+    $this->getJson('/api/v1/backoffice/cashier-shifts?per_page=-5')
+        ->assertOk()
+        ->assertJsonPath('meta.per_page', 1);
+});
