@@ -168,7 +168,7 @@ const checkout = () => {
             v-for="cat in categories" 
             :key="cat"
             @click="selectedCategory = cat"
-            class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all cursor-pointer"
+            class="px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer"
             :class="selectedCategory === cat ? 'bg-primary text-surface shadow-md shadow-primary/20' : 'bg-surface text-text-secondary hover:bg-primary/5 border border-custom-border/50'"
           >
             {{ cat }}
@@ -208,7 +208,7 @@ const checkout = () => {
             v-for="product in filteredProducts" 
             :key="product.id"
             @click="addToCart(product)"
-            class="bg-surface border border-custom-border/40 rounded-2xl p-4 cursor-pointer hover:border-primary/50 hover:shadow-lg hover:-translate-y-1 transition-all group flex flex-col relative"
+            class="bg-surface border border-custom-border/40 rounded-2xl p-4 cursor-pointer hover:border-primary/50 hover:shadow-lg hover:-translate-y-1 transition-[border-color,box-shadow,transform] group flex flex-col relative"
             :class="{'opacity-50 grayscale cursor-not-allowed pointer-events-none': shiftStore.shiftStatus === 'overtime' && shiftStore.hasUsedGracePeriod}"
           >
             <!-- Badge if item is already in cart -->
@@ -307,7 +307,7 @@ const checkout = () => {
               v-model="orderNote"
               rows="2" 
               placeholder="Note (Takeaway, Table number, etc.)..." 
-              class="w-full pl-9 pr-3 py-2.5 bg-background border border-custom-border/50 rounded-xl text-sm outline-none focus-visible:border-primary focus-visible:bg-surface focus-visible:ring-1 focus-visible:ring-primary/20 transition-all resize-none text-text-primary placeholder-text-secondary/70"
+              class="w-full pl-9 pr-3 py-2.5 bg-background border border-custom-border/50 rounded-xl text-sm outline-none focus-visible:border-primary focus-visible:bg-surface focus-visible:ring-1 focus-visible:ring-primary/20 transition-colors resize-none text-text-primary placeholder-text-secondary/70"
             ></textarea>
           </div>
         </div>
@@ -322,7 +322,7 @@ const checkout = () => {
           <button 
             @click="checkout"
             :disabled="cart.length === 0 || (shiftStore.shiftStatus === 'overtime' && shiftStore.hasUsedGracePeriod)"
-            class="w-full py-4 bg-primary text-surface font-bold rounded-2xl shadow-lg hover:bg-primary/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            class="w-full py-4 bg-primary text-surface font-bold rounded-2xl shadow-lg hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />

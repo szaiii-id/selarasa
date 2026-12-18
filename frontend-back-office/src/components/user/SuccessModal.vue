@@ -113,7 +113,7 @@ const copyToClipboard = async () => {
                 
                 <button 
                   @click="copyToClipboard"
-                  class="w-full py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2"
+                  class="w-full py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2"
                   :class="isCopied ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-white/10 text-text-primary border border-white/20 hover:bg-white/20'"
                 >
                   <svg v-if="isCopied" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
@@ -128,7 +128,7 @@ const copyToClipboard = async () => {
               <!-- Tombol Tutup -->
               <button 
                 @click="$emit('close')"
-                class="w-full px-5 py-3 rounded-xl bg-primary text-surface font-bold hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all"
+                class="w-full px-5 py-3 rounded-xl bg-primary text-surface font-bold hover:bg-primary/90 shadow-lg shadow-primary/20 transition-colors"
               >
                 Done
               </button>

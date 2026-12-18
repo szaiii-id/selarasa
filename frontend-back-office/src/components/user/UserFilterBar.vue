@@ -34,7 +34,7 @@ defineEmits<{
         type="text"
         aria-label="Search users"
         placeholder="Search name or username..."
-        class="w-full pl-10 pr-4 py-2 bg-surface/40 border border-white/60 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-all placeholder:text-text-secondary/70 backdrop-blur-sm"
+        class="w-full pl-10 pr-4 py-2 bg-surface/40 border border-white/60 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-colors placeholder:text-text-secondary/70 backdrop-blur-sm"
       >
     </div>
 

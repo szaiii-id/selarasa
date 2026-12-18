@@ -226,7 +226,7 @@ const handleLogin = async () => {
               autocomplete="username"
               :disabled="authStore.isLoading"
               :class="[
-                'w-full px-4 py-2.5 rounded-xl bg-background border outline-none focus-visible:ring-2 transition-all duration-200 disabled:opacity-50',
+                'w-full px-4 py-2.5 rounded-xl bg-background border outline-none focus-visible:ring-2 transition-colors duration-200 disabled:opacity-50',
                 authStore.validationErrors?.username 
                   ? 'border-error focus-visible:ring-error text-error' 
                   : 'border-custom-border focus-visible:ring-primary focus-visible:border-transparent'
@@ -250,7 +250,7 @@ const handleLogin = async () => {
               autocomplete="current-password"
               :disabled="authStore.isLoading"
               :class="[
-                'w-full px-4 py-2.5 pr-12 rounded-xl bg-background border outline-none focus-visible:ring-2 transition-all duration-200 disabled:opacity-50',
+                'w-full px-4 py-2.5 pr-12 rounded-xl bg-background border outline-none focus-visible:ring-2 transition-colors duration-200 disabled:opacity-50',
                 authStore.validationErrors?.password 
                   ? 'border-error focus-visible:ring-error text-error' 
                   : 'border-custom-border focus-visible:ring-primary focus-visible:border-transparent'
@@ -281,7 +281,7 @@ const handleLogin = async () => {
         <button 
           type="submit"
           :disabled="authStore.isLoading"
-          class="w-full mt-8 py-2.5 px-4 bg-primary text-surface font-semibold rounded-xl hover:opacity-90 active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:active:scale-100 disabled:cursor-not-allowed flex justify-center items-center gap-2 cursor-pointer"
+          class="w-full mt-8 py-2.5 px-4 bg-primary text-surface font-semibold rounded-xl hover:opacity-90 active:scale-[0.98] transition-[color,background-color,opacity,transform,box-shadow] duration-200 disabled:opacity-50 disabled:active:scale-100 disabled:cursor-not-allowed flex justify-center items-center gap-2 cursor-pointer"
         >
           <svg v-if="authStore.isLoading" class="animate-spin h-5 w-5 text-surface" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

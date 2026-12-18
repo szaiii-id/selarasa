@@ -169,7 +169,7 @@ const isVariancePlus = computed(() => {
         <div class="px-6 py-5 border-t border-custom-border bg-surface/60 flex justify-end">
           <button 
             @click="$emit('close')"
-            class="px-6 py-2.5 text-sm font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl transition-all shadow-md shadow-primary/20 cursor-pointer"
+            class="px-6 py-2.5 text-sm font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl transition-colors shadow-md shadow-primary/20 cursor-pointer"
           >
             Close Detail
           </button>

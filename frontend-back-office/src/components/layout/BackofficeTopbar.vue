@@ -36,7 +36,7 @@ const handleLogoutConfirm = async () => {
           type="text" 
           aria-label="Search"
           placeholder="Search anything..." 
-          class="w-full pl-10 pr-4 py-2 bg-white/30 border border-white/40 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-2xl text-sm font-medium text-text-primary outline-none transition-all placeholder:text-text-secondary/70 backdrop-blur-sm"
+          class="w-full pl-10 pr-4 py-2 bg-white/30 border border-white/40 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-2xl text-sm font-medium text-text-primary outline-none transition-colors placeholder:text-text-secondary/70 backdrop-blur-sm"
         >
       </div>
     </div>
@@ -54,7 +54,7 @@ const handleLogoutConfirm = async () => {
       <!-- Tombol Logout -->
       <button
         @click="isLogoutModalOpen = true"
-        class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold text-error hover:bg-error/10 transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-error/40"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold text-error hover:bg-error/10 transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-error/40"
       >
         <span>Logout</span>
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">

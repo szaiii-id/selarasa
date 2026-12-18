@@ -344,7 +344,7 @@ const toggleActive = () => {
                 :class="form.is_active ? 'bg-success' : 'bg-gray-300'"
               >
                 <span
-                  class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
+                  class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-[left,right]"
                   :class="form.is_active ? 'right-0.5' : 'left-0.5'"
                 ></span>
               </button>

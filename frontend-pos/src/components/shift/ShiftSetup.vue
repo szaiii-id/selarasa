@@ -37,7 +37,7 @@ const handleNext = () => {
           :key="shift.id"
           @click="props.form.shift_id = shift.id; shiftStore.clearErrors()"
           type="button"
-          class="flex flex-col items-center justify-center px-8 py-5 min-w-[160px] rounded-3xl border-2 transition-all duration-200 text-center"
+          class="flex flex-col items-center justify-center px-8 py-5 min-w-[160px] rounded-3xl border-2 transition-colors duration-200 text-center"
           :class="props.form.shift_id === shift.id 
             ? 'border-primary bg-primary/10 shadow-md scale-[1.03]' 
             : 'border-custom-border bg-surface hover:border-primary/40'"
@@ -65,7 +65,7 @@ const handleNext = () => {
           @input="shiftStore.clearErrors()"
           type="text"
           inputmode="numeric"
-          class="w-full pl-16 pr-6 py-5 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary transition-all text-2xl font-bold shadow-sm"
+          class="w-full pl-16 pr-6 py-5 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary transition-colors text-2xl font-bold shadow-sm"
           placeholder="0"
         />
       </div>
@@ -79,7 +79,7 @@ const handleNext = () => {
       <textarea 
         v-model="props.form.notes"
         rows="2"
-        class="w-full px-6 py-4 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary resize-none transition-all text-lg shadow-sm"
+        class="w-full px-6 py-4 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary resize-none transition-colors text-lg shadow-sm"
         placeholder="Any specific instructions or notes?"
       ></textarea>
     </div>
@@ -87,7 +87,7 @@ const handleNext = () => {
     <button 
       @click="handleNext"
       type="button"
-      class="w-full mt-4 py-5 bg-primary text-white font-bold text-lg rounded-[2rem] hover:bg-primary/90 active:scale-[0.98] transition-all duration-200 flex justify-center items-center gap-3 shadow-xl shadow-primary/30"
+      class="w-full mt-4 py-5 bg-primary text-white font-bold text-lg rounded-[2rem] hover:bg-primary/90 active:scale-[0.98] transition-[color,background-color,border-color,transform,box-shadow] duration-200 flex justify-center items-center gap-3 shadow-xl shadow-primary/30"
     >
       <span>Continue</span>
     </button>

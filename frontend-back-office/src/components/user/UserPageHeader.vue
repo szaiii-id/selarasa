@@ -14,7 +14,7 @@ defineEmits<{
     </div>
     <button 
       @click="$emit('add')"
-      class="px-5 py-2.5 bg-primary text-surface rounded-xl text-sm font-bold shadow-md hover:bg-primary/90 transition-all flex items-center justify-center gap-2 shrink-0"
+      class="px-5 py-2.5 bg-primary text-surface rounded-xl text-sm font-bold shadow-md hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 shrink-0"
     >
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />

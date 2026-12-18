@@ -78,7 +78,7 @@ usePinKeyboard({
       <button 
         @click="$emit('back')" 
         type="button"
-        class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-surface border border-custom-border hover:bg-background text-text-primary text-sm font-semibold transition-all cursor-pointer shadow-sm"
+        class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-surface border border-custom-border hover:bg-background text-text-primary text-sm font-semibold transition-colors cursor-pointer shadow-sm"
       >
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
@@ -103,7 +103,7 @@ usePinKeyboard({
       <div 
         v-for="i in 6" 
         :key="i"
-        class="w-5 h-5 rounded-full transition-all duration-300 border-2"
+        class="w-5 h-5 rounded-full transition-[background-color,border-color,transform,box-shadow] duration-300 border-2"
         :class="i <= props.form.pin_code.length ? 'bg-primary border-primary scale-125 shadow-md shadow-primary/30' : 'bg-surface border-custom-border'"
       ></div>
     </div>
@@ -114,7 +114,7 @@ usePinKeyboard({
         :key="num"
         @click="appendPin(num)"
         type="button"
-        class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-primary/5 hover:border-primary/30 active:bg-primary/10 text-3xl font-bold text-text-primary transition-all flex items-center justify-center shadow-sm cursor-pointer"
+        class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-primary/5 hover:border-primary/30 active:bg-primary/10 text-3xl font-bold text-text-primary transition-colors flex items-center justify-center shadow-sm cursor-pointer"
       >
         {{ num }}
       </button>
@@ -122,7 +122,7 @@ usePinKeyboard({
       <button 
         @click="clearPin"
         type="button"
-        class="h-20 rounded-[2rem] bg-error/5 hover:bg-error/10 active:bg-error/20 text-error font-bold text-lg transition-all flex items-center justify-center cursor-pointer"
+        class="h-20 rounded-[2rem] bg-error/5 hover:bg-error/10 active:bg-error/20 text-error font-bold text-lg transition-colors flex items-center justify-center cursor-pointer"
       >
         CLEAR
       </button>
@@ -130,7 +130,7 @@ usePinKeyboard({
       <button 
         @click="appendPin(0)"
         type="button"
-        class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-primary/5 hover:border-primary/30 active:bg-primary/10 text-3xl font-bold text-text-primary transition-all flex items-center justify-center shadow-sm cursor-pointer"
+        class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-primary/5 hover:border-primary/30 active:bg-primary/10 text-3xl font-bold text-text-primary transition-colors flex items-center justify-center shadow-sm cursor-pointer"
       >
         0
       </button>
@@ -139,7 +139,7 @@ usePinKeyboard({
         @click="deletePin"
         type="button"
         aria-label="Delete digit"
-        class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-surface active:bg-custom-border text-text-secondary hover:text-text-primary transition-all flex items-center justify-center shadow-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-surface active:bg-custom-border text-text-secondary hover:text-text-primary transition-colors flex items-center justify-center shadow-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
@@ -151,7 +151,7 @@ usePinKeyboard({
       @click="handleSubmit"
       type="button"
       :disabled="props.form.pin_code.length !== 6 || shiftStore.isLoading"
-      class="w-full mt-10 py-5 bg-primary text-white font-bold text-lg rounded-[2rem] hover:bg-primary/90 active:scale-[0.98] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-3 shadow-xl shadow-primary/30 cursor-pointer"
+      class="w-full mt-10 py-5 bg-primary text-white font-bold text-lg rounded-[2rem] hover:bg-primary/90 active:scale-[0.98] transition-[color,background-color,border-color,transform,box-shadow] duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-3 shadow-xl shadow-primary/30 cursor-pointer"
     >
       <svg v-if="shiftStore.isLoading" class="animate-spin h-6 w-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

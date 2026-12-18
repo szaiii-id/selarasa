@@ -74,7 +74,7 @@ onMounted(() => {
         :href="href"
         @click="navigate"
         :class="[
-          'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300',
+          'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-300',
           isActive
             ? 'bg-primary/90 text-surface shadow-md backdrop-blur-sm'
             : 'text-text-secondary hover:bg-white/50 hover:text-text-primary hover:shadow-sm',
@@ -118,7 +118,7 @@ onMounted(() => {
         :href="href"
         @click="navigate"
         :class="[
-          'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300',
+          'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-300',
           isActive
             ? 'bg-primary/90 text-surface shadow-md backdrop-blur-sm'
             : 'text-text-secondary hover:bg-white/50 hover:text-text-primary hover:shadow-sm',
@@ -162,7 +162,7 @@ onMounted(() => {
         :href="href"
         @click="navigate"
         :class="[
-          'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300',
+          'flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-300',
           isActive
             ? 'bg-primary/90 text-surface shadow-md backdrop-blur-sm'
             : 'text-text-secondary hover:bg-white/50 hover:text-text-primary hover:shadow-sm',
@@ -202,7 +202,7 @@ onMounted(() => {
         type="button"
         @click="toggleInventory"
         :class="[
-          'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300',
+          'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-300',
           isInventoryActive
             ? 'text-primary bg-primary/10'
             : 'text-text-secondary hover:bg-white/50 hover:text-text-primary hover:shadow-sm',
@@ -238,10 +238,10 @@ onMounted(() => {
 
       <!-- Sub-menu Items -->
       <Transition
-        enter-active-class="transition-all duration-200 ease-out overflow-hidden"
+        enter-active-class="transition-[max-height,opacity] duration-200 ease-out overflow-hidden"
         enter-from-class="max-h-0 opacity-0"
         enter-to-class="max-h-96 opacity-100"
-        leave-active-class="transition-all duration-150 ease-in overflow-hidden"
+        leave-active-class="transition-[max-height,opacity] duration-150 ease-in overflow-hidden"
         leave-from-class="max-h-96 opacity-100"
         leave-to-class="max-h-0 opacity-0"
       >
@@ -257,7 +257,7 @@ onMounted(() => {
               :href="href"
               @click="navigate"
               :class="[
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all duration-200',
+                'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
                 isActive
                   ? 'bg-primary text-surface shadow-sm'
                   : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
@@ -288,7 +288,7 @@ onMounted(() => {
               :href="href"
               @click="navigate"
               :class="[
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all duration-200',
+                'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
                 isActive
                   ? 'bg-primary text-surface shadow-sm'
                   : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
@@ -327,7 +327,7 @@ onMounted(() => {
               :href="href"
               @click="navigate"
               :class="[
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all duration-200',
+                'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
                 isActive
                   ? 'bg-primary text-surface shadow-sm'
                   : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',

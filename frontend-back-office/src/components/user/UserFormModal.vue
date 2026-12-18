@@ -196,13 +196,13 @@ onUnmounted(() => {
               <!-- Full Name & Username -->
               <div>
                 <label class="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">Full Name <span class="text-error">*</span></label>
-                <input v-model="formData.name" type="text" placeholder="e.g. John Doe" class="w-full px-4 py-2.5 bg-background/50 border border-white/20 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-all placeholder:text-text-secondary/50" :class="{'border-error': errors.name}">
+                <input v-model="formData.name" type="text" placeholder="e.g. John Doe" class="w-full px-4 py-2.5 bg-background/50 border border-white/20 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-colors placeholder:text-text-secondary/50" :class="{'border-error': errors.name}">
                 <p v-if="errors.name" class="mt-1.5 text-xs text-error font-medium">{{ errors.name[0] }}</p>
               </div>
 
               <div>
                 <label class="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">Username <span class="text-error">*</span></label>
-                <input v-model="formData.username" @input="handleUsernameInput" type="text" placeholder="No spaces allowed" class="w-full px-4 py-2.5 bg-background/50 border border-white/20 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-all placeholder:text-text-secondary/50" :class="{'border-error': errors.username}">
+                <input v-model="formData.username" @input="handleUsernameInput" type="text" placeholder="No spaces allowed" class="w-full px-4 py-2.5 bg-background/50 border border-white/20 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-colors placeholder:text-text-secondary/50" :class="{'border-error': errors.username}">
                 <p v-if="errors.username" class="mt-1.5 text-xs text-error font-medium">{{ errors.username[0] }}</p>
               </div>
 
@@ -212,7 +212,7 @@ onUnmounted(() => {
                   Password <span v-if="!isEditMode" class="text-error">*</span>
                 </label>
                 <div class="relative">
-                  <input v-model="formData.password" :type="showPassword ? 'text' : 'password'" :placeholder="isEditMode ? 'Leave blank to keep current password' : 'Min. 8 characters'" class="w-full pl-4 pr-12 py-2.5 bg-background/50 border border-white/20 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-all placeholder:text-text-secondary/50" :class="{'border-error': errors.password}">
+                  <input v-model="formData.password" :type="showPassword ? 'text' : 'password'" :placeholder="isEditMode ? 'Leave blank to keep current password' : 'Min. 8 characters'" class="w-full pl-4 pr-12 py-2.5 bg-background/50 border border-white/20 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-colors placeholder:text-text-secondary/50" :class="{'border-error': errors.password}">
                   <button @click="showPassword = !showPassword" type="button" :aria-label="showPassword ? 'Hide password' : 'Show password'" class="absolute inset-y-0 right-0 px-3 flex items-center text-text-secondary hover:text-primary transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-lg">
                     <svg v-if="!showPassword" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                     <svg v-else class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" /></svg>
@@ -259,7 +259,7 @@ onUnmounted(() => {
               <!-- Role & Status -->
               <div>
                 <label class="block text-xs font-bold text-text-secondary uppercase tracking-wider mb-1.5">Role <span class="text-error">*</span></label>
-                <select v-model="formData.role" class="w-full px-4 py-2.5 bg-background/50 border border-white/20 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-all appearance-none" :class="{'border-error': errors.role}">
+                <select v-model="formData.role" class="w-full px-4 py-2.5 bg-background/50 border border-white/20 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-xl text-sm font-medium text-text-primary outline-none transition-colors appearance-none" :class="{'border-error': errors.role}">
                   <option v-for="role in availableRoles" :key="role.value" :value="role.value">{{ role.label }}</option>
                 </select>
                 <p v-if="errors.role" class="mt-1.5 text-xs text-error font-medium">{{ errors.role[0] }}</p>
@@ -286,7 +286,7 @@ onUnmounted(() => {
               <button @click="attemptClose" type="button" class="px-5 py-2.5 rounded-xl border border-white/20 text-text-primary font-bold hover:bg-white/10 transition-colors disabled:opacity-50" :disabled="isLoading">
                 Cancel
               </button>
-              <button @click="handleSubmit" type="button" class="flex-1 px-5 py-2.5 rounded-xl bg-primary text-surface font-bold hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all disabled:opacity-50 flex items-center justify-center gap-2" :disabled="!isFormValid || isLoading">
+              <button @click="handleSubmit" type="button" class="flex-1 px-5 py-2.5 rounded-xl bg-primary text-surface font-bold hover:bg-primary/90 shadow-lg shadow-primary/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2" :disabled="!isFormValid || isLoading">
                 <div v-if="isLoading" class="w-5 h-5 border-2 border-surface border-t-transparent rounded-full animate-spin"></div>
                 <span>{{ isLoading ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Create User') }}</span>
               </button>

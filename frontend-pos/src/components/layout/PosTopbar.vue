@@ -139,7 +139,7 @@ const handleHandoverFromLockScreen = () => {
       <button 
         @click="sessionStore.lockScreen()" 
         aria-label="Lock screen"
-        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-white/60 backdrop-blur-md border border-white/80 hover:bg-white text-text-secondary hover:text-primary transition-all cursor-pointer shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" 
+        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-white/60 backdrop-blur-md border border-white/80 hover:bg-white text-text-secondary hover:text-primary transition-colors cursor-pointer shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" 
         title="Lock Screen"
       >
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -153,7 +153,7 @@ const handleHandoverFromLockScreen = () => {
         @click="isHandoverModalOpen = true" 
         :disabled="shiftStore.shiftStatus === 'overtime'" 
         aria-label="Handover shift"
-        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-info/10 border border-info/20 text-info hover:bg-info hover:text-white transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-info/10 border border-info/20 text-info hover:bg-info hover:text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
         title="Handover Shift"
       >
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -166,7 +166,7 @@ const handleHandoverFromLockScreen = () => {
       <button 
         @click="isCloseShiftModalOpen = true" 
         aria-label="End shift"
-        class="px-4 lg:px-5 py-3 bg-warning/80 border border-warning backdrop-blur-md text-surface font-semibold shadow-sm hover:bg-warning transition-all flex items-center gap-2 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        class="px-4 lg:px-5 py-3 bg-warning/80 border border-warning backdrop-blur-md text-surface font-semibold shadow-sm hover:bg-warning transition-colors flex items-center gap-2 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <svg class="w-5 h-5 text-surface" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
