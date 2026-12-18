@@ -37,7 +37,7 @@ watch(
   () => [shiftStore.shiftStatus, shiftStore.hasUsedGracePeriod, shiftStore.isFinishingOvertimeTransaction],
   ([status, usedGrace, isFinishing]) => {
     // If overtime, grace period is used, and not currently finishing the last transaction
-    if (status === 'overtime' && usedGrace && !isFinishing) {
+    if (status === 'overtime' && usedGrace && !isFinishing && shiftStore.currentShift) {
       isCloseShiftModalOpen.value = true; // FORCE OPEN MODAL!
     }
   },

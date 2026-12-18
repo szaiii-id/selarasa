@@ -129,6 +129,9 @@ describe('Shift Store (useShiftStore)', () => {
       expect(store.systemMessage).toContain('force-closed');
       expect(mockLogout).not.toHaveBeenCalled();
       expect(store.currentShift).toBeNull();
+
+      store.dismissSystemMessage();
+      expect(store.systemMessage).toBeNull();
     });
 
     it('[Regression] system message dibersihkan saat sesi shift baru berhasil di-fetch', async () => {
@@ -156,11 +159,6 @@ describe('Shift Store (useShiftStore)', () => {
       expect(store.systemMessage).toBeNull();
     });
 
-    it('[Happy Path] dismissSystemMessage menghapus system message', () => {
-      store.systemMessage = 'Test message';
-      store.dismissSystemMessage();
-      expect(store.systemMessage).toBeNull();
-    });
 
     it('[Negative Path] Gagal fetch dengan error selain 404', async () => {
       const mock500Error = { response: { status: 500, data: { message: 'Server error' } } };
