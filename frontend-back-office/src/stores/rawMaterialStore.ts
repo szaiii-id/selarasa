@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { inventoryApi } from '../api/inventoryApi';
+import { getErrorMessage, isApiError } from '../utils/getErrorMessage';
 import type {
   RawMaterial,
   RawMaterialPayload,
@@ -64,9 +65,8 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
           total: response.data.meta.total,
         };
       }
-    } catch (error: any) {
-      errorMessage.value =
-        error.response?.data?.message || 'Failed to fetch raw materials.';
+    } catch (error: unknown) {
+      errorMessage.value = getErrorMessage(error, 'Failed to fetch raw materials.');
     } finally {
       isLoading.value = false;
     }
@@ -81,10 +81,9 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
     try {
       const response = await inventoryApi.getMaterialById(id);
       return response.data.data;
-    } catch (error: any) {
+    } catch (error: unknown) {
       errorMessage.value =
-        error.response?.data?.message ||
-        'Failed to fetch raw material details.';
+        getErrorMessage(error, 'Failed to fetch raw material details.');
       return null;
     } finally {
       isLoading.value = false;
@@ -100,12 +99,11 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
     try {
       const response = await inventoryApi.createMaterial(payload);
       return response.data.data;
-    } catch (error: any) {
-      if (error.response?.status === 422) {
-        validationErrors.value = error.response.data.errors;
+    } catch (error: unknown) {
+      if (isApiError(error) && error.response?.status === 422) {
+        validationErrors.value = (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
       } else {
-        errorMessage.value =
-          error.response?.data?.message || 'Failed to create raw material.';
+        errorMessage.value = getErrorMessage(error, 'Failed to create raw material.');
       }
       return null;
     } finally {
@@ -123,12 +121,11 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
     try {
       await inventoryApi.updateMaterial(id, payload);
       return true;
-    } catch (error: any) {
-      if (error.response?.status === 422) {
-        validationErrors.value = error.response.data.errors;
+    } catch (error: unknown) {
+      if (isApiError(error) && error.response?.status === 422) {
+        validationErrors.value = (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
       } else {
-        errorMessage.value =
-          error.response?.data?.message || 'Failed to update raw material.';
+        errorMessage.value = getErrorMessage(error, 'Failed to update raw material.');
       }
       return false;
     } finally {

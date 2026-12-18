@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { userApi } from '../api/userApi';
+import { getErrorMessage, isApiError } from '../utils/getErrorMessage';
 import type { User, UserFilters, UserPayload } from '../types/user';
 
 export const useUserStore = defineStore('user', () => {
@@ -25,20 +26,36 @@ export const useUserStore = defineStore('user', () => {
     errorMessage.value = null;
   };
 
-  const handleError = (error: any, defaultMessage: string) => {
-    const status = error.response?.status;
+  const handleError = (error: unknown, defaultMessage: string) => {
+    if (isApiError(error)) {
+      const status = error.response?.status;
+      const data = error.response?.data as { message?: string; errors?: Record<string, string[]> } | undefined;
 
-    if (status === 422) {
-      validationErrors.value = error.response.data.errors || {};
-      errorMessage.value = null; 
-    } else if (status === 403 || status === 409) {
-      errorMessage.value = error.response?.data?.message || defaultMessage;
-      validationErrors.value = {}; 
-    } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
-      errorMessage.value = 'Slow network connection. Please check your internet and try again.';
-    } else {
-      errorMessage.value = error.response?.data?.message || defaultMessage;
+      if (status === 422) {
+        validationErrors.value = data?.errors || {};
+        errorMessage.value = null;
+      } else if (status === 403 || status === 409) {
+        errorMessage.value = data?.message || defaultMessage;
+        validationErrors.value = {};
+      } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        errorMessage.value = 'Slow network connection. Please check your internet and try again.';
+      } else {
+        errorMessage.value = data?.message || defaultMessage;
+      }
+      return;
     }
+
+    if (error instanceof Error && error.message.includes('timeout')) {
+      errorMessage.value = 'Slow network connection. Please check your internet and try again.';
+      return;
+    }
+
+    if (typeof error === 'object' && error !== null && 'code' in error && (error as { code?: string }).code === 'ECONNABORTED') {
+      errorMessage.value = 'Slow network connection. Please check your internet and try again.';
+      return;
+    }
+
+    errorMessage.value = getErrorMessage(error, defaultMessage);
   };
 
   const fetchUsers = async (params: UserFilters = {}): Promise<boolean> => {
@@ -61,7 +78,7 @@ export const useUserStore = defineStore('user', () => {
       };
 
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to fetch users data.');
       return false;
     } finally {
@@ -77,7 +94,7 @@ export const useUserStore = defineStore('user', () => {
       const response = await userApi.getUserById(id); 
       
       return response.data?.data || response.data;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to fetch user details.');
       return null;
     } finally {
@@ -96,7 +113,7 @@ export const useUserStore = defineStore('user', () => {
       await fetchUsers({ page: 1 });
       
       return response.data?.data || response.data || true; 
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to create user.');
       return false;
     } finally {
@@ -113,7 +130,7 @@ export const useUserStore = defineStore('user', () => {
       await userApi.updateUser(id, payload);
       await fetchUsers({ page: pagination.value.current_page });
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to update user.');
       return false;
     } finally {
@@ -129,7 +146,7 @@ export const useUserStore = defineStore('user', () => {
       await userApi.deactivateUser(id);
       await fetchUsers({ page: pagination.value.current_page });
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to deactivate user.');
       return false;
     } finally {
@@ -145,7 +162,7 @@ export const useUserStore = defineStore('user', () => {
       await userApi.activateUser(id);
       await fetchUsers({ page: pagination.value.current_page });
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to activate user.');
       return false;
     } finally {
@@ -161,7 +178,7 @@ export const useUserStore = defineStore('user', () => {
       await userApi.deleteUser(id);
       await fetchUsers({ page: pagination.value.current_page });
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to delete user.');
       return false;
     } finally {

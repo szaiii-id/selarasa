@@ -1,6 +1,7 @@
 // src/composables/useCategoryOptions.ts
 import { computed, ref } from 'vue';
 import { useRawMaterialCategoryStore } from '@/stores/rawMaterialCategoryStore';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 export interface CategoryOption {
   value: number;
@@ -52,11 +53,10 @@ export function useCategoryOptions() {
     try {
       await store.fetchCategories({ all: 'true' });
       hasFetchedOnce = true;
-    } catch (error: any) {
-      localError.value =
-        error?.response?.data?.message ||
-        error?.message ||
-        'Failed to load categories.';
+    } catch (error: unknown) {
+      const fallback =
+        error instanceof Error && error.message ? error.message : 'Failed to load categories.';
+      localError.value = getErrorMessage(error, fallback);
     } finally {
       isLoading.value = false;
     }

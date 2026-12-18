@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { authApi } from '../api/authApi';
+import { isApiError } from '../utils/getErrorMessage';
 
 export const useSessionStore = defineStore('session', () => {
   const isLocked = ref<boolean>(false);
@@ -79,39 +80,46 @@ export const useSessionStore = defineStore('session', () => {
       unlockError.value = false;
       unlockErrorMessage.value = '';
       return true;
-    } catch (error: any) {
-      const status = error.response?.status;
+    } catch (error: unknown) {
+      if (isApiError(error)) {
+        const status = error.response?.status;
 
-      if (status === 419 && !isRetry) {
-        try {
-          await authApi.refreshCsrfCookie();
-          isUnlocking.value = false;
-          return await unlockScreen(pinCode, true);
-        } catch (retryError) {
-          unlockError.value = true;
-          unlockErrorMessage.value = 'Security session expired. Please try again.';
-          isUnlocking.value = false;
-          return false;
+        if (status === 419 && !isRetry) {
+          try {
+            await authApi.refreshCsrfCookie();
+            isUnlocking.value = false;
+            return await unlockScreen(pinCode, true);
+          } catch (retryError) {
+            unlockError.value = true;
+            unlockErrorMessage.value = 'Security session expired. Please try again.';
+            isUnlocking.value = false;
+            return false;
+          }
         }
+
+        unlockError.value = true;
+        isUnlocking.value = false;
+
+        if (status === 429) {
+          const headerVal = error.response?.headers?.['retry-after'];
+          const retryAfter = headerVal ? parseInt(String(headerVal), 10) : 60;
+          startRateLimitTimer(isNaN(retryAfter) ? 60 : retryAfter);
+        } else if (status !== undefined && status >= 500) {
+          unlockErrorMessage.value = (error as { userMessage?: string }).userMessage || 'Server error. Please try again.';
+        } else if (status === 400 && (error.response?.data as { message?: string } | undefined)?.message) {
+          unlockErrorMessage.value = (error.response?.data as { message: string }).message;
+        } else if (status === 403) {
+          unlockErrorMessage.value = (error.response?.data as { message?: string } | undefined)?.message || 'Account is not active.';
+        } else {
+          unlockErrorMessage.value = 'System error occurred. Please try again.';
+        }
+
+        return false;
       }
 
       unlockError.value = true;
       isUnlocking.value = false;
-
-      if (status === 429) {
-        const headerVal = error.response?.headers?.['retry-after'];
-        const retryAfter = headerVal ? parseInt(headerVal, 10) : 60;
-        startRateLimitTimer(isNaN(retryAfter) ? 60 : retryAfter);
-      } else if (status >= 500) {
-        unlockErrorMessage.value = error.userMessage || 'Server error. Please try again.';
-      } else if (status === 400 && error.response?.data?.message) {
-        unlockErrorMessage.value = error.response.data.message;
-      } else if (status === 403) {
-        unlockErrorMessage.value = error.response?.data?.message || 'Account is not active.';
-      } else {
-        unlockErrorMessage.value = 'System error occurred. Please try again.';
-      }
-
+      unlockErrorMessage.value = 'System error occurred. Please try again.';
       return false;
     }
   };

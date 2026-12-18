@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { inventoryApi } from '../api/inventoryApi';
+import { getErrorMessage, isApiError } from '../utils/getErrorMessage';
 import type {
   StockMovement,
   StockMovementPayload,
@@ -64,9 +65,8 @@ export const useStockMovementStore = defineStore('stockMovement', () => {
           total: response.data.meta.total,
         };
       }
-    } catch (error: any) {
-      errorMessage.value =
-        error.response?.data?.message || 'Failed to fetch stock movements.';
+    } catch (error: unknown) {
+      errorMessage.value = getErrorMessage(error, 'Failed to fetch stock movements.');
     } finally {
       isLoading.value = false;
     }
@@ -85,12 +85,11 @@ export const useStockMovementStore = defineStore('stockMovement', () => {
     try {
       await inventoryApi.createMovement(payload);
       return true;
-    } catch (error: any) {
-      if (error.response?.status === 422) {
-        validationErrors.value = error.response.data.errors;
+    } catch (error: unknown) {
+      if (isApiError(error) && error.response?.status === 422) {
+        validationErrors.value = (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
       } else {
-        errorMessage.value =
-          error.response?.data?.message || 'Failed to record stock movement.';
+        errorMessage.value = getErrorMessage(error, 'Failed to record stock movement.');
       }
       return false;
     } finally {

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { authApi } from '../api/authApi';
+import { getErrorMessage, isApiError } from '../utils/getErrorMessage';
 import type { User } from '../types/auth';
 import router from '@/router';
 
@@ -66,33 +67,45 @@ export const useAuthStore = defineStore('auth', () => {
       isSessionChecked.value = true;
       
       return true;
-    } catch (error: any) {
-      const status = error.response?.status;
+    } catch (error: unknown) {
+      if (isApiError(error)) {
+        const status = error.response?.status;
 
-      // 3. Auto-Retry: Jika token kedaluwarsa, ambil CSRF baru dan ulangi login otomatis 1x
-      if (status === 419 && !credentials._isRetry) {
-        try {
-          await authApi.refreshCsrfCookie();
-          return await login({ ...credentials, _isRetry: true });
-        } catch (retryError) {
-          errorMessage.value = 'Security session expired. Please try logging in again.';
-          return false;
+        // 3. Auto-Retry: Jika token kedaluwarsa, ambil CSRF baru dan ulangi login otomatis 1x
+        if (status === 419 && !credentials._isRetry) {
+          try {
+            await authApi.refreshCsrfCookie();
+            return await login({ ...credentials, _isRetry: true });
+          } catch (retryError) {
+            errorMessage.value = 'Security session expired. Please try logging in again.';
+            return false;
+          }
         }
-      }
 
-      // 4. Handle error lainnya (Validasi, Auth, Timeout)
-      if (status === 422) {
-        validationErrors.value = error.response.data.errors || {};
-        errorMessage.value = null; 
-      } else if (status === 401 || status === 403) {
-        errorMessage.value = error.response?.data?.message || 'Authentication failed. Please try again.';
-        validationErrors.value = {}; 
-      } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        // 4. Handle error lainnya (Validasi, Auth, Timeout)
+        if (status === 422) {
+          validationErrors.value = (error.response?.data as { errors?: Record<string, string[]> })?.errors || {};
+          errorMessage.value = null;
+        } else if (status === 401 || status === 403) {
+          errorMessage.value = (error.response?.data as { message?: string })?.message || 'Authentication failed. Please try again.';
+          validationErrors.value = {};
+        } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+          errorMessage.value = 'Slow network connection. Please check your internet and try again.';
+        } else if (!error.response && error.message) {
+          errorMessage.value = error.message;
+        } else {
+          errorMessage.value = getErrorMessage(error, 'An error occurred on the server.');
+        }
+      } else if (error instanceof Error) {
+        if (error.message.includes('timeout')) {
+          errorMessage.value = 'Slow network connection. Please check your internet and try again.';
+        } else {
+          errorMessage.value = error.message;
+        }
+      } else if (typeof error === 'object' && error !== null && (error as { code?: string }).code === 'ECONNABORTED') {
         errorMessage.value = 'Slow network connection. Please check your internet and try again.';
-      } else if (!error.response && error.message) {
-        errorMessage.value = error.message;
       } else {
-        errorMessage.value = error.response?.data?.message || 'An error occurred on the server.';
+        errorMessage.value = 'An error occurred on the server.';
       }
       
       return false;
@@ -129,8 +142,9 @@ export const useAuthStore = defineStore('auth', () => {
       await authApi.logout({ signal: controller.signal });
 
       clearTimeout(timeoutId);
-    } catch (error: any) {
-      console.warn('Server logout delayed or disconnected. Proceeding with local redirect:', error?.message);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn('Server logout delayed or disconnected. Proceeding with local redirect:', message);
     } finally {
       user.value = null;
       isSessionChecked.value = true;
