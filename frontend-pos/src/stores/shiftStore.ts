@@ -21,6 +21,7 @@ export const useShiftStore = defineStore('shift', () => {
   const isCheckingSession = ref<boolean>(true);
   const errorMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+  const systemMessage = ref<string | null>(null);
 
   const serverTimeOffset = ref<number>(0);
   const localNow = useNow({ interval: 1000 });
@@ -105,34 +106,44 @@ export const useShiftStore = defineStore('shift', () => {
     validationErrors.value = {};
   };
 
-const fetchCurrentShift = async (): Promise<boolean> => {
-  isCheckingSession.value = true;
-  clearErrors();
-  
-  const hasActiveShiftPreviously = currentShift.value !== null;
-  
-  try {
-    const response = await shiftApi.getCurrentPosShift();
-    currentShift.value = response.data.data;
-    return true;
-  } catch (error: any) {
-    currentShift.value = null;
-    
-    if (error.response?.status === 404) {
-      if (hasActiveShiftPreviously) {
-        const authStore = useAuthStore();
-        alert('System Alert: Your shift has been force-closed by Management. You will be logged out securely.');
-        await authStore.logout();
+  const dismissSystemMessage = () => {
+    systemMessage.value = null;
+  };
+
+  const fetchCurrentShift = async (): Promise<boolean> => {
+    isCheckingSession.value = true;
+    clearErrors();
+
+    const hasActiveShiftPreviously = currentShift.value !== null;
+
+    try {
+      const response = await shiftApi.getCurrentPosShift();
+      currentShift.value = response.data.data;
+      return true;
+    } catch (error: unknown) {
+      currentShift.value = null;
+
+      const status =
+        typeof error === 'object' && error !== null && 'response' in error
+          ? (error as { response?: { status?: number } }).response?.status
+          : undefined;
+
+      if (status === 404) {
+        if (hasActiveShiftPreviously) {
+          const authStore = useAuthStore();
+          systemMessage.value =
+            'System Alert: Your shift has been force-closed by Management. You will be logged out securely.';
+          await authStore.logout();
+        }
+      } else {
+        handleApiError(error, 'Failed to verify active shift session.');
       }
-    } else {
-      handleApiError(error, 'Failed to verify active shift session.');
+
+      return false;
+    } finally {
+      isCheckingSession.value = false;
     }
-    
-    return false;
-  } finally {
-    isCheckingSession.value = false;
-  }
-};
+  };
 
   const fetchMasterShifts = async (): Promise<boolean> => {
     try {
@@ -227,6 +238,7 @@ const fetchCurrentShift = async (): Promise<boolean> => {
     isCheckingSession,
     errorMessage,
     validationErrors,
+    systemMessage,
     activeMasterShift,
     remainingMinutes,
     shiftStatus,
@@ -234,6 +246,7 @@ const fetchCurrentShift = async (): Promise<boolean> => {
     isFinishingOvertimeTransaction,
     hasUsedGracePeriod,
     clearErrors,
+    dismissSystemMessage,
     fetchCurrentShift,
     fetchMasterShifts,
     fetchActiveCashiers,

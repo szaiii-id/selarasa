@@ -1,8 +1,20 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useShiftStore } from '@/stores/shiftStore'; // Import Shift Store
+import AlertBanner from '@/components/common/AlertBanner.vue';
 
 const shiftStore = useShiftStore(); // Initialize Shift Store
+
+type NoticeType = 'error' | 'warning' | 'success';
+const notice = ref<{ message: string; type: NoticeType } | null>(null);
+
+const showNotice = (message: string, type: NoticeType = 'warning') => {
+  notice.value = { message, type };
+};
+
+const dismissNotice = () => {
+  notice.value = null;
+};
 
 // ==========================================
 // DUMMY PRODUCTS & CATEGORIES DATA
@@ -49,7 +61,10 @@ const cartTotal = computed(() => {
 const addToCart = (product: any) => {
   // If grace period is exhausted during overtime, block adding new items
   if (shiftStore.shiftStatus === 'overtime' && shiftStore.hasUsedGracePeriod) {
-    alert('Shift time has ended! You cannot process new transactions. Please click End Shift above.');
+    showNotice(
+      'Shift time has ended! You cannot process new transactions. Please click End Shift above.',
+      'error',
+    );
     return;
   }
 
@@ -84,25 +99,37 @@ const checkout = () => {
     if (!shiftStore.hasUsedGracePeriod) {
       shiftStore.isFinishingOvertimeTransaction = true;
       shiftStore.hasUsedGracePeriod = true;
-      alert('Warning: Your shift time has ended! The system allows this 1 final transaction. After this, you must perform an End Shift.');
+      showNotice(
+        'Warning: Your shift time has ended! The system allows this 1 final transaction. After this, you must perform an End Shift.',
+        'warning',
+      );
     } else {
-      alert('Shift time has ended! You cannot process new transactions. Please click End Shift above.');
+      showNotice(
+        'Shift time has ended! You cannot process new transactions. Please click End Shift above.',
+        'error',
+      );
       return; 
     }
   }
 
   // Simulate payment process
-  const noteText = orderNote.value ? `\nNote: ${orderNote.value}` : '';
-  alert(`Processing payment of ${formatCurrency(cartTotal.value)} ${noteText}\n\n(Simulation Successful!)`);
-  
+  const noteText = orderNote.value ? `Note: ${orderNote.value}` : '';
+  const totalText = formatCurrency(cartTotal.value);
+
   // Reset cart after 'payment'
   clearCart();
 
   // End Shift reminder if this was the final grace period transaction
   if (shiftStore.isFinishingOvertimeTransaction) {
     shiftStore.isFinishingOvertimeTransaction = false;
-    alert('Final transaction completed. The End Shift screen will open automatically.');
+    showNotice('Final transaction completed. The End Shift screen will open automatically.', 'warning');
+    return;
   }
+
+  showNotice(
+    `Payment of ${totalText} processed.${noteText ? ` ${noteText}` : ''} (Simulation successful)`,
+    'success',
+  );
 };
 </script>
 
@@ -144,6 +171,16 @@ const checkout = () => {
             {{ cat }}
           </button>
         </div>
+      </div>
+
+      <!-- IN-APP NOTICE (replaces browser alert()) -->
+      <div v-if="notice" class="mx-5 mt-5 shrink-0">
+        <AlertBanner
+          :message="notice.message"
+          :type="notice.type"
+          dismissible
+          @dismiss="dismissNotice"
+        />
       </div>
 
       <!-- RED OVERTIME BANNER (Appears if shift has ended) -->

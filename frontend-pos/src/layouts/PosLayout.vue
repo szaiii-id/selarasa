@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import PosTopbar from '@/components/layout/PosTopbar.vue';
+import AlertBanner from '@/components/common/AlertBanner.vue';
+import { useShiftStore } from '@/stores/shiftStore';
+
+const shiftStore = useShiftStore();
 </script>
 
 <template>
@@ -16,6 +20,13 @@ import PosTopbar from '@/components/layout/PosTopbar.vue';
     
     <!-- KONTEN UTAMA -->
     <main class="flex-1 relative z-0 px-4 lg:px-6 pb-6 pt-2">
+      <AlertBanner
+        v-if="shiftStore.systemMessage"
+        :message="shiftStore.systemMessage"
+        type="error"
+        dismissible
+        @dismiss="shiftStore.dismissSystemMessage()"
+      />
       <router-view /> 
     </main>
 

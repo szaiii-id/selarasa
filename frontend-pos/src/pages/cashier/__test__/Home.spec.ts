@@ -202,8 +202,24 @@ describe('Home Component', () => {
       );
       await productCard!.trigger('click');
 
-      expect(alertMock).toHaveBeenCalled();
+      expect(alertMock).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('Shift time has ended');
       expect(wrapper.text()).toContain('Cart (0)');
+    });
+
+    it('shows an in-app banner instead of a browser alert when the shift is over', async () => {
+      const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+      mockShiftStore.shiftStatus = 'overtime';
+      mockShiftStore.hasUsedGracePeriod = true;
+      const wrapper = mountHome();
+
+      const productCard = wrapper.findAll('.cursor-pointer').find(el =>
+        el.text().includes('Espresso')
+      );
+      await productCard!.trigger('click');
+
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('Shift time has ended');
     });
   });
 
@@ -275,8 +291,9 @@ describe('Home Component', () => {
       const payButton = findButtonByText(wrapper, 'PAY NOW');
       await payButton!.trigger('click');
 
-      expect(alertMock).toHaveBeenCalled();
+      expect(alertMock).not.toHaveBeenCalled();
       expect(vm.cart.length).toBe(0);
+      expect(wrapper.text()).toContain('Payment');
     });
 
     it('[Happy Path] Checkout saat overtime dengan grace period belum digunakan', async () => {
@@ -290,12 +307,6 @@ describe('Home Component', () => {
     vm.cart.push({ id: 1, name: 'Espresso', price: 15000, qty: 1 });
     await wrapper.vm.$nextTick();
 
-    // Mock alert untuk memeriksa isFinishingOvertimeTransaction saat dipanggil
-    alertMock.mockImplementation(() => {
-        // Saat alert dipanggil, isFinishingOvertimeTransaction harus true
-        console.log('Alert called, isFinishing:', mockShiftStore.isFinishingOvertimeTransaction);
-    });
-
     vm.checkout();
     await wrapper.vm.$nextTick();
 
@@ -305,8 +316,8 @@ describe('Home Component', () => {
     // isFinishingOvertimeTransaction KEMBALI ke false (karena sudah selesai)
     expect(mockShiftStore.isFinishingOvertimeTransaction).toBe(false);
     
-    // Alert dipanggil minimal 2x (warning + final transaction)
-    expect(alertMock).toHaveBeenCalled();
+    expect(alertMock).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Final transaction completed');
     });
 
     it('[Negative Path] Tidak checkout saat overtime + grace period used', async () => {
@@ -363,9 +374,8 @@ describe('Home Component', () => {
       const payButton = findButtonByText(wrapper, 'PAY NOW');
       await payButton!.trigger('click');
 
-      expect(alertMock).toHaveBeenCalledWith(
-        expect.stringContaining('Note: Takeaway')
-      );
+      expect(alertMock).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain('Note: Takeaway');
     });
   });
 });

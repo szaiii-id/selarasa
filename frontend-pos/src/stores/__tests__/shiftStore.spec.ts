@@ -114,7 +114,7 @@ describe('Shift Store (useShiftStore)', () => {
       expect(store.isCheckingSession).toBe(false);
     });
 
-    it('[Edge Case - Force Closed] Menampilkan alert dan logout jika shift di-force close', async () => {
+    it('[Edge Case - Force Closed] Menampilkan system message dan logout jika shift di-force close', async () => {
       store.currentShift = createMockCashierShift();
       
       const mock404Error = { response: { status: 404 } };
@@ -125,9 +125,16 @@ describe('Shift Store (useShiftStore)', () => {
 
       await store.fetchCurrentShift();
 
-      expect(global.alert).toHaveBeenCalled();
+      expect(global.alert).not.toHaveBeenCalled();
+      expect(store.systemMessage).toContain('force-closed');
       expect(mockLogout).toHaveBeenCalled();
       expect(store.currentShift).toBeNull();
+    });
+
+    it('[Happy Path] dismissSystemMessage menghapus system message', () => {
+      store.systemMessage = 'Test message';
+      store.dismissSystemMessage();
+      expect(store.systemMessage).toBeNull();
     });
 
     it('[Negative Path] Gagal fetch dengan error selain 404', async () => {
