@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
+import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import ConfirmModal from '../ConfirmModal.vue';
 
@@ -106,6 +107,94 @@ describe('ConfirmModal.vue (Common Component Testing)', () => {
 
     // 3. Teks konfirmasi harus HILANG (karena pakai v-if/v-else di template)
     expect(confirmBtn.text()).not.toContain('Hapus Data');
+  });
+
+
+  // =========================================================================
+  // 5. ACCESSIBILITY
+  // =========================================================================
+  describe('Accessibility', () => {
+    let wrapper: ReturnType<typeof mount> | null = null;
+
+    afterEach(() => {
+      wrapper?.unmount();
+      wrapper = null;
+      document.body.innerHTML = '';
+    });
+
+    it('exposes dialog semantics, focuses first button, and closes on Escape', async () => {
+      const trigger = document.createElement('button');
+      trigger.textContent = 'Open';
+      document.body.appendChild(trigger);
+      trigger.focus();
+
+      wrapper = mount(ConfirmModal, {
+        attachTo: document.body,
+        props: { isOpen: true, title: 'Delete item', message: 'Are you sure?' },
+      });
+      await nextTick();
+
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog?.getAttribute('aria-modal')).toBe('true');
+      expect(dialog?.getAttribute('aria-labelledby')).toBeTruthy();
+      const title = dialog?.querySelector('h2');
+      expect(title?.id).toBe(dialog?.getAttribute('aria-labelledby'));
+      expect(dialog?.contains(document.activeElement)).toBe(true);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await nextTick();
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('does not close on Escape when loading', async () => {
+      wrapper = mount(ConfirmModal, {
+        attachTo: document.body,
+        props: { isOpen: true, title: 'Delete item', message: 'Are you sure?', isLoading: true },
+      });
+      await nextTick();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await nextTick();
+      expect(wrapper.emitted('close')).toBeFalsy();
+    });
+
+    it('restores focus to the trigger when closed', async () => {
+      const trigger = document.createElement('button');
+      trigger.textContent = 'Open';
+      document.body.appendChild(trigger);
+      trigger.focus();
+
+      wrapper = mount(ConfirmModal, {
+        attachTo: document.body,
+        props: { isOpen: true, title: 'Delete item', message: 'Are you sure?' },
+      });
+      await nextTick();
+      await wrapper.setProps({ isOpen: false });
+      await nextTick();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('traps Tab focus within the dialog', async () => {
+      wrapper = mount(ConfirmModal, {
+        attachTo: document.body,
+        props: { isOpen: true, title: 'Delete item', message: 'Are you sure?' },
+      });
+      await nextTick();
+
+      const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+      const buttons = Array.from(dialog.querySelectorAll('button')) as HTMLButtonElement[];
+      const last = buttons[buttons.length - 1]!;
+      const first = buttons[0]!;
+      last.focus();
+      last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      await nextTick();
+      expect(document.activeElement).toBe(first);
+
+      first.focus();
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+      await nextTick();
+      expect(document.activeElement).toBe(last);
+    });
   });
 
 });
