@@ -17,37 +17,37 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'admin_test',
         'password' => Hash::make('password123'),
-        'pin_code' => Hash::make('123456')
+        'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->manager = User::factory()->create([
         'role' => 'manager',
         'is_active' => true,
         'username' => 'manager_test',
         'password' => Hash::make('password123'),
-        'pin_code' => Hash::make('123456')
+        'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->cashier = User::factory()->create([
         'role' => 'cashier',
         'is_active' => true,
         'username' => 'cashier_test',
         'password' => Hash::make('password123'),
-        'pin_code' => Hash::make('123456')
+        'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->inventory = User::factory()->create([
         'role' => 'inventory',
         'is_active' => true,
         'username' => 'inventory_test',
         'password' => Hash::make('password123'),
-        'pin_code' => Hash::make('123456')
+        'pin_code' => Hash::make('123456'),
     ]);
 
     // Create additional users for pagination testing
     User::factory()->count(20)->create([
         'role' => 'cashier',
-        'is_active' => true
+        'is_active' => true,
     ]);
 });
 
@@ -69,15 +69,15 @@ describe('API Contract Testing', function () {
                         'username',
                         'name',
                         'role',
-                        'is_active'
-                    ]
+                        'is_active',
+                    ],
                 ],
                 'meta' => [
                     'current_page',
                     'last_page',
                     'per_page',
-                    'total'
-                ]
+                    'total',
+                ],
             ]);
     });
 
@@ -90,7 +90,7 @@ describe('API Contract Testing', function () {
             'password' => 'password123',
             'pin_code' => '654321',
             'role' => 'cashier',
-            'is_active' => true
+            'is_active' => true,
         ];
 
         $response = $this->postJson('/api/v1/backoffice/users', $payload);
@@ -104,16 +104,16 @@ describe('API Contract Testing', function () {
                     'name',
                     'role',
                     'is_active',
-                    'pin_code'
-                ]
+                    'pin_code',
+                ],
             ])
             ->assertJson([
                 'message' => 'User created successfully.',
                 'data' => [
                     'username' => 'new_user',
                     'role' => 'cashier',
-                    'pin_code' => '654321'
-                ]
+                    'pin_code' => '654321',
+                ],
             ]);
     });
 
@@ -130,8 +130,8 @@ describe('API Contract Testing', function () {
                     'username',
                     'name',
                     'role',
-                    'is_active'
-                ]
+                    'is_active',
+                ],
             ]);
     });
 
@@ -140,7 +140,7 @@ describe('API Contract Testing', function () {
 
         $userToDelete = User::factory()->create([
             'role' => 'cashier',
-            'is_active' => true
+            'is_active' => true,
         ]);
 
         $response = $this->deleteJson("/api/v1/backoffice/users/{$userToDelete->id}");
@@ -158,58 +158,58 @@ describe('Security & Authorization Testing', function () {
     it('prevents unauthenticated users from accessing user endpoints', function () {
         $this->getJson('/api/v1/backoffice/users')
             ->assertStatus(Response::HTTP_UNAUTHORIZED);
-        
+
         $this->postJson('/api/v1/backoffice/users', [
             'username' => 'test',
             'password' => 'password',
-            'role' => 'cashier'
+            'role' => 'cashier',
         ])->assertStatus(Response::HTTP_UNAUTHORIZED);
     });
 
     it('prevents cashiers from accessing user management', function () {
         Sanctum::actingAs($this->cashier);
-        
+
         $this->getJson('/api/v1/backoffice/users')
             ->assertStatus(Response::HTTP_FORBIDDEN);
-        
+
         $this->postJson('/api/v1/backoffice/users', [
             'username' => 'test',
             'password' => 'password',
-            'role' => 'cashier'
+            'role' => 'cashier',
         ])->assertStatus(Response::HTTP_FORBIDDEN);
     });
 
     it('prevents inventory from accessing user management', function () {
         Sanctum::actingAs($this->inventory);
-        
+
         $this->getJson('/api/v1/backoffice/users')
             ->assertStatus(Response::HTTP_FORBIDDEN);
-        
+
         $this->putJson("/api/v1/backoffice/users/{$this->cashier->id}", [
-            'name' => 'Hacked'
+            'name' => 'Hacked',
         ])->assertStatus(Response::HTTP_FORBIDDEN);
     });
 
     it('allows manager to view users but not create admins', function () {
         Sanctum::actingAs($this->manager);
-        
+
         // Manager can view users
         $this->getJson('/api/v1/backoffice/users')
             ->assertStatus(Response::HTTP_OK);
-        
+
         // Manager cannot create admin - should get 422 validation error
         $response = $this->postJson('/api/v1/backoffice/users', [
             'username' => 'new_admin',
             'name' => 'New Admin',
             'password' => 'password123',
             'role' => 'admin',
-            'is_active' => true
+            'is_active' => true,
         ]);
-        
+
         // Bisa 403 (forbidden) atau 422 (validation error)
         expect(in_array($response->status(), [
-            Response::HTTP_FORBIDDEN, 
-            Response::HTTP_UNPROCESSABLE_ENTITY
+            Response::HTTP_FORBIDDEN,
+            Response::HTTP_UNPROCESSABLE_ENTITY,
         ]))->toBeTrue();
     });
 
@@ -218,9 +218,9 @@ describe('Security & Authorization Testing', function () {
             'role' => 'admin',
             'is_active' => false,
         ]);
-        
+
         Sanctum::actingAs($inactiveAdmin);
-        
+
         $this->getJson('/api/v1/backoffice/users')
             ->assertStatus(Response::HTTP_FORBIDDEN);
     });
@@ -229,11 +229,11 @@ describe('Security & Authorization Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $maliciousUsername = "admin' OR '1'='1";
-        
-        $response = $this->getJson('/api/v1/backoffice/users?search=' . urlencode($maliciousUsername));
+
+        $response = $this->getJson('/api/v1/backoffice/users?search='.urlencode($maliciousUsername));
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         // Should not return all users
         $responseData = $response->json('data');
         expect(count($responseData))->toBeLessThan(User::count());
@@ -241,21 +241,21 @@ describe('Security & Authorization Testing', function () {
 
     it('prevents privilege escalation when non-admin tries to modify admin', function () {
         Sanctum::actingAs($this->manager);
-        
+
         // Try to modify admin account
         $this->putJson("/api/v1/backoffice/users/{$this->admin->id}", [
-            'name' => 'Hacked Admin'
+            'name' => 'Hacked Admin',
         ])->assertStatus(Response::HTTP_FORBIDDEN);
-        
+
         // Try to assign admin role
         $response = $this->putJson("/api/v1/backoffice/users/{$this->cashier->id}", [
-            'role' => 'admin'
+            'role' => 'admin',
         ]);
-        
+
         // Bisa 403 atau 422
         expect(in_array($response->status(), [
-            Response::HTTP_FORBIDDEN, 
-            Response::HTTP_UNPROCESSABLE_ENTITY
+            Response::HTTP_FORBIDDEN,
+            Response::HTTP_UNPROCESSABLE_ENTITY,
         ]))->toBeTrue();
     });
 });
@@ -274,20 +274,20 @@ describe('Data Integrity & State Transition', function () {
             'password' => 'secure123',
             'pin_code' => '987654',
             'role' => 'manager',
-            'is_active' => true
+            'is_active' => true,
         ];
 
         $response = $this->postJson('/api/v1/backoffice/users', $payload);
 
         $response->assertStatus(Response::HTTP_CREATED);
-        
+
         $this->assertDatabaseHas('users', [
             'username' => 'complete_user',
             'name' => 'Complete User',
             'role' => 'manager',
-            'is_active' => true
+            'is_active' => true,
         ]);
-        
+
         // Verify password is hashed
         $user = User::where('username', 'complete_user')->first();
         expect(Hash::check('secure123', $user->password))->toBeTrue();
@@ -301,12 +301,12 @@ describe('Data Integrity & State Transition', function () {
 
         $response->assertStatus(Response::HTTP_OK)
             ->assertJson([
-                'message' => 'User has been deactivated successfully.'
+                'message' => 'User has been deactivated successfully.',
             ]);
-        
+
         $this->assertDatabaseHas('users', [
             'id' => $this->cashier->id,
-            'is_active' => false
+            'is_active' => false,
         ]);
     });
 
@@ -315,20 +315,20 @@ describe('Data Integrity & State Transition', function () {
 
         // Deactivate first using update
         $this->putJson("/api/v1/backoffice/users/{$this->cashier->id}", [
-            'is_active' => false
+            'is_active' => false,
         ])->assertStatus(Response::HTTP_OK);
-        
+
         // Then activate
         $response = $this->patchJson("/api/v1/backoffice/users/{$this->cashier->id}/activate");
 
         $response->assertStatus(Response::HTTP_OK)
             ->assertJson([
-                'message' => 'User has been activated successfully.'
+                'message' => 'User has been activated successfully.',
             ]);
-        
+
         $this->assertDatabaseHas('users', [
             'id' => $this->cashier->id,
-            'is_active' => true
+            'is_active' => true,
         ]);
     });
 
@@ -339,7 +339,7 @@ describe('Data Integrity & State Transition', function () {
             'username' => 'admin_test', // Already exists
             'name' => 'Duplicate',
             'password' => 'password123',
-            'role' => 'cashier'
+            'role' => 'cashier',
         ]);
 
         $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
@@ -350,29 +350,25 @@ describe('Data Integrity & State Transition', function () {
         Sanctum::actingAs($this->admin);
 
         $response = $this->putJson("/api/v1/backoffice/users/{$this->cashier->id}", [
-            'password' => 'new_password123'
+            'password' => 'new_password123',
         ]);
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         $updatedUser = User::find($this->cashier->id);
         expect(Hash::check('new_password123', $updatedUser->password))->toBeTrue();
     });
 
-    it('updates user PIN and returns it in response', function () {
+    it('updates user PIN but does not echo it in response', function () {
         Sanctum::actingAs($this->admin);
 
         $response = $this->putJson("/api/v1/backoffice/users/{$this->cashier->id}", [
-            'pin_code' => '111222'
+            'pin_code' => '111222',
         ]);
 
-        $response->assertStatus(Response::HTTP_OK)
-            ->assertJson([
-                'data' => [
-                    'pin_code' => '111222'
-                ]
-            ]);
-        
+        $response->assertStatus(Response::HTTP_OK);
+        expect($response->json('data'))->not->toHaveKey('pin_code');
+
         $updatedUser = User::find($this->cashier->id);
         expect(Hash::check('111222', $updatedUser->pin_code))->toBeTrue();
     });
@@ -388,7 +384,7 @@ describe('Idempotency Testing', function () {
 
         $userToDelete = User::factory()->create([
             'role' => 'cashier',
-            'is_active' => true
+            'is_active' => true,
         ]);
 
         // First delete - should succeed
@@ -405,7 +401,7 @@ describe('Idempotency Testing', function () {
 
         $payload = [
             'name' => 'Cashier Test',
-            'is_active' => true
+            'is_active' => true,
         ];
 
         // Update twice with same data
@@ -442,7 +438,7 @@ describe('Error Handling & Recovery', function () {
             'name' => 'Invalid PIN',
             'password' => 'password123',
             'pin_code' => '123', // Should be 6 digits
-            'role' => 'cashier'
+            'role' => 'cashier',
         ]);
 
         $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
@@ -457,7 +453,7 @@ describe('Error Handling & Recovery', function () {
         $mockUserService->shouldReceive('getPaginatedUsers')
             ->once()
             ->andThrow(new Exception('Database connection error'));
-        
+
         $this->app->instance(UserService::class, $mockUserService);
 
         $response = $this->getJson('/api/v1/backoffice/users');
@@ -467,7 +463,7 @@ describe('Error Handling & Recovery', function () {
 
     it('logs errors when operations fail', function () {
         Sanctum::actingAs($this->admin);
-        
+
         Log::shouldReceive('error')->once();
 
         // Mock UserService to simulate error
@@ -475,11 +471,11 @@ describe('Error Handling & Recovery', function () {
         $mockUserService->shouldReceive('getPaginatedUsers')
             ->once()
             ->andThrow(new Exception('Test error'));
-        
+
         $this->app->instance(UserService::class, $mockUserService);
 
         $response = $this->getJson('/api/v1/backoffice/users');
-        
+
         $response->assertStatus(Response::HTTP_INTERNAL_SERVER_ERROR);
     });
 });
@@ -499,7 +495,7 @@ describe('Concurrency / Race Condition', function () {
                 'username' => "concurrent_user_{$i}",
                 'name' => "Concurrent User {$i}",
                 'password' => 'password123',
-                'role' => 'cashier'
+                'role' => 'cashier',
             ]);
         }
 
@@ -521,7 +517,7 @@ describe('Concurrency / Race Condition', function () {
         $responses = [];
         for ($i = 1; $i <= 3; $i++) {
             $responses[] = $this->putJson("/api/v1/backoffice/users/{$userId}", [
-                'name' => "Updated Name {$i}"
+                'name' => "Updated Name {$i}",
             ]);
         }
 
@@ -545,14 +541,14 @@ describe('Performance Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $startTime = microtime(true);
-        
+
         $response = $this->getJson('/api/v1/backoffice/users');
-        
+
         $endTime = microtime(true);
         $responseTime = ($endTime - $startTime) * 1000;
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         // Response should be under 500ms
         expect($responseTime)->toBeLessThan(500);
     });
@@ -567,9 +563,48 @@ describe('Rate Limiting & Throttling', function () {
         Sanctum::actingAs($this->admin);
 
         $response = $this->getJson('/api/v1/backoffice/users');
-        
+
         // Check if rate limit headers are present
         expect($response->headers->has('X-RateLimit-Limit'))->toBeTrue();
         expect($response->headers->has('X-RateLimit-Remaining'))->toBeTrue();
+    });
+});
+
+// ==========================================
+// 9. PER_PAGE CAPPING
+// ==========================================
+
+describe('per_page capping', function () {
+    it('caps per_page at 100 on the user list', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/backoffice/users?per_page=1000')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 100);
+    });
+
+    it('clamps per_page to at least 1 on the user list', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/backoffice/users?per_page=0')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 1);
+
+        $this->getJson('/api/v1/backoffice/users?per_page=-5')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 1);
+    });
+});
+
+describe('PIN single-display', function () {
+    it('returns the generated pin code exactly once on create', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/backoffice/users', [
+            'name' => 'New Cashier',
+            'username' => 'new_cashier',
+            'password' => 'Password123',
+            'role' => 'cashier',
+        ])->assertCreated()->assertJsonStructure(['data' => ['pin_code']]);
     });
 });

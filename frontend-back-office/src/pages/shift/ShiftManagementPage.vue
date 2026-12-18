@@ -143,7 +143,7 @@ onMounted(() => {
     <div class="bg-surface rounded-2xl shadow-sm border border-custom-border p-1.5 flex gap-1.5">
       <button
         @click="switchTab('master')"
-        class="flex-1 px-4 py-3 rounded-xl font-semibold text-sm transition-all"
+        class="flex-1 px-4 py-3 rounded-xl font-semibold text-sm transition-colors"
         :class="activeTab === 'master'
           ? 'bg-primary text-white shadow-md'
           : 'text-text-secondary hover:bg-white/50 hover:text-text-primary'"
@@ -158,7 +158,7 @@ onMounted(() => {
 
       <button
         @click="switchTab('cashier')"
-        class="flex-1 px-4 py-3 rounded-xl font-semibold text-sm transition-all"
+        class="flex-1 px-4 py-3 rounded-xl font-semibold text-sm transition-colors"
         :class="activeTab === 'cashier'
           ? 'bg-primary text-white shadow-md'
           : 'text-text-secondary hover:bg-white/50 hover:text-text-primary'"
@@ -181,7 +181,7 @@ onMounted(() => {
         <p class="text-sm font-semibold text-text-secondary">Total: {{ shiftStore.masterShifts.length }} master shifts</p>
         <button
           @click="handleAddShift"
-          class="px-5 py-2.5 bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl transition-all shadow-md shadow-primary/20 flex items-center gap-2"
+          class="px-5 py-2.5 bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl transition-colors shadow-md shadow-primary/20 flex items-center gap-2"
         >
           <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />

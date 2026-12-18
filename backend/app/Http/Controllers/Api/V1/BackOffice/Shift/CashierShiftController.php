@@ -23,7 +23,7 @@ class CashierShiftController extends Controller
     public function index(): AnonymousResourceCollection
     {
         $shifts = $this->cashierShiftService->getPaginatedHistory(
-            (int) request()->query('per_page', 15),
+            max(1, min((int) request()->query('per_page', 15), 100)),
             request()->except(['page', 'per_page'])
         );
 

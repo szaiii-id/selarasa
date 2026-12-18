@@ -275,11 +275,11 @@ const selectMovementType = (type: MovementType) => {
                 Log material in/out or adjustment in the audit trail
               </p>
             </div>
-            <button
+            <button aria-label="Close dialog"
               @click="handleClose"
-              class="w-8 h-8 rounded-lg hover:bg-gray-100 text-text-secondary flex items-center justify-center"
+              class="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 w-8 h-8 rounded-lg hover:bg-gray-100 text-text-secondary flex items-center justify-center"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -298,7 +298,7 @@ const selectMovementType = (type: MovementType) => {
               <div class="relative">
                 <select
                   v-model="form.raw_material_id"
-                  class="w-full pl-4 pr-10 py-3 rounded-xl bg-gray-50 border text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none cursor-pointer"
+                  class="w-full pl-4 pr-10 py-3 rounded-xl bg-gray-50 border text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
                   :class="errors.raw_material_id ? 'border-error' : 'border-gray-200'"
                 >
                   <option value="" disabled>-- Select Material --</option>
@@ -404,7 +404,7 @@ const selectMovementType = (type: MovementType) => {
                   step="0.01"
                   :min="quantityMin"
                   placeholder="0.00"
-                  class="w-full px-4 py-3 pr-16 rounded-xl bg-gray-50 border text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  class="w-full px-4 py-3 pr-16 rounded-xl bg-gray-50 border text-sm font-mono font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   :class="errors.quantity ? 'border-error' : 'border-gray-200'"
                 />
                 <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-text-secondary">
@@ -481,7 +481,7 @@ const selectMovementType = (type: MovementType) => {
                 type="text"
                 placeholder="e.g., Supplier Delivery, Expired / Spillage"
                 maxlength="255"
-                class="w-full px-4 py-3 rounded-xl bg-gray-50 border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                class="w-full px-4 py-3 rounded-xl bg-gray-50 border text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 :class="errors.reason ? 'border-error' : 'border-gray-200'"
               />
               <p v-if="errors.reason" class="mt-1.5 text-[10px] text-error font-medium">
@@ -513,7 +513,7 @@ const selectMovementType = (type: MovementType) => {
                 type="text"
                 placeholder="PO-2024-001 or invoice number"
                 maxlength="100"
-                class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30"
+                class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 :class="errors.reference_id ? 'border-error' : 'border-gray-200'"
               />
               <p v-if="errors.reference_id" class="mt-1.5 text-[10px] text-error font-medium">

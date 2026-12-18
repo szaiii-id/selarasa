@@ -139,13 +139,13 @@ watch(pin, async (newPin) => {
             <div 
               v-for="i in 6" 
               :key="i"
-              class="w-5 h-5 rounded-full transition-all duration-300 border-2"
+              class="w-5 h-5 rounded-full transition-[background-color,border-color,transform,box-shadow] duration-300 border-2"
               :class="i <= pin.length ? 'bg-primary border-primary scale-125 shadow-md shadow-primary/30' : 'bg-surface border-custom-border'"
             ></div>
           </div>
 
           <!-- ✅ Text error tetap terlihat jelas -->
-          <p v-if="sessionStore.unlockError" class="text-error font-semibold mb-6 text-sm h-5 w-full text-center px-2 z-10 relative transition-all">
+          <p v-if="sessionStore.unlockError" class="text-error font-semibold mb-6 text-sm h-5 w-full text-center px-2 z-10 relative transition-opacity">
             {{ sessionStore.unlockErrorMessage || 'Incorrect PIN. Please try again.' }}
           </p>
           <p v-else class="h-5 mb-6 w-full"></p> 
@@ -171,7 +171,7 @@ watch(pin, async (newPin) => {
                 @click="handleInput(num)"
                 :disabled="isInputDisabled"
                 type="button"
-                class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-primary/5 hover:border-primary/30 active:bg-primary/10 text-3xl font-bold text-text-primary transition-all flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-primary/5 hover:border-primary/30 active:bg-primary/10 text-3xl font-bold text-text-primary transition-colors flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 {{ num }}
               </button>
@@ -180,7 +180,7 @@ watch(pin, async (newPin) => {
                 @click="handleClear"
                 :disabled="isInputDisabled"
                 type="button"
-                class="h-20 rounded-[2rem] bg-error/5 hover:bg-error/10 active:bg-error/20 text-error font-bold text-lg transition-all flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                class="h-20 rounded-[2rem] bg-error/5 hover:bg-error/10 active:bg-error/20 text-error font-bold text-lg transition-colors flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 CLEAR
               </button>
@@ -189,7 +189,7 @@ watch(pin, async (newPin) => {
                 @click="handleInput(0)"
                 :disabled="isInputDisabled"
                 type="button"
-                class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-primary/5 hover:border-primary/30 active:bg-primary/10 text-3xl font-bold text-text-primary transition-all flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-primary/5 hover:border-primary/30 active:bg-primary/10 text-3xl font-bold text-text-primary transition-colors flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 0
               </button>
@@ -198,9 +198,10 @@ watch(pin, async (newPin) => {
                 @click="handleDelete"
                 :disabled="isInputDisabled"
                 type="button"
-                class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-surface active:bg-custom-border text-text-secondary hover:text-text-primary transition-all flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                aria-label="Delete digit"
+                class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-surface active:bg-custom-border text-text-secondary hover:text-text-primary transition-colors flex items-center justify-center shadow-sm cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
                 </svg>
               </button>
@@ -212,7 +213,7 @@ watch(pin, async (newPin) => {
             @click="handleHandover"
             :disabled="sessionStore.isUnlocking"
             type="button"
-            class="w-full mt-8 py-4 bg-surface border border-custom-border text-text-secondary font-bold text-sm rounded-[2rem] hover:bg-background hover:text-text-primary active:scale-[0.98] transition-all duration-300 flex justify-center items-center gap-2 cursor-pointer shadow-sm disabled:opacity-30 disabled:cursor-not-allowed z-10 relative"
+            class="w-full mt-8 py-4 bg-surface border border-custom-border text-text-secondary font-bold text-sm rounded-[2rem] hover:bg-background hover:text-text-primary active:scale-[0.98] transition-[color,background-color,border-color,transform,box-shadow] duration-300 flex justify-center items-center gap-2 cursor-pointer shadow-sm disabled:opacity-30 disabled:cursor-not-allowed z-10 relative"
           >
             <svg class="w-5 h-5 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />

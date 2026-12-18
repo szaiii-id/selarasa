@@ -136,11 +136,11 @@ const toggleActive = () => {
                 }}
               </p>
             </div>
-            <button
+            <button aria-label="Close dialog"
               @click="handleClose"
-              class="w-8 h-8 rounded-lg hover:bg-gray-100 text-text-secondary flex items-center justify-center"
+              class="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 w-8 h-8 rounded-lg hover:bg-gray-100 text-text-secondary flex items-center justify-center"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -178,7 +178,7 @@ const toggleActive = () => {
                   type="text"
                   placeholder="RM-0012-APF"
                   maxlength="50"
-                  class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm font-mono uppercase outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                   :class="errors.sku ? 'border-error' : 'border-gray-200'"
                 />
                 <p v-if="errors.sku" class="mt-1.5 text-[10px] text-error font-medium">
@@ -197,7 +197,7 @@ const toggleActive = () => {
                 <div class="relative">
                   <select
                     v-model="form.category_id"
-                    class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-gray-50 border text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none cursor-pointer"
+                    class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-gray-50 border text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
                     :class="errors.category_id ? 'border-error' : 'border-gray-200'"
                   >
                     <option value="" disabled>-- Select Category --</option>
@@ -232,7 +232,7 @@ const toggleActive = () => {
                 type="text"
                 placeholder="e.g., Fresh Milk UHT"
                 maxlength="150"
-                class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 :class="errors.name ? 'border-error' : 'border-gray-200'"
               />
               <p v-if="errors.name" class="mt-1.5 text-[10px] text-error font-medium">
@@ -254,7 +254,7 @@ const toggleActive = () => {
                 <div class="relative">
                   <select
                     v-model="form.unit"
-                    class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-gray-50 border text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none cursor-pointer"
+                    class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-gray-50 border text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
                     :class="errors.unit ? 'border-error' : 'border-gray-200'"
                   >
                     <option v-for="u in UNIT_OPTIONS" :key="u" :value="u">{{ u }}</option>
@@ -286,7 +286,7 @@ const toggleActive = () => {
                     step="0.01"
                     min="0"
                     placeholder="5.00"
-                    class="w-full px-4 py-2.5 pr-14 rounded-xl bg-gray-50 border text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    class="w-full px-4 py-2.5 pr-14 rounded-xl bg-gray-50 border text-sm font-mono font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                     :class="errors.minimum_stock ? 'border-error' : 'border-gray-200'"
                   />
                   <span class="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-text-secondary">
@@ -344,7 +344,7 @@ const toggleActive = () => {
                 :class="form.is_active ? 'bg-success' : 'bg-gray-300'"
               >
                 <span
-                  class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
+                  class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-[left,right]"
                   :class="form.is_active ? 'right-0.5' : 'left-0.5'"
                 ></span>
               </button>

@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import LogoutModal from '../LogoutModal.vue';
 
@@ -86,4 +87,92 @@ describe('LogoutModal.vue (Common Component Testing)', () => {
     expect(confirmBtn?.text()).toContain('Logging out...');
     expect(confirmBtn?.text()).not.toContain('Yes, Logout');
   });
+
+  // =========================================================================
+  // 7. ACCESSIBILITY
+  // =========================================================================
+  describe('Accessibility', () => {
+    let wrapper: ReturnType<typeof mount> | null = null;
+
+    afterEach(() => {
+      wrapper?.unmount();
+      wrapper = null;
+      document.body.innerHTML = '';
+    });
+
+    it('exposes dialog semantics, focuses first button, and closes on Escape', async () => {
+      const trigger = document.createElement('button');
+      trigger.textContent = 'Open';
+      document.body.appendChild(trigger);
+      trigger.focus();
+
+      wrapper = mount(LogoutModal, {
+        attachTo: document.body,
+        props: { isOpen: true },
+      });
+      await nextTick();
+
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog?.getAttribute('aria-modal')).toBe('true');
+      expect(dialog?.getAttribute('aria-labelledby')).toBeTruthy();
+      const title = dialog?.querySelector('h2, h3');
+      expect(title?.id).toBe(dialog?.getAttribute('aria-labelledby'));
+      expect(dialog?.contains(document.activeElement)).toBe(true);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await nextTick();
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('does not close on Escape when loading', async () => {
+      wrapper = mount(LogoutModal, {
+        attachTo: document.body,
+        props: { isOpen: true, isLoading: true },
+      });
+      await nextTick();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await nextTick();
+      expect(wrapper.emitted('close')).toBeFalsy();
+    });
+
+    it('restores focus to the trigger when closed', async () => {
+      const trigger = document.createElement('button');
+      trigger.textContent = 'Open';
+      document.body.appendChild(trigger);
+      trigger.focus();
+
+      wrapper = mount(LogoutModal, {
+        attachTo: document.body,
+        props: { isOpen: true },
+      });
+      await nextTick();
+      await wrapper.setProps({ isOpen: false });
+      await nextTick();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('traps Tab focus within the dialog', async () => {
+      wrapper = mount(LogoutModal, {
+        attachTo: document.body,
+        props: { isOpen: true },
+      });
+      await nextTick();
+
+      const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+      const buttons = Array.from(dialog.querySelectorAll('button')) as HTMLButtonElement[];
+      const last = buttons[buttons.length - 1]!;
+      const first = buttons[0]!;
+      last.focus();
+      last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      await nextTick();
+      expect(document.activeElement).toBe(first);
+
+      first.focus();
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+      await nextTick();
+      expect(document.activeElement).toBe(last);
+    });
+  });
+
 });

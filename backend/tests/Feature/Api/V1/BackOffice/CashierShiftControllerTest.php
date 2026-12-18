@@ -617,13 +617,13 @@ it('responds within acceptable time for cashier shift history', function () {
 
 it('force close endpoint responds within acceptable time', function () {
     Sanctum::actingAs($this->admin);
-
+    
     $payload = [
         'expected_balance' => 100000,
         'closing_balance' => 100000,
         'notes' => 'Performance test'
     ];
-
+    
     $startTime = microtime(true);
     
     $response = $this->postJson(
@@ -633,8 +633,28 @@ it('force close endpoint responds within acceptable time', function () {
     
     $endTime = microtime(true);
     $responseTime = ($endTime - $startTime) * 1000;
-
+    
     $response->assertStatus(Response::HTTP_OK);
     
     expect($responseTime)->toBeLessThan(500);
+});
+
+it('caps per_page at 100 on the cashier shift history', function () {
+    Sanctum::actingAs($this->admin);
+
+    $this->getJson('/api/v1/backoffice/cashier-shifts?per_page=1000')
+        ->assertOk()
+        ->assertJsonPath('meta.per_page', 100);
+});
+
+it('clamps per_page to at least 1 on the cashier shift history', function () {
+    Sanctum::actingAs($this->admin);
+
+    $this->getJson('/api/v1/backoffice/cashier-shifts?per_page=0')
+        ->assertOk()
+        ->assertJsonPath('meta.per_page', 1);
+
+    $this->getJson('/api/v1/backoffice/cashier-shifts?per_page=-5')
+        ->assertOk()
+        ->assertJsonPath('meta.per_page', 1);
 });

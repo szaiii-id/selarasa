@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import { useRawMaterialStore } from '@/stores/rawMaterialStore';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 import type { RawMaterialFilters } from '@/types/inventory';
 
 export interface MaterialOption {
@@ -76,11 +77,8 @@ export function useMaterialOptions(config: UseMaterialOptionsConfig = {}) {
         page: 1,
       });
       hasFetched.value = true;
-    } catch (error: any) {
-      localError.value =
-        error?.response?.data?.message ||
-        error?.message ||
-        'Failed to load materials.';
+    } catch (error: unknown) {
+      localError.value = getErrorMessage(error, 'Failed to load materials.');
     } finally {
       isLoading.value = false;
     }

@@ -33,8 +33,8 @@ defineEmits<{
         <!-- Header & Brand Logo -->
         <div class="pt-8 pb-6 px-6 bg-gradient-to-b from-primary/10 to-transparent flex flex-col items-center justify-center text-center relative border-b border-white/20">
           <!-- Tombol Close (X) -->
-          <button @click="$emit('close')" class="absolute top-4 right-4 p-2 rounded-full hover:bg-white/40 text-text-secondary hover:text-text-primary transition-colors">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          <button aria-label="Close dialog" @click="$emit('close')" class="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 absolute top-4 right-4 p-2 rounded-full hover:bg-white/40 text-text-secondary hover:text-text-primary transition-colors">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
 
           <div class="mb-2 flex items-center justify-center transform scale-90">

@@ -14,11 +14,13 @@ const emit = defineEmits<{
 }>();
 
 const isCopied = ref(false);
+const copyError = ref<string | null>(null);
 
 // Reset state 'copied' jika modal dibuka ulang
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
     isCopied.value = false;
+    copyError.value = null;
   }
 });
 
@@ -31,6 +33,7 @@ const showCopiedState = () => {
 
 const copyToClipboard = async () => {
   if (!props.pinCode) return;
+  copyError.value = null;
   
   // 1. Coba gunakan Modern Clipboard API (Jika HTTPS / localhost)
   if (navigator.clipboard && window.isSecureContext) {
@@ -65,7 +68,7 @@ const copyToClipboard = async () => {
     showCopiedState();
   } catch (err) {
     console.error('Semua metode copy gagal: ', err);
-    alert(`Browser Anda memblokir fitur copy. Silakan block dan copy manual: ${props.pinCode}`);
+    copyError.value = `Automatic copy failed. Please copy the PIN manually: ${props.pinCode}`;
   }
 };
 </script>
@@ -110,19 +113,22 @@ const copyToClipboard = async () => {
                 
                 <button 
                   @click="copyToClipboard"
-                  class="w-full py-2.5 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2"
+                  class="w-full py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2"
                   :class="isCopied ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-white/10 text-text-primary border border-white/20 hover:bg-white/20'"
                 >
                   <svg v-if="isCopied" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
                   <svg v-else class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
                   <span>{{ isCopied ? 'Copied to Clipboard!' : 'Copy PIN Code' }}</span>
                 </button>
+                <p v-if="copyError" class="mt-3 text-xs text-amber-300 text-left leading-relaxed">
+                  {{ copyError }}
+                </p>
               </div>
 
               <!-- Tombol Tutup -->
               <button 
                 @click="$emit('close')"
-                class="w-full px-5 py-3 rounded-xl bg-primary text-surface font-bold hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all"
+                class="w-full px-5 py-3 rounded-xl bg-primary text-surface font-bold hover:bg-primary/90 shadow-lg shadow-primary/20 transition-colors"
               >
                 Done
               </button>

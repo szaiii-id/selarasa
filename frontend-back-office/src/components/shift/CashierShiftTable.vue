@@ -76,7 +76,7 @@ const changePage = (page: number) => {
         <select 
           v-model="statusFilter"
           @change="applyFilter"
-          class="px-4 py-2 bg-background border border-custom-border rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all w-full sm:w-40"
+          class="px-4 py-2 bg-background border border-custom-border rounded-xl text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors w-full sm:w-40"
         >
           <option value="">All Status</option>
           <option value="open">Open</option>
@@ -89,7 +89,7 @@ const changePage = (page: number) => {
             v-for="filter in dateFilters" 
             :key="filter.value"
             @click="dateFilter = filter.value; applyFilter()"
-            class="px-4 py-2 text-sm font-semibold rounded-xl transition-all whitespace-nowrap"
+            class="px-4 py-2 text-sm font-semibold rounded-xl transition-colors whitespace-nowrap"
             :class="dateFilter === filter.value 
               ? 'bg-primary text-white shadow-md shadow-primary/20' 
               : 'text-text-secondary bg-background border border-custom-border hover:bg-custom-border/40'"
@@ -279,7 +279,7 @@ const changePage = (page: number) => {
         <button 
           @click="changePage(pagination.current_page - 1)"
           :disabled="pagination.current_page <= 1"
-          class="px-4 py-2 text-sm font-semibold rounded-xl transition-all border border-custom-border flex items-center gap-1"
+          class="px-4 py-2 text-sm font-semibold rounded-xl transition-colors border border-custom-border flex items-center gap-1"
           :class="pagination.current_page <= 1 
             ? 'text-disabled bg-background/50 cursor-not-allowed' 
             : 'text-text-primary bg-surface hover:bg-custom-border/40 shadow-sm'"
@@ -293,7 +293,7 @@ const changePage = (page: number) => {
         <button 
           @click="changePage(pagination.current_page + 1)"
           :disabled="pagination.current_page >= pagination.last_page"
-          class="px-4 py-2 text-sm font-semibold rounded-xl transition-all border border-custom-border flex items-center gap-1"
+          class="px-4 py-2 text-sm font-semibold rounded-xl transition-colors border border-custom-border flex items-center gap-1"
           :class="pagination.current_page >= pagination.last_page 
             ? 'text-disabled bg-background/50 cursor-not-allowed' 
             : 'text-text-primary bg-surface hover:bg-custom-border/40 shadow-sm'"

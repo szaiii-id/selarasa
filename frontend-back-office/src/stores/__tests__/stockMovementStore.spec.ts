@@ -389,7 +389,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
       expect(store.isLoading).toBe(false);
     });
 
-    it('[Edge Case - Unknown Error Structure] fetchMovements() fallback ke default message saat error tanpa response', async () => {
+    it('[Edge Case - Unknown Error Structure] fetchMovements() uses plain Error message when error has no response', async () => {
       const store = useStockMovementStore();
 
       vi.mocked(inventoryApi.getMovements).mockRejectedValueOnce(
@@ -398,10 +398,10 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       await store.fetchMovements();
 
-      expect(store.errorMessage).toBe('Failed to fetch stock movements.');
+      expect(store.errorMessage).toBe('Native error');
     });
 
-    it('[Edge Case - Unknown Error Structure] createMovement() fallback ke default message saat error tanpa response', async () => {
+    it('[Edge Case - Unknown Error Structure] createMovement() uses plain Error message when error has no response', async () => {
       const store = useStockMovementStore();
 
       vi.mocked(inventoryApi.createMovement).mockRejectedValueOnce(
@@ -410,7 +410,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       await store.createMovement({ material_id: 1, type: 'in', quantity: 10 });
 
-      expect(store.errorMessage).toBe('Failed to record stock movement.');
+      expect(store.errorMessage).toBe('Native error');
     });
 
     it('[Corner Case - Validation Reset] createMovement() sukses mengosongkan validationErrors sebelumnya', async () => {

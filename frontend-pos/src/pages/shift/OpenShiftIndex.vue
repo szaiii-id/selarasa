@@ -75,7 +75,7 @@ const handleLogout = async () => {
       <button 
         @click="isLogoutModalOpen = true"
         :disabled="authStore.isLoading"
-        class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-text-secondary hover:text-error bg-surface hover:bg-error/10 border border-custom-border hover:border-error/30 rounded-xl transition-all shadow-sm disabled:opacity-50 cursor-pointer"
+        class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-text-secondary hover:text-error bg-surface hover:bg-error/10 border border-custom-border hover:border-error/30 rounded-xl transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
       >
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />

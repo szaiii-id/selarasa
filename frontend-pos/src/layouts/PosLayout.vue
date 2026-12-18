@@ -1,5 +1,20 @@
 <script setup lang="ts">
 import PosTopbar from '@/components/layout/PosTopbar.vue';
+import AlertBanner from '@/components/common/AlertBanner.vue';
+import { useShiftStore } from '@/stores/shiftStore';
+import { useAuthStore } from '@/stores/authStore';
+
+const shiftStore = useShiftStore();
+const authStore = useAuthStore();
+
+const dismissSystemMessage = async () => {
+  shiftStore.dismissSystemMessage();
+  if (!authStore.isAuthenticated) {
+    return;
+  }
+
+  await authStore.logout();
+};
 </script>
 
 <template>
@@ -16,6 +31,13 @@ import PosTopbar from '@/components/layout/PosTopbar.vue';
     
     <!-- KONTEN UTAMA -->
     <main class="flex-1 relative z-0 px-4 lg:px-6 pb-6 pt-2">
+      <AlertBanner
+        v-if="shiftStore.systemMessage"
+        :message="shiftStore.systemMessage"
+        type="error"
+        dismissible
+        @dismiss="dismissSystemMessage"
+      />
       <router-view /> 
     </main>
 

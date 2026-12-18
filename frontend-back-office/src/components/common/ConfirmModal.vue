@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 
 const props = defineProps<{
   isOpen: boolean;
@@ -10,10 +10,93 @@ const props = defineProps<{
   isLoading?: boolean;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'confirm'): void;
 }>();
+
+const titleId = useId();
+const dialogPanel = ref<HTMLElement | null>(null);
+let previousActiveElement: HTMLElement | null = null;
+
+const getFocusable = () => {
+  if (!dialogPanel.value) return [] as HTMLElement[];
+  return Array.from(
+    dialogPanel.value.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => !el.hasAttribute('disabled'));
+};
+
+const focusFirst = async () => {
+  await nextTick();
+  const focusables = getFocusable();
+  (focusables[0] ?? dialogPanel.value)?.focus();
+};
+
+const restoreFocus = () => {
+  const target = previousActiveElement;
+  previousActiveElement = null;
+  if (target && typeof target.focus === 'function') {
+    target.focus();
+  }
+};
+
+const handleKeydown = (event: KeyboardEvent) => {
+  if (!props.isOpen) return;
+  if (event.key === 'Escape' && !props.isLoading) {
+    event.preventDefault();
+    emit('close');
+  }
+};
+
+const trapFocus = (event: KeyboardEvent) => {
+  if (event.key !== 'Tab') return;
+  const focusables = getFocusable();
+  if (focusables.length === 0) {
+    event.preventDefault();
+    dialogPanel.value?.focus();
+    return;
+  }
+
+  const first = focusables[0]!;
+  const last = focusables[focusables.length - 1]!;
+  const active = document.activeElement as HTMLElement | null;
+
+  if (event.shiftKey) {
+    if (active === first || !dialogPanel.value?.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+    return;
+  }
+
+  if (active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+};
+
+watch(
+  () => props.isOpen,
+  async (isOpen) => {
+    if (isOpen) {
+      previousActiveElement =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      document.addEventListener('keydown', handleKeydown);
+      await focusFirst();
+      return;
+    }
+
+    document.removeEventListener('keydown', handleKeydown);
+    restoreFocus();
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handleKeydown);
+});
 
 // --- Computed properties untuk menyesuaikan warna berdasarkan tema ---
 const themeClasses = computed(() => {
@@ -49,7 +132,16 @@ const themeClasses = computed(() => {
     <Transition name="fade">
       <div v-if="isOpen" class="fixed inset-0 bg-background/80 backdrop-blur-md z-[200] flex items-center justify-center p-4 sm:p-6">
         <Transition name="modal-bounce" appear>
-          <div v-if="isOpen" class="w-full max-w-sm bg-surface/90 backdrop-blur-2xl border border-white/20 shadow-2xl rounded-3xl flex flex-col relative overflow-hidden text-center">
+          <div
+            v-if="isOpen"
+            ref="dialogPanel"
+            role="dialog"
+            aria-modal="true"
+            :aria-labelledby="titleId"
+            tabindex="-1"
+            @keydown="trapFocus"
+            class="w-full max-w-sm bg-surface/90 backdrop-blur-2xl border border-white/20 shadow-2xl rounded-3xl flex flex-col relative overflow-hidden text-center outline-none"
+          >
             
             <!-- Glow Latar Belakang Dinamis -->
             <div :class="['absolute -top-24 -left-24 w-48 h-48 rounded-full blur-3xl pointer-events-none', themeClasses.bgGlow]"></div>
@@ -64,7 +156,7 @@ const themeClasses = computed(() => {
               </div>
 
               <!-- Header & Pesan -->
-              <h2 class="text-xl font-bold text-text-primary mb-2">{{ title }}</h2>
+              <h2 :id="titleId" class="text-xl font-bold text-text-primary mb-2">{{ title }}</h2>
               <p class="text-sm text-text-secondary mb-8">{{ message }}</p>
 
               <!-- Tombol -->
@@ -72,14 +164,14 @@ const themeClasses = computed(() => {
                 <button 
                   @click="$emit('close')"
                   :disabled="isLoading"
-                  class="flex-1 px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-text-primary font-bold hover:bg-white/10 transition-all disabled:opacity-50"
+                  class="flex-1 px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-text-primary font-bold hover:bg-white/10 transition-[background-color,opacity,border-color] duration-200 disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button 
                   @click="$emit('confirm')"
                   :disabled="isLoading"
-                  :class="['flex-1 px-5 py-3 rounded-xl font-bold shadow-lg transition-all flex justify-center items-center gap-2 disabled:opacity-70', themeClasses.button]"
+                  :class="['flex-1 px-5 py-3 rounded-xl font-bold shadow-lg transition-[background-color,opacity,box-shadow] duration-200 flex justify-center items-center gap-2 disabled:opacity-70', themeClasses.button]"
                 >
                   <!-- Spinner -->
                   <svg v-if="isLoading" class="animate-spin h-5 w-5 text-current" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -102,8 +194,8 @@ const themeClasses = computed(() => {
 /* Transisi diletakkan di sini sama seperti sebelumnya */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
-.modal-bounce-enter-active { transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.modal-bounce-leave-active { transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.modal-bounce-enter-active { transition: opacity 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.modal-bounce-leave-active { transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 .modal-bounce-enter-from { opacity: 0; transform: scale(0.85) translateY(20px); }
 .modal-bounce-leave-to { opacity: 0; transform: scale(0.95) translateY(-10px); }
 </style>

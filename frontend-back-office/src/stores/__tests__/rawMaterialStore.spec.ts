@@ -430,7 +430,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
       expect(store.isLoading).toBe(false);
     });
 
-    it('[Edge Case - Unknown Error Structure] fetchMaterialById() fallback ke default message saat error tanpa response', async () => {
+    it('[Edge Case - Unknown Error Structure] fetchMaterialById() uses plain Error message when error has no response', async () => {
       const store = useRawMaterialStore();
 
       vi.mocked(inventoryApi.getMaterialById).mockRejectedValueOnce(
@@ -439,10 +439,10 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       await store.fetchMaterialById(1);
 
-      expect(store.errorMessage).toBe('Failed to fetch raw material details.');
+      expect(store.errorMessage).toBe('Native error');
     });
 
-    it('[Edge Case - Unknown Error Structure] updateMaterial() fallback ke default message saat error tanpa response', async () => {
+    it('[Edge Case - Unknown Error Structure] updateMaterial() uses plain Error message when error has no response', async () => {
       const store = useRawMaterialStore();
 
       vi.mocked(inventoryApi.updateMaterial).mockRejectedValueOnce(
@@ -451,10 +451,10 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       await store.updateMaterial(1, { name: 'X' });
 
-      expect(store.errorMessage).toBe('Failed to update raw material.');
+      expect(store.errorMessage).toBe('Native error');
     });
 
-    it('[Edge Case - Unknown Error Structure] createMaterial() fallback ke default message saat error tanpa response', async () => {
+    it('[Edge Case - Unknown Error Structure] createMaterial() uses plain Error message when error has no response', async () => {
       const store = useRawMaterialStore();
 
       vi.mocked(inventoryApi.createMaterial).mockRejectedValueOnce(
@@ -463,7 +463,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       await store.createMaterial({ name: 'X' } as RawMaterialPayload);
 
-      expect(store.errorMessage).toBe('Failed to create raw material.');
+      expect(store.errorMessage).toBe('Native error');
     });
 
     it('[Corner Case - Validation Reset] createMaterial() sukses mengosongkan validationErrors sebelumnya', async () => {

@@ -104,7 +104,7 @@ const handleHandoverShift = async () => {
       <div class="absolute top-6 right-6 z-10 animate-fade-in">
         <button 
           @click="closeModal"
-          class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-text-secondary hover:text-error bg-surface hover:bg-error/10 border border-custom-border hover:border-error/30 rounded-xl transition-all shadow-sm cursor-pointer"
+          class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-text-secondary hover:text-error bg-surface hover:bg-error/10 border border-custom-border hover:border-error/30 rounded-xl transition-colors shadow-sm cursor-pointer"
         >
           <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -135,7 +135,7 @@ const handleHandoverShift = async () => {
             <select 
               v-model="form.to_user_id"
               @change="shiftStore.clearErrors()"
-              class="w-full px-6 py-5 rounded-3xl bg-surface border-2 border-custom-border focus:outline-none focus:border-primary text-text-primary transition-all text-xl font-medium shadow-sm appearance-none cursor-pointer"
+              class="w-full px-6 py-5 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary transition-colors text-xl font-medium shadow-sm appearance-none cursor-pointer"
             >
               <option value="" disabled>-- Select receiver cashier --</option>
               <option v-for="user in availableCashiers" :key="user.id" :value="user.id">
@@ -161,7 +161,7 @@ const handleHandoverShift = async () => {
             type="password"
             inputmode="numeric"
             maxlength="6"
-            class="w-full px-6 py-5 rounded-3xl bg-surface border-2 border-custom-border focus:outline-none focus:border-primary text-text-primary transition-all text-xl font-bold tracking-[0.5em] shadow-sm text-center"
+            class="w-full px-6 py-5 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary transition-colors text-xl font-bold tracking-[0.5em] shadow-sm text-center"
             placeholder="••••••"
           />
           <p v-if="shiftStore.validationErrors?.to_user_pin" class="mt-2 text-xs text-error font-medium">
@@ -178,7 +178,7 @@ const handleHandoverShift = async () => {
               @input="shiftStore.clearErrors()"
               type="text"
               inputmode="numeric"
-              class="w-full pl-16 pr-6 py-5 rounded-3xl bg-surface border-2 border-custom-border focus:outline-none focus:border-primary text-text-primary transition-all text-2xl font-bold shadow-sm"
+              class="w-full pl-16 pr-6 py-5 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary transition-colors text-2xl font-bold shadow-sm"
               placeholder="0"
             />
           </div>
@@ -192,7 +192,7 @@ const handleHandoverShift = async () => {
           <textarea 
             v-model="form.notes"
             rows="2"
-            class="w-full px-6 py-4 rounded-3xl bg-surface border-2 border-custom-border focus:outline-none focus:border-primary text-text-primary resize-none transition-all text-lg shadow-sm"
+            class="w-full px-6 py-4 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary resize-none transition-colors text-lg shadow-sm"
             placeholder="Handover notes..."
           ></textarea>
         </div>
@@ -200,7 +200,7 @@ const handleHandoverShift = async () => {
         <button 
           @click="goToStep2"
           type="button"
-          class="w-full mt-4 py-5 bg-primary text-white font-bold text-lg rounded-[2rem] hover:bg-primary/90 active:scale-[0.98] transition-all duration-200 flex justify-center items-center gap-3 shadow-xl shadow-primary/30 cursor-pointer"
+          class="w-full mt-4 py-5 bg-primary text-white font-bold text-lg rounded-[2rem] hover:bg-primary/90 active:scale-[0.98] transition-[color,background-color,border-color,transform,box-shadow] duration-200 flex justify-center items-center gap-3 shadow-xl shadow-primary/30 cursor-pointer"
         >
           <span>Continue to Verification</span>
           <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">

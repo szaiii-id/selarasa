@@ -94,7 +94,9 @@ router.beforeEach(async (to) => {
       await shiftStore.fetchCurrentShift();
     }
 
-    if (!shiftStore.currentShift) {
+    // Keep the cashier on the POS layout while a force-close message is
+    // waiting to be shown/dismissed; otherwise the banner would never render.
+    if (!shiftStore.currentShift && !shiftStore.systemMessage) {
       return { name: 'OpenShift' };
     }
   }

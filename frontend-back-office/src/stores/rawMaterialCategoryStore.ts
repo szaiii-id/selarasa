@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { inventoryApi } from '../api/inventoryApi';
+import { getErrorMessage, isApiError } from '../utils/getErrorMessage';
 import type {
   RawMaterialCategory,
   RawMaterialCategoryPayload,
@@ -69,9 +70,8 @@ export const useRawMaterialCategoryStore = defineStore('rawMaterialCategory', ()
           };
         }
       }
-    } catch (error: any) {
-      errorMessage.value =
-        error.response?.data?.message || 'Failed to fetch categories.';
+    } catch (error: unknown) {
+      errorMessage.value = getErrorMessage(error, 'Failed to fetch categories.');
     } finally {
       isLoading.value = false;
     }
@@ -86,9 +86,8 @@ export const useRawMaterialCategoryStore = defineStore('rawMaterialCategory', ()
     try {
       const response = await inventoryApi.getCategoryById(id);
       return response.data.data;
-    } catch (error: any) {
-      errorMessage.value =
-        error.response?.data?.message || 'Failed to fetch category details.';
+    } catch (error: unknown) {
+      errorMessage.value = getErrorMessage(error, 'Failed to fetch category details.');
       return null;
     } finally {
       isLoading.value = false;
@@ -104,12 +103,11 @@ export const useRawMaterialCategoryStore = defineStore('rawMaterialCategory', ()
     try {
       const response = await inventoryApi.createCategory(payload);
       return response.data.data;
-    } catch (error: any) {
-      if (error.response?.status === 422) {
-        validationErrors.value = error.response.data.errors;
+    } catch (error: unknown) {
+      if (isApiError(error) && error.response?.status === 422) {
+        validationErrors.value = (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
       } else {
-        errorMessage.value =
-          error.response?.data?.message || 'Failed to create category.';
+        errorMessage.value = getErrorMessage(error, 'Failed to create category.');
       }
       return null;
     } finally {
@@ -127,12 +125,11 @@ export const useRawMaterialCategoryStore = defineStore('rawMaterialCategory', ()
     try {
       await inventoryApi.updateCategory(id, payload);
       return true;
-    } catch (error: any) {
-      if (error.response?.status === 422) {
-        validationErrors.value = error.response.data.errors;
+    } catch (error: unknown) {
+      if (isApiError(error) && error.response?.status === 422) {
+        validationErrors.value = (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
       } else {
-        errorMessage.value =
-          error.response?.data?.message || 'Failed to update category.';
+        errorMessage.value = getErrorMessage(error, 'Failed to update category.');
       }
       return false;
     } finally {
@@ -147,10 +144,9 @@ export const useRawMaterialCategoryStore = defineStore('rawMaterialCategory', ()
     try {
       await inventoryApi.deleteCategory(id);
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       errorMessage.value =
-        error.response?.data?.message ||
-        'Failed to delete category. It might be in use.';
+        getErrorMessage(error, 'Failed to delete category. It might be in use.');
       return false;
     } finally {
       isLoading.value = false;

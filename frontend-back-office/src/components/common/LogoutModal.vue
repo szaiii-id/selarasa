@@ -1,10 +1,98 @@
 <script setup lang="ts">
-defineProps<{
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+
+const props = defineProps<{
   isOpen: boolean;
   isLoading?: boolean;
 }>();
 
-const emit = defineEmits(['close', 'confirm']);
+const emit = defineEmits<{
+  (e: 'close'): void;
+  (e: 'confirm'): void;
+}>();
+
+const titleId = useId();
+const dialogPanel = ref<HTMLElement | null>(null);
+let previousActiveElement: HTMLElement | null = null;
+
+const getFocusable = () => {
+  if (!dialogPanel.value) return [] as HTMLElement[];
+  return Array.from(
+    dialogPanel.value.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => !el.hasAttribute('disabled'));
+};
+
+const focusFirst = async () => {
+  await nextTick();
+  const focusables = getFocusable();
+  (focusables[0] ?? dialogPanel.value)?.focus();
+};
+
+const restoreFocus = () => {
+  const target = previousActiveElement;
+  previousActiveElement = null;
+  if (target && typeof target.focus === 'function') {
+    target.focus();
+  }
+};
+
+const handleKeydown = (event: KeyboardEvent) => {
+  if (!props.isOpen) return;
+  if (event.key === 'Escape' && !props.isLoading) {
+    event.preventDefault();
+    emit('close');
+  }
+};
+
+const trapFocus = (event: KeyboardEvent) => {
+  if (event.key !== 'Tab') return;
+  const focusables = getFocusable();
+  if (focusables.length === 0) {
+    event.preventDefault();
+    dialogPanel.value?.focus();
+    return;
+  }
+
+  const first = focusables[0]!;
+  const last = focusables[focusables.length - 1]!;
+  const active = document.activeElement as HTMLElement | null;
+
+  if (event.shiftKey) {
+    if (active === first || !dialogPanel.value?.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+    return;
+  }
+
+  if (active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+};
+
+watch(
+  () => props.isOpen,
+  async (isOpen) => {
+    if (isOpen) {
+      previousActiveElement =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      document.addEventListener('keydown', handleKeydown);
+      await focusFirst();
+      return;
+    }
+
+    document.removeEventListener('keydown', handleKeydown);
+    restoreFocus();
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handleKeydown);
+});
 </script>
 
 <template>
@@ -24,7 +112,15 @@ const emit = defineEmits(['close', 'confirm']);
         <div class="fixed inset-0 bg-black/20 backdrop-blur-sm" @click="emit('close')"></div>
 
         <!-- Konten Modal: Menggunakan gaya Glassmorphism -->
-        <div class="relative w-full max-w-sm bg-surface/70 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.1)] rounded-3xl p-6 text-center transform transition-all">
+        <div
+          ref="dialogPanel"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="titleId"
+          tabindex="-1"
+          @keydown="trapFocus"
+          class="relative w-full max-w-sm bg-surface/70 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.1)] rounded-3xl p-6 text-center transform transition-[opacity,transform] outline-none"
+        >
           
           <!-- Ikon Peringatan / Logout -->
           <div class="w-16 h-16 bg-error/10 text-error rounded-full flex items-center justify-center mx-auto mb-4 border border-error/20">
@@ -33,7 +129,7 @@ const emit = defineEmits(['close', 'confirm']);
             </svg>
           </div>
 
-          <h3 class="text-lg font-bold text-text-primary mb-2">Ready to Leave?</h3>
+          <h3 :id="titleId" class="text-lg font-bold text-text-primary mb-2">Ready to Leave?</h3>
           <p class="text-sm text-text-secondary mb-6 leading-relaxed">
             Are you sure you want to logout from SelaRasa Backoffice? You will need to login again to access this system.
           </p>

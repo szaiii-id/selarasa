@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { shiftApi } from '../api/shiftApi';
+import { getErrorMessage, isApiError } from '../utils/getErrorMessage';
 import type { 
   MasterShift, 
   CashierShift, 
@@ -32,20 +33,36 @@ export const useShiftStore = defineStore('shift', () => {
     errorMessage.value = null;
   };
 
-  const handleError = (error: any, defaultMessage: string) => {
-    const status = error.response?.status;
+  const handleError = (error: unknown, defaultMessage: string) => {
+    if (isApiError(error)) {
+      const status = error.response?.status;
+      const data = error.response?.data as { message?: string; errors?: Record<string, string[]> } | undefined;
 
-    if (status === 422) {
-      validationErrors.value = error.response.data.errors || {};
-      errorMessage.value = null; 
-    } else if (status === 403 || status === 404 || status === 409) {
-      errorMessage.value = error.response?.data?.message || defaultMessage;
-      validationErrors.value = {}; 
-    } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
-      errorMessage.value = 'Slow network connection. Please check your internet and try again.';
-    } else {
-      errorMessage.value = error.response?.data?.message || defaultMessage;
+      if (status === 422) {
+        validationErrors.value = data?.errors || {};
+        errorMessage.value = null;
+      } else if (status === 403 || status === 404 || status === 409) {
+        errorMessage.value = data?.message || defaultMessage;
+        validationErrors.value = {};
+      } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        errorMessage.value = 'Slow network connection. Please check your internet and try again.';
+      } else {
+        errorMessage.value = data?.message || defaultMessage;
+      }
+      return;
     }
+
+    if (error instanceof Error && error.message.includes('timeout')) {
+      errorMessage.value = 'Slow network connection. Please check your internet and try again.';
+      return;
+    }
+
+    if (typeof error === 'object' && error !== null && 'code' in error && (error as { code?: string }).code === 'ECONNABORTED') {
+      errorMessage.value = 'Slow network connection. Please check your internet and try again.';
+      return;
+    }
+
+    errorMessage.value = getErrorMessage(error, defaultMessage);
   };
 
   const fetchCashierShifts = async (params: Record<string, any> = {}): Promise<boolean> => {
@@ -67,7 +84,7 @@ export const useShiftStore = defineStore('shift', () => {
       };
 
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to fetch cashier shifts history.');
       return false;
     } finally {
@@ -84,7 +101,7 @@ export const useShiftStore = defineStore('shift', () => {
       await shiftApi.forceCloseShift(id, payload);
       await fetchCashierShifts({ page: pagination.value.current_page });
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to force close shift.');
       return false;
     } finally {
@@ -103,7 +120,7 @@ export const useShiftStore = defineStore('shift', () => {
       masterShifts.value = Array.isArray(payload) ? payload : [];
 
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to fetch master shifts.');
       return false;
     } finally {
@@ -119,7 +136,7 @@ export const useShiftStore = defineStore('shift', () => {
       const response = await shiftApi.getActiveShifts();
       activeMasterShifts.value = response.data?.data || response.data || [];
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to fetch active master shifts.');
       return false;
     } finally {
@@ -136,7 +153,7 @@ export const useShiftStore = defineStore('shift', () => {
       await shiftApi.createShift(payload);
       await fetchMasterShifts();
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to create master shift.');
       return false;
     } finally {
@@ -153,7 +170,7 @@ export const useShiftStore = defineStore('shift', () => {
       await shiftApi.updateShift(id, payload);
       await fetchMasterShifts();
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to update master shift.');
       return false;
     } finally {
@@ -169,7 +186,7 @@ export const useShiftStore = defineStore('shift', () => {
       await shiftApi.deleteShift(id);
       await fetchMasterShifts();
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       handleError(error, 'Failed to delete master shift.');
       return false;
     } finally {

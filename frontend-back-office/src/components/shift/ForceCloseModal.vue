@@ -64,12 +64,12 @@ const handleSubmit = () => {
             <h3 class="text-xl font-bold text-text-primary">Force Close Shift</h3>
             <p class="text-xs text-error font-medium mt-1">This action will close the shift immediately</p>
           </div>
-          <button 
+          <button aria-label="Close dialog" 
             @click="$emit('close')" 
-            class="text-text-secondary hover:text-text-primary hover:bg-custom-border/50 p-2 rounded-full transition-colors"
+            class="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 text-text-secondary hover:text-text-primary hover:bg-custom-border/50 p-2 rounded-full transition-colors"
             :disabled="isLoading"
           >
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -111,7 +111,7 @@ const handleSubmit = () => {
                 step="0.01"
                 min="0"
                 placeholder="0"
-                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
                 :class="errors.expected_balance ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
                 :disabled="isLoading"
                 required
@@ -132,7 +132,7 @@ const handleSubmit = () => {
                 step="0.01"
                 min="0"
                 placeholder="Leave empty to use expected balance"
-                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
                 :class="errors.closing_balance ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
                 :disabled="isLoading"
               />
@@ -150,7 +150,7 @@ const handleSubmit = () => {
                 v-model="formData.notes" 
                 rows="3"
                 placeholder="e.g. Device crash, cashier unreachable, emergency..."
-                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all resize-none"
+                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors resize-none"
                 :class="errors.notes ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
                 :disabled="isLoading"
                 required
@@ -178,14 +178,14 @@ const handleSubmit = () => {
           <button 
             type="button" 
             @click="$emit('close')"
-            class="px-5 py-2.5 text-sm font-semibold text-text-secondary hover:text-text-primary bg-surface border border-custom-border hover:bg-custom-border/40 rounded-xl transition-all"
+            class="px-5 py-2.5 text-sm font-semibold text-text-secondary hover:text-text-primary bg-surface border border-custom-border hover:bg-custom-border/40 rounded-xl transition-colors"
             :disabled="isLoading"
           >
             Cancel
           </button>
           <button 
             @click="handleSubmit"
-            class="px-5 py-2.5 text-sm font-semibold text-white bg-error hover:bg-error/90 rounded-xl transition-all flex items-center shadow-md shadow-error/20"
+            class="px-5 py-2.5 text-sm font-semibold text-white bg-error hover:bg-error/90 rounded-xl transition-colors flex items-center shadow-md shadow-error/20"
             :disabled="isLoading"
           >
             <svg v-if="isLoading" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">

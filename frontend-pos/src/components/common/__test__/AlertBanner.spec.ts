@@ -162,7 +162,32 @@ describe('AlertBanner Component', () => {
   });
 
   // =====================================================================
-  // 4. CSS CLASSES & STYLING
+  // 4. LIVE REGION SEMANTICS
+  // =====================================================================
+  describe('Live region semantics', () => {
+    it('uses role="alert" for error variant', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Error', type: 'error' } });
+      expect(wrapper.find('div').attributes('role')).toBe('alert');
+    });
+
+    it('uses role="alert" for warning variant', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Warning', type: 'warning' } });
+      expect(wrapper.find('div').attributes('role')).toBe('alert');
+    });
+
+    it('uses role="status" for success variant', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Success', type: 'success' } });
+      expect(wrapper.find('div').attributes('role')).toBe('status');
+    });
+
+    it('uses role="alert" when type is undefined (default)', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Default' } });
+      expect(wrapper.find('div').attributes('role')).toBe('alert');
+    });
+  });
+
+  // =====================================================================
+  // 5. CSS CLASSES & STYLING
   // =====================================================================
   describe('CSS Classes & Styling', () => {
     it('Memiliki class dasar yang selalu ada', () => {
@@ -335,6 +360,26 @@ describe('AlertBanner Component', () => {
       expect(svg.attributes('fill')).toBe('none');
       expect(svg.attributes('viewBox')).toBe('0 0 24 24');
       expect(svg.attributes('stroke')).toBe('currentColor');
+    });
+
+    it('emits dismiss when the dismiss button is clicked', async () => {
+      const wrapper = mount(AlertBanner, {
+        props: { message: 'Error', type: 'error', dismissible: true },
+      });
+
+      const button = wrapper.find('button');
+      expect(button.exists()).toBe(true);
+      expect(button.attributes('aria-label')).toBe('Dismiss message');
+
+      await button.trigger('click');
+
+      expect(wrapper.emitted('dismiss')).toHaveLength(1);
+    });
+
+    it('hides the dismiss button by default', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Error' } });
+
+      expect(wrapper.find('button').exists()).toBe(false);
     });
   });
 });

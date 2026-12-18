@@ -3,7 +3,6 @@ services:
     build:
       context: ./backend
       dockerfile: dockerfile
-      network: host
     container_name: ${PROJECT_NAME}_backend
     restart: 'no'
     ports:
@@ -31,7 +30,6 @@ services:
     build:
       context: ./backend
       dockerfile: dockerfile
-      network: host
     container_name: ${PROJECT_NAME}_backend_test
     restart: 'no'
     ports:
@@ -88,7 +86,6 @@ services:
     build:
       context: ./frontend-pos
       dockerfile: dockerfile
-      network: host
     container_name: ${PROJECT_NAME}_pos
     restart: 'no'
     ports:
@@ -104,7 +101,6 @@ services:
     build:
       context: ./frontend-back-office
       dockerfile: dockerfile
-      network: host
     container_name: ${PROJECT_NAME}_backoffice
     restart: 'no'
     ports:
