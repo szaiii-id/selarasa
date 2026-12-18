@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Shift;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StartShiftRequest extends FormRequest
 {
@@ -14,7 +15,7 @@ class StartShiftRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'shift_id'        => ['required', 'integer', 'exists:shifts,id'],
+            'shift_id'        => ['required', 'integer', Rule::exists('shifts', 'id')->whereNull('deleted_at')->where('is_active', true)],
             'opening_balance' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
             'pin_code'        => ['required', 'string', 'size:6', 'regex:/^[0-9]+$/'],
             'notes'           => ['nullable', 'string', 'max:500'],

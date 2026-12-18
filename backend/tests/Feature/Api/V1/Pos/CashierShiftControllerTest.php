@@ -722,3 +722,29 @@ it('start shift endpoint responds within acceptable time', function () {
     
     expect($responseTime)->toBeLessThan(500);
 });
+
+it('rejects starting a shift on a soft-deleted master shift', function () {
+    Sanctum::actingAs($this->cashier2);
+    $this->morningShift->delete();
+
+    $this->postJson('/api/v1/pos/shifts/start', [
+        'shift_id' => $this->morningShift->id,
+        'opening_balance' => 100000,
+        'pin_code' => '567890',
+        'notes' => 'invalid shift',
+    ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
+      ->assertJsonValidationErrors('shift_id');
+});
+
+it('rejects starting a shift on an inactive master shift', function () {
+    Sanctum::actingAs($this->cashier2);
+    $this->morningShift->update(['is_active' => false]);
+
+    $this->postJson('/api/v1/pos/shifts/start', [
+        'shift_id' => $this->morningShift->id,
+        'opening_balance' => 100000,
+        'pin_code' => '567890',
+        'notes' => 'invalid shift',
+    ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
+      ->assertJsonValidationErrors('shift_id');
+});
