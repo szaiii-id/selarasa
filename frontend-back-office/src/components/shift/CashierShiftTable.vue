@@ -76,7 +76,7 @@ const changePage = (page: number) => {
         <select 
           v-model="statusFilter"
           @change="applyFilter"
-          class="px-4 py-2 bg-background border border-custom-border rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all w-full sm:w-40"
+          class="px-4 py-2 bg-background border border-custom-border rounded-xl text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all w-full sm:w-40"
         >
           <option value="">All Status</option>
           <option value="open">Open</option>

@@ -97,7 +97,7 @@ const handleHandoverFromLockScreen = () => {
         
         <!-- Shift Schedule (Shift Name + Start - End Time) -->
         <div class="hidden lg:flex items-center gap-2 px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
-          <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
           <span class="text-sm font-bold text-text-primary">
@@ -110,7 +110,7 @@ const handleHandoverFromLockScreen = () => {
         
         <!-- Time Remaining (Remaining Shift Time) -->
         <div class="hidden xl:flex items-center gap-2 px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
-          <svg class="w-4 h-4 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <svg class="w-4 h-4 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <span 
@@ -138,10 +138,11 @@ const handleHandoverFromLockScreen = () => {
       <!-- Lock Screen Button -->
       <button 
         @click="sessionStore.lockScreen()" 
-        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-white/60 backdrop-blur-md border border-white/80 hover:bg-white text-text-secondary hover:text-primary transition-all cursor-pointer shadow-sm" 
+        aria-label="Lock screen"
+        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-white/60 backdrop-blur-md border border-white/80 hover:bg-white text-text-secondary hover:text-primary transition-all cursor-pointer shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" 
         title="Lock Screen"
       >
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
         </svg>
         <span class="hidden sm:inline text-sm font-bold">Lock Screen</span>
@@ -151,10 +152,11 @@ const handleHandoverFromLockScreen = () => {
       <button 
         @click="isHandoverModalOpen = true" 
         :disabled="shiftStore.shiftStatus === 'overtime'" 
-        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-info/10 border border-info/20 text-info hover:bg-info hover:text-white transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+        aria-label="Handover shift"
+        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-info/10 border border-info/20 text-info hover:bg-info hover:text-white transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
         title="Handover Shift"
       >
-        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
         </svg>
         <span class="hidden sm:inline text-sm font-bold">Handover</span>
@@ -163,9 +165,10 @@ const handleHandoverFromLockScreen = () => {
       <!-- End Shift Button -->
       <button 
         @click="isCloseShiftModalOpen = true" 
-        class="px-4 lg:px-5 py-3 bg-warning/80 border border-warning backdrop-blur-md text-surface font-semibold shadow-sm hover:bg-warning transition-all flex items-center gap-2 cursor-pointer rounded-2xl"
+        aria-label="End shift"
+        class="px-4 lg:px-5 py-3 bg-warning/80 border border-warning backdrop-blur-md text-surface font-semibold shadow-sm hover:bg-warning transition-all flex items-center gap-2 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <svg class="w-5 h-5 text-surface" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg class="w-5 h-5 text-surface" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
         </svg>
         <span class="hidden sm:inline text-sm font-bold">End Shift</span>

@@ -281,10 +281,11 @@ const getAvatarColor = (name: string | null | undefined): string => {
           <td class="px-6 py-4 text-right">
             <button
               @click="$emit('view', movement)"
-              class="w-8 h-8 rounded-lg hover:bg-info/10 text-text-secondary hover:text-info transition-colors flex items-center justify-center"
+              aria-label="View movement details"
+              class="w-8 h-8 rounded-lg hover:bg-info/10 text-text-secondary hover:text-info transition-colors flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               title="View Details"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>

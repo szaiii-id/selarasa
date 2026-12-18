@@ -99,11 +99,11 @@ const handleClose = () => {
                 }}
               </p>
             </div>
-            <button
+            <button aria-label="Close dialog"
               @click="handleClose"
-              class="w-8 h-8 rounded-lg hover:bg-gray-100 text-text-secondary flex items-center justify-center"
+              class="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 w-8 h-8 rounded-lg hover:bg-gray-100 text-text-secondary flex items-center justify-center"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -124,7 +124,7 @@ const handleClose = () => {
                 type="text"
                 placeholder="e.g., Coffee Beans"
                 maxlength="100"
-                class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 :class="errors.name ? 'border-error' : 'border-gray-200'"
               />
               <p v-if="errors.name" class="mt-1.5 text-[11px] text-error font-medium">
@@ -146,7 +146,7 @@ const handleClose = () => {
                 rows="3"
                 placeholder="e.g., Single origin and house blend coffee beans"
                 maxlength="500"
-                class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+                class="w-full px-4 py-2.5 rounded-xl bg-gray-50 border text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/30 resize-none"
                 :class="errors.description ? 'border-error' : 'border-gray-200'"
               ></textarea>
               <p v-if="errors.description" class="mt-1.5 text-[11px] text-error font-medium">

@@ -226,10 +226,10 @@ const handleLogin = async () => {
               autocomplete="username"
               :disabled="authStore.isLoading"
               :class="[
-                'w-full px-4 py-2.5 rounded-xl bg-background border focus:outline-none focus:ring-2 transition-all duration-200 disabled:opacity-50',
+                'w-full px-4 py-2.5 rounded-xl bg-background border outline-none focus-visible:ring-2 transition-all duration-200 disabled:opacity-50',
                 authStore.validationErrors?.username 
-                  ? 'border-error focus:ring-error text-error' 
-                  : 'border-custom-border focus:ring-primary focus:border-transparent'
+                  ? 'border-error focus-visible:ring-error text-error' 
+                  : 'border-custom-border focus-visible:ring-primary focus-visible:border-transparent'
               ]"
               placeholder="Enter your username"
             />
@@ -250,23 +250,24 @@ const handleLogin = async () => {
               autocomplete="current-password"
               :disabled="authStore.isLoading"
               :class="[
-                'w-full px-4 py-2.5 pr-12 rounded-xl bg-background border focus:outline-none focus:ring-2 transition-all duration-200 disabled:opacity-50',
+                'w-full px-4 py-2.5 pr-12 rounded-xl bg-background border outline-none focus-visible:ring-2 transition-all duration-200 disabled:opacity-50',
                 authStore.validationErrors?.password 
-                  ? 'border-error focus:ring-error text-error' 
-                  : 'border-custom-border focus:ring-primary focus:border-transparent'
+                  ? 'border-error focus-visible:ring-error text-error' 
+                  : 'border-custom-border focus-visible:ring-primary focus-visible:border-transparent'
               ]"
               placeholder="••••••••"
             />
             <button 
               type="button"
               @click="showPassword = !showPassword"
-              class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-secondary hover:text-text-primary focus:outline-none cursor-pointer"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              class="absolute inset-y-0 right-0 flex items-center pr-3 text-text-secondary hover:text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg cursor-pointer"
             >
-              <svg v-if="!showPassword" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg v-if="!showPassword" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
-              <svg v-else class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg v-else class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.542-7a10.05 10.05 0 011.52-3.83m4.53-2.36A10.04 10.04 0 0112 5c4.478 0 8.268 2.943 9.542 7a10.05 10.05 0 01-1.52 3.83m-4.53 2.36l-1.52-1.52m0 0L7.47 10.47m2.91-2.91l-1.52 1.52m0 0l-1.52-1.52m2.91 2.91a3 3 0 014.24 4.24m0 0l1.52 1.52m-1.52-1.52l1.52-1.52" />
               </svg>
             </button>

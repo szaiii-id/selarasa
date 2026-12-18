@@ -27,15 +27,16 @@ const handleLogoutConfirm = async () => {
     <div class="flex-1 max-w-md">
       <div class="relative group">
         <div class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none">
-          <svg class="w-4 h-4 text-text-secondary group-focus-within:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg class="w-4 h-4 text-text-secondary group-focus-within:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         </div>
         <!-- Kotak search juga sedikit disesuaikan opasitasnya agar menyatu -->
         <input 
           type="text" 
+          aria-label="Search"
           placeholder="Search anything..." 
-          class="w-full pl-10 pr-4 py-2 bg-white/30 border border-white/40 focus:border-primary/40 focus:ring-2 focus:ring-primary/20 rounded-2xl text-sm font-medium text-text-primary outline-none transition-all placeholder:text-text-secondary/70 backdrop-blur-sm"
+          class="w-full pl-10 pr-4 py-2 bg-white/30 border border-white/40 focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 rounded-2xl text-sm font-medium text-text-primary outline-none transition-all placeholder:text-text-secondary/70 backdrop-blur-sm"
         >
       </div>
     </div>
@@ -53,10 +54,10 @@ const handleLogoutConfirm = async () => {
       <!-- Tombol Logout -->
       <button
         @click="isLogoutModalOpen = true"
-        class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold text-error hover:bg-error/10 transition-all duration-200"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-bold text-error hover:bg-error/10 transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-error/40"
       >
         <span>Logout</span>
-        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
         </svg>
       </button>

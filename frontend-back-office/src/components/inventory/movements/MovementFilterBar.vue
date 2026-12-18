@@ -105,7 +105,8 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
       <div class="relative min-w-[150px]">
         <select
           v-model="typeSelectValue"
-          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none cursor-pointer"
+          aria-label="Filter by movement type"
+          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
         >
           <option value="">All Types</option>
           <option value="IN">IN — Stock In</option>
@@ -118,6 +119,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
           stroke="currentColor"
           stroke-width="2.5"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
@@ -127,7 +129,8 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
       <div class="relative flex-1 min-w-[240px]">
         <select
           v-model="materialSelectValue"
-          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none cursor-pointer"
+          aria-label="Filter by material"
+          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
         >
           <option value="">All Materials</option>
           <option
@@ -144,6 +147,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
           stroke="currentColor"
           stroke-width="2.5"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
@@ -158,7 +162,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
 
       <!-- Date Range Label -->
       <div class="flex items-center gap-2">
-        <svg class="w-4 h-4 text-text-secondary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg class="w-4 h-4 text-text-secondary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
         <span class="text-xs font-semibold text-text-secondary">Date Range:</span>
@@ -168,7 +172,8 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
       <input
         v-model="startDateValue"
         type="date"
-        class="px-3 py-2 rounded-lg bg-white/60 border border-white/70 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/30"
+        aria-label="Start date"
+        class="px-3 py-2 rounded-lg bg-white/60 border border-white/70 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
       />
 
       <!-- Separator -->
@@ -178,17 +183,19 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
       <input
         v-model="endDateValue"
         type="date"
-        class="px-3 py-2 rounded-lg bg-white/60 border border-white/70 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/30"
+        aria-label="End date"
+        class="px-3 py-2 rounded-lg bg-white/60 border border-white/70 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
       />
 
       <!-- Clear Button -->
       <button
         v-if="hasDateFilter"
         @click="$emit('clear-dates')"
-        class="w-7 h-7 rounded-lg hover:bg-error/10 text-text-secondary hover:text-error transition-colors flex items-center justify-center"
+        aria-label="Clear date filter"
+        class="w-7 h-7 rounded-lg hover:bg-error/10 text-text-secondary hover:text-error transition-colors flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         title="Clear date filter"
       >
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
@@ -197,7 +204,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
       <div class="flex gap-1.5 ml-auto">
         <button
           @click="$emit('preset-today')"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold border transition"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold border transition outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           :class="
             activePreset === 'today'
               ? 'bg-primary/10 text-primary border-primary/30'
@@ -208,7 +215,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
         </button>
         <button
           @click="$emit('preset-7d')"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold border transition"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold border transition outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           :class="
             activePreset === '7d'
               ? 'bg-primary/10 text-primary border-primary/30'
@@ -219,7 +226,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
         </button>
         <button
           @click="$emit('preset-30d')"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold border transition"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold border transition outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           :class="
             activePreset === '30d'
               ? 'bg-primary/10 text-primary border-primary/30'

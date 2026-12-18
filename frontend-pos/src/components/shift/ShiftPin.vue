@@ -138,9 +138,10 @@ usePinKeyboard({
       <button 
         @click="deletePin"
         type="button"
-        class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-surface active:bg-custom-border text-text-secondary hover:text-text-primary transition-all flex items-center justify-center shadow-sm cursor-pointer"
+        aria-label="Delete digit"
+        class="h-20 rounded-[2rem] bg-surface border border-custom-border hover:bg-surface active:bg-custom-border text-text-secondary hover:text-text-primary transition-all flex items-center justify-center shadow-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
         </svg>
       </button>

@@ -127,7 +127,7 @@ const checkout = () => {
               v-model="searchQuery"
               type="text" 
               placeholder="Search products..." 
-              class="pl-10 pr-4 py-2 bg-surface/80 border border-custom-border/60 rounded-xl text-sm w-48 lg:w-64 focus:outline-none focus:border-primary transition-colors" 
+              class="pl-10 pr-4 py-2 bg-surface/80 border border-custom-border/60 rounded-xl text-sm w-48 lg:w-64 outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors" 
             />
           </div>
         </div>
@@ -186,8 +186,8 @@ const checkout = () => {
             <p class="font-bold text-text-primary text-sm line-clamp-2 mb-1 leading-tight">{{ product.name }}</p>
             <div class="mt-auto flex items-center justify-between">
               <p class="font-bold text-primary">{{ formatCurrency(product.price) }}</p>
-              <button class="w-8 h-8 rounded-full bg-background text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-surface transition-colors cursor-pointer">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+              <button aria-label="Add to cart" class="w-8 h-8 rounded-full bg-background text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-surface transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
               </button>
             </div>
           </div>
@@ -237,8 +237,8 @@ const checkout = () => {
             
             <!-- Quantity Control & Remove -->
             <div class="flex flex-col items-end justify-between">
-              <button @click="removeFromCart(index)" class="text-error/70 hover:text-error p-1 cursor-pointer">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+              <button @click="removeFromCart(index)" aria-label="Remove item" class="text-error/70 hover:text-error p-1 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-error/40 rounded">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
               
               <div class="flex items-center gap-2 bg-background rounded-lg p-1 border border-custom-border/30 mt-1">
@@ -267,7 +267,7 @@ const checkout = () => {
               v-model="orderNote"
               rows="2" 
               placeholder="Note (Takeaway, Table number, etc.)..." 
-              class="w-full pl-9 pr-3 py-2.5 bg-background border border-custom-border/50 rounded-xl text-sm focus:outline-none focus:border-primary focus:bg-surface focus:ring-1 focus:ring-primary/20 transition-all resize-none text-text-primary placeholder-text-secondary/70"
+              class="w-full pl-9 pr-3 py-2.5 bg-background border border-custom-border/50 rounded-xl text-sm outline-none focus-visible:border-primary focus-visible:bg-surface focus-visible:ring-1 focus-visible:ring-primary/20 transition-all resize-none text-text-primary placeholder-text-secondary/70"
             ></textarea>
           </div>
         </div>

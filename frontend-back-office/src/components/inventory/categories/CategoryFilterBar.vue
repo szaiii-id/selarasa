@@ -18,6 +18,7 @@ defineEmits<{
           stroke="currentColor"
           stroke-width="2"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <path
             stroke-linecap="round"
@@ -29,8 +30,9 @@ defineEmits<{
           type="text"
           :value="keyword"
           @input="$emit('update:keyword', ($event.target as HTMLInputElement).value)"
+          aria-label="Search categories"
           placeholder="Search category name..."
-          class="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          class="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         />
       </div>
     </div>

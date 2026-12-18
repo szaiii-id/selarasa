@@ -360,7 +360,44 @@ describe('PosTopbar Component', () => {
   });
 
   // =====================================================================
-  // 8. EDGE CASES & CORNER CASES
+  // 8. ACCESSIBILITY
+  // =====================================================================
+  describe('Accessibility', () => {
+    it('gives action buttons an accessible name and hides decorative icons', () => {
+      const wrapper = mountPosTopbar();
+
+      const lockButton = findButtonByText(wrapper, 'Lock Screen');
+      const handoverButton = findButtonByText(wrapper, 'Handover');
+      const endShiftButton = findButtonByText(wrapper, 'End Shift');
+
+      for (const button of [lockButton, handoverButton, endShiftButton]) {
+        expect(button).toBeDefined();
+        expect(button!.attributes('aria-label')).toBeTruthy();
+
+        const svgs = button!.findAll('svg');
+        expect(svgs.length).toBeGreaterThan(0);
+        svgs.forEach((svg) => {
+          expect(svg.attributes('aria-hidden')).toBe('true');
+        });
+      }
+    });
+
+    it('shows a visible keyboard focus indicator on action buttons', () => {
+      const wrapper = mountPosTopbar();
+
+      const lockButton = findButtonByText(wrapper, 'Lock Screen');
+      const handoverButton = findButtonByText(wrapper, 'Handover');
+      const endShiftButton = findButtonByText(wrapper, 'End Shift');
+
+      for (const button of [lockButton, handoverButton, endShiftButton]) {
+        expect(button).toBeDefined();
+        expect(button!.classes().join(' ')).toMatch(/focus-visible:/);
+      }
+    });
+  });
+
+  // =====================================================================
+  // 9. EDGE CASES & CORNER CASES
   // =====================================================================
   describe('Edge Cases & Corner Cases', () => {
     it('[Edge Case] shiftStatus overtime menampilkan dot error', () => {

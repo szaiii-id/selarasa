@@ -107,7 +107,7 @@ const handleCloseShift = async () => {
               @input="shiftStore.clearErrors()"
               type="text"
               inputmode="numeric"
-              class="w-full pl-16 pr-6 py-5 rounded-3xl bg-surface border-2 border-custom-border focus:outline-none focus:border-primary text-text-primary transition-all text-2xl font-bold shadow-sm"
+              class="w-full pl-16 pr-6 py-5 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary transition-all text-2xl font-bold shadow-sm"
               placeholder="0"
             />
           </div>
@@ -121,7 +121,7 @@ const handleCloseShift = async () => {
           <textarea 
             v-model="form.notes"
             rows="2"
-            class="w-full px-6 py-4 rounded-3xl bg-surface border-2 border-custom-border focus:outline-none focus:border-primary text-text-primary resize-none transition-all text-lg shadow-sm"
+            class="w-full px-6 py-4 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary resize-none transition-all text-lg shadow-sm"
             placeholder="Discrepancy reasons, etc."
           ></textarea>
         </div>

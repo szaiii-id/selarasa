@@ -69,12 +69,12 @@ const handleSubmit = () => {
           <h3 class="text-xl font-bold text-text-primary">
             {{ shiftToEdit ? 'Edit Master Shift' : 'Create Master Shift' }}
           </h3>
-          <button 
+          <button aria-label="Close dialog" 
             @click="$emit('close')" 
-            class="text-text-secondary hover:text-text-primary hover:bg-custom-border/50 p-2 rounded-full transition-colors"
+            class="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 text-text-secondary hover:text-text-primary hover:bg-custom-border/50 p-2 rounded-full transition-colors"
             :disabled="isLoading"
           >
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -93,7 +93,7 @@ const handleSubmit = () => {
                 v-model="formData.name" 
                 type="text" 
                 placeholder="e.g. Morning Shift"
-                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                 :class="errors.name ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
                 :disabled="isLoading"
                 required
@@ -112,7 +112,7 @@ const handleSubmit = () => {
                 <input 
                   v-model="formData.start_time" 
                   type="time" 
-                  class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                  class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                   :class="errors.start_time ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
                   :disabled="isLoading"
                   required
@@ -130,7 +130,7 @@ const handleSubmit = () => {
                 <input 
                   v-model="formData.end_time" 
                   type="time" 
-                  class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
+                  class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all"
                   :class="errors.end_time ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
                   :disabled="isLoading"
                   required

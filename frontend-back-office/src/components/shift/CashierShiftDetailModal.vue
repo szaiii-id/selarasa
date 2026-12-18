@@ -57,11 +57,11 @@ const isVariancePlus = computed(() => {
               {{ shift?.shift?.name || 'Custom Shift' }} • Ref: #{{ shift?.id }}
             </p>
           </div>
-          <button 
+          <button aria-label="Close dialog" 
             @click="$emit('close')" 
-            class="text-text-secondary hover:text-text-primary hover:bg-custom-border/50 p-2 rounded-full transition-colors cursor-pointer"
+            class="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 text-text-secondary hover:text-text-primary hover:bg-custom-border/50 p-2 rounded-full transition-colors cursor-pointer"
           >
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>

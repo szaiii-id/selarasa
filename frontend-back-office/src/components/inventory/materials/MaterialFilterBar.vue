@@ -97,6 +97,7 @@ const onStockChange = (event: Event) => {
           stroke="currentColor"
           stroke-width="2"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <path
             stroke-linecap="round"
@@ -108,8 +109,9 @@ const onStockChange = (event: Event) => {
           type="text"
           :value="search"
           @input="onSearchInput"
+          aria-label="Search materials"
           placeholder="Search by SKU or name..."
-          class="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          class="w-full pl-11 pr-4 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         />
       </div>
 
@@ -120,7 +122,8 @@ const onStockChange = (event: Event) => {
         <select
           :value="categoryValue"
           @change="onCategoryChange"
-          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none cursor-pointer"
+          aria-label="Filter by category"
+          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
         >
           <option value="">All Categories</option>
           <option
@@ -137,6 +140,7 @@ const onStockChange = (event: Event) => {
           stroke="currentColor"
           stroke-width="2.5"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
@@ -149,7 +153,8 @@ const onStockChange = (event: Event) => {
         <select
           :value="statusValue"
           @change="onStatusChange"
-          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none cursor-pointer"
+          aria-label="Filter by status"
+          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
         >
           <option value="">All Status</option>
           <option value="true">Active</option>
@@ -161,6 +166,7 @@ const onStockChange = (event: Event) => {
           stroke="currentColor"
           stroke-width="2.5"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
@@ -173,7 +179,8 @@ const onStockChange = (event: Event) => {
         <select
           :value="stockValue"
           @change="onStockChange"
-          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 appearance-none cursor-pointer"
+          aria-label="Filter by stock level"
+          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
         >
           <option value="">All Stock Levels</option>
           <option value="low_stock">Low Stock Only</option>
@@ -185,6 +192,7 @@ const onStockChange = (event: Event) => {
           stroke="currentColor"
           stroke-width="2.5"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
