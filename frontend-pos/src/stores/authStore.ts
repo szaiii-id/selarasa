@@ -87,8 +87,8 @@ export const useAuthStore = defineStore('auth', () => {
           validationErrors.value = {};
         } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
           errorMessage.value = 'Slow network connection. Please check your internet and try again.';
-        } else if (!error.response && error.message) {
-          errorMessage.value = error.message;
+        } else if (!error.response) {
+          errorMessage.value = getErrorMessage(error, 'Unable to reach the server. Please check your connection.');
         } else {
           errorMessage.value = getErrorMessage(error, 'An error occurred on the server.');
         }

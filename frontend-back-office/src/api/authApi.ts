@@ -17,7 +17,7 @@ const hasCsrfCookie = (): boolean => {
  * @returns {string} The formatted Sanctum URL.
  */
 const getSanctumUrl = (): string => {
-  const configured = import.meta.env.VITE_API_BASE_URL;
+  const configured = import.meta.env.VITE_API_BASE_URL?.trim();
   if (!configured) {
     throw new Error('VITE_API_BASE_URL is not configured');
   }

@@ -96,6 +96,12 @@ describe('Authentication API Service (authApi.ts)', () => {
       await expect(authApi.refreshCsrfCookie()).rejects.toThrow('VITE_API_BASE_URL');
     });
 
+    it('throws for a whitespace-only VITE_API_BASE_URL', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', '   ');
+
+      await expect(authApi.refreshCsrfCookie()).rejects.toThrow('VITE_API_BASE_URL');
+    });
+
     it('[Equivalence Partition 3] URL tanpa "/api/v1" tidak berubah', async () => {
       vi.stubEnv('VITE_API_BASE_URL', 'https://selarasa.id');
       

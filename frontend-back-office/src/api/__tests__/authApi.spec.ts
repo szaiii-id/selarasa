@@ -90,6 +90,12 @@ describe('authApi Service (Fokus Logika & Algoritma)', () => {
       await expect(authApi.refreshCsrfCookie()).rejects.toThrow('VITE_API_BASE_URL');
     });
 
+    it('throws for a whitespace-only VITE_API_BASE_URL', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', '   ');
+
+      await expect(authApi.refreshCsrfCookie()).rejects.toThrow('VITE_API_BASE_URL');
+    });
+
     it('Batas Tepat: getSanctumUrl() berhasil memotong "/api/v1" jika string sama persis', async () => {
       vi.stubEnv('VITE_API_BASE_URL', 'http://production.com/api/v1');
 
