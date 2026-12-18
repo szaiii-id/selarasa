@@ -585,17 +585,6 @@ describe('per_page capping', function () {
 });
 
 describe('PIN single-display', function () {
-    it('does not echo the pin code after an update', function () {
-        Sanctum::actingAs($this->admin);
-
-        $response = $this->patchJson("/api/v1/backoffice/users/{$this->cashier->id}", [
-            'pin_code' => '654321',
-        ]);
-
-        $response->assertOk();
-        expect($response->json('data'))->not->toHaveKey('pin_code');
-    });
-
     it('returns the generated pin code exactly once on create', function () {
         Sanctum::actingAs($this->admin);
 

@@ -162,7 +162,32 @@ describe('AlertBanner Component', () => {
   });
 
   // =====================================================================
-  // 4. CSS CLASSES & STYLING
+  // 4. LIVE REGION SEMANTICS
+  // =====================================================================
+  describe('Live region semantics', () => {
+    it('uses role="alert" for error variant', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Error', type: 'error' } });
+      expect(wrapper.find('div').attributes('role')).toBe('alert');
+    });
+
+    it('uses role="alert" for warning variant', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Warning', type: 'warning' } });
+      expect(wrapper.find('div').attributes('role')).toBe('alert');
+    });
+
+    it('uses role="status" for success variant', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Success', type: 'success' } });
+      expect(wrapper.find('div').attributes('role')).toBe('status');
+    });
+
+    it('uses role="alert" when type is undefined (default)', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Default' } });
+      expect(wrapper.find('div').attributes('role')).toBe('alert');
+    });
+  });
+
+  // =====================================================================
+  // 5. CSS CLASSES & STYLING
   // =====================================================================
   describe('CSS Classes & Styling', () => {
     it('Memiliki class dasar yang selalu ada', () => {

@@ -10,7 +10,6 @@ import type {
   HandoverShiftPayload, 
   User
 } from '../types/shift';
-import { useAuthStore } from './authStore';
 
 export const useShiftStore = defineStore('shift', () => {
   const currentShift = ref<CashierShift | null>(null);
