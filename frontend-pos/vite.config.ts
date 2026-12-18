@@ -15,11 +15,15 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@shared': fileURLToPath(new URL('../frontend-shared/src', import.meta.url)),
     },
   },
   server: {
     host: true, 
-    allowedHosts: ['selarasa'] 
+    allowedHosts: ['selarasa'],
+    fs: {
+      allow: ['..'],
+    },
   },
   test: {
     environment: 'jsdom',
