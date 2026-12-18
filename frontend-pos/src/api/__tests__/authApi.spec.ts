@@ -90,12 +90,10 @@ describe('Authentication API Service (authApi.ts)', () => {
       expect(api.get).toHaveBeenCalledWith('https://api.selarasa.id/sanctum/csrf-cookie', { timeout: 15000 });
     });
 
-    it('[Equivalence Partition 2 - Fallback] Menggunakan localhost:8000 jika env VITE_API_BASE_URL kosong', async () => {
-      vi.stubEnv('VITE_API_BASE_URL', ''); 
-      
-      await authApi.refreshCsrfCookie();
+    it('throws when VITE_API_BASE_URL is not configured', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', '');
 
-      expect(api.get).toHaveBeenCalledWith('http://selarasa:8000/sanctum/csrf-cookie', { timeout: 15000 });
+      await expect(authApi.refreshCsrfCookie()).rejects.toThrow('VITE_API_BASE_URL');
     });
 
     it('[Equivalence Partition 3] URL tanpa "/api/v1" tidak berubah', async () => {
@@ -126,14 +124,12 @@ describe('Authentication API Service (authApi.ts)', () => {
       expect(api.get).toHaveBeenCalledWith('https://selarasa.id/api/v1/sanctum/csrf-cookie', { timeout: 15000 });
     });
 
-    it('[Edge Case] URL dengan trailing slash', async () => {
-      vi.stubEnv('VITE_API_BASE_URL', 'https://selarasa.id/api/v1/');
-      
+    it('handles a trailing slash without doubling it', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', 'https://api.selarasa.id/api/v1/');
+
       await authApi.refreshCsrfCookie();
 
-      // Trailing slash tetap ada setelah replace
-      // Hasilnya: "https://selarasa.id//sanctum/csrf-cookie"
-      expect(api.get).toHaveBeenCalledWith('https://selarasa.id//sanctum/csrf-cookie', { timeout: 15000 });
+      expect(api.get).toHaveBeenCalledWith('https://api.selarasa.id/sanctum/csrf-cookie', { timeout: 15000 });
     });
 
     it('[Edge Case] URL dengan uppercase "/API/V1" tidak diganti', async () => {

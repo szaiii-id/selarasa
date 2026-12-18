@@ -17,7 +17,11 @@ const hasCsrfCookie = (): boolean => {
  * @returns {string} The formatted Sanctum URL.
  */
 const getSanctumUrl = (): string => {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api/v1', '') || 'http://selarasa:8000';
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  if (!configured) {
+    throw new Error('VITE_API_BASE_URL is not configured');
+  }
+  const baseUrl = configured.replace(/\/+$/, '').replace('/api/v1', '');
   return `${baseUrl}/sanctum/csrf-cookie`;
 };
 

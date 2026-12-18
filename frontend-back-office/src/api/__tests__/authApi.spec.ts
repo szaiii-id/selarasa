@@ -84,13 +84,10 @@ describe('authApi Service (Fokus Logika & Algoritma)', () => {
   // 3. BOUNDARY VALUE ANALYSIS (BVA)
   // =========================================================================
   describe('Boundary Value Analysis (BVA)', () => {
-    it('Batas Bawah: getSanctumUrl() menggunakan fallback ketika VITE_API_BASE_URL kosong', async () => {
-      // Stub env dengan string kosong untuk memicu fallback || 'http://selarasa:8000'
+    it('throws when VITE_API_BASE_URL is not configured', async () => {
       vi.stubEnv('VITE_API_BASE_URL', '');
 
-      await authApi.refreshCsrfCookie();
-
-      expect(api.get).toHaveBeenCalledWith('http://selarasa:8000/sanctum/csrf-cookie', expect.any(Object));
+      await expect(authApi.refreshCsrfCookie()).rejects.toThrow('VITE_API_BASE_URL');
     });
 
     it('Batas Tepat: getSanctumUrl() berhasil memotong "/api/v1" jika string sama persis', async () => {
@@ -99,6 +96,14 @@ describe('authApi Service (Fokus Logika & Algoritma)', () => {
       await authApi.refreshCsrfCookie();
 
       expect(api.get).toHaveBeenCalledWith('http://production.com/sanctum/csrf-cookie', expect.any(Object));
+    });
+
+    it('handles a trailing slash without doubling it', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', 'https://api.selarasa.id/api/v1/');
+
+      await authApi.refreshCsrfCookie();
+
+      expect(api.get).toHaveBeenCalledWith('https://api.selarasa.id/sanctum/csrf-cookie', { timeout: 15000 });
     });
   });
 
