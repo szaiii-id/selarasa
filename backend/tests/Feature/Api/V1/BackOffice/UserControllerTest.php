@@ -565,11 +565,25 @@ describe('Performance Testing', function () {
 describe('Rate Limiting & Throttling', function () {
     it('returns rate limit headers', function () {
         Sanctum::actingAs($this->admin);
-
+        
         $response = $this->getJson('/api/v1/backoffice/users');
         
         // Check if rate limit headers are present
         expect($response->headers->has('X-RateLimit-Limit'))->toBeTrue();
         expect($response->headers->has('X-RateLimit-Remaining'))->toBeTrue();
+    });
+});
+
+// ==========================================
+// 9. PER_PAGE CAPPING
+// ==========================================
+
+describe('per_page capping', function () {
+    it('caps per_page at 100 on the user list', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/backoffice/users?per_page=1000')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 100);
     });
 });

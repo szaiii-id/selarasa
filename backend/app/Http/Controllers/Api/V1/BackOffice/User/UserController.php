@@ -32,7 +32,7 @@ class UserController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $perPage = (int) $request->query('per_page', 15);
+        $perPage = max(1, min((int) $request->query('per_page', 15), 100));
         
         $filters = collect($request->except(['page', 'per_page']))
             ->filter(fn ($value) => $value !== null && $value !== '')
