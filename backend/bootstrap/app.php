@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -32,22 +33,24 @@ return Application::configure(basePath: dirname(__DIR__))
          */
         $middleware->statefulApi();
 
-
+        $middleware->append(SecurityHeaders::class);
+        $middleware->web(append: [SecurityHeaders::class]);
+        $middleware->api(append: [SecurityHeaders::class]);
 
         /**
          * Register application middleware aliases for route assignment.
          */
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
-            'role'   => CheckRole::class,
+            'role' => CheckRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-    /**
-     * Force consistent JSON responses for API routes when exceptions occur.
-     * Includes api-test/* so load-testing routes behave identically to production API.
-     */
-    $exceptions->shouldRenderJsonWhen(
-        fn (Request $request) => $request->is('api/*') || $request->is('api-test/*'),
-    );
-})->create();
+        /**
+         * Force consistent JSON responses for API routes when exceptions occur.
+         * Includes api-test/* so load-testing routes behave identically to production API.
+         */
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->is('api-test/*'),
+        );
+    })->create();
