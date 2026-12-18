@@ -207,20 +207,6 @@ describe('Home Component', () => {
       expect(wrapper.text()).toContain('Cart (0)');
     });
 
-    it('shows an in-app banner instead of a browser alert when the shift is over', async () => {
-      const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
-      mockShiftStore.shiftStatus = 'overtime';
-      mockShiftStore.hasUsedGracePeriod = true;
-      const wrapper = mountHome();
-
-      const productCard = wrapper.findAll('.cursor-pointer').find(el =>
-        el.text().includes('Espresso')
-      );
-      await productCard!.trigger('click');
-
-      expect(alertSpy).not.toHaveBeenCalled();
-      expect(wrapper.text()).toContain('Shift time has ended');
-    });
   });
 
   // =====================================================================

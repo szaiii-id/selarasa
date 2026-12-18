@@ -361,5 +361,25 @@ describe('AlertBanner Component', () => {
       expect(svg.attributes('viewBox')).toBe('0 0 24 24');
       expect(svg.attributes('stroke')).toBe('currentColor');
     });
+
+    it('emits dismiss when the dismiss button is clicked', async () => {
+      const wrapper = mount(AlertBanner, {
+        props: { message: 'Error', type: 'error', dismissible: true },
+      });
+
+      const button = wrapper.find('button');
+      expect(button.exists()).toBe(true);
+      expect(button.attributes('aria-label')).toBe('Dismiss message');
+
+      await button.trigger('click');
+
+      expect(wrapper.emitted('dismiss')).toHaveLength(1);
+    });
+
+    it('hides the dismiss button by default', () => {
+      const wrapper = mount(AlertBanner, { props: { message: 'Error' } });
+
+      expect(wrapper.find('button').exists()).toBe(false);
+    });
   });
 });

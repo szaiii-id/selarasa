@@ -1,4 +1,4 @@
-import { getErrorMessage } from '../getErrorMessage';
+import { getErrorMessage, isApiError } from '../getErrorMessage';
 import { AxiosError, AxiosHeaders } from 'axios';
 
 it('prefers the backend message', () => {
@@ -23,4 +23,17 @@ it('returns plain Error message for non-axios errors', () => {
 
 it('falls back for unknown errors', () => {
   expect(getErrorMessage('boom', 'Fallback')).toBe('Fallback');
+});
+
+describe('isApiError', () => {
+  it('accepts axios errors and response-like objects', () => {
+    expect(isApiError(new AxiosError('Request failed'))).toBe(true);
+    expect(isApiError({ response: { status: 422 } })).toBe(true);
+  });
+
+  it('rejects primitives and objects without a response', () => {
+    expect(isApiError('boom')).toBe(false);
+    expect(isApiError(null)).toBe(false);
+    expect(isApiError(new Error('plain'))).toBe(false);
+  });
 });
