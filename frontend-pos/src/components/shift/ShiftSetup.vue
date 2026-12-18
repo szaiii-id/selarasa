@@ -37,7 +37,7 @@ const handleNext = () => {
           :key="shift.id"
           @click="props.form.shift_id = shift.id; shiftStore.clearErrors()"
           type="button"
-          class="flex flex-col items-center justify-center px-8 py-5 min-w-[160px] rounded-3xl border-2 transition-colors duration-200 text-center"
+          class="flex flex-col items-center justify-center px-8 py-5 min-w-[160px] rounded-3xl border-2 transition-[background-color,border-color,box-shadow,transform] duration-200 text-center"
           :class="props.form.shift_id === shift.id 
             ? 'border-primary bg-primary/10 shadow-md scale-[1.03]' 
             : 'border-custom-border bg-surface hover:border-primary/40'"
