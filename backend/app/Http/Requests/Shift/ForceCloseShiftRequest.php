@@ -2,14 +2,16 @@
 
 namespace App\Http\Requests\Shift;
 
-use App\Enums\Role;
+use App\Models\CashierShift;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ForceCloseShiftRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return in_array($this->user()->role, [Role::Admin, Role::Manager], true);
+        $shift = CashierShift::query()->find($this->route('id'));
+
+        return $shift ? ($this->user()?->can('forceClose', $shift) ?? false) : true;
     }
 
     public function rules(): array

@@ -7,6 +7,7 @@ use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\UserDetailResource;
 use App\Http\Resources\UserResource;
+use App\Models\User;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,8 @@ class UserController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $this->authorize('viewAny', User::class);
+
         $perPage = max(1, min((int) $request->query('per_page', 15), 100));
 
         $filters = collect($request->except(['page', 'per_page']))
@@ -43,6 +46,8 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request): JsonResponse
     {
+        $this->authorize('create', User::class);
+
         $user = $this->userService->createUser($request->validated());
 
         $user->makeVisible('pin_code');
@@ -59,6 +64,7 @@ class UserController extends Controller
     public function show(string $id): JsonResponse
     {
         $user = $this->userService->getUserDetailsForDashboard($id);
+        $this->authorize('view', $user);
 
         return response()->json([
             'message' => 'User retrieved successfully.',
@@ -71,6 +77,9 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, string $id): JsonResponse
     {
+        $target = $this->userService->getUserById($id);
+        $this->authorize('update', $target);
+
         $user = $this->userService->updateUser($id, $request->validated());
 
         return response()->json([
@@ -84,6 +93,8 @@ class UserController extends Controller
      */
     public function deactivate(string $id): JsonResponse
     {
+        $this->authorize('deactivate', User::query()->findOrFail($id));
+
         $this->userService->deactivateUser($id);
 
         return response()->json([
@@ -96,6 +107,8 @@ class UserController extends Controller
      */
     public function activate(string $id): JsonResponse
     {
+        $this->authorize('activate', User::query()->findOrFail($id));
+
         $this->userService->activateUser($id);
 
         return response()->json([
@@ -108,6 +121,8 @@ class UserController extends Controller
      */
     public function destroy(string $id): JsonResponse
     {
+        $this->authorize('delete', User::query()->findOrFail($id));
+
         $this->userService->deleteUser($id);
 
         return response()->json(null, Response::HTTP_NO_CONTENT);

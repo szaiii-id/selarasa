@@ -3,6 +3,7 @@
 namespace App\Http\Requests\User;
 
 use App\Enums\Role;
+use App\Models\User;
 use App\Trait\User\UserRequestTrait;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,7 +15,9 @@ class UpdateUserRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return in_array($this->user()->role, [Role::Admin, Role::Manager], true);
+        $target = User::query()->find($this->route('user'));
+
+        return $target ? ($this->user()?->can('update', $target) ?? false) : true;
     }
 
     public function rules(): array

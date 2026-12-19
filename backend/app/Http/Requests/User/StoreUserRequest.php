@@ -3,6 +3,7 @@
 namespace App\Http\Requests\User;
 
 use App\Enums\Role;
+use App\Models\User;
 use App\Trait\User\UserRequestTrait;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,7 +15,7 @@ class StoreUserRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return in_array($this->user()->role, [Role::Admin, Role::Manager], true);
+        return $this->user()?->can('create', User::class) ?? false;
     }
 
     public function rules(): array
