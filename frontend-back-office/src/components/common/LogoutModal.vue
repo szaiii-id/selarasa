@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { ref, useId } from 'vue';
+import { useModalFocus } from '@shared/composables/useModalFocus';
 
 const props = defineProps<{
   isOpen: boolean;
@@ -13,85 +14,10 @@ const emit = defineEmits<{
 
 const titleId = useId();
 const dialogPanel = ref<HTMLElement | null>(null);
-let previousActiveElement: HTMLElement | null = null;
 
-const getFocusable = () => {
-  if (!dialogPanel.value) return [] as HTMLElement[];
-  return Array.from(
-    dialogPanel.value.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    ),
-  ).filter((el) => !el.hasAttribute('disabled'));
-};
-
-const focusFirst = async () => {
-  await nextTick();
-  const focusables = getFocusable();
-  (focusables[0] ?? dialogPanel.value)?.focus();
-};
-
-const restoreFocus = () => {
-  const target = previousActiveElement;
-  previousActiveElement = null;
-  if (target && typeof target.focus === 'function') {
-    target.focus();
-  }
-};
-
-const handleKeydown = (event: KeyboardEvent) => {
-  if (!props.isOpen) return;
-  if (event.key === 'Escape' && !props.isLoading) {
-    event.preventDefault();
-    emit('close');
-  }
-};
-
-const trapFocus = (event: KeyboardEvent) => {
-  if (event.key !== 'Tab') return;
-  const focusables = getFocusable();
-  if (focusables.length === 0) {
-    event.preventDefault();
-    dialogPanel.value?.focus();
-    return;
-  }
-
-  const first = focusables[0]!;
-  const last = focusables[focusables.length - 1]!;
-  const active = document.activeElement as HTMLElement | null;
-
-  if (event.shiftKey) {
-    if (active === first || !dialogPanel.value?.contains(active)) {
-      event.preventDefault();
-      last.focus();
-    }
-    return;
-  }
-
-  if (active === last) {
-    event.preventDefault();
-    first.focus();
-  }
-};
-
-watch(
-  () => props.isOpen,
-  async (isOpen) => {
-    if (isOpen) {
-      previousActiveElement =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      document.addEventListener('keydown', handleKeydown);
-      await focusFirst();
-      return;
-    }
-
-    document.removeEventListener('keydown', handleKeydown);
-    restoreFocus();
-  },
-  { immediate: true },
-);
-
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', handleKeydown);
+useModalFocus(dialogPanel, () => props.isOpen, {
+  canClose: () => !props.isLoading,
+  onClose: () => emit('close'),
 });
 </script>
 
@@ -118,7 +44,6 @@ onBeforeUnmount(() => {
           aria-modal="true"
           :aria-labelledby="titleId"
           tabindex="-1"
-          @keydown="trapFocus"
           class="relative w-full max-w-sm bg-surface/70 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.1)] rounded-3xl p-6 text-center transform transition-[opacity,transform] outline-none"
         >
           

@@ -9,7 +9,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@shared/*": ["../frontend-shared/src/*"],
-      "axios": ["./node_modules/axios"]
+      "axios": ["./node_modules/axios"],
+      "vue": ["./node_modules/vue"]
     },
 
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
