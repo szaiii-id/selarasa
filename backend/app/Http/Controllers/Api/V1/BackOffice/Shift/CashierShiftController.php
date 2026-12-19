@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\BackOffice\Shift;
 use App\DTOs\ForceCloseShiftData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shift\ForceCloseShiftRequest;
+use App\Http\Requests\Shift\IndexCashierShiftRequest;
 use App\Http\Resources\CashierShiftResource;
 use App\Models\CashierShift;
 use App\Services\CashierShiftService;
@@ -24,13 +25,18 @@ class CashierShiftController extends Controller
     /**
      * Display paginated shift history for auditing (Back Office view).
      */
-    public function index(): AnonymousResourceCollection
+    public function index(IndexCashierShiftRequest $request): AnonymousResourceCollection
     {
-        $this->authorize('viewAny', CashierShift::class);
+        $validated = $request->validated();
+
+        $filters = collect($validated)
+            ->except(['page', 'per_page'])
+            ->reject(fn ($value) => $value === null || $value === '')
+            ->all();
 
         $shifts = $this->cashierShiftService->getPaginatedHistory(
-            max(1, min((int) request()->query('per_page', 15), 100)),
-            request()->except(['page', 'per_page'])
+            (int) ($validated['per_page'] ?? 15),
+            $filters
         );
 
         return CashierShiftResource::collection($shifts);

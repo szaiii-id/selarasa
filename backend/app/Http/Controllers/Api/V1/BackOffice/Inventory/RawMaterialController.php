@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Inventory\IndexRawMaterialRequest;
 use App\Http\Requests\Inventory\RawMaterialRequest;
 use App\Http\Resources\RawMaterialResource;
 use App\Models\RawMaterial;
 use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,20 +20,16 @@ class RawMaterialController extends Controller
         protected InventoryService $inventoryService
     ) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(IndexRawMaterialRequest $request): AnonymousResourceCollection
     {
-        $this->authorize('viewAny', RawMaterial::class);
+        $validated = $request->validated();
 
-        // Cap per_page to prevent DoS
-        $perPage = max(1, min((int) $request->query('per_page', 15), 100));
+        $perPage = (int) ($validated['per_page'] ?? 15);
 
-        $filters = $request->only([
-            'search',
-            'category_id',
-            'is_active',
-            'is_low_stock',
-            'is_out_of_stock',
-        ]);
+        $filters = collect($validated)
+            ->except(['page', 'per_page'])
+            ->reject(fn ($value) => $value === null || $value === '')
+            ->all();
 
         $materials = $this->inventoryService->getPaginatedMaterials($perPage, $filters);
 

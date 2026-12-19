@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1\BackOffice\User;
 
 use App\DTOs\UserData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\User\IndexUserRequest;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\UserDetailResource;
@@ -13,7 +14,6 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -29,15 +29,16 @@ class UserController extends Controller
     /**
      * Display a paginated listing of the users.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(IndexUserRequest $request): AnonymousResourceCollection
     {
-        $this->authorize('viewAny', User::class);
+        $validated = $request->validated();
 
-        $perPage = max(1, min((int) $request->query('per_page', 15), 100));
+        $perPage = (int) ($validated['per_page'] ?? 15);
 
-        $filters = collect($request->except(['page', 'per_page']))
-            ->filter(fn ($value) => $value !== null && $value !== '')
-            ->toArray();
+        $filters = collect($validated)
+            ->except(['page', 'per_page'])
+            ->reject(fn ($value) => $value === null || $value === '')
+            ->all();
 
         $users = $this->userService->getPaginatedUsers($perPage, $filters);
 

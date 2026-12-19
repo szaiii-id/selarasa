@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Inventory\IndexRawMaterialCategoryRequest;
 use App\Http\Requests\Inventory\RawMaterialCategoryRequest;
 use App\Http\Resources\RawMaterialCategoryResource;
 use App\Models\RawMaterialCategory;
 use App\Services\RawMaterialCategoryService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,24 +20,21 @@ class RawMaterialCategoryController extends Controller
         protected RawMaterialCategoryService $categoryService
     ) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(IndexRawMaterialCategoryRequest $request): AnonymousResourceCollection
     {
-        $this->authorize('viewAny', RawMaterialCategory::class);
+        $validated = $request->validated();
 
-        if ($request->query('all') === 'true') {
+        if (($validated['all'] ?? null) === 'true') {
             $categories = $this->categoryService->getAllCategories();
 
             return RawMaterialCategoryResource::collection($categories);
         }
 
-        // Guard DoS: Validasi eksplisit mencegah bypass nilai negatif (Silent DoS) atau string (TypeError)
-        $validated = $request->validate([
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'keyword' => ['sometimes', 'string', 'nullable'],
-        ]);
-
         $perPage = (int) ($validated['per_page'] ?? 15);
-        $filters = $request->only(['keyword']);
+        $filters = collect($validated)
+            ->only(['keyword'])
+            ->reject(fn ($value) => $value === null || $value === '')
+            ->all();
 
         $categories = $this->categoryService->getPaginatedCategories($perPage, $filters);
 
