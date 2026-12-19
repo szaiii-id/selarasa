@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use RuntimeException;
 
 class StockMovement extends Model
@@ -206,6 +207,17 @@ class StockMovement extends Model
     public function referenceMovement(): BelongsTo
     {
         return $this->belongsTo(self::class, 'reference_movement_id');
+    }
+
+    /**
+     * The REVERSAL row that corrects this movement, if any.
+     *
+     * @return HasOne<StockMovement, $this>
+     */
+    public function reversal(): HasOne
+    {
+        return $this->hasOne(self::class, 'reference_movement_id')
+            ->where('movement_type', 'REVERSAL');
     }
 
     /**

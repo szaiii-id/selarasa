@@ -51,6 +51,8 @@ class StockMovementResource extends JsonResource
             'value_after' => $this->when($canViewValuation, $this->value_after),
             'cost_source' => $this->cost_source,
             'reference_movement_id' => $this->reference_movement_id,
+            'is_reversal' => $this->movement_type === 'REVERSAL',
+            'reversed_by_movement_id' => $this->whenLoaded('reversal', fn () => $this->reversal?->id),
             'approved_by' => $this->approved_by,
 
             'reason' => $this->reason,

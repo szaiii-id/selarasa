@@ -125,4 +125,16 @@ class RawMaterialController extends Controller
             $this->inventoryService->getMaterialCostHistory($material->id, $perPage, $filters)
         );
     }
+
+    /**
+     * Total valuation of the default outlet (admin/manager only).
+     */
+    public function valuationSummary(): JsonResponse
+    {
+        $this->authorize('viewValuationSummary', RawMaterial::class);
+
+        return response()->json([
+            'data' => $this->inventoryService->getValuationSummary(),
+        ], Response::HTTP_OK);
+    }
 }

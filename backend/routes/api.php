@@ -136,6 +136,10 @@ Route::prefix('v1')->group(function () {
                 Route::get('materials/{id}/cost-history', [RawMaterialController::class, 'costHistory'])
                     ->name('materials.cost-history');
 
+                // Total valuation of the default outlet (admin/manager only).
+                Route::get('valuation-summary', [RawMaterialController::class, 'valuationSummary'])
+                    ->name('valuation-summary');
+
                 // ==========================================
                 // STOCK MOVEMENTS (AUDIT TRAIL)
                 // ==========================================

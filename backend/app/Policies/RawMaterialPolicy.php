@@ -43,6 +43,14 @@ class RawMaterialPolicy
         return in_array($user->role, [Role::Admin, Role::Manager], true);
     }
 
+    /**
+     * The total valuation is valuation data: admin/manager only (DL-01).
+     */
+    public function viewValuationSummary(User $user): bool
+    {
+        return in_array($user->role, [Role::Admin, Role::Manager], true);
+    }
+
     private function canManageInventory(User $user): bool
     {
         return in_array($user->role, [Role::Admin, Role::Manager, Role::Inventory], true);

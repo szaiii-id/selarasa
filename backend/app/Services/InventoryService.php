@@ -315,6 +315,25 @@ class InventoryService
     }
 
     /**
+     * Total valuation of the default outlet, for the back-office summary.
+     *
+     * @return array{outlet_id: int, outlet_code: string, total_inventory_value: string, materials_count: int, needs_cost_baseline_count: int}
+     */
+    public function getValuationSummary(): array
+    {
+        $outlet = $this->outletRepository->default();
+        $summary = $this->outletIngredientRepository->valuationSummary($outlet);
+
+        return [
+            'outlet_id' => $outlet->id,
+            'outlet_code' => $outlet->code,
+            'total_inventory_value' => BcMath::round($summary['total_inventory_value']),
+            'materials_count' => $summary['materials_count'],
+            'needs_cost_baseline_count' => $summary['needs_cost_baseline_count'],
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     public function updateInventorySettings(array $data): InventorySetting
