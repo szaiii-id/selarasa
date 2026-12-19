@@ -1,7 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\Pos\Shift;
 
+use App\DTOs\CloseShiftData;
+use App\DTOs\HandoverShiftData;
+use App\DTOs\StartShiftData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shift\CloseShiftRequest;
 use App\Http\Requests\Shift\HandoverShiftRequest;
@@ -54,7 +59,7 @@ class CashierShiftController extends Controller
         $this->authorize('start', CashierShift::class);
 
         $userId = Auth::id();
-        $shift = $this->cashierShiftService->startShift($userId, $request->validated());
+        $shift = $this->cashierShiftService->startShift($userId, StartShiftData::fromArray($request->validated()));
 
         return response()->json([
             'message' => 'Shift session started successfully.',
@@ -75,7 +80,7 @@ class CashierShiftController extends Controller
         }
 
         $userId = Auth::id();
-        $shift = $this->cashierShiftService->closeShift($id, $userId, $request->validated());
+        $shift = $this->cashierShiftService->closeShift($id, $userId, CloseShiftData::fromArray($request->validated()));
 
         return response()->json([
             'message' => 'Shift session closed successfully.',
@@ -96,7 +101,7 @@ class CashierShiftController extends Controller
         }
 
         $userId = Auth::id();
-        $shift = $this->cashierShiftService->handoverShift($id, $userId, $request->validated());
+        $shift = $this->cashierShiftService->handoverShift($id, $userId, HandoverShiftData::fromArray($request->validated()));
 
         return response()->json([
             'message' => 'Shift session handed over successfully.',

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Observers;
 
 use App\Models\Shift;
@@ -50,8 +52,6 @@ class ShiftObserver
     /**
      * Centralize cache clearing logic for Master Shifts.
      * Since shifts are global master data, any change invalidates the global lists.
-     * 
-     * @return void
      */
     protected function clearCache(): void
     {

@@ -1,10 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\DTOs\CloseShiftData;
+use App\DTOs\ForceCloseShiftData;
+use App\DTOs\HandoverShiftData;
+use App\DTOs\StartShiftData;
 use App\Models\CashierShift;
+use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -12,15 +19,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Exception;
 
 class CashierShiftService
 {
     /**
      * Inject required repositories.
-     *
-     * @param CashierShiftRepositoryInterface $cashierShiftRepository
-     * @param UserRepositoryInterface $userRepository
      */
     public function __construct(
         protected CashierShiftRepositoryInterface $cashierShiftRepository,
@@ -30,9 +33,7 @@ class CashierShiftService
     /**
      * Get paginated shift history based on provided filters.
      *
-     * @param int $perPage
-     * @param array $filters
-     * @return LengthAwarePaginator
+     * @param  array<string, mixed>  $filters
      */
     public function getPaginatedHistory(int $perPage = 15, array $filters = []): LengthAwarePaginator
     {
@@ -41,9 +42,6 @@ class CashierShiftService
 
     /**
      * Get the active session for fault-tolerance (Resume Session feature).
-     *
-     * @param string $userId
-     * @return CashierShift|null
      */
     public function getActiveShiftForUser(string $userId): ?CashierShift
     {
@@ -53,14 +51,11 @@ class CashierShiftService
     /**
      * Start a new shift session for the POS.
      *
-     * @param string $userId
-     * @param array $data (Contains shift_id, opening_balance, pin_code, notes)
-     * @return CashierShift
      * @throws Exception
      */
-    public function startShift(string $userId, array $data): CashierShift
+    public function startShift(string $userId, StartShiftData $data): CashierShift
     {
-        $this->verifyUserPin($userId, $data['pin_code']);
+        $this->verifyUserPin($userId, $data->pinCode);
 
         // Prevent Double-Opening (Fault Tolerance Rule)
         $activeShift = $this->getActiveShiftForUser($userId);
@@ -69,18 +64,18 @@ class CashierShiftService
         }
 
         $shiftPayload = [
-            'user_id'         => $userId,
-            'shift_id'        => $data['shift_id'],
-            'opening_balance' => $data['opening_balance'],
-            'status'          => CashierShift::STATUS_OPEN,
-            'started_at'      => now(),
-            'notes'           => $data['notes'] ?? null,
+            'user_id' => $userId,
+            'shift_id' => $data->shiftId,
+            'opening_balance' => $data->openingBalance,
+            'status' => CashierShift::STATUS_OPEN,
+            'started_at' => now(),
+            'notes' => $data->notes,
         ];
 
         try {
             return DB::transaction(fn () => $this->cashierShiftRepository->create($shiftPayload));
         } catch (Exception $e) {
-            Log::error("Failed to start shift for user {$userId}: " . $e->getMessage());
+            Log::error("Failed to start shift for user {$userId}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -88,43 +83,40 @@ class CashierShiftService
     /**
      * End a shift session securely.
      *
-     * @param int $shiftSessionId
-     * @param string $userId
-     * @param array $data (Contains closing_balance, expected_balance, pin_code, notes)
-     * @return CashierShift
      * @throws Exception
      */
-    public function closeShift(int $shiftSessionId, string $userId, array $data): CashierShift
+    public function closeShift(int $shiftSessionId, string $userId, CloseShiftData $data): CashierShift
     {
         $this->getFreshActiveShift($shiftSessionId, $userId);
-        $this->verifyUserPin($userId, $data['pin_code']);
+        $this->verifyUserPin($userId, $data->pinCode);
 
-        $expectedBalance = $data['expected_balance'];
-        $closingBalance  = $data['closing_balance'];
-        $variance        = $closingBalance - $expectedBalance;
+        $expectedBalance = $data->expectedBalance;
+        $closingBalance = $data->closingBalance;
+        $variance = $closingBalance - $expectedBalance;
 
         try {
             return DB::transaction(function () use ($shiftSessionId, $userId, $data, $closingBalance, $expectedBalance, $variance) {
                 $cashierShift = $this->cashierShiftRepository->findOpenShiftByIdWithLock($shiftSessionId);
 
-                if (!$cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN || $cashierShift->user_id !== $userId) {
+                if (! $cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN || $cashierShift->user_id !== $userId) {
                     throw new ConflictHttpException('Shift session is already closed, processed, or no longer belongs to you.');
                 }
 
                 $updatePayload = [
-                    'closing_balance'  => $closingBalance,
+                    'closing_balance' => $closingBalance,
                     'expected_balance' => $expectedBalance,
-                    'variance'         => $variance,
-                    'status'           => CashierShift::STATUS_CLOSED,
-                    'ended_at'         => now(),
-                    'notes'            => $data['notes'] ?? $cashierShift->notes,
+                    'variance' => $variance,
+                    'status' => CashierShift::STATUS_CLOSED,
+                    'ended_at' => now(),
+                    'notes' => $data->notes ?? $cashierShift->notes,
                 ];
 
                 $this->cashierShiftRepository->update($cashierShift, $updatePayload);
+
                 return $cashierShift->fresh();
             });
         } catch (Exception $e) {
-            Log::error("Failed to close shift session ID {$shiftSessionId}: " . $e->getMessage());
+            Log::error("Failed to close shift session ID {$shiftSessionId}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -132,53 +124,49 @@ class CashierShiftService
     /**
      * Handover an active shift (Emergency Switch).
      *
-     * @param int $shiftSessionId
-     * @param string $fromUserId
-     * @param array $data
-     * @return CashierShift
      * @throws Exception
      */
-    public function handoverShift(int $shiftSessionId, string $fromUserId, array $data): CashierShift
+    public function handoverShift(int $shiftSessionId, string $fromUserId, HandoverShiftData $data): CashierShift
     {
         $this->getFreshActiveShift($shiftSessionId, $fromUserId);
 
-        if ($data['to_user_id'] === $fromUserId) {
+        if ($data->toUserId === $fromUserId) {
             throw new ConflictHttpException('Cannot hand over a shift to yourself.');
         }
 
-        $this->verifyUserPin($fromUserId, $data['pin_code']);
+        $this->verifyUserPin($fromUserId, $data->pinCode);
 
-        $this->verifyUserPin($data['to_user_id'], $data['to_user_pin']);
+        $this->verifyUserPin($data->toUserId, $data->toUserPin);
 
         try {
             return DB::transaction(function () use ($shiftSessionId, $fromUserId, $data) {
                 $cashierShift = $this->cashierShiftRepository->findOpenShiftByIdWithLock($shiftSessionId);
 
-                if (!$cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN || $cashierShift->user_id !== $fromUserId) {
+                if (! $cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN || $cashierShift->user_id !== $fromUserId) {
                     throw new ConflictHttpException('Handover failed: Shift is no longer active or already processed.');
                 }
 
-                $existingShiftForReceiver = $this->getActiveShiftForUser($data['to_user_id']);
+                $existingShiftForReceiver = $this->getActiveShiftForUser($data->toUserId);
                 if ($existingShiftForReceiver) {
                     throw new ConflictHttpException('The selected cashier already has an active shift session and cannot receive a handover.');
                 }
 
                 $this->cashierShiftRepository->createHandoverRecord([
                     'cashier_shift_id' => $cashierShift->id,
-                    'from_user_id'     => $fromUserId,
-                    'to_user_id'       => $data['to_user_id'],
-                    'amount_counted'   => $data['amount_counted'],
-                    'notes'            => $data['notes'] ?? null,
+                    'from_user_id' => $fromUserId,
+                    'to_user_id' => $data->toUserId,
+                    'amount_counted' => $data->amountCounted,
+                    'notes' => $data->notes,
                 ]);
 
                 $this->cashierShiftRepository->update($cashierShift, [
-                    'user_id' => $data['to_user_id'],
+                    'user_id' => $data->toUserId,
                 ]);
 
                 return $cashierShift->fresh();
             });
         } catch (Exception $e) {
-            Log::error("Failed to handover shift session ID {$shiftSessionId}: " . $e->getMessage());
+            Log::error("Failed to handover shift session ID {$shiftSessionId}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -186,40 +174,37 @@ class CashierShiftService
     /**
      * Force close a shift session (Admin/Manager override).
      *
-     * @param int $shiftSessionId
-     * @param string $managerId
-     * @param array $data (Contains expected_balance, closing_balance, notes)
-     * @return CashierShift
      * @throws Exception
      */
-    public function forceClose(int $shiftSessionId, string $managerId, array $data): CashierShift
+    public function forceClose(int $shiftSessionId, string $managerId, ForceCloseShiftData $data): CashierShift
     {
         try {
             return DB::transaction(function () use ($shiftSessionId, $managerId, $data) {
                 $cashierShift = $this->cashierShiftRepository->findOpenShiftByIdWithLock($shiftSessionId);
 
-                if (!$cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN) {
+                if (! $cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN) {
                     throw new ConflictHttpException('Shift session is already closed or not found.');
                 }
 
-                $expectedBalance = $data['expected_balance'];
-                $closingBalance  = $data['closing_balance'] ?? $expectedBalance;
+                $expectedBalance = $data->expectedBalance;
+                $closingBalance = $data->closingBalance ?? $expectedBalance;
 
                 $updatePayload = [
-                    'closing_balance'   => $closingBalance,
-                    'expected_balance'  => $expectedBalance,
-                    'variance'          => $closingBalance - $expectedBalance,
-                    'status'            => CashierShift::STATUS_CLOSED,
-                    'ended_at'          => now(),
+                    'closing_balance' => $closingBalance,
+                    'expected_balance' => $expectedBalance,
+                    'variance' => $closingBalance - $expectedBalance,
+                    'status' => CashierShift::STATUS_CLOSED,
+                    'ended_at' => now(),
                     'closed_by_user_id' => $managerId,
-                    'notes'             => 'FORCE CLOSED BY MANAGER: ' . ($data['notes'] ?? ''),
+                    'notes' => 'FORCE CLOSED BY MANAGER: '.$data->notes,
                 ];
 
                 $this->cashierShiftRepository->update($cashierShift, $updatePayload);
+
                 return $cashierShift->fresh();
             });
         } catch (Exception $e) {
-            Log::error("Failed to force close shift session ID {$shiftSessionId}: " . $e->getMessage());
+            Log::error("Failed to force close shift session ID {$shiftSessionId}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -231,16 +216,13 @@ class CashierShiftService
     /**
      * Retrieve a fresh active shift instance and ensure strict ownership.
      *
-     * @param int $shiftSessionId
-     * @param string $userId
-     * @return CashierShift
      * @throws ModelNotFoundException|AuthorizationException
      */
     protected function getFreshActiveShift(int $shiftSessionId, string $userId): CashierShift
     {
         $cashierShift = $this->cashierShiftRepository->findOpenShiftById($shiftSessionId);
-        
-        if (!$cashierShift) {
+
+        if (! $cashierShift) {
             throw new ModelNotFoundException("Active shift session with ID {$shiftSessionId} not found or already closed.");
         }
 
@@ -255,15 +237,13 @@ class CashierShiftService
     /**
      * Helper to verify if the provided PIN is correct.
      *
-     * @param string $userId
-     * @param string $pinCode
      * @throws AuthorizationException
      */
     protected function verifyUserPin(string $userId, string $pinCode): void
     {
         $user = $this->userRepository->findById($userId);
-        
-        if (!$user || !Hash::check($pinCode, $user->pin_code)) {
+
+        if (! $user || ! Hash::check($pinCode, $user->pin_code)) {
             throw new AuthorizationException('Invalid PIN code. Access denied.');
         }
     }

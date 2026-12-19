@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use Closure;
@@ -14,15 +16,13 @@ class EnsureUserIsActive
      * Abort the request with a 403 Forbidden HTTP response if the
      * authenticated user account has been deactivated or suspended.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
-     * @return \Symfony\Component\HttpFoundation\Response
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user() && ! $request->user()->is_active) {
             return response()->json([
-                'message' => 'Your account has been deactivated.'
+                'message' => 'Your account has been deactivated.',
             ], Response::HTTP_FORBIDDEN);
         }
 

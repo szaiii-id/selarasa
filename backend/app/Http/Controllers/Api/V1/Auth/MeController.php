@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
@@ -12,15 +14,12 @@ class MeController extends Controller
 {
     /**
      * Handle the incoming request to get the authenticated user.
-     * 
-     * @param Request $request
-     * @return JsonResponse
      */
     public function __invoke(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'message' => 'Unauthenticated.',
             ], Response::HTTP_UNAUTHORIZED);
@@ -29,8 +28,8 @@ class MeController extends Controller
         return response()->json([
             'message' => 'User retrieved successfully.',
             'data' => [
-                'user' => new UserResource($user)
-            ]
+                'user' => new UserResource($user),
+            ],
         ], Response::HTTP_OK);
     }
 }

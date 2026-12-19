@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\BackOffice\Auth;
 
+use App\DTOs\LoginCredentials;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
@@ -34,7 +37,7 @@ class LoginController extends Controller
     public function __invoke(LoginRequest $request): JsonResponse
     {
         $user = $this->authService->validateCredentials(
-            $request->validated(),
+            LoginCredentials::fromArray($request->validated()),
             self::ALLOWED_ROLES
         );
 

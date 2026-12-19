@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\DTOs\LoginCredentials;
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
@@ -31,16 +34,15 @@ class AuthService
      * back in a corrupted/incomplete state, causing intermittent 500s.
      * See: incident during k6 load testing (Aug 2026).
      *
-     * @param  array{username: string, password: string}  $credentials
      * @param  array<int, string|Role>  $allowedRoles
      *
      * @throws AuthenticationException|AccessDeniedHttpException
      */
-    public function validateCredentials(array $credentials, array $allowedRoles = []): User
+    public function validateCredentials(LoginCredentials $credentials, array $allowedRoles = []): User
     {
-        $user = $this->userRepository->findByUsername($credentials['username']);
+        $user = $this->userRepository->findByUsername($credentials->username);
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! Hash::check($credentials->password, $user->password)) {
             throw new AuthenticationException('Invalid username or password.');
         }
 

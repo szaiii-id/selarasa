@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 
 use App\Http\Controllers\Controller;
@@ -34,7 +36,7 @@ class RawMaterialCategoryController extends Controller
             'keyword' => ['sometimes', 'string', 'nullable'],
         ]);
 
-        $perPage = $validated['per_page'] ?? 15;
+        $perPage = (int) ($validated['per_page'] ?? 15);
         $filters = $request->only(['keyword']);
 
         $categories = $this->categoryService->getPaginatedCategories($perPage, $filters);

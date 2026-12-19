@@ -43,10 +43,10 @@ describe('Happy Path Tests', function () {
             ->with('manager_selarasa')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'manager_selarasa',
             'password' => 'password123',
-        ]);
+        ]));
 
         expect($result)
             ->toBeInstanceOf(User::class)
@@ -69,10 +69,10 @@ describe('Happy Path Tests', function () {
             ->with('admin_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'admin_user',
             'password' => 'password123',
-        ], [Role::Admin, Role::Manager]);
+        ]), [Role::Admin, Role::Manager]);
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -155,10 +155,10 @@ describe('Negative Path Tests', function () {
             ->with('admin_selarasa')
             ->andReturn($user);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'admin_selarasa',
             'password' => 'wrong_password',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('throws AuthenticationException when both username and password are empty', function () {
@@ -168,10 +168,10 @@ describe('Negative Path Tests', function () {
             ->with('')
             ->andReturn(null);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => '',
             'password' => '',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('throws AuthenticationException when user is not found', function () {
@@ -181,10 +181,10 @@ describe('Negative Path Tests', function () {
             ->with('nonexistent_user')
             ->andReturn(null);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'nonexistent_user',
             'password' => 'password123',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('throws AuthenticationException when PIN is incorrect', function () {
@@ -217,10 +217,10 @@ describe('Equivalence Partitioning Tests', function () {
             ->with('suspended_user')
             ->andReturn($user);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'suspended_user',
             'password' => 'password123',
-        ]);
+        ]));
     })->throws(AccessDeniedHttpException::class, 'Your account has been deactivated. Please contact the manager.');
 
     it('throws AccessDeniedHttpException when role is not in allowed list (Partition: Unauthorized Role)', function () {
@@ -237,10 +237,10 @@ describe('Equivalence Partitioning Tests', function () {
             ->with('cashier_user')
             ->andReturn($user);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'cashier_user',
             'password' => 'password123',
-        ], [Role::Admin, Role::Manager]);
+        ]), [Role::Admin, Role::Manager]);
     })->throws(AccessDeniedHttpException::class, 'Invalid credentials or insufficient permissions to access this area.');
 
     it('accepts user when role matches allowed list case-insensitively (Partition: Case Insensitive Role)', function () {
@@ -259,10 +259,10 @@ describe('Equivalence Partitioning Tests', function () {
             ->with('manager_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'manager_user',
             'password' => 'password123',
-        ], [Role::Manager, Role::Admin]);
+        ]), [Role::Manager, Role::Admin]);
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -281,10 +281,10 @@ describe('Equivalence Partitioning Tests', function () {
             ->with('admin_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'admin_user',
             'password' => 'password123',
-        ], ['ADMIN', 'MANAGER']);
+        ]), ['ADMIN', 'MANAGER']);
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -314,10 +314,10 @@ describe('Boundary Value Analysis Tests', function () {
             ->with($maxUsername)
             ->andReturn(null);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => $maxUsername,
             'password' => 'password123',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('handles username at boundary minus 1 (BVA: 254 chars)', function () {
@@ -329,10 +329,10 @@ describe('Boundary Value Analysis Tests', function () {
             ->with($username)
             ->andReturn(null);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => $username,
             'password' => 'password123',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('handles username at boundary plus 1 (BVA: 256 chars)', function () {
@@ -344,10 +344,10 @@ describe('Boundary Value Analysis Tests', function () {
             ->with($username)
             ->andReturn(null);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => $username,
             'password' => 'password123',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('handles minimum username length (BVA: 1 char)', function () {
@@ -359,10 +359,10 @@ describe('Boundary Value Analysis Tests', function () {
             ->with($minUsername)
             ->andReturn(null);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => $minUsername,
             'password' => 'p',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('handles empty allowed roles array (BVA: Empty Array)', function () {
@@ -379,10 +379,10 @@ describe('Boundary Value Analysis Tests', function () {
             ->with('normal_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'normal_user',
             'password' => 'password123',
-        ], []);
+        ]), []);
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -401,10 +401,10 @@ describe('Boundary Value Analysis Tests', function () {
             ->with('admin_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'admin_user',
             'password' => 'password123',
-        ], [Role::Admin]);
+        ]), [Role::Admin]);
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -424,10 +424,10 @@ describe('Boundary Value Analysis Tests', function () {
             ->with('user_long_pass')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'user_long_pass',
             'password' => $longPassword,
-        ]);
+        ]));
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -454,10 +454,10 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with('admin_selarasa')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'admin_selarasa',
             'password' => $maliciousPassword,
-        ]);
+        ]));
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -471,38 +471,25 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with($maliciousUsername)
             ->andReturn(null);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => $maliciousUsername,
             'password' => 'password123',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('throws TypeError when username is null (Edge Case: Null Input)', function () {
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => null,
             'password' => 'password123',
-        ]);
+        ]));
     })->throws(TypeError::class);
 
-    it('handles null password as invalid credentials (Edge Case: Null Password)', function () {
-        $user = new User([
-            'username' => 'valid_user',
-            'password' => Hash::make('correct_password'),
-            'role' => Role::Admin->value,
-            'is_active' => true,
-        ]);
-
-        $this->userRepository
-            ->shouldReceive('findByUsername')
-            ->once()
-            ->with('valid_user')
-            ->andReturn($user);
-
-        $this->authService->validateCredentials([
+    it('throws TypeError when password is null (Edge Case: Null Password)', function () {
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'valid_user',
             'password' => null,
-        ]);
-    })->throws(AuthenticationException::class, 'Invalid username or password.');
+        ]));
+    })->throws(TypeError::class);
 
     it('handles user with null role value (Corner Case: Missing Role)', function () {
         $user = new User([
@@ -518,10 +505,10 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with('no_role_user')
             ->andReturn($user);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'no_role_user',
             'password' => 'password123',
-        ], [Role::Admin]);
+        ]), [Role::Admin]);
     })->throws(AccessDeniedHttpException::class, 'Invalid credentials or insufficient permissions to access this area.');
 
     it('safely handles logout without session (Edge Case: No Session)', function () {
@@ -552,10 +539,10 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with($unicodeUsername)
             ->andReturn(null);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => $unicodeUsername,
             'password' => 'password123',
-        ]);
+        ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('handles password with Unicode characters (Edge Case: International Password)', function () {
@@ -573,10 +560,10 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with('intl_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'intl_user',
             'password' => $unicodePassword,
-        ]);
+        ]));
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -597,10 +584,10 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with('empty_role_user')
             ->andReturn($user);
 
-        $this->authService->validateCredentials([
+        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'empty_role_user',
             'password' => 'password123',
-        ], [Role::Admin]);
+        ]), [Role::Admin]);
     })->throws(AccessDeniedHttpException::class, 'Invalid credentials or insufficient permissions to access this area.');
 });
 
@@ -662,10 +649,10 @@ describe('Internal Logic Tests', function () {
             ->with('test_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials([
+        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
             'username' => 'test_user',
             'password' => 'password123',
-        ]);
+        ]));
 
         expect($result)->toBeInstanceOf(User::class);
 

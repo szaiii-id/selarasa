@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 
+use App\DTOs\StockMovementData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\StockMovementRequest;
 use App\Http\Resources\StockMovementResource;
@@ -31,7 +34,7 @@ class StockMovementController extends Controller
             'end_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
         ]);
 
-        $perPage = $validated['per_page'] ?? 15;
+        $perPage = (int) ($validated['per_page'] ?? 15);
 
         $filters = $request->only([
             'raw_material_id',
@@ -55,12 +58,8 @@ class StockMovementController extends Controller
         $userId = $request->user()->id;
 
         $movement = $this->inventoryService->processStockMovement(
-            materialId: $validated['raw_material_id'],
-            userId: $userId,
-            type: $validated['movement_type'],
-            quantity: (float) $validated['quantity'],
-            reason: $validated['reason'],
-            referenceId: $validated['reference_id'] ?? null
+            StockMovementData::fromArray($validated),
+            $userId
         );
 
         $movement->load(['rawMaterial.category', 'user']);

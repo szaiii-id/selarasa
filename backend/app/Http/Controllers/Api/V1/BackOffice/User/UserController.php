@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\BackOffice\User;
 
+use App\DTOs\UserData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
@@ -48,7 +51,7 @@ class UserController extends Controller
     {
         $this->authorize('create', User::class);
 
-        $user = $this->userService->createUser($request->validated());
+        $user = $this->userService->createUser(UserData::fromArray($request->validated()));
 
         $user->makeVisible('pin_code');
 
@@ -80,7 +83,7 @@ class UserController extends Controller
         $target = $this->userService->getUserById($id);
         $this->authorize('update', $target);
 
-        $user = $this->userService->updateUser($id, $request->validated());
+        $user = $this->userService->updateUser($id, UserData::fromArray($request->validated()));
 
         return response()->json([
             'message' => 'User updated successfully.',

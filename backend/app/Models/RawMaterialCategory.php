@@ -1,12 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class RawMaterialCategory extends Model
 {
@@ -20,7 +22,7 @@ class RawMaterialCategory extends Model
     // ==========================================
     // RELATIONS
     // ==========================================
-    
+
     /**
      * Get the raw materials associated with this category.
      */
@@ -32,7 +34,7 @@ class RawMaterialCategory extends Model
     // ==========================================
     // LOCAL SCOPES
     // ==========================================
-    
+
     /**
      * Scope a query to search categories by name.
      */

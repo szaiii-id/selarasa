@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\BackOffice\Shift;
 
+use App\DTOs\ForceCloseShiftData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Shift\ForceCloseShiftRequest;
 use App\Http\Resources\CashierShiftResource;
@@ -40,7 +43,7 @@ class CashierShiftController extends Controller
             $this->authorize('forceClose', $shiftModel);
         }
 
-        $shift = $this->cashierShiftService->forceClose($id, Auth::id(), $request->validated());
+        $shift = $this->cashierShiftService->forceClose($id, Auth::id(), ForceCloseShiftData::fromArray($request->validated()));
 
         return response()->json([
             'message' => 'Shift has been forcefully closed by manager.',

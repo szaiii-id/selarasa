@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\DTOs\UserData;
 use App\Enums\Role;
 use App\Models\User;
 use Exception;
@@ -118,20 +121,22 @@ class UserService
      *
      * @throws Exception
      */
-    public function createUser(array $data): User
+    public function createUser(UserData $data): User
     {
-        if (isset($data['password'])) {
-            $data['password'] = Hash::make($data['password']);
+        $payload = $data->toArray();
+
+        if (isset($payload['password'])) {
+            $payload['password'] = Hash::make($payload['password']);
         }
 
-        $rawPin = empty($data['pin_code'])
+        $rawPin = empty($payload['pin_code'])
             ? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT)
-            : $data['pin_code'];
+            : $payload['pin_code'];
 
-        $data['pin_code'] = Hash::make($rawPin);
+        $payload['pin_code'] = Hash::make($rawPin);
 
         try {
-            $user = DB::transaction(fn () => $this->userRepository->create($data));
+            $user = DB::transaction(fn () => $this->userRepository->create($payload));
 
             $user->pin_code = $rawPin;
 
@@ -149,7 +154,7 @@ class UserService
      *
      * @throws Exception
      */
-    public function updateUser(string $id, array $data): User
+    public function updateUser(string $id, UserData $data): User
     {
         $user = $this->getFreshUser($id);
         $currentUser = auth()->user();
@@ -158,27 +163,29 @@ class UserService
             throw new AuthorizationException('Unauthorized action: You do not have permission to modify an administrator account.');
         }
 
-        if (isset($data['role']) && $data['role'] === Role::Admin->value && $currentUser?->role !== Role::Admin) {
+        $payload = $data->toArray();
+
+        if (isset($payload['role']) && $payload['role'] === Role::Admin->value && $currentUser?->role !== Role::Admin) {
             throw new AuthorizationException('Unauthorized action: Only administrators can assign the admin role.');
         }
 
-        if (! empty($data['password'])) {
-            $data['password'] = Hash::make($data['password']);
+        if (! empty($payload['password'])) {
+            $payload['password'] = Hash::make($payload['password']);
         } else {
-            unset($data['password']);
+            unset($payload['password']);
         }
 
         $rawPin = null;
-        if (! empty($data['pin_code'])) {
-            $rawPin = $data['pin_code'];
-            $data['pin_code'] = Hash::make($rawPin);
+        if (! empty($payload['pin_code'])) {
+            $rawPin = $payload['pin_code'];
+            $payload['pin_code'] = Hash::make($rawPin);
         } else {
-            unset($data['pin_code']);
+            unset($payload['pin_code']);
         }
 
         try {
-            $updatedUser = DB::transaction(function () use ($user, $data) {
-                $this->userRepository->update($user, $data);
+            $updatedUser = DB::transaction(function () use ($user, $payload) {
+                $this->userRepository->update($user, $payload);
 
                 return $this->userRepository->findById($user->id);
             });
