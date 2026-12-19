@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, VueWrapper, DOMWrapper } from '@vue/test-utils';
-import { useShiftStore } from '@/stores/shiftStore';
-import Home from '../Home.vue';
+import { useShiftStore } from '@/features/shift/stores/shiftStore';
+import Home from '@/pages/cashier/Home.vue';
 
 // Mock shiftStore
-vi.mock('@/stores/shiftStore', () => ({
+vi.mock('@/features/shift/stores/shiftStore', () => ({
   useShiftStore: vi.fn(),
 }));
 

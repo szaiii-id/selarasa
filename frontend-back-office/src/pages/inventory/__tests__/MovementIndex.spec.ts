@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import MovementIndex from '../MovementIndex.vue';
-import { useStockMovementStore } from '@/stores/stockMovementStore';
-import { useRawMaterialStore } from '@/stores/rawMaterialStore';
-import type { StockMovement, RawMaterial } from '@/types/inventory';
+import { useStockMovementStore } from '@/features/inventory/movements/stores/stockMovementStore';
+import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMaterialStore';
+import type { StockMovement, RawMaterial } from '@/features/inventory/types/inventory';
 
 // ============================================================
 // MOCK COMPOSABLES (bukan store)
@@ -19,7 +19,7 @@ const mockFilters = ref({
 const mockApplyFilters = vi.fn();
 const mockChangePage = vi.fn();
 
-vi.mock('@/composables/useTableFilters', () => ({
+vi.mock('@/shared/composables/useTableFilters', () => ({
   useTableFilters: vi.fn(() => ({
     get filters() { return mockFilters.value; },
     applyFilters: mockApplyFilters,
@@ -27,7 +27,7 @@ vi.mock('@/composables/useTableFilters', () => ({
   })),
 }));
 
-vi.mock('@/composables/useModal', () => ({
+vi.mock('@/shared/composables/useModal', () => ({
   useModal: vi.fn((initialData: any) => ({
     isOpen: ref(false),
     data: ref(initialData),

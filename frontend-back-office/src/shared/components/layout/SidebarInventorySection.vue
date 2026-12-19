@@ -1,0 +1,181 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+
+const props = defineProps<{
+  lowStockCount: number;
+  open: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: 'update:open', value: boolean): void;
+}>();
+
+const route = useRoute();
+
+const isInventoryActive = computed(() => route.path.startsWith('/inventory'));
+
+const toggleInventory = () => {
+  emit('update:open', !props.open);
+};
+</script>
+
+<template>
+  <div class="space-y-1">
+
+    <!-- Group Header Button -->
+    <button
+      type="button"
+      @click="toggleInventory"
+      :class="[
+        'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-300',
+        isInventoryActive
+          ? 'text-primary bg-primary/10'
+          : 'text-text-secondary hover:bg-white/50 hover:text-text-primary hover:shadow-sm',
+      ]"
+    >
+      <svg
+        class="w-5 h-5 shrink-0 transition-colors"
+        :class="isInventoryActive ? 'text-primary' : 'text-text-secondary'"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+      </svg>
+
+      <span>Inventory</span>
+
+      <!-- Collapse chevron -->
+      <svg
+        class="w-4 h-4 ml-auto shrink-0 transition-transform duration-200"
+        :class="open ? 'rotate-180' : ''"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        viewBox="0 0 24 24"
+      >
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+      </svg>
+    </button>
+
+    <!-- Sub-menu Items -->
+    <Transition
+      enter-active-class="transition-[max-height,opacity] duration-200 ease-out overflow-hidden"
+      enter-from-class="max-h-0 opacity-0"
+      enter-to-class="max-h-96 opacity-100"
+      leave-active-class="transition-[max-height,opacity] duration-150 ease-in overflow-hidden"
+      leave-from-class="max-h-96 opacity-100"
+      leave-to-class="max-h-0 opacity-0"
+    >
+      <div v-if="open" class="ml-4 pl-3 border-l-2 border-primary/20 space-y-0.5">
+
+        <!-- Categories -->
+        <router-link
+          to="/inventory/categories"
+          custom
+          v-slot="{ isActive, navigate, href }"
+        >
+          <a
+            :href="href"
+            @click="navigate"
+            :class="[
+              'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
+              isActive
+                ? 'bg-primary text-surface shadow-sm'
+                : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
+            ]"
+          >
+            <svg
+              class="w-4 h-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+            </svg>
+            <span>Categories</span>
+          </a>
+        </router-link>
+
+        <!-- Raw Materials -->
+        <router-link
+          to="/inventory/materials"
+          custom
+          v-slot="{ isActive, navigate, href }"
+        >
+          <a
+            :href="href"
+            @click="navigate"
+            :class="[
+              'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
+              isActive
+                ? 'bg-primary text-surface shadow-sm'
+                : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
+            ]"
+          >
+            <svg
+              class="w-4 h-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+            <span>Raw Materials</span>
+
+            <!-- Low Stock Badge -->
+            <span
+              v-if="lowStockCount > 0"
+              class="ml-auto px-1.5 py-0.5 rounded-full bg-error text-white text-[10px] font-bold shrink-0"
+            >
+              {{ lowStockCount > 99 ? '99+' : lowStockCount }}
+            </span>
+          </a>
+        </router-link>
+
+        <!-- Stock Movements -->
+        <router-link
+          to="/inventory/stock-movements"
+          custom
+          v-slot="{ isActive, navigate, href }"
+        >
+          <a
+            :href="href"
+            @click="navigate"
+            :class="[
+              'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
+              isActive
+                ? 'bg-primary text-surface shadow-sm'
+                : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
+            ]"
+          >
+            <svg
+              class="w-4 h-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+            </svg>
+            <span>Stock Movements</span>
+          </a>
+        </router-link>
+
+      </div>
+    </Transition>
+
+  </div>
+</template>

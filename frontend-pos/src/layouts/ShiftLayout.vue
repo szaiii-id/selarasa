@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import BrandLogo from '@/components/common/BrandLogo.vue';
+import BrandLogo from '@/shared/components/common/BrandLogo.vue';
 </script>
 
 <template>

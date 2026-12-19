@@ -1,0 +1,55 @@
+# AGENTS.md
+
+SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue SPAs, all in one repo with no workspace tooling. Always `cd` into the app directory before running its commands.
+
+## Layout
+
+| Directory | What it is |
+|---|---|
+| `backend/` | Laravel 13 API (PHP 8.3+, Octane/FrankenPHP, PostgreSQL, Pest) |
+| `frontend-pos/` | Vue 3 + TS SPA for cashiers |
+| `frontend-back-office/` | Vue 3 + TS SPA for admin / manager / inventory roles |
+
+`docker-compose.yml` at the root runs everything: backend `:8000`, POS `:5173`, back office `:5174`, Postgres `:5432`, PgBouncer `:6432`, Redis. Compose reads a root `.env` (not committed) with `PROJECT_NAME`, `DB_*`, `REDIS_PASSWORD`. The backend container entrypoint runs `migrate --force` and seeds `UserSeeder` on every start.
+
+## Commands
+
+### Backend (`backend/`)
+
+- `composer test` = `php artisan config:clear` + `php artisan test` (Pest).
+- Single file: `./vendor/bin/pest tests/Feature/Api/V1/BackOffice/UserControllerTest.php`; single test: `php artisan test --filter=<name>`.
+- Format with `vendor/bin/pint` (no `pint.json`; defaults apply).
+- Tests need PostgreSQL: `phpunit.xml` hard-codes `DB_HOST=selarasa_db` (the Docker service name), so `php artisan test` on the host fails unless you override `DB_HOST` or run inside the `backend_test` compose service. `.env.testing` targets PgBouncer on `6432`.
+
+### Frontends (`frontend-pos/`, `frontend-back-office/`) — identical scripts
+
+- `npm run dev`, `npm run build` (runs `vue-tsc` type-check and Vite build in parallel).
+- `npm run lint` runs oxlint then eslint, both with `--fix` — it rewrites files.
+- `npm test` is Vitest in **watch mode**; use `npx vitest run` for one-shot, `npx vitest run <path>` for one file, `npm run test:coverage` for coverage.
+- `npm run test:e2e` is Playwright, headed. It needs the full Docker stack up and seeded. It clears backend cache via `docker exec selarasa_backend ...` (CI sets `BACKEND_CONTAINER`). Locally it launches Brave from `/usr/bin/brave`; CI uses Chromium.
+- Node engine: `^22.18.0 || >=24.12.0`.
+
+## Backend architecture & quirks
+
+- All API routes are versioned under `/api/v1` in `routes/api.php`, split into shared auth, `/backoffice/*` (admin, manager, inventory) and `/pos/*` (admin, manager, cashier). Access uses the `role:` and `active` middleware aliases registered in `bootstrap/app.php`.
+- Layering is Controller -> Service -> Repository. Repositories implement interfaces in `app/Contracts/Repositories` and are bound in `app/Providers/RepositoryServiceProvider.php`; register new bindings there.
+- Auth is Sanctum **SPA cookie** auth (`statefulApi()`), not bearer tokens. Clients fetch `/sanctum/csrf-cookie` first; `src/api/authApi.ts` derives that URL by stripping `/api/v1` from `VITE_API_BASE_URL`.
+- Rate limiters live in `AppServiceProvider`: `auth-strict` 5/min, `api` 60/min, `pin-verification` 5/min. They are active in tests; auth tests call `RateLimiter::clear(...)` in `beforeEach`, so do the same for new ones.
+- `routes/api_testing.php` duplicates the API surface without throttling for k6; it is mounted at `/api-test/v1` only outside production (`bootstrap/app.php`). When adding an endpoint, update both route files.
+- Model observers (`User`, `Shift`, `RawMaterialCategory`) are registered in `AppServiceProvider`.
+- Pest feature tests opt into `RefreshDatabase` per file (`uses(RefreshDatabase::class)`); it is not global in `tests/Pest.php`.
+
+## Frontend notes
+
+- Both apps: Vue 3 + TS + Vite 8 + Tailwind 4 + Pinia + vue-router; `@` aliases `src/`, `@shared` aliases `frontend-shared/src/`.
+- `frontend-shared/` holds cross-app code (utils, types, composables, identical SFCs). There is no build step: each app compiles it through the alias, and only app-agnostic code belongs there (direction: app → shared). Because it has no own `node_modules`, bare imports inside it resolve through `resolve.dedupe` in each Vite config plus the app tsconfig `paths` entries.
+- Folder convention (Hybrid): route entries stay in `src/pages/`, domain code in `src/features/<domain>/<layer>/`, cross-feature code in `src/shared/`. Keep folders ≤4 levels under `features/`, create only layers that are used, no barrel `index.ts`, and keep tests colocated. POS and back office use the same convention; `frontend-shared` specs run from both apps' Vitest configs. Auth API/store (and POS `sessionStore`) live in each app's `src/shared/` so shared layouts/components do not import `features/`.
+- `.env` files are local, not committed: set `VITE_API_BASE_URL` (e.g. `http://selarasa:8000/api/v1`) and `VITE_APP_NAME`. The dev server only allows host `selarasa` (`allowedHosts`).
+- HTTP goes through `src/shared/api/axios.ts` (built on `frontend-shared/src/http/createApiClient.ts`); unit tests mock it (`vi.mock` / axios-mock-adapter) and never need a backend. Tests live in `__tests__/` directories next to the source.
+- POS `/home` still uses dummy products and a simulated checkout (now an in-app notice, no `alert()`); there are no product/order/transaction tables yet, so don't go looking for an order module.
+
+## CI
+
+- One workflow per app in `.github/workflows/`, path-filtered (`backend/**`, `frontend-pos/**`, `frontend-back-office/**`) on pushes/PRs to `main`.
+- Frontend workflows boot the `backend_test` container, run `npx vitest run`, build, then Playwright E2E.
+- k6 load tests run only via manual `workflow_dispatch`; scripts are in `backend/tests/Load/`.

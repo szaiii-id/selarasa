@@ -3,10 +3,10 @@ import { createPinia } from 'pinia'
 
 import './assets/main.css'
 
-import App from './App.vue'
+import App from '@shared/App.vue'
 import router from './router'
 
-import { setupGlobalErrorHandler } from './utils/errorHandler'
+import { setupGlobalErrorHandler } from '@/shared/utils/errorHandler'
 
 const app = createApp(App)
 

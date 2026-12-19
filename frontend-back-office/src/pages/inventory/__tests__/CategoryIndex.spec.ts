@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils';
 import { ref, computed } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import CategoryIndex from '../CategoryIndex.vue';
-import type { RawMaterialCategory } from '@/types/inventory';
+import type { RawMaterialCategory } from '@/features/inventory/types/inventory';
 
 // ============================================================
 // MOCK STORE
@@ -25,7 +25,7 @@ const mockUpdateCategory = vi.fn();
 const mockDeleteCategory = vi.fn();
 const mockClearErrors = vi.fn();
 
-vi.mock('@/stores/rawMaterialCategoryStore', () => ({
+vi.mock('@/features/inventory/categories/stores/rawMaterialCategoryStore', () => ({
   useRawMaterialCategoryStore: vi.fn(() => ({
     fetchCategories: mockFetchCategories,
     createCategory: mockCreateCategory,
@@ -48,7 +48,7 @@ const mockFilters = ref({ keyword: '', page: 1 });
 const mockApplyFilters = vi.fn();
 const mockChangePage = vi.fn();
 
-vi.mock('@/composables/useTableFilters', () => ({
+vi.mock('@/shared/composables/useTableFilters', () => ({
   useTableFilters: vi.fn(() => ({
     filters: mockFilters.value,
     applyFilters: mockApplyFilters,
@@ -56,7 +56,7 @@ vi.mock('@/composables/useTableFilters', () => ({
   })),
 }));
 
-vi.mock('@/composables/useModal', () => ({
+vi.mock('@/shared/composables/useModal', () => ({
   useModal: vi.fn((initialData: any) => ({
     isOpen: ref(false),
     data: ref(initialData),

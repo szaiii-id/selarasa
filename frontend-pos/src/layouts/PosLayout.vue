@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import PosTopbar from '@/components/layout/PosTopbar.vue';
-import AlertBanner from '@/components/common/AlertBanner.vue';
-import { useShiftStore } from '@/stores/shiftStore';
-import { useAuthStore } from '@/stores/authStore';
+import PosTopbar from './PosTopbar.vue';
+import AlertBanner from '@/shared/components/common/AlertBanner.vue';
+import { useShiftStore } from '@/features/shift/stores/shiftStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 
 const shiftStore = useShiftStore();
 const authStore = useAuthStore();

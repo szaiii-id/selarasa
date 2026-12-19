@@ -70,7 +70,7 @@ test.describe('Alur Manajemen Pengguna (User Management E2E - Full Journey)', ()
 
       await page.click('button:has-text("Create User")');
 
-      const successModal = page.locator('h2:has-text("User Created!")');
+      const successModal = page.locator('h3:has-text("User Created!")');
       await expect(successModal).toBeVisible();
 
       const copyBtn = page.locator('button:has-text("Copy PIN Code")');
