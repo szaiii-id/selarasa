@@ -32,7 +32,7 @@ return new class extends Migration
             $table->string('status', 20)->default('pending');
 
             // Review context captured at submission time.
-            $table->decimal('variance_percent', 8, 2)->nullable();
+            $table->decimal('variance_percent', 18, 2)->nullable();
             $table->decimal('unit_cost_snapshot', 18, 4)->nullable();
             $table->decimal('wac_before', 18, 4)->nullable();
 
@@ -61,11 +61,6 @@ return new class extends Migration
         DB::statement(
             "ALTER TABLE stock_movement_requests ADD CONSTRAINT stock_movement_requests_status_check
              CHECK (status IN ('pending', 'approved', 'rejected'))"
-        );
-
-        DB::statement(
-            'ALTER TABLE stock_movement_requests ADD CONSTRAINT stock_movement_requests_variance_percent_range_check
-             CHECK (variance_percent IS NULL OR variance_percent BETWEEN -10000 AND 10000)'
         );
     }
 

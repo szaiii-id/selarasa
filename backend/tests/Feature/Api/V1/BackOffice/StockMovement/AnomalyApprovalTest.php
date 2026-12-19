@@ -182,6 +182,18 @@ describe('anomaly routing for purchases', function () {
             'reason' => 'Legacy masuk mahal',
         ])->assertStatus(Response::HTTP_CREATED);
     });
+
+    it('stores extreme variances without overflowing', function () {
+        $this->balance->update(['wac_unit_cost' => '0.01', 'inventory_value' => '0.1']);
+        Sanctum::actingAs($this->inventory);
+
+        // 10 units for 20.000 -> 2.000/unit against a WAC of 0.01 = +19.999.900%.
+        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+            'gross_total_cost' => '20000',
+        ]))
+            ->assertStatus(Response::HTTP_ACCEPTED)
+            ->assertJsonPath('data.variance_percent', '19999900.00');
+    });
 });
 
 describe('anomaly acknowledgement for admin and manager', function () {
