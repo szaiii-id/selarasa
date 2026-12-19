@@ -9,6 +9,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int|null $ingredient_id
+ * @property int $from_unit_id
+ * @property int $to_unit_id
+ * @property string $multiplier
+ * @property bool $is_active
+ */
 class UnitConversion extends Model
 {
     use HasFactory;
@@ -32,17 +40,25 @@ class UnitConversion extends Model
 
     /**
      * The raw material this rule is scoped to (null = global rule).
+     *
+     * @return BelongsTo<RawMaterial, $this>
      */
     public function ingredient(): BelongsTo
     {
         return $this->belongsTo(RawMaterial::class, 'ingredient_id');
     }
 
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
     public function fromUnit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'from_unit_id');
     }
 
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
     public function toUnit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'to_unit_id');

@@ -1,0 +1,362 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Contracts\Repositories\UnitConversionRepositoryInterface;
+use App\Exceptions\UnitConversionNotAllowedException;
+use App\Models\Unit;
+use App\Models\UnitConversion;
+use Illuminate\Database\Eloquent\Collection;
+
+/**
+ * Resolves conversions over the unit graph.
+ *
+ * Global rules (ingredient_id = NULL) apply to every ingredient; rules bound
+ * to an ingredient shadow global rules for the same ordered unit pair and are
+ * preferred while searching. All factor arithmetic uses bcmath at an internal
+ * scale of 8 to avoid float drift.
+ */
+class UnitConversionService
+{
+    private const SCALE = 8;
+
+    /**
+     * Resolution cache keyed by "ingredient|from|to".
+     *
+     * @var array<string, array{factor: string, path: list<array<string, mixed>>}>
+     */
+    private array $resolutionCache = [];
+
+    public function __construct(
+        protected UnitConversionRepositoryInterface $conversionRepository
+    ) {}
+
+    /**
+     * Conversion factor from one unit to another as a normalized bcmath
+     * string, e.g. "1000" for KG -> G and "0.001" for G -> KG.
+     */
+    public function factor(Unit $from, Unit $to, ?int $ingredientId = null): string
+    {
+        if ($from->is($to)) {
+            return '1';
+        }
+
+        $this->assertConversionAllowed($from, $to, $ingredientId);
+
+        return $this->resolve($from, $to, $ingredientId)['factor'];
+    }
+
+    /**
+     * The hop-by-hop chain behind a conversion, for UI summaries.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function path(Unit $from, Unit $to, ?int $ingredientId = null): array
+    {
+        if ($from->is($to)) {
+            return [];
+        }
+
+        $this->assertConversionAllowed($from, $to, $ingredientId);
+
+        return $this->resolve($from, $to, $ingredientId)['path'];
+    }
+
+    /**
+     * @throws UnitConversionNotAllowedException on incompatible dimensions or a missing path
+     */
+    public function assertConversionAllowed(Unit $from, Unit $to, ?int $ingredientId = null): void
+    {
+        $this->assertDimensionsCompatible($from, $to, $ingredientId);
+
+        if ($from->is($to)) {
+            return;
+        }
+
+        $this->resolve($from, $to, $ingredientId);
+    }
+
+    /**
+     * Guard for create/update: rejects an edge that would close a directed
+     * cycle, taking global and ingredient-specific rules into account.
+     *
+     * @throws UnitConversionNotAllowedException
+     */
+    public function assertNoCycle(
+        int $fromId,
+        int $toId,
+        ?int $ingredientId = null,
+        ?int $ignoreConversionId = null
+    ): void {
+        if ($fromId === $toId) {
+            throw UnitConversionNotAllowedException::selfConversion();
+        }
+
+        $edges = $this->conversionRepository->getAllActive();
+
+        if ($ignoreConversionId !== null) {
+            $edges = $edges->where('id', '!=', $ignoreConversionId);
+        }
+
+        // A global edge affects every ingredient, so each scope that already
+        // has specific rules must stay acyclic. An ingredient edge only
+        // affects its own scope.
+        $scopes = $ingredientId !== null
+            ? [$ingredientId]
+            : [null, ...$edges->pluck('ingredient_id')->filter()->unique()->values()->all()];
+
+        foreach ($scopes as $scope) {
+            $adjacency = [];
+
+            foreach ($this->mergeEdges($edges, $scope) as $edge) {
+                $adjacency[$edge->from_unit_id][] = $edge->to_unit_id;
+            }
+
+            if ($this->isReachable($toId, $fromId, $adjacency)) {
+                throw UnitConversionNotAllowedException::cycle(
+                    $this->unitCode($fromId),
+                    $this->unitCode($toId),
+                    $scope
+                );
+            }
+        }
+    }
+
+    /**
+     * Drop cached resolutions (call after conversions or units change).
+     */
+    public function flushCache(): void
+    {
+        $this->resolutionCache = [];
+    }
+
+    /**
+     * @return array{factor: string, path: list<array<string, mixed>>}
+     */
+    private function resolve(Unit $from, Unit $to, ?int $ingredientId): array
+    {
+        $key = sprintf('%s:%d:%d', $ingredientId ?? 'global', $from->id, $to->id);
+
+        if (isset($this->resolutionCache[$key])) {
+            return $this->resolutionCache[$key];
+        }
+
+        $edges = $this->mergeEdges(
+            $this->conversionRepository->getActiveForIngredient($ingredientId),
+            $ingredientId
+        );
+
+        $resolution = $this->findShortestPath($from->id, $to->id, $this->buildAdjacency($edges));
+
+        if ($resolution === null) {
+            throw UnitConversionNotAllowedException::noPath($from->code, $to->code, $ingredientId);
+        }
+
+        return $this->resolutionCache[$key] = $resolution;
+    }
+
+    /**
+     * Keep global rules plus the rules of one scope, with the specific rule
+     * winning when both define the same ordered pair.
+     *
+     * @param  Collection<int, UnitConversion>  $edges
+     * @return Collection<int, UnitConversion>
+     */
+    private function mergeEdges(Collection $edges, ?int $ingredientId): Collection
+    {
+        return $edges
+            ->filter(fn (UnitConversion $edge): bool => $edge->ingredient_id === null
+                || $edge->ingredient_id === $ingredientId)
+            ->sortBy(fn (UnitConversion $edge): int => $edge->ingredient_id === null ? 0 : 1)
+            ->reduce(function (Collection $carry, UnitConversion $edge): Collection {
+                $carry->put($edge->from_unit_id.':'.$edge->to_unit_id, $edge);
+
+                return $carry;
+            }, new Collection);
+    }
+
+    /**
+     * Bidirectional traversal list: each stored edge can be walked forwards
+     * (multiply) or backwards (divide). Forward hops are listed first so a
+     * direct rule wins over the reverse of its counterpart.
+     *
+     * @param  Collection<int, UnitConversion>  $edges
+     * @return array<int, list<array{to: int, to_code: string, factor: string, edge: UnitConversion, direction: string}>>
+     */
+    private function buildAdjacency(Collection $edges): array
+    {
+        $adjacency = [];
+        $reverse = [];
+
+        foreach ($edges as $edge) {
+            $multiplier = (string) $edge->multiplier;
+
+            $adjacency[$edge->from_unit_id][] = [
+                'to' => $edge->to_unit_id,
+                'to_code' => $edge->toUnit->code,
+                'factor' => $multiplier,
+                'edge' => $edge,
+                'direction' => 'forward',
+            ];
+
+            $reverse[$edge->to_unit_id][] = [
+                'to' => $edge->from_unit_id,
+                'to_code' => $edge->fromUnit->code,
+                'factor' => bcdiv('1', $multiplier, self::SCALE),
+                'edge' => $edge,
+                'direction' => 'reverse',
+            ];
+        }
+
+        // Forward hops are appended first so a direct rule wins over the
+        // reverse of its counterpart during the search.
+        foreach ($reverse as $unitId => $hops) {
+            $adjacency[$unitId] = array_merge($adjacency[$unitId] ?? [], $hops);
+        }
+
+        return $adjacency;
+    }
+
+    /**
+     * Breadth-first search over the undirected view of the graph.
+     *
+     * @param  array<int, list<array{to: int, to_code: string, factor: string, edge: UnitConversion, direction: string}>>  $adjacency
+     * @return array{factor: string, path: list<array<string, mixed>>}|null
+     */
+    private function findShortestPath(int $fromId, int $toId, array $adjacency): ?array
+    {
+        $fromCode = $this->unitCode($fromId);
+
+        /** @var array<int, true> $visited */
+        $visited = [$fromId => true];
+
+        /** @var list<array{id: int, code: string, factor: string, path: list<array<string, mixed>>}> $queue */
+        $queue = [['id' => $fromId, 'code' => $fromCode, 'factor' => '1', 'path' => []]];
+
+        while ($queue !== []) {
+            $current = array_shift($queue);
+
+            if ($current['id'] === $toId) {
+                return [
+                    'factor' => $this->normalize($current['factor']),
+                    'path' => $current['path'],
+                ];
+            }
+
+            foreach ($adjacency[$current['id']] ?? [] as $hop) {
+                if (isset($visited[$hop['to']])) {
+                    continue;
+                }
+
+                $visited[$hop['to']] = true;
+
+                $queue[] = [
+                    'id' => $hop['to'],
+                    'code' => $hop['to_code'],
+                    'factor' => bcmul($current['factor'], $hop['factor'], self::SCALE),
+                    'path' => [
+                        ...$current['path'],
+                        [
+                            'from_unit_id' => $current['id'],
+                            'from_unit_code' => $current['code'],
+                            'to_unit_id' => $hop['to'],
+                            'to_unit_code' => $hop['to_code'],
+                            'multiplier' => (string) $hop['edge']->multiplier,
+                            'factor' => $this->normalize($hop['factor']),
+                            'direction' => $hop['direction'],
+                            'scope' => $hop['edge']->ingredient_id === null ? 'global' : 'ingredient',
+                        ],
+                    ],
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<int, list<int>>  $adjacency
+     */
+    private function isReachable(int $fromId, int $toId, array $adjacency): bool
+    {
+        if ($fromId === $toId) {
+            return true;
+        }
+
+        $visited = [$fromId => true];
+        $queue = [$fromId];
+
+        while ($queue !== []) {
+            $current = array_shift($queue);
+
+            foreach ($adjacency[$current] ?? [] as $neighbor) {
+                if ($neighbor === $toId) {
+                    return true;
+                }
+
+                if (isset($visited[$neighbor])) {
+                    continue;
+                }
+
+                $visited[$neighbor] = true;
+                $queue[] = $neighbor;
+            }
+        }
+
+        return false;
+    }
+
+    private function assertDimensionsCompatible(Unit $from, Unit $to, ?int $ingredientId): void
+    {
+        if ($from->dimension === $to->dimension) {
+            return;
+        }
+
+        $dimensions = [$from->dimension, $to->dimension];
+        sort($dimensions);
+
+        if (in_array('packaging', $dimensions, true)) {
+            $other = $dimensions[0] === 'packaging' ? $dimensions[1] : $dimensions[0];
+
+            // Packaging is a container count: it converts freely to count
+            // units, while packaging <-> mass/volume depends on the ingredient
+            // inside and therefore needs an ingredient-specific rule.
+            if ($other === 'count' || $ingredientId !== null) {
+                return;
+            }
+
+            throw UnitConversionNotAllowedException::packagingRequiresIngredient($from->code, $to->code);
+        }
+
+        throw UnitConversionNotAllowedException::incompatibleDimensions(
+            $from->code,
+            $to->code,
+            $from->dimension,
+            $to->dimension
+        );
+    }
+
+    /**
+     * Trim bcmath padding without touching significant digits:
+     * "1000.00000000" -> "1000", "0.00100000" -> "0.001".
+     */
+    private function normalize(string $number): string
+    {
+        if (! str_contains($number, '.')) {
+            return $number;
+        }
+
+        $trimmed = rtrim(rtrim($number, '0'), '.');
+
+        return $trimmed === '' || $trimmed === '-' ? '0' : $trimmed;
+    }
+
+    private function unitCode(int $unitId): string
+    {
+        $code = Unit::query()->whereKey($unitId)->value('code');
+
+        return is_string($code) ? $code : '#'.$unitId;
+    }
+}
