@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
 use App\DTOs\StockMovementData;
+use App\Exceptions\BaseUnitLockedException;
 use App\Exceptions\InsufficientStockException;
 use App\Models\RawMaterial;
 use App\Models\StockMovement;
@@ -83,7 +84,15 @@ class InventoryService
         unset($data['current_stock']);
 
         // Ensure material exists before update (throws ModelNotFoundException if not)
-        $this->getMaterialById($id);
+        $material = $this->getMaterialById($id);
+
+        // The base unit defines what the recorded balances mean; once history
+        // exists it can no longer change.
+        if (array_key_exists('base_unit_id', $data)
+            && (int) ($data['base_unit_id'] ?? 0) !== (int) $material->base_unit_id
+            && $material->stockMovements()->exists()) {
+            throw BaseUnitLockedException::hasMovements();
+        }
 
         try {
             return DB::transaction(function () use ($id, $data) {

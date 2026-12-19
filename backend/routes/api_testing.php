@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLog
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\User\UserController;
@@ -115,7 +117,10 @@ Route::prefix('v1')->group(function () {
                 Route::prefix('inventory')->name('test.v1.backoffice.inventory.')->group(function () {
                     Route::apiResource('categories', RawMaterialCategoryController::class)->names('categories');
                     Route::apiResource('materials', RawMaterialController::class)->except(['destroy'])->names('materials');
+                    Route::get('materials/{id}/units', [RawMaterialController::class, 'units'])->name('materials.units');
                     Route::apiResource('movements', StockMovementController::class)->only(['index', 'store'])->names('movements');
+                    Route::apiResource('units', UnitController::class)->names('units');
+                    Route::apiResource('unit-conversions', UnitConversionController::class)->names('unit-conversions');
                 });
 
             });

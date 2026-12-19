@@ -308,7 +308,13 @@ class UnitConversionService
         return false;
     }
 
-    private function assertDimensionsCompatible(Unit $from, Unit $to, ?int $ingredientId): void
+    /**
+     * Validate only the dimension pairing (used before writing a new edge,
+     * when no path exists yet).
+     *
+     * @throws UnitConversionNotAllowedException
+     */
+    public function assertDimensionsCompatible(Unit $from, Unit $to, ?int $ingredientId = null): void
     {
         if ($from->dimension === $to->dimension) {
             return;
