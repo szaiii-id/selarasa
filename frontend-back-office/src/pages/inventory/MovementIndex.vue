@@ -1,27 +1,27 @@
 <script setup lang="ts">
 import { onMounted, watch, computed } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useStockMovementStore } from '@/stores/stockMovementStore';
-import { useRawMaterialStore } from '@/stores/rawMaterialStore';
-import { useTableFilters } from '@/composables/useTableFilters';
-import { useModal } from '@/composables/useModal';
+import { useStockMovementStore } from '@/features/inventory/movements/stores/stockMovementStore';
+import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMaterialStore';
+import { useTableFilters } from '@/shared/composables/useTableFilters';
+import { useModal } from '@/shared/composables/useModal';
 import type {
   StockMovement,
   StockMovementPayload,
   StockMovementFilterState,
-} from '@/types/inventory';
+} from '@/features/inventory/types/inventory';
 
 // ==========================================
 // COMPONENTS
 // ==========================================
-import MovementPageHeader from '@/components/inventory/movements/MovementPageHeader.vue';
-import MovementSummaryCards from '@/components/inventory/movements/MovementSummaryCards.vue';
-import MovementFilterBar from '@/components/inventory/movements/MovementFilterBar.vue';
-import MovementTable from '@/components/inventory/movements/MovementTable.vue';
-import MovementPagination from '@/components/inventory/movements/MovementPagination.vue';
-import MovementFormModal from '@/components/inventory/movements/MovementFormModal.vue';
-import MovementDetailModal from '@/components/inventory/movements/MovementDetailModal.vue';
-import SuccessModal from '@/components/common/SuccessModal.vue';
+import MovementPageHeader from '@/features/inventory/movements/components/MovementPageHeader.vue';
+import MovementSummaryCards from '@/features/inventory/movements/components/MovementSummaryCards.vue';
+import MovementFilterBar from '@/features/inventory/movements/components/MovementFilterBar.vue';
+import MovementTable from '@/features/inventory/movements/components/MovementTable.vue';
+import MovementPagination from '@/features/inventory/movements/components/MovementPagination.vue';
+import MovementFormModal from '@/features/inventory/movements/components/MovementFormModal.vue';
+import MovementDetailModal from '@/features/inventory/movements/components/MovementDetailModal.vue';
+import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 
 // ==========================================
 // STORES

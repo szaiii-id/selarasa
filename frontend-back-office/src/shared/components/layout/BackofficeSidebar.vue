@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useLowStockAlert } from '@/shared/composables/useLowStockAlert';
+import SidebarNavLink from './SidebarNavLink.vue';
+import SidebarInventorySection from './SidebarInventorySection.vue';
+
+const authStore = useAuthStore();
+
+// ==========================================
+// ROLE HELPERS
+// ==========================================
+const canManageUsers = computed(
+  () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
+);
+
+const canManageShifts = computed(
+  () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
+);
+
+const canAccessInventory = computed(() =>
+  ['admin', 'manager', 'inventory'].includes(authStore.user?.role || '')
+);
+
+// ==========================================
+// LOW STOCK BADGE
+// ==========================================
+const { count: lowStockCount } = useLowStockAlert();
+</script>
+
+<template>
+  <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+
+    <!-- ========================================== -->
+    <!-- DASHBOARD                                  -->
+    <!-- ========================================== -->
+    <SidebarNavLink to="/dashboard" label="Dashboard">
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+      </template>
+    </SidebarNavLink>
+
+    <!-- ========================================== -->
+    <!-- USER MANAGEMENT                            -->
+    <!-- ========================================== -->
+    <SidebarNavLink v-if="canManageUsers" to="/users" label="User Management">
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+      </template>
+    </SidebarNavLink>
+
+    <!-- ========================================== -->
+    <!-- SHIFT MANAGEMENT                           -->
+    <!-- ========================================== -->
+    <SidebarNavLink v-if="canManageShifts" to="/shifts" label="Shift Management">
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
+    <!-- ========================================== -->
+    <!-- INVENTORY GROUP (collapsible)              -->
+    <!-- ========================================== -->
+    <SidebarInventorySection v-if="canAccessInventory" :low-stock-count="lowStockCount" />
+
+  </nav>
+</template>

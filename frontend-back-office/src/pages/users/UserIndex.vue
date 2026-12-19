@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { useUserStore } from '@/stores/userStore';
-import { useAuthStore } from '@/stores/authStore';
-import { useTableFilters } from '@/composables/useTableFilters';
-import { useModal } from '@/composables/useModal';
-import type { UserRole, User, UserPayload, UserFilterState } from '@/types/user';
+import { useUserStore } from '@/features/users/stores/userStore';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useTableFilters } from '@/shared/composables/useTableFilters';
+import { useModal } from '@/shared/composables/useModal';
+import type { UserRole, User, UserPayload, UserFilterState } from '@/features/users/types/user';
 
 // Import komponen
-import UserPageHeader from '@/components/user/UserPageHeader.vue';
-import UserFilterBar from '@/components/user/UserFilterBar.vue';
-import UserTable from '@/components/user/UserTable.vue';
-import UserPagination from '@/components/user/UserPagination.vue';
-import UserFormModal from '@/components/user/UserFormModal.vue';
-import SuccessModal from '@/components/user/SuccessModal.vue';
+import UserPageHeader from '@/features/users/components/UserPageHeader.vue';
+import UserFilterBar from '@/features/users/components/UserFilterBar.vue';
+import UserTable from '@/features/users/components/UserTable.vue';
+import UserPagination from '@/features/users/components/UserPagination.vue';
+import UserFormModal from '@/features/users/components/UserFormModal.vue';
+import SuccessModal from '@/features/users/components/SuccessModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
-import UserViewModal from '@/components/user/UserViewModal.vue';
+import UserViewModal from '@/features/users/components/UserViewModal.vue';
 
 const userStore = useUserStore();
 const authStore = useAuthStore();

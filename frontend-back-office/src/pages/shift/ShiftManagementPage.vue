@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { onMounted, computed, ref } from 'vue';
-import { useShiftStore } from '@/stores/shiftStore';
-import { useModal } from '@/composables/useModal';
-import type { MasterShift, CashierShift, ForceClosePayload } from '@/types/shift';
+import { useShiftStore } from '@/features/shifts/stores/shiftStore';
+import { useModal } from '@/shared/composables/useModal';
+import type { MasterShift, CashierShift, ForceClosePayload } from '@/features/shifts/types/shift';
 
-import MasterShiftTable from '@/components/shift/MasterShiftTable.vue';
-import CashierShiftTable from '@/components/shift/CashierShiftTable.vue';
-import MasterShiftFormModal from '@/components/shift/MasterShiftFormModal.vue';
-import ForceCloseModal from '@/components/shift/ForceCloseModal.vue';
-import CashierShiftDetailModal from '@/components/shift/CashierShiftDetailModal.vue';
-import SuccessModal from '@/components/common/SuccessModal.vue';
+import MasterShiftTable from '@/features/shifts/components/MasterShiftTable.vue';
+import CashierShiftTable from '@/features/shifts/components/CashierShiftTable.vue';
+import MasterShiftFormModal from '@/features/shifts/components/MasterShiftFormModal.vue';
+import ForceCloseModal from '@/features/shifts/components/ForceCloseModal.vue';
+import CashierShiftDetailModal from '@/features/shifts/components/CashierShiftDetailModal.vue';
+import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
 
 const shiftStore = useShiftStore();

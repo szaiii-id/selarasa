@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import AuthLayout from '@shared/layouts/AuthLayout.vue';
 import Login from '../pages/Login.vue';
-import { useAuthStore } from '../stores/authStore';
+import { useAuthStore } from '@/features/auth/stores/authStore';
 
 declare module 'vue-router' {
   interface RouteMeta {

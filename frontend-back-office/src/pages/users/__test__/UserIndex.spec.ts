@@ -3,16 +3,16 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestingPinia } from '@pinia/testing';
 
 import UserIndex from '../UserIndex.vue'; 
-import { useUserStore } from '@/stores/userStore';
-import { useAuthStore } from '@/stores/authStore';
+import { useUserStore } from '@/features/users/stores/userStore';
+import { useAuthStore } from '@/features/auth/stores/authStore';
 
 // Import child components untuk referensi findComponent
-import UserPageHeader from '@/components/user/UserPageHeader.vue';
-import UserTable from '@/components/user/UserTable.vue';
-import UserFormModal from '@/components/user/UserFormModal.vue';
+import UserPageHeader from '@/features/users/components/UserPageHeader.vue';
+import UserTable from '@/features/users/components/UserTable.vue';
+import UserFormModal from '@/features/users/components/UserFormModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
-import SuccessModal from '@/components/user/SuccessModal.vue';
-import UserPagination from '@/components/user/UserPagination.vue';
+import SuccessModal from '@/features/users/components/SuccessModal.vue';
+import UserPagination from '@/features/users/components/UserPagination.vue';
 
 const mockPush = vi.fn();
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { RouterView, useRoute } from 'vue-router';
-import BrandLogo from '@/components/common/BrandLogo.vue';
-import BackofficeSidebar from '@/components/layout/BackofficeSidebar.vue';
-import BackofficeTopbar from '@/components/layout/BackofficeTopbar.vue';
+import BrandLogo from '@/shared/components/common/BrandLogo.vue';
+import BackofficeSidebar from '@/shared/components/layout/BackofficeSidebar.vue';
+import BackofficeTopbar from '@/shared/components/layout/BackofficeTopbar.vue';
 
 const route = useRoute();
 </script>

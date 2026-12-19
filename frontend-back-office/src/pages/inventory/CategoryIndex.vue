@@ -1,26 +1,26 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useRawMaterialCategoryStore } from '@/stores/rawMaterialCategoryStore';
-import { useTableFilters } from '@/composables/useTableFilters';
-import { useModal } from '@/composables/useModal';
+import { useRawMaterialCategoryStore } from '@/features/inventory/categories/stores/rawMaterialCategoryStore';
+import { useTableFilters } from '@/shared/composables/useTableFilters';
+import { useModal } from '@/shared/composables/useModal';
 import type {
   RawMaterialCategory,
   RawMaterialCategoryPayload,
   RawMaterialCategoryFilterState,
-} from '@/types/inventory';
+} from '@/features/inventory/types/inventory';
 
 // ==========================================
 // COMPONENTS
 // ==========================================
-import CategoryPageHeader from '@/components/inventory/categories/CategoryPageHeader.vue';
-import CategoryFilterBar from '@/components/inventory/categories/CategoryFilterBar.vue';
-import CategoryTable from '@/components/inventory/categories/CategoryTable.vue';
-import CategoryPagination from '@/components/inventory/categories/CategoryPagination.vue';
-import CategoryFormModal from '@/components/inventory/categories/CategoryFormModal.vue';
-import CategoryViewModal from '@/components/inventory/categories/CategoryViewModal.vue';
+import CategoryPageHeader from '@/features/inventory/categories/components/CategoryPageHeader.vue';
+import CategoryFilterBar from '@/features/inventory/categories/components/CategoryFilterBar.vue';
+import CategoryTable from '@/features/inventory/categories/components/CategoryTable.vue';
+import CategoryPagination from '@/features/inventory/categories/components/CategoryPagination.vue';
+import CategoryFormModal from '@/features/inventory/categories/components/CategoryFormModal.vue';
+import CategoryViewModal from '@/features/inventory/categories/components/CategoryViewModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
-import SuccessModal from '@/components/common/SuccessModal.vue';
+import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 
 // ==========================================
 // STORES
