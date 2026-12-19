@@ -25,6 +25,14 @@ class StockMovementPolicy
         return $this->canManageInventory($user);
     }
 
+    /**
+     * Reversal is a correcting action and stays with admin/manager (DL-01).
+     */
+    public function reverse(User $user, StockMovement $stockMovement): bool
+    {
+        return in_array($user->role, [Role::Admin, Role::Manager], true);
+    }
+
     private function canManageInventory(User $user): bool
     {
         return in_array($user->role, [Role::Admin, Role::Manager, Role::Inventory], true);

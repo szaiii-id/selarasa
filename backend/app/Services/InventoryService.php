@@ -10,6 +10,7 @@ use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRequestRepositoryInterface;
 use App\Contracts\Repositories\UnitRepositoryInterface;
+use App\DTOs\ReversalResult;
 use App\DTOs\StockMovementData;
 use App\DTOs\StockMovementPreview;
 use App\DTOs\StockMovementResult;
@@ -17,6 +18,8 @@ use App\Enums\Role;
 use App\Exceptions\BaseUnitLockedException;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientStockException;
+use App\Exceptions\ReversalConflictException;
+use App\Exceptions\ReversalNotAllowedException;
 use App\Exceptions\StockMovementRequestConflictException;
 use App\Exceptions\StockMovementRuleException;
 use App\Models\InventorySetting;
@@ -426,6 +429,207 @@ class InventoryService
 
             return $request->fresh(['rawMaterial.category', 'requestedBy', 'reviewedBy', 'resultingMovement']);
         });
+    }
+
+    // ==========================================
+    // MOVEMENT REVERSAL
+    // ==========================================
+
+    public function getMovementById(int $id): StockMovement
+    {
+        $movement = $this->movementRepository->findById($id);
+
+        if (! $movement) {
+            throw new ModelNotFoundException("Stock movement with ID {$id} not found.");
+        }
+
+        return $movement;
+    }
+
+    /**
+     * Write an opposite REVERSAL row for a movement (at most once) and move the
+     * balance back. The original row is never touched: the ledger is immutable.
+     *
+     * When later movements already changed the balance, the WAC is recomputed
+     * from the resulting value and stock, and the caller is told so.
+     *
+     * @throws ModelNotFoundException
+     * @throws ReversalConflictException
+     * @throws ReversalNotAllowedException
+     * @throws IdempotencyConflictException
+     */
+    public function reverseStockMovement(
+        int $movementId,
+        User $actor,
+        string $reason,
+        string $idempotencyKey
+    ): ReversalResult {
+        $fingerprint = RequestFingerprint::make([
+            'user_id' => $actor->id,
+            'movement_id' => $movementId,
+            'reason' => trim($reason),
+        ]);
+
+        // Fast replay path outside the transaction.
+        $existing = $this->movementRepository->findByIdempotencyKey($idempotencyKey);
+
+        if ($existing !== null) {
+            return $this->replayReversal($existing, $movementId, $fingerprint);
+        }
+
+        try {
+            return DB::transaction(function () use ($movementId, $actor, $reason, $idempotencyKey, $fingerprint): ReversalResult {
+                $original = $this->movementRepository->lockById($movementId);
+
+                if (! $original) {
+                    throw new ModelNotFoundException("Stock movement with ID {$movementId} not found.");
+                }
+
+                if ($original->movement_type === 'REVERSAL') {
+                    throw ReversalNotAllowedException::cannotReverseReversal();
+                }
+
+                $alreadyReversed = StockMovement::query()
+                    ->where('reference_movement_id', $original->id)
+                    ->where('movement_type', 'REVERSAL')
+                    ->lockForUpdate()
+                    ->first() !== null;
+
+                if ($alreadyReversed) {
+                    throw ReversalConflictException::alreadyReversed($original->id);
+                }
+
+                $material = RawMaterial::where('id', $original->raw_material_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $material) {
+                    throw new ModelNotFoundException("Raw material ID {$original->raw_material_id} not found.");
+                }
+
+                $outlet = Outlet::query()->find($original->outlet_id) ?? $this->outletRepository->default();
+                $balance = $this->outletIngredientRepository->lockOrCreate($outlet, $material);
+
+                $qtyDelta = BcMath::round(BcMath::negate((string) $original->qty_delta));
+                $stockBefore = BcMath::round((string) $balance->stock_qty);
+                $stockAfter = BcMath::round(bcadd($stockBefore, $qtyDelta, BcMath::SCALE));
+
+                if (bccomp($stockAfter, '0', BcMath::STORAGE_SCALE) < 0) {
+                    throw ReversalNotAllowedException::wouldMakeStockNegative(
+                        $material->name,
+                        $stockBefore,
+                        $qtyDelta
+                    );
+                }
+
+                $valueBefore = BcMath::round((string) $balance->inventory_value);
+                $valueDelta = BcMath::round(BcMath::negate((string) ($original->value_delta ?? '0')));
+                $valueAfter = BcMath::round(bcadd($valueBefore, $valueDelta, BcMath::SCALE));
+
+                if (bccomp($valueAfter, '0', BcMath::STORAGE_SCALE) < 0) {
+                    throw ReversalNotAllowedException::wouldMakeValueNegative(
+                        $material->name,
+                        $valueBefore,
+                        $valueDelta
+                    );
+                }
+
+                // A zero balance never keeps residual value from rounding.
+                if (BcMath::isZero($stockAfter)) {
+                    $valueAfter = '0';
+                }
+
+                $wacBefore = BcMath::round((string) $balance->wac_unit_cost);
+                $wacAfter = BcMath::isZero($stockAfter)
+                    ? '0'
+                    : BcMath::round(bcdiv($valueAfter, $stockAfter, BcMath::SCALE));
+
+                $wacRecalculated = $this->hasLaterOutbound($original);
+
+                $movement = $this->movementRepository->create([
+                    'raw_material_id' => $original->raw_material_id,
+                    'user_id' => $actor->id,
+                    'outlet_id' => $outlet->id,
+                    'movement_type' => 'REVERSAL',
+                    'quantity' => $qtyDelta,
+                    'qty_delta' => $qtyDelta,
+                    'balance_before' => $stockBefore,
+                    'balance_after' => $stockAfter,
+                    'reason' => $reason,
+                    'reference_id' => $original->reference_id,
+                    'input_unit_id' => $original->input_unit_id,
+                    'input_qty' => $original->input_qty,
+                    'unit_cost_snapshot' => $original->unit_cost_snapshot,
+                    'wac_before' => $wacBefore,
+                    'wac_after' => $wacAfter,
+                    'value_before' => $valueBefore,
+                    'value_delta' => $valueDelta,
+                    'value_after' => $valueAfter,
+                    'cost_source' => 'reversal',
+                    'reference_movement_id' => $original->id,
+                    'idempotency_key' => $idempotencyKey,
+                    'request_fingerprint' => $fingerprint,
+                ]);
+
+                $this->outletIngredientRepository->update($balance, [
+                    'stock_qty' => $stockAfter,
+                    'wac_unit_cost' => $wacAfter,
+                    'inventory_value' => $valueAfter,
+                ]);
+
+                // Dual-write the legacy master column during the transition.
+                $material->current_stock = $stockAfter;
+                $material->save();
+
+                return new ReversalResult($movement, $wacRecalculated);
+            });
+        } catch (QueryException $e) {
+            // The partial unique index catches a concurrent double reversal;
+            // the idempotency index catches a concurrent retry of one request.
+            if ($e->getCode() === '23505') {
+                $existing = $this->movementRepository->findByIdempotencyKey($idempotencyKey);
+
+                if ($existing !== null) {
+                    return $this->replayReversal($existing, $movementId, $fingerprint);
+                }
+
+                throw ReversalConflictException::alreadyReversed($movementId);
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Whether a later movement reduced the stock, meaning a reversal now has
+     * to recompute the WAC instead of restoring the exact prior state.
+     */
+    private function hasLaterOutbound(StockMovement $original): bool
+    {
+        return StockMovement::query()
+            ->where('raw_material_id', $original->raw_material_id)
+            ->where('outlet_id', $original->outlet_id)
+            ->where('id', '>', $original->id)
+            ->where('movement_type', '!=', 'REVERSAL')
+            ->where('qty_delta', '<', '0')
+            ->exists();
+    }
+
+    private function replayReversal(StockMovement $existing, int $movementId, string $fingerprint): ReversalResult
+    {
+        if ($existing->movement_type !== 'REVERSAL'
+            || (int) $existing->reference_movement_id !== $movementId
+            || ! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
+            throw IdempotencyConflictException::keyReused();
+        }
+
+        $original = StockMovement::query()->find($movementId);
+
+        return new ReversalResult(
+            $existing,
+            $original !== null && $this->hasLaterOutbound($original),
+            replayed: true,
+        );
     }
 
     // ==========================================

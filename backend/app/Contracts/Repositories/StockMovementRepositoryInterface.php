@@ -26,6 +26,11 @@ interface StockMovementRepositoryInterface
     public function findById(int $id): ?StockMovement;
 
     /**
+     * Find a movement by ID and lock the row for the rest of the transaction.
+     */
+    public function lockById(int $id): ?StockMovement;
+
+    /**
      * Record a new stock movement (In, Out, Adjustment).
      * Note: Update or Delete is intentionally omitted to maintain audit trail integrity.
      */

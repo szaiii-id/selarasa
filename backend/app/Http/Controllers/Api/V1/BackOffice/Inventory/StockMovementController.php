@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 use App\DTOs\StockMovementData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\IndexStockMovementRequest;
+use App\Http\Requests\Inventory\ReverseStockMovementRequest;
 use App\Http\Requests\Inventory\StockMovementRequest as StoreStockMovementRequest;
 use App\Http\Resources\StockMovementRequestResource;
 use App\Http\Resources\StockMovementResource;
@@ -116,6 +117,43 @@ class StockMovementController extends Controller
     }
 
     /**
+     * Reverse a movement: writes an opposite REVERSAL row and restores the
+     * balance. Admin/manager only, and the Idempotency-Key is mandatory so a
+     * retry never reverses twice.
+     */
+    public function reverse(ReverseStockMovementRequest $request, int $id): JsonResponse
+    {
+        $original = $this->inventoryService->getMovementById($id);
+        $this->authorize('reverse', $original);
+
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $result = $this->inventoryService->reverseStockMovement(
+            $id,
+            $actor,
+            (string) $request->validated('reason'),
+            $this->requiredIdempotencyKey($request)
+        );
+
+        $movement = $result->movement->load(['rawMaterial.category', 'user']);
+
+        $response = response()->json([
+            'message' => 'Stock movement reversed successfully.',
+            'data' => new StockMovementResource($movement),
+            'meta' => [
+                'wac_recalculated' => $result->wacRecalculated,
+            ],
+        ], Response::HTTP_CREATED);
+
+        if ($result->replayed) {
+            $response->header('Idempotent-Replay', 'true');
+        }
+
+        return $response;
+    }
+
+    /**
      * Optional in this slice: when the header is sent it must be usable as a
      * unique key (1-100 characters).
      */
@@ -132,6 +170,22 @@ class StockMovementController extends Controller
         if ($key === '' || mb_strlen($key) > 100) {
             throw ValidationException::withMessages([
                 'idempotency_key' => ['The Idempotency-Key header must be 1-100 characters.'],
+            ]);
+        }
+
+        return $key;
+    }
+
+    /**
+     * Reversal is a write that must never run twice, so the header is required.
+     */
+    private function requiredIdempotencyKey(Request $request): string
+    {
+        $key = $this->idempotencyKey($request);
+
+        if ($key === null) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => ['The Idempotency-Key header is required for this request.'],
             ]);
         }
 

@@ -96,6 +96,14 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     }
 
     /**
+     * Find a movement by ID with a row lock (reversal serialization).
+     */
+    public function lockById(int $id): ?StockMovement
+    {
+        return $this->model->newQuery()->lockForUpdate()->find($id);
+    }
+
+    /**
      * Record a new stock movement (In, Out, Adjustment).
      *
      * @param  array  $data  Data for creating a stock movement log.

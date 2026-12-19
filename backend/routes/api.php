@@ -138,6 +138,8 @@ Route::prefix('v1')->group(function () {
                 // Strictly locked to 'index' and 'store' for immutable audit trails.
                 Route::post('movements/preview', [StockMovementController::class, 'preview'])
                     ->name('movements.preview');
+                Route::post('movements/{id}/reverse', [StockMovementController::class, 'reverse'])
+                    ->name('movements.reverse');
                 Route::apiResource('movements', StockMovementController::class)
                     ->only(['index', 'store'])
                     ->names('movements');
