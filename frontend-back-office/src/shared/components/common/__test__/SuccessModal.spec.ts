@@ -309,6 +309,42 @@ describe('SuccessModal Component', () => {
       expect(document.activeElement).toBe(first);
     });
 
+  describe('PIN lock behavior', () => {
+    it('does not emit close on Escape when pinCode is present', async () => {
+      const wrapper = mount(SuccessModal, {
+        attachTo: document.body,
+        props: { isOpen: true, title: 'Saved', message: 'Done.', pinCode: '123456', username: 'john' },
+        global: { stubs: { Transition: true } },
+      });
+      await nextTick();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await nextTick();
+
+      expect(wrapper.emitted('close')).toBeFalsy();
+      wrapper.unmount();
+      document.body.innerHTML = '';
+    });
+
+    it('does not emit close on backdrop click when pinCode is present', async () => {
+      const wrapper = createWrapper({ isOpen: true, pinCode: '123456', username: 'john' });
+
+      await wrapper.find('.fixed').trigger('mousedown');
+
+      expect(wrapper.emitted('close')).toBeFalsy();
+    });
+
+    it('still emits close via Done button when pinCode is present', async () => {
+      const wrapper = createWrapper({ isOpen: true, pinCode: '123456', username: 'john', closeText: 'Done' });
+
+      const doneButton = wrapper.findAll('button').find((b) => b.text().includes('Done'));
+      expect(doneButton).toBeDefined();
+      await doneButton!.trigger('click');
+
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+  });
+
   // =========================================================================
   // 6. PIN / CREDENTIALS (merged from users SuccessModal spec)
   // =========================================================================

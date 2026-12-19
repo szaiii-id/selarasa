@@ -1,30 +1,23 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 
-defineProps<{
+const props = defineProps<{
   lowStockCount: number;
+  open: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: 'update:open', value: boolean): void;
 }>();
 
 const route = useRoute();
 
-const inventoryOpen = ref<boolean>(false);
-
 const isInventoryActive = computed(() => route.path.startsWith('/inventory'));
 
-const initInventoryOpenState = () => {
-  if (isInventoryActive.value) {
-    inventoryOpen.value = true;
-  }
-};
-
 const toggleInventory = () => {
-  inventoryOpen.value = !inventoryOpen.value;
+  emit('update:open', !props.open);
 };
-
-onMounted(() => {
-  initInventoryOpenState();
-});
 </script>
 
 <template>
@@ -59,7 +52,7 @@ onMounted(() => {
       <!-- Collapse chevron -->
       <svg
         class="w-4 h-4 ml-auto shrink-0 transition-transform duration-200"
-        :class="inventoryOpen ? 'rotate-180' : ''"
+        :class="open ? 'rotate-180' : ''"
         fill="none"
         stroke="currentColor"
         stroke-width="2.5"
@@ -78,7 +71,7 @@ onMounted(() => {
       leave-from-class="max-h-96 opacity-100"
       leave-to-class="max-h-0 opacity-0"
     >
-      <div v-if="inventoryOpen" class="ml-4 pl-3 border-l-2 border-primary/20 space-y-0.5">
+      <div v-if="open" class="ml-4 pl-3 border-l-2 border-primary/20 space-y-0.5">
 
         <!-- Categories -->
         <router-link

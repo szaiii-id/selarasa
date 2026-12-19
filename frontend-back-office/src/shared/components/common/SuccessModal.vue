@@ -25,6 +25,7 @@ const titleId = useId();
 const dialogPanel = ref<HTMLElement | null>(null);
 
 useModalFocus(dialogPanel, () => props.isOpen, {
+  canClose: () => !props.pinCode,
   onClose: () => emit('close'),
 });
 
@@ -82,7 +83,7 @@ const copyToClipboard = async () => {
     <div 
       v-if="isOpen" 
       class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-text-primary/40 backdrop-blur-sm"
-      @mousedown.self="emit('close')"
+      @mousedown.self="!pinCode && emit('close')"
     >
       <div
         ref="dialogPanel"

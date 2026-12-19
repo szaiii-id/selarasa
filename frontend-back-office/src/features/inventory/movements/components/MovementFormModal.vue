@@ -211,7 +211,7 @@ const handleClose = () => {
             <MovementTypeQuantityFields
               :movement-type="form.movement_type"
               :quantity="form.quantity"
-              :unit="selectedMaterial?.unit || '—'"
+              :unit="selectedMaterial?.unit || ''"
               :errors="errors"
               :is-open="isOpen"
               @update:movement-type="form.movement_type = $event"

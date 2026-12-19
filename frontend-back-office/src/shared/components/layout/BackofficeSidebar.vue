@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useLowStockAlert } from '@/shared/composables/useLowStockAlert';
 import SidebarNavLink from './SidebarNavLink.vue';
 import SidebarInventorySection from './SidebarInventorySection.vue';
 
 const authStore = useAuthStore();
+const route = useRoute();
 
 // ==========================================
 // ROLE HELPERS
@@ -20,6 +22,20 @@ const canManageShifts = computed(
 
 const canAccessInventory = computed(() =>
   ['admin', 'manager', 'inventory'].includes(authStore.user?.role || '')
+);
+
+// ==========================================
+// INVENTORY SECTION STATE
+// ==========================================
+const inventoryOpen = ref(route.path.startsWith('/inventory'));
+
+watch(
+  () => route.path,
+  (path) => {
+    if (path.startsWith('/inventory')) {
+      inventoryOpen.value = true;
+    }
+  },
 );
 
 // ==========================================
@@ -102,7 +118,11 @@ const { count: lowStockCount } = useLowStockAlert();
     <!-- ========================================== -->
     <!-- INVENTORY GROUP (collapsible)              -->
     <!-- ========================================== -->
-    <SidebarInventorySection v-if="canAccessInventory" :low-stock-count="lowStockCount" />
+    <SidebarInventorySection
+      v-if="canAccessInventory"
+      v-model:open="inventoryOpen"
+      :low-stock-count="lowStockCount"
+    />
 
   </nav>
 </template>

@@ -5,7 +5,7 @@ import AxiosMockAdapter from 'axios-mock-adapter';
 import { createApiClient } from '../createApiClient';
 
 describe('createApiClient', () => {
-  let mock: AxiosMockAdapter;
+  let mock: AxiosMockAdapter | undefined;
   let replaceMock: Mock;
 
   beforeEach(() => {

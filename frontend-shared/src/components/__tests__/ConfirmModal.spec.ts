@@ -105,7 +105,7 @@ describe('ConfirmModal Component', () => {
         },
       });
 
-      const cancelButton = wrapper.findAll('button').find((btn: any) => btn.text().includes('Cancel'));
+      const cancelButton = wrapper.findAll('button').find((btn) => btn.text().includes('Cancel'));
       await cancelButton!.trigger('click');
 
       expect(wrapper.emitted('close')).toBeTruthy();
@@ -126,7 +126,7 @@ describe('ConfirmModal Component', () => {
         },
       });
 
-      const confirmButton = wrapper.findAll('button').find((btn: any) => btn.text().includes('Confirm'));
+      const confirmButton = wrapper.findAll('button').find((btn) => btn.text().includes('Confirm'));
       await confirmButton!.trigger('click');
 
       expect(wrapper.emitted('confirm')).toBeTruthy();
@@ -153,7 +153,7 @@ describe('ConfirmModal Component', () => {
         },
       });
 
-      const confirmButton = wrapper.findAll('button').find((btn: any) => btn.text().includes('Confirm'));
+      const confirmButton = wrapper.findAll('button').find((btn) => btn.text().includes('Confirm'));
       expect(confirmButton!.classes()).toContain('bg-error');
     });
 
@@ -173,7 +173,7 @@ describe('ConfirmModal Component', () => {
         },
       });
 
-      const confirmButton = wrapper.findAll('button').find((btn: any) => btn.text().includes('Confirm'));
+      const confirmButton = wrapper.findAll('button').find((btn) => btn.text().includes('Confirm'));
       expect(confirmButton!.classes()).toContain('bg-yellow-500');
     });
 
@@ -193,7 +193,7 @@ describe('ConfirmModal Component', () => {
         },
       });
 
-      const confirmButton = wrapper.findAll('button').find((btn: any) => btn.text().includes('Confirm'));
+      const confirmButton = wrapper.findAll('button').find((btn) => btn.text().includes('Confirm'));
       expect(confirmButton!.classes()).toContain('bg-primary');
     });
 
@@ -212,7 +212,7 @@ describe('ConfirmModal Component', () => {
         },
       });
 
-      const confirmButton = wrapper.findAll('button').find((btn: any) => btn.text().includes('Confirm'));
+      const confirmButton = wrapper.findAll('button').find((btn) => btn.text().includes('Confirm'));
       expect(confirmButton!.classes()).toContain('bg-error');
     });
   });
@@ -527,7 +527,7 @@ describe('ConfirmModal Component', () => {
       });
 
       // Default theme adalah danger
-      const confirmButton = wrapper.findAll('button').find((btn: any) => btn.text().includes('Confirm'));
+      const confirmButton = wrapper.findAll('button').find((btn) => btn.text().includes('Confirm'));
       expect(confirmButton!.classes()).toContain('bg-error');
       
       // Default confirmText adalah "Confirm"

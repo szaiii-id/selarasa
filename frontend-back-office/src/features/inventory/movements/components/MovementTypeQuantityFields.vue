@@ -73,7 +73,7 @@ watch(
 watch(
   () => props.isOpen,
   (isOpen) => {
-    if (!isOpen) {
+    if (isOpen) {
       quantityInput.value = props.quantity === '' ? '' : String(props.quantity);
     }
   }
@@ -157,7 +157,8 @@ const onQuantityInput = (event: Event) => {
       <input
         :value="quantityInput"
         @input="onQuantityInput"
-        type="number"
+        type="text"
+        inputmode="decimal"
         step="0.01"
         :min="quantityMin"
         placeholder="0.00"

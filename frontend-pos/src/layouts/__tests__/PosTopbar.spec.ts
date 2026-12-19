@@ -4,7 +4,7 @@ import { mount, flushPromises, VueWrapper, DOMWrapper } from '@vue/test-utils';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useSessionStore } from '@/shared/stores/sessionStore';
-import PosTopbar from '@/shared/components/layout/PosTopbar.vue';
+import PosTopbar from '@/layouts/PosTopbar.vue';
 
 // Mock stores
 vi.mock('@/shared/stores/authStore', () => ({

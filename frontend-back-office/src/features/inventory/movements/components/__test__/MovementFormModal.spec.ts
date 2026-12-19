@@ -278,7 +278,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
 
-      await wrapper.find('input[type="number"]').setValue('10');
+      await wrapper.find('input[inputmode="decimal"]').setValue('10');
 
       const reasonInput = wrapper.find('input[placeholder*="Supplier Delivery"]');
       await reasonInput.setValue('Test reason');
@@ -295,7 +295,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('10');
+      await wrapper.find('input[inputmode="decimal"]').setValue('10');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('ab');
 
       const submitBtn = wrapper
@@ -310,7 +310,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('0');
+      await wrapper.find('input[inputmode="decimal"]').setValue('0');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test reason');
 
       const submitBtn = wrapper
@@ -339,7 +339,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('25');
+      await wrapper.find('input[inputmode="decimal"]').setValue('25');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Supplier Delivery');
 
       const submitBtn = wrapper
@@ -364,7 +364,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const outBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'OUT')!;
       await outBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('25');
+      await wrapper.find('input[inputmode="decimal"]').setValue('25');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test reason');
 
       const submitBtn = wrapper
@@ -382,7 +382,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const adjBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'ADJUST')!;
       await adjBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('5');
+      await wrapper.find('input[inputmode="decimal"]').setValue('5');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Stock Opname');
 
       const submitBtn = wrapper
@@ -400,7 +400,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const adjBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'ADJUST')!;
       await adjBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('-3');
+      await wrapper.find('input[inputmode="decimal"]').setValue('-3');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Stock Opname');
 
       const submitBtn = wrapper
@@ -418,7 +418,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('10');
+      await wrapper.find('input[inputmode="decimal"]').setValue('10');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test reason');
 
       const submitBtn = wrapper
@@ -436,7 +436,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('10');
+      await wrapper.find('input[inputmode="decimal"]').setValue('10');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test reason');
       await wrapper.find('input[placeholder*="PO-2024"]').setValue('  REF-123  ');
 
@@ -633,7 +633,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('10');
+      await wrapper.find('input[inputmode="decimal"]').setValue('10');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('abc');
 
       const submitBtn = wrapper
@@ -648,7 +648,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('10');
+      await wrapper.find('input[inputmode="decimal"]').setValue('10');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('ab');
 
       const submitBtn = wrapper
@@ -663,7 +663,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('0');
+      await wrapper.find('input[inputmode="decimal"]').setValue('0');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test');
 
       const submitBtn = wrapper
@@ -678,7 +678,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
       await inBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('-5');
+      await wrapper.find('input[inputmode="decimal"]').setValue('-5');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test');
 
       const submitBtn = wrapper
@@ -693,7 +693,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       await wrapper.find('select').setValue('1');
       const adjBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'ADJUST')!;
       await adjBtn.trigger('click');
-      await wrapper.find('input[type="number"]').setValue('-5');
+      await wrapper.find('input[inputmode="decimal"]').setValue('-5');
       await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Stock Opname');
 
       const submitBtn = wrapper
@@ -739,7 +739,7 @@ describe('MovementFormModal.vue (Component Testing)', () => {
     it('[Edge Case] quantity input step 0.01', () => {
       const wrapper = createWrapper();
 
-      const qtyInput = wrapper.find('input[type="number"]');
+      const qtyInput = wrapper.find('input[inputmode="decimal"]');
       expect(qtyInput.attributes('step')).toBe('0.01');
     });
 
