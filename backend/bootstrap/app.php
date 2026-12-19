@@ -3,6 +3,7 @@
 use App\Exceptions\DomainException;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\RequestId;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -34,6 +35,14 @@ return Application::configure(basePath: dirname(__DIR__))
          * Enable Sanctum's stateful middleware stack for first-party SPA authentication.
          */
         $middleware->statefulApi();
+
+        /**
+         * RequestId is prepended so it is the outermost global middleware:
+         * the id is in the log context before any other middleware can log,
+         * and SecurityHeaders (appended, innermost) already turns throwables
+         * into responses, so the id also lands on exception responses.
+         */
+        $middleware->prepend(RequestId::class);
 
         $middleware->append(SecurityHeaders::class);
 
