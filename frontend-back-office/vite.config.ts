@@ -17,6 +17,9 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       '@shared': fileURLToPath(new URL('../frontend-shared/src', import.meta.url)),
+      'axios-mock-adapter': fileURLToPath(
+        new URL('./node_modules/axios-mock-adapter/src/index.js', import.meta.url),
+      ),
     },
     dedupe: ['vue', 'vue-router', 'pinia', 'axios'],
   },

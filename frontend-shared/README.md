@@ -15,6 +15,7 @@ src/
   components/   shared Vue components
   composables/  shared Vue composables
   http/         shared HTTP client factory
+  layouts/      shared layout components
   types/        shared TypeScript types
   utils/        shared pure utilities
 ```

@@ -213,6 +213,7 @@ const handleClose = () => {
               :quantity="form.quantity"
               :unit="selectedMaterial?.unit || '—'"
               :errors="errors"
+              :is-open="isOpen"
               @update:movement-type="form.movement_type = $event"
               @update:quantity="form.quantity = $event"
             />

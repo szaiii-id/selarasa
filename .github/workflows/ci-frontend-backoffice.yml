@@ -5,10 +5,12 @@ on:
     branches: [ "main" ]
     paths:
       - 'frontend-back-office/**'
+      - 'frontend-shared/**'
   pull_request:
     branches: [ "main" ]
     paths:
       - 'frontend-back-office/**'
+      - 'frontend-shared/**'
 
 jobs:
   build-and-test:

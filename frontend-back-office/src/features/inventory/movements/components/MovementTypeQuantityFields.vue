@@ -7,6 +7,7 @@ const props = defineProps<{
   quantity: number | '';
   unit: string;
   errors: Record<string, string[]>;
+  isOpen?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -45,22 +46,36 @@ const selectMovementType = (type: MovementType) => {
 
 const quantityInput = ref(props.quantity === '' ? '' : String(props.quantity));
 
+const isPartialNumericInput = (value: string) => value === '-' || value === '.' || value === '-.';
+
 watch(
   () => props.quantity,
   (value) => {
     const next = value === '' ? '' : String(value);
+
+    // Keep a partial numeric token the user is mid-typing (e.g. "-") when the prop is empty.
+    if (value === '' && isPartialNumericInput(quantityInput.value)) {
+      return;
+    }
+
     const currentNumeric = quantityInput.value === '' ? '' : Number(quantityInput.value);
     const nextNumeric = value === '' ? '' : Number(value);
 
     // Keep local raw text when it represents the same numeric value (e.g. "0." while prop is 0).
     if (currentNumeric === nextNumeric && (quantityInput.value !== '' || next === '')) {
-      if (value === '' && quantityInput.value !== '') {
-        quantityInput.value = '';
-      }
       return;
     }
 
     quantityInput.value = next;
+  }
+);
+
+watch(
+  () => props.isOpen,
+  (isOpen) => {
+    if (!isOpen) {
+      quantityInput.value = props.quantity === '' ? '' : String(props.quantity);
+    }
   }
 );
 
@@ -69,7 +84,7 @@ const onQuantityInput = (event: Event) => {
   const raw = target.value;
   quantityInput.value = raw;
 
-  if (raw === '' || raw === '-' || raw === '.' || raw === '-.') {
+  if (raw === '' || isPartialNumericInput(raw)) {
     emit('update:quantity', '');
     return;
   }

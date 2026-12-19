@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApp, defineComponent, h, nextTick, ref } from 'vue';
+import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { useModalFocus } from '../useModalFocus';
 
 interface Harness {
@@ -7,6 +7,8 @@ interface Harness {
   state: { closed: number };
   unmount: () => void;
 }
+
+const mounted: Array<{ app: App<Element>; container: HTMLElement }> = [];
 
 function mountHarness(initialOpen = false): Harness {
   const isOpen = ref(initialOpen);
@@ -30,13 +32,21 @@ function mountHarness(initialOpen = false): Harness {
     },
   });
 
-  createApp(Comp).mount(container);
+  const app = createApp(Comp);
+  app.mount(container);
+  const entry = { app, container };
+  mounted.push(entry);
 
   return {
     isOpen,
     state,
     unmount: () => {
-      container.remove();
+      const index = mounted.indexOf(entry);
+      if (index !== -1) {
+        app.unmount();
+        container.remove();
+        mounted.splice(index, 1);
+      }
     },
   };
 }
@@ -44,6 +54,11 @@ function mountHarness(initialOpen = false): Harness {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 afterEach(() => {
+  while (mounted.length > 0) {
+    const entry = mounted.pop()!;
+    entry.app.unmount();
+    entry.container.remove();
+  }
   document.body.innerHTML = '';
 });
 
@@ -66,6 +81,23 @@ describe('useModalFocus', () => {
     await flush();
 
     harness.isOpen.value = false;
+    await nextTick();
+
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('restores focus to the trigger when unmounted while open', async () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    const harness = mountHarness();
+    harness.isOpen.value = true;
+    await flush();
+
+    expect(document.activeElement?.id).toBe('first');
+
+    harness.unmount();
     await nextTick();
 
     expect(document.activeElement).toBe(trigger);
