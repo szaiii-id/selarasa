@@ -102,3 +102,16 @@ it('adds the request id header to error responses', function () {
         ->assertStatus(401)
         ->assertHeader('X-Request-Id');
 });
+
+it('exposes the request id header to allowed browser origins', function () {
+    config(['cors.allowed_origins' => ['http://localhost:5173']]);
+
+    $response = $this->getJson('/api/v1/auth/me', ['Origin' => 'http://localhost:5173']);
+
+    $response->assertStatus(401)
+        ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:5173')
+        ->assertHeader('X-Request-Id');
+
+    expect($response->headers->get('Access-Control-Expose-Headers'))
+        ->toContain('X-Request-Id');
+});

@@ -35,7 +35,7 @@ class CashierShiftController extends Controller
     {
         $this->authorize('viewCurrent', CashierShift::class);
 
-        $userId = Auth::id(); // Retrieves logged in user's UUID
+        $userId = (string) Auth::id(); // Retrieves logged in user's UUID
         $shift = $this->cashierShiftService->getActiveShiftForUser($userId);
 
         if (! $shift) {
@@ -58,7 +58,7 @@ class CashierShiftController extends Controller
     {
         $this->authorize('start', CashierShift::class);
 
-        $userId = Auth::id();
+        $userId = (string) Auth::id();
         $shift = $this->cashierShiftService->startShift($userId, StartShiftData::fromArray($request->validated()));
 
         return response()->json([
@@ -79,7 +79,7 @@ class CashierShiftController extends Controller
             $this->authorize('close', $shiftModel);
         }
 
-        $userId = Auth::id();
+        $userId = (string) Auth::id();
         $shift = $this->cashierShiftService->closeShift($id, $userId, CloseShiftData::fromArray($request->validated()));
 
         return response()->json([
@@ -100,7 +100,7 @@ class CashierShiftController extends Controller
             $this->authorize('handover', $shiftModel);
         }
 
-        $userId = Auth::id();
+        $userId = (string) Auth::id();
         $shift = $this->cashierShiftService->handoverShift($id, $userId, HandoverShiftData::fromArray($request->validated()));
 
         return response()->json([

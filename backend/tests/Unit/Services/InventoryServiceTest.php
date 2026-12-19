@@ -50,8 +50,8 @@ describe('Happy Path Tests', function () {
 
     it('returns category by ID when found', function () {
         $expectedCategory = new RawMaterialCategory([
-            'id'          => 1,
-            'name'        => 'Bahan Pokok',
+            'id' => 1,
+            'name' => 'Bahan Pokok',
             'description' => 'Kategori bahan pokok',
         ]);
         $expectedCategory->id = 1;
@@ -71,7 +71,7 @@ describe('Happy Path Tests', function () {
 
     it('creates category successfully', function () {
         $data = [
-            'name'        => 'Bumbu Dapur',
+            'name' => 'Bumbu Dapur',
             'description' => 'Kategori untuk bumbu dapur',
         ];
 
@@ -95,13 +95,13 @@ describe('Happy Path Tests', function () {
         $data = ['name' => 'Bahan Pokok Updated'];
 
         $existingCategory = new RawMaterialCategory([
-            'id'   => 1,
+            'id' => 1,
             'name' => 'Bahan Pokok',
         ]);
         $existingCategory->id = 1;
 
         $updatedCategory = new RawMaterialCategory([
-            'id'   => 1,
+            'id' => 1,
             'name' => 'Bahan Pokok Updated',
         ]);
         $updatedCategory->id = 1;
@@ -267,8 +267,7 @@ describe('Negative Path Tests', function () {
 
         Log::shouldReceive('error')
             ->once()
-            ->with(Mockery::on(fn ($message) =>
-                str_contains($message, 'Database error while deleting category ID 1')
+            ->with(Mockery::on(fn ($message) => str_contains($message, 'Database error while deleting category ID 1')
             ));
 
         expect(fn () => $this->categoryService->deleteCategory(1))
@@ -300,8 +299,7 @@ describe('Negative Path Tests', function () {
 
         Log::shouldReceive('error')
             ->once()
-            ->with(Mockery::on(fn ($message) =>
-                str_contains($message, 'Database error while deleting category ID 1')
+            ->with(Mockery::on(fn ($message) => str_contains($message, 'Database error while deleting category ID 1')
             ));
 
         expect(fn () => $this->categoryService->deleteCategory(1))
@@ -330,8 +328,8 @@ describe('Equivalence Partitioning Tests', function () {
 
     it('accepts complex filters array', function () {
         $filters = [
-            'keyword'    => 'bahan',
-            'sort_by'    => 'name',
+            'keyword' => 'bahan',
+            'sort_by' => 'name',
             'sort_order' => 'asc',
         ];
         $paginator = Mockery::mock(LengthAwarePaginator::class);
@@ -347,7 +345,7 @@ describe('Equivalence Partitioning Tests', function () {
     });
 
     it('handles empty data array for create', function () {
-        $categoryMock = new RawMaterialCategory();
+        $categoryMock = new RawMaterialCategory;
         $categoryMock->id = 1;
 
         $this->categoryRepository
@@ -475,12 +473,12 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->andReturn(null);
 
         expect(fn () => $this->categoryService->getCategoryById(PHP_INT_MAX))
-            ->toThrow(ModelNotFoundException::class, 'Raw material category with ID ' . PHP_INT_MAX . ' not found.');
+            ->toThrow(ModelNotFoundException::class, 'Raw material category with ID '.PHP_INT_MAX.' not found.');
     });
 
     it('handles update with empty data array', function () {
         $existingCategory = new RawMaterialCategory([
-            'id'   => 1,
+            'id' => 1,
             'name' => 'Original Name',
         ]);
         $existingCategory->id = 1;
@@ -552,6 +550,7 @@ describe('Database Transaction Tests', function () {
             ->with(Mockery::type('Closure'))
             ->andReturnUsing(function ($closure) use (&$called) {
                 $called = true;
+
                 return $closure();
             });
 
@@ -575,6 +574,7 @@ describe('Database Transaction Tests', function () {
             ->with(Mockery::type('Closure'))
             ->andReturnUsing(function ($closure) use (&$called) {
                 $called = true;
+
                 return $closure();
             });
 

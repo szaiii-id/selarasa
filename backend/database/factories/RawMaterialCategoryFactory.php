@@ -12,7 +12,7 @@ class RawMaterialCategoryFactory extends Factory
     public function definition(): array
     {
         return [
-            'name'        => ucfirst($this->faker->unique()->words(2, true)),
+            'name' => ucfirst($this->faker->unique()->words(2, true)),
             'description' => $this->faker->sentence(),
         ];
     }

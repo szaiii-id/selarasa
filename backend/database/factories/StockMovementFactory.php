@@ -16,12 +16,12 @@ class StockMovementFactory extends Factory
         $type = $this->faker->randomElement(StockMovement::TYPES);
 
         $balanceBefore = $this->faker->randomFloat(2, 50, 500);
-        $rawQuantity   = $this->faker->randomFloat(2, 5, 50);
+        $rawQuantity = $this->faker->randomFloat(2, 5, 50);
 
         // Apply sign according to movement type (delta semantics)
         $quantity = match ($type) {
-            'IN'         => abs($rawQuantity),
-            'OUT'        => -abs($rawQuantity),
+            'IN' => abs($rawQuantity),
+            'OUT' => -abs($rawQuantity),
             'ADJUSTMENT' => $this->faker->randomElement([
                 abs($rawQuantity),         // positive adjustment
                 -abs($rawQuantity),        // negative adjustment
@@ -38,14 +38,14 @@ class StockMovementFactory extends Factory
         return [
             // Auto-create relations if not supplied
             'raw_material_id' => RawMaterial::factory(),
-            'user_id'         => User::factory(),
+            'user_id' => User::factory(),
 
-            'movement_type'   => $type,
-            'quantity'        => $quantity,
-            'balance_before'  => $balanceBefore,
-            'balance_after'   => $balanceAfter,
-            'reason'          => $this->faker->sentence(4),
-            'reference_id'    => 'REF-' . strtoupper($this->faker->bothify('????-#####')),
+            'movement_type' => $type,
+            'quantity' => $quantity,
+            'balance_before' => $balanceBefore,
+            'balance_after' => $balanceAfter,
+            'reason' => $this->faker->sentence(4),
+            'reference_id' => 'REF-'.strtoupper($this->faker->bothify('????-#####')),
         ];
     }
 
@@ -59,14 +59,14 @@ class StockMovementFactory extends Factory
     public function typeIn(): static
     {
         return $this->state(function (array $attributes) {
-            $quantity      = $this->faker->randomFloat(2, 10, 100);
+            $quantity = $this->faker->randomFloat(2, 10, 100);
             $balanceBefore = $attributes['balance_before'] ?? 100;
 
             return [
-                'movement_type'  => 'IN',
-                'quantity'       => $quantity,
+                'movement_type' => 'IN',
+                'quantity' => $quantity,
                 'balance_before' => $balanceBefore,
-                'balance_after'  => round($balanceBefore + $quantity, 2),
+                'balance_after' => round($balanceBefore + $quantity, 2),
             ];
         });
     }
@@ -79,16 +79,16 @@ class StockMovementFactory extends Factory
     {
         return $this->state(function (array $attributes) {
             $balanceBefore = $attributes['balance_before'] ?? 100;
-            $rawQuantity   = $this->faker->randomFloat(2, 10, 50);
+            $rawQuantity = $this->faker->randomFloat(2, 10, 50);
 
             // Cap quantity so balance_after >= 0
             $quantity = -min($rawQuantity, $balanceBefore);
 
             return [
-                'movement_type'  => 'OUT',
-                'quantity'       => $quantity,
+                'movement_type' => 'OUT',
+                'quantity' => $quantity,
                 'balance_before' => $balanceBefore,
-                'balance_after'  => round($balanceBefore + $quantity, 2),
+                'balance_after' => round($balanceBefore + $quantity, 2),
             ];
         });
     }
@@ -96,7 +96,7 @@ class StockMovementFactory extends Factory
     /**
      * State: ADJUSTMENT (signed delta).
      *
-     * @param float|null $delta  Explicit delta. If null, random (can be +/-).
+     * @param  float|null  $delta  Explicit delta. If null, random (can be +/-).
      */
     public function typeAdjustment(?float $delta = null): static
     {
@@ -116,10 +116,10 @@ class StockMovementFactory extends Factory
             }
 
             return [
-                'movement_type'  => 'ADJUSTMENT',
-                'quantity'       => $delta,
+                'movement_type' => 'ADJUSTMENT',
+                'quantity' => $delta,
                 'balance_before' => $balanceBefore,
-                'balance_after'  => round($balanceBefore + $delta, 2),
+                'balance_after' => round($balanceBefore + $delta, 2),
             ];
         });
     }
