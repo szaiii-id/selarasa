@@ -20,7 +20,7 @@ class CheckRole
     {
         $user = $request->user();
 
-        if (! $user || ! in_array($user->role->value, $roles, true)) {
+        if (! $user || ! in_array($user->roleValue(), $roles, true)) {
             return response()->json([
                 'message' => 'Forbidden. You do not have the required permissions to access this resource.',
             ], Response::HTTP_FORBIDDEN);

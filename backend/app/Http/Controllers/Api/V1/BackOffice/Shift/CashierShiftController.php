@@ -9,8 +9,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Shift\ForceCloseShiftRequest;
 use App\Http\Requests\Shift\IndexCashierShiftRequest;
 use App\Http\Resources\CashierShiftResource;
-use App\Models\CashierShift;
 use App\Services\CashierShiftService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Auth;
@@ -42,13 +42,12 @@ class CashierShiftController extends Controller
         return CashierShiftResource::collection($shifts);
     }
 
+    /**
+     * @throws AuthorizationException
+     */
     public function forceClose(ForceCloseShiftRequest $request, int $id): JsonResponse
     {
-        $shiftModel = CashierShift::query()->find($id);
-        if ($shiftModel) {
-            $this->authorize('forceClose', $shiftModel);
-        }
-
+        // ForceCloseShiftRequest already authorized 'forceClose' for the resolved shift.
         $shift = $this->cashierShiftService->forceClose($id, (string) Auth::id(), ForceCloseShiftData::fromArray($request->validated()));
 
         return response()->json([

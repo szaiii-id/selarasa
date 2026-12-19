@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -96,4 +97,8 @@ it('allows shift delete for allowed roles', function (callable $actor) {
 it('forbids shift delete for forbidden roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
     $this->deleteJson("/api/v1/backoffice/shifts/{$this->shift->id}")->assertStatus(Response::HTTP_FORBIDDEN);
+})->with('shift_forbidden');
+
+it('denies viewing a shift at the gate for forbidden roles', function (callable $actor) {
+    expect(Gate::forUser($this->{$actor()})->allows('view', $this->shift))->toBeFalse();
 })->with('shift_forbidden');

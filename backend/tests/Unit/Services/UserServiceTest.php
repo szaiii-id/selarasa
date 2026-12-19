@@ -1,7 +1,8 @@
 <?php
 
 use App\Contracts\Repositories\UserRepositoryInterface;
-use App\DTOs\UserData;
+use App\DTOs\CreateUserData;
+use App\DTOs\UpdateUserData;
 use App\Enums\Role;
 use App\Models\User;
 use App\Services\UserService;
@@ -63,9 +64,11 @@ describe('Happy Path Tests', function () {
             ->andReturn('hashed_pin');
 
         $userData = [
+            'name' => 'New User',
             'username' => 'new_user',
             'password' => 'secret123',
             'pin_code' => '123456',
+            'role' => Role::Cashier->value,
         ];
 
         $userMock = new User([
@@ -90,7 +93,7 @@ describe('Happy Path Tests', function () {
             ))
             ->andReturn($userMock);
 
-        $result = $this->userService->createUser(UserData::fromArray($userData));
+        $result = $this->userService->createUser(CreateUserData::fromArray($userData));
 
         expect($result)->toBeInstanceOf(User::class)
             ->and($result->username)->toBe('new_user')
@@ -179,7 +182,7 @@ describe('Happy Path Tests', function () {
             )
             ->andReturn(true);
 
-        $result = $this->userService->updateUser('uuid-123', UserData::fromArray(['username' => 'new_name']));
+        $result = $this->userService->updateUser('uuid-123', UpdateUserData::fromArray(['username' => 'new_name']));
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -303,7 +306,7 @@ describe('Negative Path Tests', function () {
 
         Auth::shouldReceive('user')->andReturn($currentUser);
 
-        $this->userService->updateUser('target-123', UserData::fromArray(['role' => Role::Admin->value]));
+        $this->userService->updateUser('target-123', UpdateUserData::fromArray(['role' => Role::Admin->value]));
     })->throws(AuthorizationException::class, 'Unauthorized action: Only administrators can assign the admin role.');
 
     it('throws AuthorizationException when non-admin tries to modify admin account', function () {
@@ -319,7 +322,7 @@ describe('Negative Path Tests', function () {
 
         Auth::shouldReceive('user')->andReturn($currentManager);
 
-        $this->userService->updateUser('admin-123', UserData::fromArray(['username' => 'hacked_admin']));
+        $this->userService->updateUser('admin-123', UpdateUserData::fromArray(['username' => 'hacked_admin']));
     })->throws(AuthorizationException::class, 'Unauthorized action: You do not have permission to modify an administrator account.');
 
     it('throws AuthorizationException when user tries to delete own account', function () {
@@ -387,7 +390,7 @@ describe('Equivalence Partitioning Tests', function () {
             )
             ->andReturn(true);
 
-        $this->userService->updateUser('uuid-1', UserData::fromArray(['password' => 'new_pass']));
+        $this->userService->updateUser('uuid-1', UpdateUserData::fromArray(['password' => 'new_pass']));
 
         expect(true)->toBeTrue();
     });
@@ -419,7 +422,7 @@ describe('Equivalence Partitioning Tests', function () {
             )
             ->andReturn(true);
 
-        $this->userService->updateUser('uuid-1', UserData::fromArray(['name' => 'John', 'password' => '']));
+        $this->userService->updateUser('uuid-1', UpdateUserData::fromArray(['name' => 'John', 'password' => '']));
 
         expect(true)->toBeTrue();
     });
@@ -451,7 +454,7 @@ describe('Equivalence Partitioning Tests', function () {
             )
             ->andReturn(true);
 
-        $this->userService->updateUser('uuid-1', UserData::fromArray(['name' => 'John', 'password' => null]));
+        $this->userService->updateUser('uuid-1', UpdateUserData::fromArray(['name' => 'John', 'password' => null]));
 
         expect(true)->toBeTrue();
     });
@@ -488,7 +491,7 @@ describe('Equivalence Partitioning Tests', function () {
             )
             ->andReturn(true);
 
-        $result = $this->userService->updateUser('uuid-1', UserData::fromArray(['pin_code' => '654321']));
+        $result = $this->userService->updateUser('uuid-1', UpdateUserData::fromArray(['pin_code' => '654321']));
 
         expect($result->pin_code)->toBe('654321');
     });
@@ -520,7 +523,7 @@ describe('Equivalence Partitioning Tests', function () {
             )
             ->andReturn(true);
 
-        $this->userService->updateUser('uuid-1', UserData::fromArray(['name' => 'John']));
+        $this->userService->updateUser('uuid-1', UpdateUserData::fromArray(['name' => 'John']));
 
         expect(true)->toBeTrue();
     });
@@ -571,7 +574,12 @@ describe('Boundary Value Analysis Tests', function () {
     });
 
     it('generates 6-digit pin when pin_code is not provided', function () {
-        $data = ['username' => 'test_user', 'password' => 'secret123'];
+        $data = [
+            'name' => 'Test User',
+            'username' => 'test_user',
+            'password' => 'secret123',
+            'role' => Role::Cashier->value,
+        ];
 
         Hash::shouldReceive('make')
             ->once()
@@ -605,7 +613,7 @@ describe('Boundary Value Analysis Tests', function () {
             ->once()
             ->andReturn($userMock);
 
-        $result = $this->userService->createUser(UserData::fromArray($data));
+        $result = $this->userService->createUser(CreateUserData::fromArray($data));
 
         expect($result)->toBeInstanceOf(User::class)
             ->and(strlen($result->pin_code))->toBe(6)
@@ -719,7 +727,10 @@ describe('Edge Cases & Corner Cases Tests', function () {
 
     it('handles user with no password field during creation', function () {
         $data = [
+            'name' => 'No Password User',
             'username' => 'no_password_user',
+            'password' => null,
+            'role' => Role::Cashier->value,
             'pin_code' => '123456',
         ];
 
@@ -746,7 +757,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with(Mockery::on(fn ($data) => ! isset($data['password'])))
             ->andReturn($userMock);
 
-        $result = $this->userService->createUser(UserData::fromArray($data));
+        $result = $this->userService->createUser(CreateUserData::fromArray($data));
 
         expect($result)->toBeInstanceOf(User::class)
             ->and($result->pin_code)->toBe('123456');
@@ -982,9 +993,11 @@ describe('Database Transaction Tests', function () {
             ->once()
             ->andReturn($userMock);
 
-        $this->userService->createUser(UserData::fromArray([
+        $this->userService->createUser(CreateUserData::fromArray([
+            'name' => 'Test User',
             'username' => 'test',
             'password' => 'pass',
+            'role' => Role::Cashier->value,
             'pin_code' => '123456',
         ]));
 
@@ -1017,7 +1030,7 @@ describe('Database Transaction Tests', function () {
             ->once()
             ->andReturn(true);
 
-        $this->userService->updateUser('uuid-123', UserData::fromArray(['username' => 'new_name']));
+        $this->userService->updateUser('uuid-123', UpdateUserData::fromArray(['username' => 'new_name']));
 
         expect($transactionCalled)->toBeTrue();
     });
@@ -1039,9 +1052,11 @@ describe('Database Transaction Tests', function () {
             ->twice()
             ->andReturn('hashed_value');
 
-        $this->userService->createUser(UserData::fromArray([
+        $this->userService->createUser(CreateUserData::fromArray([
+            'name' => 'Test User',
             'username' => 'test',
             'password' => 'pass',
+            'role' => Role::Cashier->value,
             'pin_code' => '123456',
         ]));
     })->throws(Exception::class, 'Transaction failed');

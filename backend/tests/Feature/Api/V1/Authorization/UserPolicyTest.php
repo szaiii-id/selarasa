@@ -3,6 +3,7 @@
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -117,3 +118,13 @@ it('forbids user delete for forbidden roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
     $this->deleteJson("/api/v1/backoffice/users/{$this->target->id}")->assertStatus(Response::HTTP_FORBIDDEN);
 })->with('user_management_forbidden');
+
+// Direct policy (Gate) checks: the HTTP tests above exercise the routes, these
+// pin the policy decision itself for the target-based abilities.
+it('denies user target abilities to a cashier at the gate', function (string $ability) {
+    expect(Gate::forUser($this->cashier)->allows($ability, $this->target))->toBeFalse();
+})->with(['view', 'update', 'deactivate', 'activate', 'delete']);
+
+it('denies user target abilities to an inventory user at the gate', function (string $ability) {
+    expect(Gate::forUser($this->inventory)->allows($ability, $this->target))->toBeFalse();
+})->with(['view', 'update', 'deactivate', 'activate', 'delete']);

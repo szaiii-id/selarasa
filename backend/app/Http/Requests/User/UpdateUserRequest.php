@@ -19,6 +19,9 @@ class UpdateUserRequest extends FormRequest
     {
         $target = User::query()->find($this->route('user'));
 
+        // A missing target deliberately returns true: the service resolves the
+        // user later and responds 404, preserving the existing API contract.
+        // No action can ever run against a model that does not exist.
         return $target ? ($this->user()?->can('update', $target) ?? false) : true;
     }
 

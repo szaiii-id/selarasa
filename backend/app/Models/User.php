@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use ValueError;
 
 class User extends Authenticatable
 {
@@ -45,6 +46,23 @@ class User extends Authenticatable
         'last_login_at' => 'datetime',
         'role' => Role::class,
     ];
+
+    /**
+     * Resolve the role enum value safely.
+     *
+     * The enum cast throws a ValueError for legacy/malformed raw values
+     * (e.g. "SUPERADMIN" or ""); those are treated as "no valid role".
+     */
+    public function roleValue(): ?string
+    {
+        try {
+            $role = $this->getAttribute('role');
+        } catch (ValueError) {
+            return null;
+        }
+
+        return $role instanceof Role ? $role->value : null;
+    }
 
     // ==========================================
     // RELATIONS

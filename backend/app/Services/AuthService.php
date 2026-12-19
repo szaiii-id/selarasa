@@ -52,16 +52,11 @@ class AuthService
         }
 
         if (! empty($allowedRoles)) {
-            try {
-                $roleValue = $user->getAttribute('role');
-            } catch (\ValueError) {
-                // Enum cast can throw for legacy/malformed raw values (e.g. "MANAGER" or "").
-                $roleValue = $user->getRawOriginal('role');
-            }
+            // Malformed legacy values (e.g. "MANAGER" or "") cannot be cast to the
+            // Role enum; fall back to the raw attribute so matching stays case-insensitive.
+            $roleValue = $user->roleValue() ?? $user->getRawOriginal('role');
 
-            $userRole = $roleValue instanceof Role
-                ? strtolower($roleValue->value)
-                : (is_string($roleValue) ? strtolower($roleValue) : null);
+            $userRole = is_string($roleValue) ? strtolower($roleValue) : null;
 
             $allowed = array_map(
                 static fn (string|Role $role): string => strtolower($role instanceof Role ? $role->value : $role),

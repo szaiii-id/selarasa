@@ -5,6 +5,7 @@ use App\Models\CashierShift;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
@@ -77,6 +78,19 @@ it('forbids forceClose for forbidden roles', function (callable $actor) {
         'notes' => 'Device crash',
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 })->with('bo_cashier_shift_forbidden');
+
+// Direct policy (Gate) checks for the negative cases.
+it('denies forceClose at the gate for forbidden roles', function (callable $actor) {
+    expect(Gate::forUser($this->{$actor()})->allows('forceClose', $this->openShift))->toBeFalse();
+})->with('bo_cashier_shift_forbidden');
+
+it('only lets the owner or a monitor view a shift at the gate', function () {
+    $otherCashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+
+    expect(Gate::forUser($this->cashier)->allows('view', $this->openShift))->toBeTrue()
+        ->and(Gate::forUser($otherCashier)->allows('view', $this->openShift))->toBeFalse()
+        ->and(Gate::forUser($this->inventory)->allows('view', $this->openShift))->toBeFalse();
+});
 
 // POS: current
 it('allows POS current shift for allowed roles', function (callable $actor) {
