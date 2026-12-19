@@ -1,7 +1,7 @@
 // src/composables/useCategoryOptions.ts
 import { computed, ref } from 'vue';
 import { useRawMaterialCategoryStore } from '@/stores/rawMaterialCategoryStore';
-import { getErrorMessage } from '@/utils/getErrorMessage';
+import { getErrorMessage } from '@shared/utils/getErrorMessage';
 
 export interface CategoryOption {
   value: number;

@@ -5,7 +5,7 @@ import { useAuthStore } from '../authStore';
 import { authApi } from '../../api/authApi';
 import router from '@/router';
 import type { AxiosResponse } from 'axios';
-import type { User } from '../../types/auth';
+import type { User } from '@shared/types/auth';
 
 // =====================================================================
 // SETUP & MOCKING

@@ -18,6 +18,7 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       '@shared': fileURLToPath(new URL('../frontend-shared/src', import.meta.url)),
     },
+    dedupe: ['vue', 'vue-router', 'pinia', 'axios'],
   },
   server: {
     host: true, 
@@ -29,6 +30,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    include: [
+      'src/**/*.{test,spec}.?(c|m)[jt]s?(x)',
+      '../frontend-shared/src/**/*.{test,spec}.?(c|m)[jt]s?(x)',
+    ],
     exclude: ['e2e/**/*', 'node_modules/**/*'],
   }
 })

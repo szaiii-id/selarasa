@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { authApi } from '../api/authApi';
-import { isApiError } from '../utils/getErrorMessage';
+import { isApiError } from '@shared/utils/getErrorMessage';
 
 export const useSessionStore = defineStore('session', () => {
   const isLocked = ref<boolean>(false);

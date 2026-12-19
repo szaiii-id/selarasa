@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { shiftApi } from '../api/shiftApi';
-import { getErrorMessage, isApiError } from '../utils/getErrorMessage';
+import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type { 
   MasterShift, 
   CashierShift, 

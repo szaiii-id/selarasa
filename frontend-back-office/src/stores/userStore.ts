@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { userApi } from '../api/userApi';
-import { getErrorMessage, isApiError } from '../utils/getErrorMessage';
+import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type { User, UserFilters, UserPayload } from '../types/user';
 
 export const useUserStore = defineStore('user', () => {

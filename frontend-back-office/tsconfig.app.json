@@ -8,7 +8,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@shared/*": ["../frontend-shared/src/*"]
+      "@shared/*": ["../frontend-shared/src/*"],
+      "axios": ["./node_modules/axios"]
     },
 
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"

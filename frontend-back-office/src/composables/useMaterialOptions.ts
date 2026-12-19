@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 import { useRawMaterialStore } from '@/stores/rawMaterialStore';
-import { getErrorMessage } from '@/utils/getErrorMessage';
+import { getErrorMessage } from '@shared/utils/getErrorMessage';
 import type { RawMaterialFilters } from '@/types/inventory';
 
 export interface MaterialOption {
