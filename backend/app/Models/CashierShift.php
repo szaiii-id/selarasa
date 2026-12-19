@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +18,7 @@ class CashierShift extends Model
     // CONSTANTS
     // ==========================================
     public const STATUS_OPEN = 'open';
+
     public const STATUS_CLOSED = 'closed';
 
     protected $fillable = [
@@ -36,15 +39,15 @@ class CashierShift extends Model
         'opening_balance' => 'decimal:2',
         'closing_balance' => 'decimal:2',
         'expected_balance' => 'decimal:2',
-        'variance'        => 'decimal:2',
-        'started_at'      => 'datetime',
-        'ended_at'        => 'datetime',
+        'variance' => 'decimal:2',
+        'started_at' => 'datetime',
+        'ended_at' => 'datetime',
     ];
 
     // ==========================================
     // RELATIONS
     // ==========================================
-    
+
     /**
      * Get the user (cashier) that owns the shift session.
      */
@@ -62,8 +65,10 @@ class CashierShift extends Model
     }
 
     /**
-    * Get the handovers associated with this shift session.
-    */
+     * Get the handovers associated with this shift session.
+     *
+     * @return HasMany<CashierShiftHandover, $this>
+     */
     public function handovers(): HasMany
     {
         return $this->hasMany(CashierShiftHandover::class);
@@ -80,7 +85,7 @@ class CashierShift extends Model
     // ==========================================
     // LOCAL SCOPES
     // ==========================================
-    
+
     /**
      * Scope a query to only include currently open shifts.
      */
@@ -100,7 +105,7 @@ class CashierShift extends Model
     // ==========================================
     // HELPER METHODS
     // ==========================================
-    
+
     /**
      * Check if the shift session is still open.
      */

@@ -1,18 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
+use App\DTOs\StockMovementData;
 use App\Exceptions\InsufficientStockException;
 use App\Models\RawMaterial;
 use App\Models\StockMovement;
+use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
-use Exception;
 
 class InventoryService
 {
@@ -54,7 +57,7 @@ class InventoryService
     {
         $material = $this->materialRepository->findById($id);
 
-        if (!$material) {
+        if (! $material) {
             throw new ModelNotFoundException("Raw material with ID {$id} not found.");
         }
 
@@ -69,7 +72,7 @@ class InventoryService
         try {
             return DB::transaction(fn () => $this->materialRepository->create($data));
         } catch (Exception $e) {
-            Log::error('Failed to create raw material: ' . $e->getMessage());
+            Log::error('Failed to create raw material: '.$e->getMessage());
             throw $e;
         }
     }
@@ -85,10 +88,11 @@ class InventoryService
         try {
             return DB::transaction(function () use ($id, $data) {
                 $this->materialRepository->update($id, $data);
+
                 return $this->getMaterialById($id);
             });
         } catch (Exception $e) {
-            Log::error("Failed to update raw material ID {$id}: " . $e->getMessage());
+            Log::error("Failed to update raw material ID {$id}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -104,7 +108,7 @@ class InventoryService
         try {
             return $this->materialRepository->delete($id);
         } catch (Exception $e) {
-            Log::error("Failed to delete raw material ID {$id}: " . $e->getMessage());
+            Log::error("Failed to delete raw material ID {$id}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -139,34 +143,33 @@ class InventoryService
      * @throws ModelNotFoundException
      * @throws InsufficientStockException
      */
-    public function processStockMovement(
-        int $materialId,
-        string $userId,
-        string $type,
-        float $quantity,
-        string $reason,
-        ?string $referenceId = null
-    ): StockMovement {
+    public function processStockMovement(StockMovementData $data, string $userId): StockMovement
+    {
+        $materialId = $data->rawMaterialId;
+        $type = $data->movementType;
+        $quantity = $data->quantity;
+        $reason = $data->reason;
+        $referenceId = $data->referenceId;
         // ==========================================
         // 0. DEFENSIVE VALIDATION (before transaction)
         // ==========================================
         $type = strtoupper(trim($type));
 
-        if (!in_array($type, self::VALID_MOVEMENT_TYPES, true)) {
+        if (! in_array($type, self::VALID_MOVEMENT_TYPES, true)) {
             throw new InvalidArgumentException(
-                "Invalid movement type: '{$type}'. Allowed: " . implode(', ', self::VALID_MOVEMENT_TYPES)
+                "Invalid movement type: '{$type}'. Allowed: ".implode(', ', self::VALID_MOVEMENT_TYPES)
             );
         }
 
         if ($quantity === 0.0) {
             throw new InvalidArgumentException(
-                "Quantity cannot be zero. A movement must change the stock level."
+                'Quantity cannot be zero. A movement must change the stock level.'
             );
         }
 
         if (trim($userId) === '') {
             throw new InvalidArgumentException(
-                "User ID is required to record a stock movement."
+                'User ID is required to record a stock movement.'
             );
         }
 
@@ -179,17 +182,17 @@ class InventoryService
                     ->lockForUpdate()
                     ->first();
 
-                if (!$material) {
+                if (! $material) {
                     throw new ModelNotFoundException("Raw material ID {$materialId} not found.");
                 }
 
                 // ==========================================
                 // 2. GUARD: INACTIVE MATERIAL
                 // ==========================================
-                if (!$material->is_active) {
+                if (! $material->is_active) {
                     throw new InvalidArgumentException(
-                        "Cannot process stock movement: material '{$material->name}' (SKU: {$material->sku}) is inactive. " .
-                        "Reactivate the material first if you need to adjust its stock."
+                        "Cannot process stock movement: material '{$material->name}' (SKU: {$material->sku}) is inactive. ".
+                        'Reactivate the material first if you need to adjust its stock.'
                     );
                 }
 
@@ -199,8 +202,8 @@ class InventoryService
                 $absQuantity = abs($quantity);
 
                 $normalizedQuantity = match ($type) {
-                    'IN'         => $absQuantity,       // always positive
-                    'OUT'        => -$absQuantity,      // always negative
+                    'IN' => $absQuantity,       // always positive
+                    'OUT' => -$absQuantity,      // always negative
                     'ADJUSTMENT' => $quantity,          // signed as-is (raw delta)
                 };
 
@@ -214,9 +217,9 @@ class InventoryService
                 // ==========================================
                 if ($balanceAfter < 0) {
                     throw new InsufficientStockException(
-                        "Insufficient stock for '{$material->name}'. " .
-                        "Available: {$balanceBefore} {$material->unit}, " .
-                        "Requested change: {$normalizedQuantity} {$material->unit}, " .
+                        "Insufficient stock for '{$material->name}'. ".
+                        "Available: {$balanceBefore} {$material->unit}, ".
+                        "Requested change: {$normalizedQuantity} {$material->unit}, ".
                         "Result would be: {$balanceAfter} {$material->unit}."
                     );
                 }
@@ -226,13 +229,13 @@ class InventoryService
                 // ==========================================
                 $movement = $this->movementRepository->create([
                     'raw_material_id' => $material->id,
-                    'user_id'         => $userId,
-                    'movement_type'   => $type,
-                    'quantity'        => $normalizedQuantity,
-                    'balance_before'  => $balanceBefore,
-                    'balance_after'   => $balanceAfter,
-                    'reason'          => $reason,
-                    'reference_id'    => $referenceId,
+                    'user_id' => $userId,
+                    'movement_type' => $type,
+                    'quantity' => $normalizedQuantity,
+                    'balance_before' => $balanceBefore,
+                    'balance_after' => $balanceAfter,
+                    'reason' => $reason,
+                    'reference_id' => $referenceId,
                 ]);
 
                 // ==========================================
@@ -244,17 +247,17 @@ class InventoryService
 
                 return $movement;
             });
-        } catch (InsufficientStockException | ModelNotFoundException | InvalidArgumentException $e) {
+        } catch (InsufficientStockException|ModelNotFoundException|InvalidArgumentException $e) {
             // Business exceptions — rethrow tanpa log error (bukan system failure)
             throw $e;
         } catch (Exception $e) {
-            Log::error("Failed to process stock movement", [
-                'material_id'  => $materialId,
-                'user_id'      => $userId,
-                'type'         => $type,
-                'quantity'     => $quantity,
+            Log::error('Failed to process stock movement', [
+                'material_id' => $materialId,
+                'user_id' => $userId,
+                'type' => $type,
+                'quantity' => $quantity,
                 'reference_id' => $referenceId,
-                'error'        => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
             throw $e;
         }

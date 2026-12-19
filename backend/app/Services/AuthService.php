@@ -1,8 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\DTOs\LoginCredentials;
+use App\Enums\Role;
+use App\Exceptions\UserDeactivatedException;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
@@ -30,25 +35,42 @@ class AuthService
      * back in a corrupted/incomplete state, causing intermittent 500s.
      * See: incident during k6 load testing (Aug 2026).
      *
-     * @param array{username: string, password: string} $credentials
-     * @param array<int, string> $allowedRoles
-     * @return User
+     * @param  array<int, string|Role>  $allowedRoles
+     *
      * @throws AuthenticationException|AccessDeniedHttpException
      */
-    public function validateCredentials(array $credentials, array $allowedRoles = []): User
+    public function validateCredentials(LoginCredentials $credentials, array $allowedRoles = []): User
     {
-        $user = $this->userRepository->findByUsername($credentials['username']);
+        $user = $this->userRepository->findByUsername($credentials->username);
 
-        if (!$user || !Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! Hash::check($credentials->password, $user->password)) {
             throw new AuthenticationException('Invalid username or password.');
         }
 
-        if (!$user->is_active) {
-            throw new AccessDeniedHttpException('Your account has been deactivated. Please contact the manager.');
+        if (! $user->is_active) {
+            throw new UserDeactivatedException('Your account has been deactivated. Please contact the manager.');
         }
 
-        if (!empty($allowedRoles) && !in_array(strtolower($user->role), array_map('strtolower', $allowedRoles), true)) {
-            throw new AccessDeniedHttpException('Invalid credentials or insufficient permissions to access this area.');
+        if (! empty($allowedRoles)) {
+            try {
+                $roleValue = $user->getAttribute('role');
+            } catch (\ValueError) {
+                // Enum cast can throw for legacy/malformed raw values (e.g. "MANAGER" or "").
+                $roleValue = $user->getRawOriginal('role');
+            }
+
+            $userRole = $roleValue instanceof Role
+                ? strtolower($roleValue->value)
+                : (is_string($roleValue) ? strtolower($roleValue) : null);
+
+            $allowed = array_map(
+                static fn (string|Role $role): string => strtolower($role instanceof Role ? $role->value : $role),
+                $allowedRoles,
+            );
+
+            if ($userRole === null || ! in_array($userRole, $allowed, true)) {
+                throw new AccessDeniedHttpException('Invalid credentials or insufficient permissions to access this area.');
+            }
         }
 
         return $user;
@@ -58,27 +80,21 @@ class AuthService
      * Verify the user's PIN code for sensitive actions or lock screen.
      * Ensures the account is still active before validation.
      *
-     * @param User $user
-     * @param string $pinCode
-     * @return void
      * @throws AuthenticationException|AccessDeniedHttpException
      */
     public function verifyPin(User $user, string $pinCode): void
     {
-        if (!$user->is_active) {
-            throw new AccessDeniedHttpException('Your account has been deactivated. Please contact the manager.');
+        if (! $user->is_active) {
+            throw new UserDeactivatedException('Your account has been deactivated. Please contact the manager.');
         }
 
-        if (!Hash::check($pinCode, $user->pin_code)) {
+        if (! Hash::check($pinCode, $user->pin_code)) {
             throw new AuthenticationException('Invalid PIN code.');
         }
     }
 
     /**
      * Create an authenticated session for a validated user.
-     *
-     * @param User $user
-     * @return void
      */
     public function createSession(User $user): void
     {
@@ -94,9 +110,6 @@ class AuthService
      * Process the logout logic and terminate the current session.
      * Placeholder for future shift-closing logic (e.g. auto close active shift
      * for cashier/inventory roles before the session is destroyed).
-     *
-     * @param Request $request
-     * @return void
      */
     public function logout(Request $request): void
     {

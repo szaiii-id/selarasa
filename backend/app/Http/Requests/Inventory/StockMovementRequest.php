@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\Inventory;
 
 use Illuminate\Contracts\Validation\Validator;
@@ -98,29 +100,29 @@ class StockMovementRequest extends FormRequest
         return [
             // raw_material_id
             'raw_material_id.required' => 'You must select a raw material to adjust.',
-            'raw_material_id.integer'  => 'The raw material ID must be a valid number.',
-            'raw_material_id.exists'   => 'The selected raw material is invalid, inactive, or has been deleted.',
+            'raw_material_id.integer' => 'The raw material ID must be a valid number.',
+            'raw_material_id.exists' => 'The selected raw material is invalid, inactive, or has been deleted.',
 
             // movement_type
             'movement_type.required' => 'The movement type is required.',
-            'movement_type.in'       => 'The movement type must be IN, OUT, or ADJUSTMENT.',
+            'movement_type.in' => 'The movement type must be IN, OUT, or ADJUSTMENT.',
 
             // quantity
             'quantity.required' => 'The quantity amount is required.',
-            'quantity.numeric'  => 'The quantity must be a valid number.',
-            'quantity.not_in'   => 'The adjustment quantity cannot be zero. Specify a positive or negative delta.',
-            'quantity.gt'       => 'The quantity must be greater than zero.',
+            'quantity.numeric' => 'The quantity must be a valid number.',
+            'quantity.not_in' => 'The adjustment quantity cannot be zero. Specify a positive or negative delta.',
+            'quantity.gt' => 'The quantity must be greater than zero.',
 
             // reason
-            'reason.required'   => 'You must provide a reason for this stock movement (e.g., Supplier Delivery, Spillage, Opname).',
-            'reason.string'     => 'The reason must be a valid text.',
-            'reason.min'        => 'The reason must be at least 3 characters long.',
-            'reason.max'        => 'The reason is too long (maximum 255 characters).',
-            'reason.not_regex'  => 'The reason cannot be empty or whitespace only.',
+            'reason.required' => 'You must provide a reason for this stock movement (e.g., Supplier Delivery, Spillage, Opname).',
+            'reason.string' => 'The reason must be a valid text.',
+            'reason.min' => 'The reason must be at least 3 characters long.',
+            'reason.max' => 'The reason is too long (maximum 255 characters).',
+            'reason.not_regex' => 'The reason cannot be empty or whitespace only.',
 
             // reference_id
             'reference_id.string' => 'The reference ID must be a valid text.',
-            'reference_id.max'    => 'The reference ID is too long (maximum 100 characters).',
+            'reference_id.max' => 'The reference ID is too long (maximum 100 characters).',
         ];
     }
 
@@ -133,7 +135,7 @@ class StockMovementRequest extends FormRequest
         throw new HttpResponseException(
             response()->json([
                 'message' => 'The given data was invalid.',
-                'errors'  => $validator->errors(),
+                'errors' => $validator->errors(),
             ], Response::HTTP_UNPROCESSABLE_ENTITY)
         );
     }

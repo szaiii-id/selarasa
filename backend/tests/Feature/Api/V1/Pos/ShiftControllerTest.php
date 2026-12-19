@@ -1,48 +1,49 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\Shift;
 use App\Models\User;
 use App\Services\ShiftService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
-use Illuminate\Support\Facades\Cache;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     // Create test users with different roles
     $this->admin = User::factory()->create([
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
         'username' => 'admin_test',
         'password' => Hash::make('password123'),
-        'pin_code' => Hash::make('123456')
+        'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->manager = User::factory()->create([
-        'role' => 'manager',
+        'role' => Role::Manager->value,
         'is_active' => true,
         'username' => 'manager_test',
         'password' => Hash::make('password123'),
-        'pin_code' => Hash::make('123456')
+        'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->cashier = User::factory()->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_test',
         'password' => Hash::make('password123'),
-        'pin_code' => Hash::make('123456')
+        'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->inventory = User::factory()->create([
-        'role' => 'inventory',
+        'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_test',
         'password' => Hash::make('password123'),
-        'pin_code' => Hash::make('123456')
+        'pin_code' => Hash::make('123456'),
     ]);
 
     // Create test shifts
@@ -52,14 +53,14 @@ beforeEach(function () {
         'end_time' => '16:00',
         'is_active' => true,
     ]);
-    
+
     $this->activeEveningShift = Shift::factory()->create([
         'name' => 'Evening Shift',
         'start_time' => '16:00',
         'end_time' => '00:00',
         'is_active' => true,
     ]);
-    
+
     $this->inactiveNightShift = Shift::factory()->create([
         'name' => 'Night Shift',
         'start_time' => '00:00',
@@ -88,9 +89,9 @@ describe('API Contract Testing', function () {
                         'end_time',
                         'is_active',
                         'created_at',
-                        'updated_at'
-                    ]
-                ]
+                        'updated_at',
+                    ],
+                ],
             ]);
     });
 
@@ -103,11 +104,11 @@ describe('API Contract Testing', function () {
             ->assertJsonCount(2, 'data') // Only 2 active shifts
             ->assertJsonFragment([
                 'name' => 'Morning Shift',
-                'is_active' => true
+                'is_active' => true,
             ])
             ->assertJsonFragment([
                 'name' => 'Evening Shift',
-                'is_active' => true
+                'is_active' => true,
             ])
             ->assertJsonMissing([
                 'name' => 'Night Shift',
@@ -120,12 +121,12 @@ describe('API Contract Testing', function () {
         $response = $this->getJson('/api/v1/pos/master-shifts');
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         // Verify response is collection resource (not paginated)
         $responseData = $response->json();
         expect($responseData)->toHaveKey('data')
             ->and($responseData['data'])->toBeArray();
-        
+
         // Should NOT have pagination meta
         expect($responseData)->not->toHaveKey('meta')
             ->and($responseData)->not->toHaveKey('links');
@@ -178,14 +179,14 @@ describe('Security & Authorization Testing', function () {
     it('prevents inactive users from accessing master shifts', function () {
         // Deactivate cashier
         $this->cashier->update(['is_active' => false]);
-        
+
         Sanctum::actingAs($this->cashier);
 
         $response = $this->getJson('/api/v1/pos/master-shifts');
 
         $response->assertStatus(Response::HTTP_FORBIDDEN)
             ->assertJson([
-                'message' => 'Your account has been deactivated.'
+                'message' => 'Your account has been deactivated.',
             ]);
     });
 });
@@ -201,10 +202,10 @@ describe('Data Integrity & Filtering', function () {
         $response = $this->getJson('/api/v1/pos/master-shifts');
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         $shifts = $response->json('data');
         $names = array_column($shifts, 'name');
-        
+
         // Verify both shifts are present
         expect($names)->toContain('Morning Shift')
             ->and($names)->toContain('Evening Shift')
@@ -217,9 +218,9 @@ describe('Data Integrity & Filtering', function () {
         $response = $this->getJson('/api/v1/pos/master-shifts');
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         $shifts = $response->json('data');
-        
+
         foreach ($shifts as $shift) {
             expect($shift['is_active'])->toBeTrue();
         }
@@ -231,9 +232,9 @@ describe('Data Integrity & Filtering', function () {
         $response = $this->getJson('/api/v1/pos/master-shifts');
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         $shifts = $response->json('data');
-        
+
         foreach ($shifts as $shift) {
             // Time should be in HH:MM:SS format
             expect($shift['start_time'])->toMatch('/^\d{2}:\d{2}:\d{2}$/');
@@ -249,7 +250,7 @@ describe('Data Integrity & Filtering', function () {
         $response->assertStatus(Response::HTTP_OK)
             ->assertJsonFragment([
                 'name' => 'Evening Shift',
-                'end_time' => '00:00:00'
+                'end_time' => '00:00:00',
             ]);
     });
 });
@@ -266,8 +267,8 @@ describe('Error Handling & Recovery', function () {
         $mockShiftService = Mockery::mock(ShiftService::class);
         $mockShiftService->shouldReceive('getActiveShifts')
             ->once()
-            ->andThrow(new \Exception('Database connection error'));
-        
+            ->andThrow(new Exception('Database connection error'));
+
         $this->app->instance(ShiftService::class, $mockShiftService);
 
         $response = $this->getJson('/api/v1/pos/master-shifts');
@@ -278,7 +279,7 @@ describe('Error Handling & Recovery', function () {
     it('returns empty array when no active shifts exist', function () {
         // Deactivate all shifts
         Shift::query()->update(['is_active' => false]);
-        
+
         Sanctum::actingAs($this->cashier);
 
         $response = $this->getJson('/api/v1/pos/master-shifts');
@@ -339,7 +340,7 @@ describe('Cache Testing', function () {
         $response = $this->getJson('/api/v1/pos/master-shifts');
         $response->assertStatus(Response::HTTP_OK)
             ->assertJsonFragment([
-                'name' => 'Updated Morning Shift'
+                'name' => 'Updated Morning Shift',
             ]);
     });
 });
@@ -353,14 +354,14 @@ describe('Performance Testing', function () {
         Sanctum::actingAs($this->cashier);
 
         $startTime = microtime(true);
-        
+
         $response = $this->getJson('/api/v1/pos/master-shifts');
-        
+
         $endTime = microtime(true);
         $responseTime = ($endTime - $startTime) * 1000;
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         // Response should be under 200ms for simple query
         expect($responseTime)->toBeLessThan(200);
     });
@@ -395,7 +396,7 @@ describe('Rate Limiting & Throttling', function () {
         Sanctum::actingAs($this->cashier);
 
         $response = $this->getJson('/api/v1/pos/master-shifts');
-        
+
         // Check if rate limit headers are present
         expect($response->headers->has('X-RateLimit-Limit'))->toBeTrue();
         expect($response->headers->has('X-RateLimit-Remaining'))->toBeTrue();

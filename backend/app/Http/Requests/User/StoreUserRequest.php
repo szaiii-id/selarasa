@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\User;
 
+use App\Enums\Role;
+use App\Models\User;
 use App\Trait\User\UserRequestTrait;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,17 +17,17 @@ class StoreUserRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return in_array($this->user()->role, ['admin', 'manager'], true);
+        return $this->user()?->can('create', User::class) ?? false;
     }
 
     public function rules(): array
     {
         return [
-            'name'      => ['required', 'string', 'max:255'],
-            'username'  => ['required', 'string', 'max:255', Rule::unique('users', 'username')],
-            'password'  => ['required', 'string', Password::min(8)->letters()->numbers()],
-            'pin_code'  => ['nullable', 'string', 'size:6', 'regex:/^[0-9]+$/'],
-            'role'      => ['required', 'string', Rule::in(['admin', 'manager', 'inventory', 'cashier'])],
+            'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')],
+            'password' => ['required', 'string', Password::min(8)->letters()->numbers()],
+            'pin_code' => ['nullable', 'string', 'size:6', 'regex:/^[0-9]+$/'],
+            'role' => ['required', Rule::enum(Role::class)],
             'is_active' => ['nullable', 'boolean'],
         ];
     }
@@ -35,10 +39,10 @@ class StoreUserRequest extends FormRequest
     {
         $validator->after(function ($validator) {
             $currentUser = $this->user();
-            
-            if ($this->input('role') === 'admin' && $currentUser->role !== 'admin') {
+
+            if ($this->input('role') === Role::Admin->value && $currentUser->role !== Role::Admin) {
                 $validator->errors()->add(
-                    'role', 
+                    'role',
                     'Only administrators can create users with the admin role.'
                 );
             }

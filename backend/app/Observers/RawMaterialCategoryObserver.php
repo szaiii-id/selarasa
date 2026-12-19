@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Observers;
 
 use App\Models\RawMaterialCategory;
@@ -50,8 +52,6 @@ class RawMaterialCategoryObserver
     /**
      * Centralize cache clearing logic for Raw Material Categories.
      * Since categories are global master data, any change invalidates the global lists.
-     * 
-     * @return void
      */
     protected function clearCache(): void
     {

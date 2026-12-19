@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 uses(RefreshDatabase::class);
@@ -28,9 +28,9 @@ afterEach(function () {
 */
 it('returns correct JSON schema for an authenticated user', function () {
     $user = User::factory()->create([
-        'username'  => 'admin_selarasa',
-        'password'  => Hash::make('secret123'),
-        'role'      => 'admin',
+        'username' => 'admin_selarasa',
+        'password' => Hash::make('secret123'),
+        'role' => Role::Admin->value,
         'is_active' => true,
     ]);
 
@@ -54,9 +54,9 @@ it('returns correct JSON schema for an authenticated user', function () {
             'message' => 'User retrieved successfully.',
             'data' => [
                 'user' => [
-                    'id'        => $user->id,
-                    'username'  => 'admin_selarasa',
-                    'role'      => 'admin',
+                    'id' => $user->id,
+                    'username' => 'admin_selarasa',
+                    'role' => Role::Admin->value,
                     'is_active' => true,
                 ],
             ],
@@ -65,9 +65,9 @@ it('returns correct JSON schema for an authenticated user', function () {
 
 it('does not leak sensitive data in profile response', function () {
     $user = User::factory()->create([
-        'username'  => 'admin_selarasa',
-        'password'  => Hash::make('secret123'),
-        'role'      => 'admin',
+        'username' => 'admin_selarasa',
+        'password' => Hash::make('secret123'),
+        'role' => Role::Admin->value,
         'is_active' => true,
     ]);
 
@@ -83,12 +83,12 @@ it('does not leak sensitive data in profile response', function () {
 });
 
 it('returns consistent data for all user roles', function () {
-    $roles = ['admin', 'manager', 'inventory', 'cashier'];
-    
+    $roles = [Role::Admin->value, Role::Manager->value, Role::Inventory->value, Role::Cashier->value];
+
     foreach ($roles as $role) {
         $user = User::factory()->create([
-            'username'  => "user_{$role}",
-            'role'      => $role,
+            'username' => "user_{$role}",
+            'role' => $role,
             'is_active' => true,
         ]);
 
@@ -100,7 +100,7 @@ it('returns consistent data for all user roles', function () {
                 'data' => [
                     'user' => [
                         'username' => "user_{$role}",
-                        'role'      => $role,
+                        'role' => $role,
                         'is_active' => true,
                     ],
                 ],
@@ -132,8 +132,8 @@ it('rejects requests with invalid token', function () {
 
 it('rejects authenticated users whose account was deactivated with 403 Forbidden', function () {
     $inactiveUser = User::factory()->create([
-        'username'  => 'cashier_blocked',
-        'role'      => 'cashier',
+        'username' => 'cashier_blocked',
+        'role' => Role::Cashier->value,
         'is_active' => false,
     ]);
 
@@ -151,7 +151,7 @@ it('prevents access to other users profile data', function () {
         'username' => 'user_one',
         'is_active' => true,
     ]);
-    
+
     $user2 = User::factory()->create([
         'username' => 'user_two',
         'is_active' => true,
@@ -206,7 +206,7 @@ it('applies rate limit per user ID for authenticated requests', function () {
     $user1 = User::factory()->create([
         'is_active' => true,
     ]);
-    
+
     $user2 = User::factory()->create([
         'is_active' => true,
     ]);
@@ -246,7 +246,7 @@ it('maintains session across multiple requests', function () {
     for ($i = 0; $i < 3; $i++) {
         $response = $this->actingAs($user, 'sanctum')
             ->getJson('/api/v1/auth/me');
-        
+
         $response->assertStatus(Response::HTTP_OK);
     }
 
@@ -259,7 +259,7 @@ it('successfully logs out and clears session', function () {
     $user = User::factory()->create([
         'username' => 'logout_test_user',
         'password' => Hash::make('secret123'),
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
     ]);
 
@@ -277,10 +277,10 @@ it('successfully logs out and clears session', function () {
 
     // Logout
     $response = $this->postJson('/api/v1/auth/logout');
-    
+
     $response->assertStatus(Response::HTTP_OK)
         ->assertJson([
-            'message' => 'Logged out successfully.'
+            'message' => 'Logged out successfully.',
         ]);
 });
 

@@ -1,15 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\BackOffice\User;
 
+use App\DTOs\UserData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\User\IndexUserRequest;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\UserDetailResource;
 use App\Http\Resources\UserResource;
+use App\Models\User;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -25,13 +29,16 @@ class UserController extends Controller
     /**
      * Display a paginated listing of the users.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(IndexUserRequest $request): AnonymousResourceCollection
     {
-        $perPage = max(1, min((int) $request->query('per_page', 15), 100));
+        $validated = $request->validated();
 
-        $filters = collect($request->except(['page', 'per_page']))
-            ->filter(fn ($value) => $value !== null && $value !== '')
-            ->toArray();
+        $perPage = (int) ($validated['per_page'] ?? 15);
+
+        $filters = collect($validated)
+            ->except(['page', 'per_page'])
+            ->reject(fn ($value) => $value === null || $value === '')
+            ->all();
 
         $users = $this->userService->getPaginatedUsers($perPage, $filters);
 
@@ -43,7 +50,9 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request): JsonResponse
     {
-        $user = $this->userService->createUser($request->validated());
+        $this->authorize('create', User::class);
+
+        $user = $this->userService->createUser(UserData::fromArray($request->validated()));
 
         $user->makeVisible('pin_code');
 
@@ -59,6 +68,7 @@ class UserController extends Controller
     public function show(string $id): JsonResponse
     {
         $user = $this->userService->getUserDetailsForDashboard($id);
+        $this->authorize('view', $user);
 
         return response()->json([
             'message' => 'User retrieved successfully.',
@@ -71,7 +81,10 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, string $id): JsonResponse
     {
-        $user = $this->userService->updateUser($id, $request->validated());
+        $target = $this->userService->getUserById($id);
+        $this->authorize('update', $target);
+
+        $user = $this->userService->updateUser($id, UserData::fromArray($request->validated()));
 
         return response()->json([
             'message' => 'User updated successfully.',
@@ -84,6 +97,8 @@ class UserController extends Controller
      */
     public function deactivate(string $id): JsonResponse
     {
+        $this->authorize('deactivate', User::query()->findOrFail($id));
+
         $this->userService->deactivateUser($id);
 
         return response()->json([
@@ -96,6 +111,8 @@ class UserController extends Controller
      */
     public function activate(string $id): JsonResponse
     {
+        $this->authorize('activate', User::query()->findOrFail($id));
+
         $this->userService->activateUser($id);
 
         return response()->json([
@@ -108,6 +125,8 @@ class UserController extends Controller
      */
     public function destroy(string $id): JsonResponse
     {
+        $this->authorize('delete', User::query()->findOrFail($id));
+
         $this->userService->deleteUser($id);
 
         return response()->json(null, Response::HTTP_NO_CONTENT);

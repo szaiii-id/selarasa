@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\User;
 
+use App\Enums\Role;
+use App\Models\User;
 use App\Trait\User\UserRequestTrait;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,7 +17,9 @@ class UpdateUserRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return in_array($this->user()->role, ['admin', 'manager'], true);
+        $target = User::query()->find($this->route('user'));
+
+        return $target ? ($this->user()?->can('update', $target) ?? false) : true;
     }
 
     public function rules(): array
@@ -21,17 +27,17 @@ class UpdateUserRequest extends FormRequest
         $userId = $this->route('user');
 
         return [
-            'name'      => ['sometimes', 'required', 'string', 'max:255'],
-            'username'  => [
-                'sometimes', 
-                'required', 
-                'string', 
-                'max:255', 
-                Rule::unique('users', 'username')->ignore($userId)
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'username' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('users', 'username')->ignore($userId),
             ],
-            'password'  => ['nullable', 'string', Password::min(8)->letters()->numbers()],
-            'pin_code'  => ['nullable', 'string', 'size:6', 'regex:/^[0-9]+$/'],
-            'role'      => ['sometimes', 'required', 'string', Rule::in(['admin', 'manager', 'inventory', 'cashier'])],
+            'password' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
+            'pin_code' => ['nullable', 'string', 'size:6', 'regex:/^[0-9]+$/'],
+            'role' => ['sometimes', 'required', Rule::enum(Role::class)],
             'is_active' => ['nullable', 'boolean'],
         ];
     }
@@ -43,11 +49,11 @@ class UpdateUserRequest extends FormRequest
     {
         $validator->after(function ($validator) {
             $currentUser = $this->user();
-            
+
             // Prevent privilege escalation via update
-            if ($this->has('role') && $this->input('role') === 'admin' && $currentUser->role !== 'admin') {
+            if ($this->has('role') && $this->input('role') === Role::Admin->value && $currentUser->role !== Role::Admin) {
                 $validator->errors()->add(
-                    'role', 
+                    'role',
                     'Only administrators can assign the admin role.'
                 );
             }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Observers;
 
 use App\Models\User;
@@ -44,9 +46,6 @@ class UserObserver
 
     /**
      * Centralize cache clearing logic for the User model.
-     * 
-     * @param User $user
-     * @return void
      */
     protected function clearCache(User $user): void
     {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,32 +12,32 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->admin = User::factory()->create([
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
-        'username' => 'admin_test'
+        'username' => 'admin_test',
     ]);
-    
+
     $this->manager = User::factory()->create([
-        'role' => 'manager',
+        'role' => Role::Manager->value,
         'is_active' => true,
-        'username' => 'manager_test'
+        'username' => 'manager_test',
     ]);
-    
+
     $this->cashier = User::factory()->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => true,
-        'username' => 'cashier_test'
+        'username' => 'cashier_test',
     ]);
-    
+
     $this->inventory = User::factory()->create([
-        'role' => 'inventory',
+        'role' => Role::Inventory->value,
         'is_active' => true,
-        'username' => 'inventory_test'
+        'username' => 'inventory_test',
     ]);
-    
+
     // Clear cache before each test
     Cache::flush();
-    
+
     // Create test shifts with format H:i (without seconds) to match API response
     $this->morningShift = Shift::factory()->create([
         'name' => 'Morning Shift',
@@ -44,14 +45,14 @@ beforeEach(function () {
         'end_time' => '16:00:00',
         'is_active' => true,
     ]);
-    
+
     $this->eveningShift = Shift::factory()->create([
         'name' => 'Evening Shift',
         'start_time' => '16:00:00',
         'end_time' => '23:59:00',
         'is_active' => true,
     ]);
-    
+
     $this->inactiveShift = Shift::factory()->inactive()->create([
         'name' => 'Inactive Shift',
         'start_time' => '00:00:00',
@@ -79,9 +80,9 @@ it('returns correct JSON schema structure for shift list (API Contract)', functi
                     'end_time',
                     'is_active',
                     'created_at',
-                    'updated_at'
-                ]
-            ]
+                    'updated_at',
+                ],
+            ],
         ])
         ->assertJsonCount(3, 'data');
 });
@@ -101,9 +102,9 @@ it('returns correct JSON schema for active shifts only (API Contract)', function
                     'end_time',
                     'is_active',
                     'created_at',
-                    'updated_at'
-                ]
-            ]
+                    'updated_at',
+                ],
+            ],
         ])
         ->assertJsonCount(2, 'data')
         ->assertJsonFragment([
@@ -126,7 +127,7 @@ it('returns correct JSON format when creating a shift (API Contract)', function 
         'name' => 'Night Shift',
         'start_time' => '23:00',
         'end_time' => '07:00',
-        'is_active' => true
+        'is_active' => true,
     ];
 
     $response = $this->postJson('/api/v1/backoffice/shifts', $payload);
@@ -141,8 +142,8 @@ it('returns correct JSON format when creating a shift (API Contract)', function 
                 'end_time',
                 'is_active',
                 'created_at',
-                'updated_at'
-            ]
+                'updated_at',
+            ],
         ])
         ->assertJson([
             'message' => 'Shift schedule created successfully.',
@@ -150,8 +151,8 @@ it('returns correct JSON format when creating a shift (API Contract)', function 
                 'name' => 'Night Shift',
                 'start_time' => '23:00', // Without seconds for create
                 'end_time' => '07:00',   // Without seconds for create
-                'is_active' => true
-            ]
+                'is_active' => true,
+            ],
         ]);
 });
 
@@ -162,7 +163,7 @@ it('returns correct schema when updating a shift (API Contract)', function () {
         'name' => 'Updated Morning Shift',
         'start_time' => '09:00',
         'end_time' => '17:00',
-        'is_active' => true
+        'is_active' => true,
     ];
 
     $response = $this->putJson("/api/v1/backoffice/shifts/{$this->morningShift->id}", $payload);
@@ -177,15 +178,15 @@ it('returns correct schema when updating a shift (API Contract)', function () {
                 'end_time',
                 'is_active',
                 'created_at',
-                'updated_at'
-            ]
+                'updated_at',
+            ],
         ])
         ->assertJson([
             'message' => 'Shift schedule updated successfully.',
             'data' => [
                 'name' => 'Updated Morning Shift',
-                'is_active' => true
-            ]
+                'is_active' => true,
+            ],
         ]);
 });
 
@@ -205,7 +206,7 @@ it('returns 204 no content when deleting a shift (API Contract)', function () {
 it('prevents unauthenticated users from accessing shift endpoints (Security)', function () {
     $this->getJson('/api/v1/backoffice/shifts')
         ->assertStatus(Response::HTTP_UNAUTHORIZED);
-    
+
     $this->postJson('/api/v1/backoffice/shifts', [
         'name' => 'Test',
         'start_time' => '10:00',
@@ -215,10 +216,10 @@ it('prevents unauthenticated users from accessing shift endpoints (Security)', f
 
 it('prevents cashiers from accessing shift management (Authorization)', function () {
     Sanctum::actingAs($this->cashier);
-    
+
     $this->getJson('/api/v1/backoffice/shifts')
         ->assertStatus(Response::HTTP_FORBIDDEN);
-    
+
     $this->postJson('/api/v1/backoffice/shifts', [
         'name' => 'Cashier Shift',
         'start_time' => '10:00',
@@ -228,10 +229,10 @@ it('prevents cashiers from accessing shift management (Authorization)', function
 
 it('prevents inventory from accessing shift management (Authorization)', function () {
     Sanctum::actingAs($this->inventory);
-    
+
     $this->getJson('/api/v1/backoffice/shifts')
         ->assertStatus(Response::HTTP_FORBIDDEN);
-    
+
     $this->putJson("/api/v1/backoffice/shifts/{$this->morningShift->id}", [
         'name' => 'Inventory Update',
         'start_time' => '10:00',
@@ -241,10 +242,10 @@ it('prevents inventory from accessing shift management (Authorization)', functio
 
 it('allows manager to manage shifts (Authorization)', function () {
     Sanctum::actingAs($this->manager);
-    
+
     $this->getJson('/api/v1/backoffice/shifts')
         ->assertStatus(Response::HTTP_OK);
-    
+
     $this->postJson('/api/v1/backoffice/shifts', [
         'name' => 'Manager Created Shift',
         'start_time' => '10:00',
@@ -254,12 +255,12 @@ it('allows manager to manage shifts (Authorization)', function () {
 
 it('prevents inactive users from accessing shift endpoints (Security)', function () {
     $inactiveAdmin = User::factory()->create([
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => false,
     ]);
-    
+
     Sanctum::actingAs($inactiveAdmin);
-    
+
     $this->getJson('/api/v1/backoffice/shifts')
         ->assertStatus(Response::HTTP_FORBIDDEN);
 });
@@ -275,14 +276,14 @@ it('successfully creates shift with inactive status', function () {
         'name' => 'Temporary Shift',
         'start_time' => '20:00',
         'end_time' => '23:00',
-        'is_active' => false
+        'is_active' => false,
     ]);
 
     $response->assertStatus(Response::HTTP_CREATED);
-    
+
     $this->assertDatabaseHas('shifts', [
         'name' => 'Temporary Shift',
-        'is_active' => false
+        'is_active' => false,
     ]);
 });
 
@@ -295,14 +296,14 @@ it('successfully transitions shift from inactive to active', function () {
         'name' => 'Inactive Shift',
         'start_time' => '00:00',
         'end_time' => '07:59',
-        'is_active' => true
+        'is_active' => true,
     ]);
 
     $response->assertStatus(Response::HTTP_OK);
-    
+
     $this->assertDatabaseHas('shifts', [
         'id' => $shiftId,
-        'is_active' => true
+        'is_active' => true,
     ]);
 });
 
@@ -315,14 +316,14 @@ it('successfully transitions shift from active to inactive', function () {
         'name' => 'Morning Shift',
         'start_time' => '08:00',
         'end_time' => '16:00',
-        'is_active' => false
+        'is_active' => false,
     ]);
 
     $response->assertStatus(Response::HTTP_OK);
-    
+
     $this->assertDatabaseHas('shifts', [
         'id' => $shiftId,
-        'is_active' => false
+        'is_active' => false,
     ]);
 });
 
@@ -338,7 +339,7 @@ it('enforces unique shift name constraints (Data Integrity)', function () {
     $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
         ->assertJsonValidationErrors(['name'])
         ->assertJsonFragment([
-            'name' => ['A shift with this name already exists.']
+            'name' => ['A shift with this name already exists.'],
         ]);
 });
 
@@ -354,7 +355,7 @@ it('enforces different start and end time constraint (Data Integrity)', function
     $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
         ->assertJsonValidationErrors(['end_time'])
         ->assertJsonFragment([
-            'end_time' => ['The end time must be different from the start time.']
+            'end_time' => ['The end time must be different from the start time.'],
         ]);
 });
 
@@ -383,7 +384,7 @@ it('successfully updates shift multiple times with same data', function () {
         'name' => 'Morning Shift',
         'start_time' => '08:00',
         'end_time' => '16:00',
-        'is_active' => true
+        'is_active' => true,
     ];
 
     // Update twice with same data
@@ -401,7 +402,7 @@ it('returns 404 when updating non-existent shift', function () {
     Sanctum::actingAs($this->admin);
 
     $nonExistentId = 99999;
-    
+
     $this->putJson("/api/v1/backoffice/shifts/{$nonExistentId}", [
         'name' => 'Non-existent',
         'start_time' => '10:00',
@@ -413,7 +414,7 @@ it('returns 404 when deleting non-existent shift', function () {
     Sanctum::actingAs($this->admin);
 
     $nonExistentId = 99999;
-    
+
     $this->deleteJson("/api/v1/backoffice/shifts/{$nonExistentId}")
         ->assertStatus(Response::HTTP_NOT_FOUND);
 });
@@ -495,7 +496,7 @@ it('handles concurrent update requests on same shift safely', function () {
             'name' => "Updated Shift {$i}",
             'start_time' => '08:00',
             'end_time' => '16:00',
-            'is_active' => true
+            'is_active' => true,
         ]);
     }
 
@@ -508,7 +509,7 @@ it('handles concurrent update requests on same shift safely', function () {
     $this->assertDatabaseHas('shifts', [
         'id' => $shiftId,
     ]);
-    
+
     // Verify the name matches one of the updates
     $shift = Shift::find($shiftId);
     expect(in_array($shift->name, ['Updated Shift 1', 'Updated Shift 2', 'Updated Shift 3']))->toBeTrue();
@@ -523,23 +524,23 @@ it('clears cache after shift creation', function () {
 
     // Clear cache first
     Cache::flush();
-    
+
     // Populate cache by fetching shifts
     $this->getJson('/api/v1/backoffice/shifts')->assertStatus(Response::HTTP_OK);
-    
+
     // Verify cache exists
     expect(Cache::has('shifts:all'))->toBeTrue();
-    
+
     // Create new shift
     $this->postJson('/api/v1/backoffice/shifts', [
         'name' => 'Cache Test Shift',
         'start_time' => '20:00',
         'end_time' => '23:00',
     ])->assertStatus(Response::HTTP_CREATED);
-    
+
     // Verify cache was cleared
     expect(Cache::has('shifts:all'))->toBeFalse();
-    
+
     // Fetch again - should include new shift
     $response = $this->getJson('/api/v1/backoffice/shifts');
     $response->assertStatus(Response::HTTP_OK)
@@ -556,15 +557,15 @@ it('clears cache after shift update', function () {
     Cache::flush();
     $this->getJson('/api/v1/backoffice/shifts')->assertStatus(Response::HTTP_OK);
     expect(Cache::has('shifts:all'))->toBeTrue();
-    
+
     // Update shift
     $this->putJson("/api/v1/backoffice/shifts/{$this->morningShift->id}", [
         'name' => 'Morning Shift',
         'start_time' => '08:00',
         'end_time' => '16:00',
-        'is_active' => true
+        'is_active' => true,
     ])->assertStatus(Response::HTTP_OK);
-    
+
     // Verify cache was cleared
     expect(Cache::has('shifts:all'))->toBeFalse();
 });
@@ -576,11 +577,11 @@ it('clears cache after shift deletion', function () {
     Cache::flush();
     $this->getJson('/api/v1/backoffice/shifts')->assertStatus(Response::HTTP_OK);
     expect(Cache::has('shifts:all'))->toBeTrue();
-    
+
     // Delete shift
     $this->deleteJson("/api/v1/backoffice/shifts/{$this->morningShift->id}")
         ->assertStatus(Response::HTTP_NO_CONTENT);
-    
+
     // Verify cache was cleared
     expect(Cache::has('shifts:all'))->toBeFalse();
 });
@@ -594,16 +595,16 @@ it('responds within acceptable time for shift list', function () {
 
     // Clear cache for accurate measurement
     Cache::flush();
-    
+
     $startTime = microtime(true);
-    
+
     $response = $this->getJson('/api/v1/backoffice/shifts');
-    
+
     $endTime = microtime(true);
     $responseTime = ($endTime - $startTime) * 1000; // Convert to milliseconds
 
     $response->assertStatus(Response::HTTP_OK);
-    
+
     // Response should be under 500ms
     expect($responseTime)->toBeLessThan(500);
 });
@@ -613,17 +614,17 @@ it('cached shift list responds faster than uncached', function () {
 
     // Clear cache for first request
     Cache::flush();
-    
+
     // First request (uncached)
     $startTime = microtime(true);
     $this->getJson('/api/v1/backoffice/shifts')->assertStatus(Response::HTTP_OK);
     $uncachedTime = (microtime(true) - $startTime) * 1000;
-    
+
     // Second request (cached)
     $startTime = microtime(true);
     $this->getJson('/api/v1/backoffice/shifts')->assertStatus(Response::HTTP_OK);
     $cachedTime = (microtime(true) - $startTime) * 1000;
-    
+
     // Cached should be faster or equal
     expect($cachedTime)->toBeLessThanOrEqual($uncachedTime + 5); // 5ms tolerance
 });

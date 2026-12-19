@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
@@ -11,15 +13,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
  * Class RawMaterialRepository
  *
  * Repository implementation for managing raw materials data.
- *
- * @package App\Repositories
  */
 class RawMaterialRepository implements RawMaterialRepositoryInterface
 {
     /**
      * RawMaterialRepository constructor.
-     *
-     * @param RawMaterial $model
      */
     public function __construct(
         protected RawMaterial $model
@@ -28,9 +26,8 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
     /**
      * Get all raw materials with optional filtering and relations.
      *
-     * @param array $filters Filters (search, category_id, is_active, is_low_stock).
-     * @param int|null $perPage Number of items per page for pagination.
-     * @return Collection|LengthAwarePaginator
+     * @param  array  $filters  Filters (search, category_id, is_active, is_low_stock).
+     * @param  int|null  $perPage  Number of items per page for pagination.
      */
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
@@ -38,15 +35,15 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
         $query = $this->model->with('category');
 
         // Search filter — matches name or SKU
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $query->where(function ($q) use ($filters) {
                 $q->where('name', 'ilike', "%{$filters['search']}%")
-                  ->orWhere('sku', 'ilike', "%{$filters['search']}%");
+                    ->orWhere('sku', 'ilike', "%{$filters['search']}%");
             });
         }
 
         // Category filter
-        if (!empty($filters['category_id'])) {
+        if (! empty($filters['category_id'])) {
             $query->where('category_id', $filters['category_id']);
         }
 
@@ -56,12 +53,12 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
         }
 
         // Low stock filter — current_stock <= minimum_stock
-        if (!empty($filters['is_low_stock'])) {
+        if (! empty($filters['is_low_stock'])) {
             $query->whereColumn('current_stock', '<=', 'minimum_stock');
         }
 
         // Out of stock (stok = 0)
-        if (!empty($filters['is_out_of_stock'])) {
+        if (! empty($filters['is_out_of_stock'])) {
             $query->where('current_stock', '=', 0);
         }
 
@@ -76,9 +73,6 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
 
     /**
      * Find a raw material by its ID.
-     *
-     * @param int $id
-     * @return RawMaterial|null
      */
     public function findById(int $id): ?RawMaterial
     {
@@ -87,9 +81,6 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
 
     /**
      * Find a raw material by its SKU.
-     *
-     * @param string $sku
-     * @return RawMaterial|null
      */
     public function findBySku(string $sku): ?RawMaterial
     {
@@ -98,9 +89,6 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
 
     /**
      * Create a new raw material.
-     *
-     * @param array $data
-     * @return RawMaterial
      */
     public function create(array $data): RawMaterial
     {
@@ -109,16 +97,12 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
 
     /**
      * Update an existing raw material.
-     *
-     * @param int $id
-     * @param array $data
-     * @return bool
      */
     public function update(int $id, array $data): bool
     {
         $material = $this->findById($id);
 
-        if (!$material) {
+        if (! $material) {
             return false;
         }
 
@@ -127,15 +111,12 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
 
     /**
      * Delete a raw material (Soft Delete).
-     *
-     * @param int $id
-     * @return bool
      */
     public function delete(int $id): bool
     {
         $material = $this->findById($id);
 
-        if (!$material) {
+        if (! $material) {
             return false;
         }
 
@@ -144,8 +125,6 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
 
     /**
      * Get raw materials that are at or below their minimum stock level.
-     *
-     * @return Collection
      */
     public function getLowStockMaterials(): Collection
     {

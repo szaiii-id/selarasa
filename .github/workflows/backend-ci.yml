@@ -33,17 +33,47 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          # Full history is needed to diff the changed PHP files against the base branch.
+          fetch-depth: 0
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
           extensions: mbstring, xml, bcmath, pdo_pgsql, curl, dom, fileinfo
-          coverage: none
+          coverage: pcov
 
       - name: Install Composer Dependencies
         working-directory: ./backend
         run: composer update -q --no-ansi --no-interaction --no-progress --prefer-dist
+
+      - name: Check Code Style (Pint)
+        working-directory: ./backend
+        env:
+          # Base commit of the PR (pull_request) or the previous commit (push).
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # The whole backend is not Pint-clean yet (18 pre-existing files), so only
+          # PHP files changed relative to the base commit are enforced.
+          BASE="${BASE_SHA:-HEAD^}"
+          if ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            BASE="HEAD^"
+          fi
+          CHANGED=$(git diff --name-only --relative --diff-filter=ACMR "$BASE" HEAD -- '*.php')
+          if [ -z "$CHANGED" ]; then
+            echo "No changed PHP files; skipping Pint."
+          else
+            printf '%s\n' "$CHANGED" | xargs vendor/bin/pint --test
+          fi
+
+      - name: Audit Composer Dependencies
+        working-directory: ./backend
+        run: composer audit --no-dev
+
+      - name: Run PHPStan Analyse
+        working-directory: ./backend
+        run: vendor/bin/phpstan analyse --no-progress
 
       - name: Prepare Environment
         working-directory: ./backend
@@ -71,4 +101,18 @@ jobs:
           DB_DATABASE: selarasa_test_db
           DB_USERNAME: selarasa_dev
           DB_PASSWORD: selarasa04!
-        run: php artisan test
+        # Single suite run that also enforces the coverage floor (currently ~91%).
+        run: php artisan test --coverage --min=70
+
+      - name: Verify OpenAPI Specification
+        working-directory: ./backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_DATABASE: selarasa_test_db
+          DB_USERNAME: selarasa_dev
+          DB_PASSWORD: selarasa04!
+        run: |
+          php artisan scramble:export --path=openapi.ci.json
+          diff -u openapi.json openapi.ci.json

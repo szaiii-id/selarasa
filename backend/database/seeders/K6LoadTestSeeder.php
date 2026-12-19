@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Role;
 use App\Models\CashierShift;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
@@ -48,15 +49,15 @@ class K6LoadTestSeeder extends Seeder
         $managerIds = [];
         for ($i = 1; $i <= 20; $i++) {
             $uuid = sprintf('00000000-0000-4000-8000-%012d', $i);
-            
+
             $user = User::updateOrCreate(
                 ['username' => "manager_test_{$i}"],
                 [
-                    'id'        => $uuid,
-                    'name'      => "K6 Manager {$i}",
-                    'password'  => $hashedPassword,
-                    'pin_code'  => $hashedPin,
-                    'role'      => 'manager',
+                    'id' => $uuid,
+                    'name' => "K6 Manager {$i}",
+                    'password' => $hashedPassword,
+                    'pin_code' => $hashedPin,
+                    'role' => Role::Manager,
                     'is_active' => true,
                 ]
             );
@@ -71,15 +72,15 @@ class K6LoadTestSeeder extends Seeder
         for ($i = 1; $i <= 200; $i++) {
             // Offset 1000 agar tidak bentrok dengan ID manajer
             $uuid = sprintf('00000000-0000-4000-8000-%012d', 1000 + $i);
-            
+
             $user = User::updateOrCreate(
                 ['username' => "cashier_test_{$i}"],
                 [
-                    'id'        => $uuid,
-                    'name'      => "K6 Cashier {$i}",
-                    'password'  => $hashedPassword,
-                    'pin_code'  => $hashedPin,
-                    'role'      => 'cashier',
+                    'id' => $uuid,
+                    'name' => "K6 Cashier {$i}",
+                    'password' => $hashedPassword,
+                    'pin_code' => $hashedPin,
+                    'role' => Role::Cashier,
                     'is_active' => true,
                 ]
             );
@@ -88,13 +89,13 @@ class K6LoadTestSeeder extends Seeder
 
         // Buat 1 Akun Khusus untuk Race Condition Test
         User::updateOrCreate(
-            ['username' => "cashier_race_test"],
+            ['username' => 'cashier_race_test'],
             [
-                'id'        => '00000000-0000-0000-0000-999999999999',
-                'name'      => "K6 Race Condition Cashier",
-                'password'  => $hashedPassword,
-                'pin_code'  => $hashedPin,
-                'role'      => 'cashier',
+                'id' => '00000000-0000-0000-0000-999999999999',
+                'name' => 'K6 Race Condition Cashier',
+                'password' => $hashedPassword,
+                'pin_code' => $hashedPin,
+                'role' => Role::Cashier,
                 'is_active' => true,
             ]
         );
@@ -106,11 +107,11 @@ class K6LoadTestSeeder extends Seeder
         for ($i = 151; $i <= 200; $i++) {
             CashierShift::firstOrCreate([
                 'user_id' => $cashierIds[$i - 1],
-                'status'  => CashierShift::STATUS_OPEN,
+                'status' => CashierShift::STATUS_OPEN,
             ], [
-                'shift_id'        => 1, // Morning Shift
+                'shift_id' => 1, // Morning Shift
                 'opening_balance' => 100000,
-                'started_at'      => Carbon::now()->subHours(rand(1, 10)),
+                'started_at' => Carbon::now()->subHours(rand(1, 10)),
             ]);
         }
 
@@ -119,9 +120,9 @@ class K6LoadTestSeeder extends Seeder
         // ==========================================
         $totalDummyHistory = 10000;
         $chunkSize = 1000;
-        
+
         $this->command->info("⏳ Injecting {$totalDummyHistory} Closed Shift History Records for Backoffice Stress Test...");
-        
+
         $dummyData = [];
         $now = Carbon::now();
 
@@ -129,24 +130,24 @@ class K6LoadTestSeeder extends Seeder
             $expected = 100000 + rand(50000, 500000);
             $variance = rand(-20000, 20000);
             $closing = $expected + $variance;
-            
+
             $startedAt = (clone $now)->subDays(rand(1, 60))->subHours(rand(8, 15));
             $endedAt = (clone $startedAt)->addHours(rand(6, 9));
 
             // Perbaikan: Hapus baris ID karena cashier_shifts memakai auto-increment (BigInt)
             $dummyData[] = [
-                'user_id'          => $cashierIds[array_rand($cashierIds)],
-                'shift_id'         => rand(1, 3),
-                'opening_balance'  => 100000,
+                'user_id' => $cashierIds[array_rand($cashierIds)],
+                'shift_id' => rand(1, 3),
+                'opening_balance' => 100000,
                 'expected_balance' => $expected,
-                'closing_balance'  => $closing,
-                'variance'         => $variance,
-                'status'           => CashierShift::STATUS_CLOSED,
-                'started_at'       => $startedAt->toDateTimeString(),
-                'ended_at'         => $endedAt->toDateTimeString(),
-                'notes'            => 'K6 Dummy History Data ' . $i,
-                'created_at'       => $endedAt->toDateTimeString(),
-                'updated_at'       => $endedAt->toDateTimeString(),
+                'closing_balance' => $closing,
+                'variance' => $variance,
+                'status' => CashierShift::STATUS_CLOSED,
+                'started_at' => $startedAt->toDateTimeString(),
+                'ended_at' => $endedAt->toDateTimeString(),
+                'notes' => 'K6 Dummy History Data '.$i,
+                'created_at' => $endedAt->toDateTimeString(),
+                'updated_at' => $endedAt->toDateTimeString(),
             ];
 
             if ($i % $chunkSize === 0) {
@@ -156,7 +157,7 @@ class K6LoadTestSeeder extends Seeder
             }
         }
 
-        if (!empty($dummyData)) {
+        if (! empty($dummyData)) {
             DB::table('cashier_shifts')->insert($dummyData);
         }
 
@@ -167,11 +168,11 @@ class K6LoadTestSeeder extends Seeder
         User::updateOrCreate(
             ['username' => 'admin_test'],
             [
-                'id'        => '00000000-0000-4000-8000-111111111111',
-                'name'      => 'K6 Load Tester Admin',
-                'password'  => $hashedPassword, // Menggunakan password_testing_123
-                'pin_code'  => $hashedPin,
-                'role'      => 'admin',
+                'id' => '00000000-0000-4000-8000-111111111111',
+                'name' => 'K6 Load Tester Admin',
+                'password' => $hashedPassword, // Menggunakan password_testing_123
+                'pin_code' => $hashedPin,
+                'role' => Role::Admin,
                 'is_active' => true,
             ]
         );
@@ -180,7 +181,7 @@ class K6LoadTestSeeder extends Seeder
         // 7. BUAT DATA INVENTORY
         // ==========================================
         $this->command->info('⏳ Creating Inventory Categories and Materials...');
-        
+
         // Buat 5 Kategori Bahan Baku
         $categories = RawMaterialCategory::factory()->count(5)->create();
 
@@ -192,13 +193,13 @@ class K6LoadTestSeeder extends Seeder
         }
 
         // GARANSI: Pastikan Raw Material dengan ID 1 benar-benar ada untuk target testing IN/OUT k6
-        if (!RawMaterial::find(1)) {
+        if (! RawMaterial::find(1)) {
             RawMaterial::factory()->create([
-                'id'            => 1,
-                'category_id'   => $categories->first()->id,
-                'sku'           => 'RM-K6-0001',
-                'name'          => 'Bahan Baku Utama (K6 Target)',
-                'unit'          => 'kg',
+                'id' => 1,
+                'category_id' => $categories->first()->id,
+                'sku' => 'RM-K6-0001',
+                'name' => 'Bahan Baku Utama (K6 Target)',
+                'unit' => 'kg',
                 'current_stock' => 0,
             ]);
         }

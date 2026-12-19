@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1\BackOffice\Auth;
 
+use App\DTOs\LoginCredentials;
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Resources\UserResource;
@@ -16,37 +20,24 @@ class LoginController extends Controller
      * Cashier and unauthorized roles are strictly prohibited.
      */
     private const ALLOWED_ROLES = [
-        'admin',
-        'manager',
-        'inventory',
+        Role::Admin,
+        Role::Manager,
+        Role::Inventory,
     ];
-
-    /** 
-     * @var AuthService
-     */
-    protected AuthService $authService;
 
     /**
      * Inject the Auth Service to handle business logic.
-     * 
-     * @param AuthService $authService
      */
-    public function __construct(AuthService $authService)
-    {
-        $this->authService = $authService;
-    }
+    public function __construct(protected AuthService $authService) {}
 
     /**
      * Handle the incoming Back-Office login request.
      * Using __invoke because this controller handles a single action.
-     * 
-     * @param LoginRequest $request (Validation happens automatically here)
-     * @return JsonResponse
      */
     public function __invoke(LoginRequest $request): JsonResponse
     {
         $user = $this->authService->validateCredentials(
-            $request->validated(),
+            LoginCredentials::fromArray($request->validated()),
             self::ALLOWED_ROLES
         );
 
@@ -55,8 +46,8 @@ class LoginController extends Controller
         return response()->json([
             'message' => 'Login Successful.',
             'data' => [
-                'user' => new UserResource($user)
-            ]
+                'user' => new UserResource($user),
+            ],
         ], Response::HTTP_OK);
     }
 }

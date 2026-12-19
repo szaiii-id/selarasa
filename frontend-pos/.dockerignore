@@ -1,2 +1,25 @@
-vendor/
-node_modules/
+# Local dependencies
+node_modules
+vendor
+
+# Local build and test output
+dist
+coverage
+playwright-report
+test-results
+playwright/.cache
+
+# Local environment/secrets: VITE_* values are passed as build args instead.
+.env
+.env.*
+!.env.example
+
+# Git & editor
+.git
+.gitignore
+.vscode
+.idea
+
+# Logs
+*.log
+npm-debug.log*

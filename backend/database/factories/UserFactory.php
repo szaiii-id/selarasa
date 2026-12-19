@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\Role;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -21,16 +22,15 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'id'             => Str::uuid()->toString(),
-            'name'           => fake()->name(),
-            'username'       => fake()->unique()->userName(),
+            'id' => Str::uuid()->toString(),
+            'name' => fake()->name(),
+            'username' => fake()->unique()->userName(),
             // static::$password will no longer throw an error now
-            'password'       => static::$password ??= Hash::make('selarasa01'),
-            'pin_code'       => fake()->numerify('######'), 
-            'role'           => 'cashier',
-            'is_active'      => true,
+            'password' => static::$password ??= Hash::make('selarasa01'),
+            'pin_code' => fake()->numerify('######'),
+            'role' => Role::Cashier,
+            'is_active' => true,
             'remember_token' => Str::random(10),
         ];
     }
-
 }

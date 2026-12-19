@@ -2,13 +2,14 @@
 
 namespace Database\Factories;
 
+use App\Enums\Role;
 use App\Models\CashierShift;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\CashierShift>
+ * @extends Factory<CashierShift>
  */
 class CashierShiftFactory extends Factory
 {
@@ -29,20 +30,20 @@ class CashierShiftFactory extends Factory
     {
         return [
             // Jika ID tidak di-passing saat dipanggil, Factory akan otomatis membuat User dan Shift baru
-            'user_id'           => User::factory(),
-            'shift_id'          => Shift::factory(),
-            
-            'opening_balance'   => 500000.00, // Modal laci standar 500 ribu
-            'expected_balance'  => null,
-            'closing_balance'   => null,
-            'variance'          => null,
-            
-            'status'            => CashierShift::STATUS_OPEN,
-            'started_at'        => now(),
-            'ended_at'          => null,
+            'user_id' => User::factory(),
+            'shift_id' => Shift::factory(),
+
+            'opening_balance' => 500000.00, // Modal laci standar 500 ribu
+            'expected_balance' => null,
+            'closing_balance' => null,
+            'variance' => null,
+
+            'status' => CashierShift::STATUS_OPEN,
+            'started_at' => now(),
+            'ended_at' => null,
             'closed_by_user_id' => null,
-            
-            'notes'             => $this->faker->optional()->sentence(),
+
+            'notes' => $this->faker->optional()->sentence(),
         ];
     }
 
@@ -55,14 +56,14 @@ class CashierShiftFactory extends Factory
     {
         return $this->state(function (array $attributes) {
             // Simulasi ada transaksi masuk sebesar 1 juta
-            $expected = $attributes['opening_balance'] + 1000000.00; 
-            
+            $expected = $attributes['opening_balance'] + 1000000.00;
+
             return [
-                'status'           => CashierShift::STATUS_CLOSED,
+                'status' => CashierShift::STATUS_CLOSED,
                 'expected_balance' => $expected,
-                'closing_balance'  => $expected, // Balanced (fisik = sistem)
-                'variance'         => 0,
-                'ended_at'         => now()->addHours(8),
+                'closing_balance' => $expected, // Balanced (fisik = sistem)
+                'variance' => 0,
+                'ended_at' => now()->addHours(8),
             ];
         });
     }
@@ -76,14 +77,14 @@ class CashierShiftFactory extends Factory
     {
         return $this->state(function (array $attributes) use ($amount) {
             $expected = $attributes['opening_balance'] + 1000000.00;
-            $closing  = $expected + $amount;
+            $closing = $expected + $amount;
 
             return [
-                'status'           => CashierShift::STATUS_CLOSED,
+                'status' => CashierShift::STATUS_CLOSED,
                 'expected_balance' => $expected,
-                'closing_balance'  => $closing,
-                'variance'         => $amount,
-                'ended_at'         => now()->addHours(8),
+                'closing_balance' => $closing,
+                'variance' => $amount,
+                'ended_at' => now()->addHours(8),
             ];
         });
     }
@@ -99,14 +100,14 @@ class CashierShiftFactory extends Factory
             $expected = $attributes['opening_balance'] + 500000.00;
 
             return [
-                'status'            => CashierShift::STATUS_CLOSED,
-                'expected_balance'  => $expected,
-                'closing_balance'   => $expected,
-                'variance'          => 0,
-                'ended_at'          => now()->addHours(4), // Tutup lebih cepat dari normal
+                'status' => CashierShift::STATUS_CLOSED,
+                'expected_balance' => $expected,
+                'closing_balance' => $expected,
+                'variance' => 0,
+                'ended_at' => now()->addHours(4), // Tutup lebih cepat dari normal
                 // Otomatis membuat user dengan role manajer sebagai pelaku
-                'closed_by_user_id' => User::factory()->state(['role' => 'manager']), 
-                'notes'             => 'FORCE CLOSED BY MANAGER: Device crash.',
+                'closed_by_user_id' => User::factory()->state(['role' => Role::Manager]),
+                'notes' => 'FORCE CLOSED BY MANAGER: Device crash.',
             ];
         });
     }

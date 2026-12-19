@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -24,7 +26,7 @@ class LoginRequest extends FormRequest
     {
         return [
             'username' => ['required', 'string', 'max:255'],
-            'password' => [ 'required', 'string', 'max:255'],
+            'password' => ['required', 'string', 'max:255'],
         ];
     }
 
@@ -50,13 +52,12 @@ class LoginRequest extends FormRequest
     {
         return [
             'username.required' => 'The username field is required to log in.',
-            'username.string'   => 'The username must be a valid text format.',
+            'username.string' => 'The username must be a valid text format.',
             'username.max' => 'The username must not exceed 255 characters.',
-            
+
             'password.required' => 'The password field is required to log in.',
-            'password.string'   => 'The password must be a valid text format.',
+            'password.string' => 'The password must be a valid text format.',
             'password.max' => 'The password must not exceed 255 characters.',
         ];
     }
-
 }

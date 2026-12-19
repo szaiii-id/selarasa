@@ -1,2 +1,23 @@
+.git/
+.github/
+
+# Secrets and local environment: runtime config is injected by the orchestrator.
+.env
+.env.*
+!.env.example
+
+# Local dependencies and build artifacts.
 vendor/
 node_modules/
+frankenphp
+frankenphp-worker.php
+
+# Runtime state that must not be baked into an image.
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/*
+docker/pgbouncer/userlist.txt
+coverage/
+*.log

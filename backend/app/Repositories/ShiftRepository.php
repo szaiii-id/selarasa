@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
 use App\Contracts\Repositories\ShiftRepositoryInterface;
@@ -10,8 +12,6 @@ class ShiftRepository implements ShiftRepositoryInterface
 {
     /**
      * Get all master shifts.
-     *
-     * @return Collection
      */
     public function getAll(): Collection
     {
@@ -20,8 +20,6 @@ class ShiftRepository implements ShiftRepositoryInterface
 
     /**
      * Get all active shifts (for POS auto-suggestion).
-     *
-     * @return Collection
      */
     public function getActiveShifts(): Collection
     {
@@ -30,9 +28,6 @@ class ShiftRepository implements ShiftRepositoryInterface
 
     /**
      * Find a shift by its ID.
-     *
-     * @param int $id
-     * @return Shift|null
      */
     public function findById(int $id): ?Shift
     {
@@ -41,9 +36,6 @@ class ShiftRepository implements ShiftRepositoryInterface
 
     /**
      * Create a new master shift.
-     *
-     * @param array $data
-     * @return Shift
      */
     public function create(array $data): Shift
     {
@@ -52,10 +44,6 @@ class ShiftRepository implements ShiftRepositoryInterface
 
     /**
      * Update an existing shift.
-     *
-     * @param Shift $shift
-     * @param array $data
-     * @return bool
      */
     public function update(Shift $shift, array $data): bool
     {
@@ -64,9 +52,6 @@ class ShiftRepository implements ShiftRepositoryInterface
 
     /**
      * Delete a shift.
-     *
-     * @param Shift $shift
-     * @return bool
      */
     public function delete(Shift $shift): bool
     {

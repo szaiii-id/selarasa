@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Exceptions;
 
 use Exception;
@@ -11,15 +13,12 @@ class InsufficientStockException extends Exception
 {
     /**
      * Render the exception into an HTTP response.
-     *
-     * @param  Request  $request
-     * @return JsonResponse
      */
     public function render(Request $request): JsonResponse
     {
         return response()->json([
             'message' => $this->getMessage(),
-            'errors'  => [
+            'errors' => [
                 'quantity' => [$this->getMessage()],
             ],
         ], Response::HTTP_UNPROCESSABLE_ENTITY);

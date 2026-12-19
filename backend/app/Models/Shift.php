@@ -1,12 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Shift extends Model
 {
@@ -26,7 +28,7 @@ class Shift extends Model
     // ==========================================
     // RELATIONS
     // ==========================================
-    
+
     /**
      * Get the cashier sessions associated with this master shift.
      */
@@ -38,7 +40,7 @@ class Shift extends Model
     // ==========================================
     // LOCAL SCOPES
     // ==========================================
-    
+
     /**
      * Scope a query to only include active shifts.
      */

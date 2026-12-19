@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\Inventory;
 
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,10 +39,10 @@ class RawMaterialCategoryRequest extends FormRequest
     {
         return [
             'name.required' => 'The category name is required.',
-            'name.string'   => 'The category name must be a valid string.',
-            'name.max'      => 'The category name must not exceed 100 characters.',
-            'name.unique'   => 'This category name already exists. Please choose another name.',
-            
+            'name.string' => 'The category name must be a valid string.',
+            'name.max' => 'The category name must not exceed 100 characters.',
+            'name.unique' => 'This category name already exists. Please choose another name.',
+
             'description.max' => 'The description is too long (maximum is 500 characters).',
         ];
     }

@@ -1,0 +1,9 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+
+    # Larastan level 5: balances useful type checks with low false-positive rate.
+    level: 5
