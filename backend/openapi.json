@@ -549,6 +549,128 @@
                 }
             }
         },
+        "/v1/backoffice/inventory/settings": {
+            "get": {
+                "operationId": "v1.backoffice.inventory.settings.show",
+                "tags": [
+                    "InventorySetting"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/InventorySettingResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "v1.backoffice.inventory.settings.update",
+                "tags": [
+                    "InventorySetting"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateInventorySettingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Inventory settings updated successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/InventorySettingResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/auth/login": {
             "post": {
                 "operationId": "v1.backoffice.auth.login",
@@ -2492,18 +2614,30 @@
                                             "const": "Stock movement recorded successfully."
                                         },
                                         "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/StockMovementResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "raw_material",
-                                                        "user"
-                                                    ]
-                                                }
-                                            ]
+                                            "$ref": "#/components/schemas/StockMovementResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Stock movement requires approval by an admin or manager."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/StockMovementRequestResource"
                                         }
                                     },
                                     "required": [
@@ -2544,6 +2678,355 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/inventory/movement-requests": {
+            "get": {
+                "operationId": "v1.backoffice.inventory.movement-requests.index",
+                "summary": "Queue of costed movements waiting for review (filterable by status)",
+                "tags": [
+                    "StockMovementRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "pending",
+                                "approved",
+                                "rejected",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "raw_material_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "requested_by",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "start_date",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "end_date",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `StockMovementRequestResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/StockMovementRequestResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/inventory/movement-requests/{id}/approve": {
+            "post": {
+                "operationId": "v1.backoffice.inventory.movement-requests.approve",
+                "tags": [
+                    "StockMovementRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StockMovementRequestApproveRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Stock movement request approved."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/StockMovementRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/inventory/movement-requests/{id}/reject": {
+            "post": {
+                "operationId": "v1.backoffice.inventory.movement-requests.reject",
+                "tags": [
+                    "StockMovementRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StockMovementRequestRejectRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Stock movement request rejected."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/StockMovementRequestResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -4635,6 +5118,46 @@
                 ],
                 "title": "HandoverShiftRequest"
             },
+            "InventorySettingResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "outlet_code": {
+                        "type": "string"
+                    },
+                    "outlet_name": {
+                        "type": "string"
+                    },
+                    "cost_variance_threshold_percent": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "outlet_id",
+                    "cost_variance_threshold_percent",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "InventorySettingResource"
+            },
             "LoginRequest": {
                 "type": "object",
                 "properties": {
@@ -4847,6 +5370,21 @@
                     "is_low_stock": {
                         "type": "boolean"
                     },
+                    "wac_unit_cost": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "inventory_value": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "needs_cost_baseline": {
+                        "type": "boolean"
+                    },
                     "category": {
                         "$ref": "#/components/schemas/RawMaterialCategoryResource"
                     },
@@ -5036,6 +5574,10 @@
                         ],
                         "minimum": 0
                     },
+                    "anomaly_acknowledged": {
+                        "type": "boolean",
+                        "description": "Only meaningful for an anomalous PURCHASE_IN; the service\nenforces it together with a >= 10 character reason."
+                    },
                     "reason": {
                         "type": "string",
                         "minLength": 3,
@@ -5055,6 +5597,202 @@
                     "reason"
                 ],
                 "title": "StockMovementRequest"
+            },
+            "StockMovementRequestApproveRequest": {
+                "type": "object",
+                "properties": {
+                    "review_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 1000
+                    }
+                },
+                "title": "StockMovementRequestApproveRequest"
+            },
+            "StockMovementRequestRejectRequest": {
+                "type": "object",
+                "properties": {
+                    "review_note": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                    }
+                },
+                "required": [
+                    "review_note"
+                ],
+                "title": "StockMovementRequestRejectRequest"
+            },
+            "StockMovementRequestResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "raw_material_id": {
+                        "type": "integer"
+                    },
+                    "movement_type": {
+                        "type": "string"
+                    },
+                    "payload": {
+                        "type": "array",
+                        "description": "The submitted input, exactly as it will be replayed on approval.",
+                        "items": {}
+                    },
+                    "quantity": {},
+                    "input_qty": {},
+                    "input_unit_id": {},
+                    "cost_input_mode": {},
+                    "gross_total_cost": {},
+                    "unit_cost": {},
+                    "discount_amount": {},
+                    "allocated_extra_cost": {},
+                    "reason": {},
+                    "reference_id": {},
+                    "variance_percent": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Review context."
+                    },
+                    "unit_cost_snapshot": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "wac_before": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "request_fingerprint": {
+                        "type": "string"
+                    },
+                    "resulting_movement_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "review_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reviewed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "requested_by": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "role": {
+                                "$ref": "#/components/schemas/Role"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "role"
+                        ]
+                    },
+                    "reviewed_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "role": {
+                                "$ref": "#/components/schemas/Role"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "role"
+                        ]
+                    },
+                    "raw_material": {
+                        "$ref": "#/components/schemas/RawMaterialResource"
+                    },
+                    "resulting_movement": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/StockMovementResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "outlet_id",
+                    "raw_material_id",
+                    "movement_type",
+                    "payload",
+                    "quantity",
+                    "input_qty",
+                    "input_unit_id",
+                    "cost_input_mode",
+                    "gross_total_cost",
+                    "unit_cost",
+                    "discount_amount",
+                    "allocated_extra_cost",
+                    "reason",
+                    "reference_id",
+                    "variance_percent",
+                    "unit_cost_snapshot",
+                    "wac_before",
+                    "request_fingerprint",
+                    "resulting_movement_id",
+                    "review_note",
+                    "reviewed_at",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "StockMovementRequestResource"
             },
             "StockMovementResource": {
                 "type": "object",
@@ -5241,9 +5979,6 @@
                     "unit_cost_snapshot",
                     "wac_before",
                     "wac_after",
-                    "value_before",
-                    "value_delta",
-                    "value_after",
                     "cost_source",
                     "reference_movement_id",
                     "approved_by",
@@ -5509,6 +6244,20 @@
                     "updated_at"
                 ],
                 "title": "UnitResource"
+            },
+            "UpdateInventorySettingRequest": {
+                "type": "object",
+                "properties": {
+                    "cost_variance_threshold_percent": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                    }
+                },
+                "required": [
+                    "cost_variance_threshold_percent"
+                ],
+                "title": "UpdateInventorySettingRequest"
             },
             "UpdateShiftRequest": {
                 "type": "object",
