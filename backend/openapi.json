@@ -2103,6 +2103,222 @@
                 }
             }
         },
+        "/v1/backoffice/inventory/movements/preview": {
+            "post": {
+                "operationId": "v1.backoffice.inventory.movements.preview",
+                "summary": "Simulate a movement without writing: conversion chain, resulting\nbalance, effective cost, WAC, valuation and anomaly flags",
+                "tags": [
+                    "StockMovement"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StockMovementRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "raw_material_id": {
+                                                    "type": "integer"
+                                                },
+                                                "outlet_id": {
+                                                    "type": "integer"
+                                                },
+                                                "movement_type": {
+                                                    "type": "string"
+                                                },
+                                                "input_unit_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "input_unit_code": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "input_qty": {
+                                                    "type": "string"
+                                                },
+                                                "base_unit_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "base_unit_code": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "conversion_factor": {
+                                                    "type": "string"
+                                                },
+                                                "conversion_path": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "additionalProperties": {}
+                                                    }
+                                                },
+                                                "qty_delta": {
+                                                    "type": "string"
+                                                },
+                                                "stock_before": {
+                                                    "type": "string"
+                                                },
+                                                "stock_after": {
+                                                    "type": "string"
+                                                },
+                                                "wac_before": {
+                                                    "type": "string"
+                                                },
+                                                "wac_after": {
+                                                    "type": "string"
+                                                },
+                                                "unit_cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "gross_total_cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "discount_amount": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "allocated_extra_cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "net_total_cost": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "cost_source": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "purchase",
+                                                        "bonus",
+                                                        "legacy_unvalued",
+                                                        "manual",
+                                                        "wac"
+                                                    ]
+                                                },
+                                                "value_before": {
+                                                    "type": "string"
+                                                },
+                                                "value_delta": {
+                                                    "type": "string"
+                                                },
+                                                "value_after": {
+                                                    "type": "string"
+                                                },
+                                                "requires_approval": {
+                                                    "type": "boolean"
+                                                },
+                                                "variance_percent": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "raw_material_id",
+                                                "outlet_id",
+                                                "movement_type",
+                                                "input_unit_id",
+                                                "input_unit_code",
+                                                "input_qty",
+                                                "base_unit_id",
+                                                "base_unit_code",
+                                                "conversion_factor",
+                                                "conversion_path",
+                                                "qty_delta",
+                                                "stock_before",
+                                                "stock_after",
+                                                "wac_before",
+                                                "wac_after",
+                                                "unit_cost",
+                                                "gross_total_cost",
+                                                "discount_amount",
+                                                "allocated_extra_cost",
+                                                "net_total_cost",
+                                                "cost_source",
+                                                "value_before",
+                                                "value_delta",
+                                                "value_after",
+                                                "requires_approval",
+                                                "variance_percent"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/inventory/movements": {
             "get": {
                 "operationId": "v1.backoffice.inventory.movements.index",
@@ -2152,6 +2368,12 @@
                                 "IN",
                                 "OUT",
                                 "ADJUSTMENT",
+                                "PURCHASE_IN",
+                                "BONUS_IN",
+                                "MANUAL_OUT",
+                                "WASTE_OUT",
+                                "MANUAL_ADJUST",
+                                "REVERSAL",
                                 null
                             ]
                         }
@@ -2292,6 +2514,9 @@
                             }
                         }
                     },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "429": {
                         "description": "Too many requests",
                         "content": {
@@ -2319,9 +2544,6 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -4755,11 +4977,64 @@
                         "enum": [
                             "IN",
                             "OUT",
-                            "ADJUSTMENT"
+                            "ADJUSTMENT",
+                            "PURCHASE_IN",
+                            "BONUS_IN",
+                            "MANUAL_OUT",
+                            "WASTE_OUT",
+                            "MANUAL_ADJUST"
                         ]
                     },
                     "quantity": {
                         "type": "number"
+                    },
+                    "input_qty": {
+                        "type": "number"
+                    },
+                    "input_unit_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "cost_input_mode": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "total",
+                            "per_unit",
+                            null
+                        ]
+                    },
+                    "gross_total_cost": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "minimum": 0
+                    },
+                    "unit_cost": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "minimum": 0
+                    },
+                    "discount_amount": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "minimum": 0
+                    },
+                    "allocated_extra_cost": {
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "minimum": 0
                     },
                     "reason": {
                         "type": "string",
@@ -4777,7 +5052,6 @@
                 "required": [
                     "raw_material_id",
                     "movement_type",
-                    "quantity",
                     "reason"
                 ],
                 "title": "StockMovementRequest"
@@ -4805,6 +5079,109 @@
                     },
                     "balance_after": {
                         "type": "number"
+                    },
+                    "qty_delta": {
+                        "type": "string",
+                        "description": "Costing trail (decimal strings keep the 4-decimal precision)."
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "input_unit_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "input_qty": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cost_input_mode": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "gross_total_cost": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "discount_amount": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "allocated_extra_cost": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "net_total_cost": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "unit_cost_snapshot": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "wac_before": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "wac_after": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "value_before": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "value_delta": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "value_after": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cost_source": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reference_movement_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "approved_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "reason": {
                         "type": "string"
@@ -4852,6 +5229,24 @@
                     "quantity",
                     "balance_before",
                     "balance_after",
+                    "qty_delta",
+                    "outlet_id",
+                    "input_unit_id",
+                    "input_qty",
+                    "cost_input_mode",
+                    "gross_total_cost",
+                    "discount_amount",
+                    "allocated_extra_cost",
+                    "net_total_cost",
+                    "unit_cost_snapshot",
+                    "wac_before",
+                    "wac_after",
+                    "value_before",
+                    "value_delta",
+                    "value_after",
+                    "cost_source",
+                    "reference_movement_id",
+                    "approved_by",
                     "reason",
                     "reference_id",
                     "created_at",
