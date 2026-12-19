@@ -10,8 +10,9 @@ test-results
 playwright/.cache
 
 # File environment & rahasia lokal (jika ENV diatur via Docker Compose)
-.env.local
-.env.*.local
+.env
+.env.*
+!.env.example
 
 # Git & Editor
 .git

@@ -1,6 +1,9 @@
+# syntax=docker/dockerfile:1
 FROM dunglas/frankenphp:php8.4
 
-RUN apt-get update && apt-get install -y git unzip curl
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip curl \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN install-php-extensions \
     pdo_pgsql \
@@ -16,15 +19,21 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
 
-COPY composer.json composer.lock* ./
-
 COPY . .
 
-RUN composer install --no-interaction --prefer-dist --optimize-autoloader
+# Production builds pass --no-dev (see docs/deployment.md); the default keeps
+# the image usable for local development and CI.
+ARG COMPOSER_FLAGS="--no-interaction --prefer-dist --optimize-autoloader"
+RUN composer install ${COMPOSER_FLAGS}
 
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-ENTRYPOINT ["entrypoint.sh"]
-
 ENV SERVER_NAME=":8000"
+EXPOSE 8000
+
+# Laravel's health endpoint (/up, registered in bootstrap/app.php).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/up || exit 1
+
+ENTRYPOINT ["entrypoint.sh"]

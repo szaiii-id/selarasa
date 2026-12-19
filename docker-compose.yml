@@ -18,11 +18,19 @@ services:
       - DB_USERNAME=${DB_USER}
       - DB_PASSWORD=${DB_PASSWORD}
       - REDIS_HOST=redis
+      # Dev only: seed the demo users with well-known passwords.
+      - RUN_SEEDERS=true
     depends_on:
       pgbouncer:
         condition: service_started
       redis:
         condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       - selarasa_net
   
@@ -86,6 +94,7 @@ services:
     build:
       context: ./frontend-pos
       dockerfile: dockerfile
+      target: dev
     container_name: ${PROJECT_NAME}_pos
     restart: 'no'
     ports:
@@ -101,6 +110,7 @@ services:
     build:
       context: ./frontend-back-office
       dockerfile: dockerfile
+      target: dev
     container_name: ${PROJECT_NAME}_backoffice
     restart: 'no'
     ports:
