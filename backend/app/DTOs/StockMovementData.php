@@ -21,6 +21,7 @@ final readonly class StockMovementData
         public ?string $unitCost = null,
         public ?string $discountAmount = null,
         public ?string $allocatedExtraCost = null,
+        public bool $anomalyAcknowledged = false,
     ) {}
 
     /**
@@ -51,6 +52,31 @@ final readonly class StockMovementData
             unitCost: isset($data['unit_cost']) ? (string) $data['unit_cost'] : null,
             discountAmount: isset($data['discount_amount']) ? (string) $data['discount_amount'] : null,
             allocatedExtraCost: isset($data['allocated_extra_cost']) ? (string) $data['allocated_extra_cost'] : null,
+            anomalyAcknowledged: filter_var($data['anomaly_acknowledged'] ?? false, FILTER_VALIDATE_BOOLEAN),
         );
+    }
+
+    /**
+     * Canonical payload stored with a pending approval and hashed into its
+     * fingerprint. Money and quantity stay as strings, never floats.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return [
+            'raw_material_id' => $this->rawMaterialId,
+            'movement_type' => strtoupper(trim($this->movementType)),
+            'quantity' => $this->quantity !== null ? (string) $this->quantity : null,
+            'input_qty' => $this->inputQty,
+            'input_unit_id' => $this->inputUnitId,
+            'cost_input_mode' => $this->costInputMode,
+            'gross_total_cost' => $this->grossTotalCost,
+            'unit_cost' => $this->unitCost,
+            'discount_amount' => $this->discountAmount,
+            'allocated_extra_cost' => $this->allocatedExtraCost,
+            'reason' => $this->reason,
+            'reference_id' => $this->referenceId,
+        ];
     }
 }

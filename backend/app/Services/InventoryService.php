@@ -8,9 +8,12 @@ use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
 use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
+use App\Contracts\Repositories\StockMovementRequestRepositoryInterface;
 use App\Contracts\Repositories\UnitRepositoryInterface;
 use App\DTOs\StockMovementData;
 use App\DTOs\StockMovementPreview;
+use App\DTOs\StockMovementResult;
+use App\Enums\Role;
 use App\Exceptions\BaseUnitLockedException;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientStockException;
@@ -19,6 +22,8 @@ use App\Models\Outlet;
 use App\Models\OutletIngredient;
 use App\Models\RawMaterial;
 use App\Models\StockMovement;
+use App\Models\StockMovementRequest;
+use App\Models\User;
 use App\Support\BcMath;
 use App\Support\RequestFingerprint;
 use Exception;
@@ -42,6 +47,7 @@ class InventoryService
         protected UnitRepositoryInterface $unitRepository,
         protected UnitConversionService $unitConversionService,
         protected WacCalculationService $wacCalculationService,
+        protected StockMovementRequestRepositoryInterface $movementRequestRepository,
     ) {}
 
     // ==========================================
@@ -185,28 +191,30 @@ class InventoryService
      */
     public function processStockMovement(
         StockMovementData $data,
-        string $userId,
+        User $actor,
         ?string $idempotencyKey = null
-    ): StockMovement {
+    ): StockMovementResult {
         $type = $this->normalizeMovementType($data->movementType);
 
-        if (trim($userId) === '') {
-            throw new InvalidArgumentException('User ID is required to record a stock movement.');
-        }
-
-        $fingerprint = $this->fingerprint($data, $userId);
+        $fingerprint = $this->fingerprint($data, $actor->id);
 
         // Fast replay path outside the transaction.
         if ($idempotencyKey !== null) {
             $existing = $this->movementRepository->findByIdempotencyKey($idempotencyKey);
 
             if ($existing !== null) {
-                return $this->replay($existing, $fingerprint);
+                return StockMovementResult::movement($this->replay($existing, $fingerprint), replayed: true);
+            }
+
+            $pending = $this->movementRequestRepository->findByIdempotencyKey($idempotencyKey);
+
+            if ($pending !== null) {
+                return StockMovementResult::pending($this->replayRequest($pending, $fingerprint), replayed: true);
             }
         }
 
         try {
-            return DB::transaction(function () use ($data, $userId, $type, $idempotencyKey, $fingerprint): StockMovement {
+            return DB::transaction(function () use ($data, $actor, $type, $idempotencyKey, $fingerprint): StockMovementResult {
                 $material = RawMaterial::where('id', $data->rawMaterialId)
                     ->lockForUpdate()
                     ->first();
@@ -225,22 +233,32 @@ class InventoryService
 
                 $preview = $this->evaluate($data, $material, $outlet, $balance, $type);
 
-                $movement = $this->movementRepository->create(
-                    $this->movementAttributes($preview, $data, $userId, $idempotencyKey, $fingerprint)
+                if ($preview->requiresApproval) {
+                    // An anomalous purchase entered by inventory waits for
+                    // review; the balance is not touched until approval.
+                    if ($actor->role === Role::Inventory) {
+                        $request = $this->movementRequestRepository->create(
+                            $this->pendingRequestAttributes($preview, $data, $actor, $idempotencyKey, $fingerprint)
+                        );
+
+                        return StockMovementResult::pending($request);
+                    }
+
+                    $this->assertAnomalyAcknowledged($preview, $data);
+                }
+
+                $movement = $this->persistMovement(
+                    $preview,
+                    $data,
+                    $actor->id,
+                    $idempotencyKey,
+                    $fingerprint,
+                    $preview->requiresApproval ? $actor->id : null,
+                    $material,
+                    $balance
                 );
 
-                $this->outletIngredientRepository->update($balance, [
-                    'stock_qty' => $preview->stockAfter,
-                    'wac_unit_cost' => $preview->wacAfter,
-                    'inventory_value' => $preview->valueAfter,
-                ]);
-
-                // Dual-write for the transition: the legacy master column must
-                // keep matching the outlet balance until it is deprecated.
-                $material->current_stock = $preview->stockAfter;
-                $material->save();
-
-                return $movement;
+                return StockMovementResult::movement($movement);
             });
         } catch (InsufficientStockException|ModelNotFoundException|InvalidArgumentException|StockMovementRuleException|IdempotencyConflictException $e) {
             // Business exceptions - rethrow without logging as a system failure.
@@ -252,15 +270,21 @@ class InventoryService
                 $existing = $this->movementRepository->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing !== null) {
-                    return $this->replay($existing, $fingerprint);
+                    return StockMovementResult::movement($this->replay($existing, $fingerprint), replayed: true);
+                }
+
+                $pending = $this->movementRequestRepository->findByIdempotencyKey($idempotencyKey);
+
+                if ($pending !== null) {
+                    return StockMovementResult::pending($this->replayRequest($pending, $fingerprint), replayed: true);
                 }
             }
 
-            $this->logMovementFailure($data, $userId, $e);
+            $this->logMovementFailure($data, $actor->id, $e);
 
             throw $e;
         } catch (Exception $e) {
-            $this->logMovementFailure($data, $userId, $e);
+            $this->logMovementFailure($data, $actor->id, $e);
 
             throw $e;
         }
@@ -496,6 +520,78 @@ class InventoryService
     }
 
     /**
+     * Write the movement and move the balance in one step. Callers own the
+     * surrounding transaction and the row locks.
+     */
+    private function persistMovement(
+        StockMovementPreview $preview,
+        StockMovementData $data,
+        string $userId,
+        ?string $idempotencyKey,
+        string $fingerprint,
+        ?string $approvedBy,
+        RawMaterial $material,
+        OutletIngredient $balance
+    ): StockMovement {
+        $movement = $this->movementRepository->create(
+            $this->movementAttributes($preview, $data, $userId, $idempotencyKey, $fingerprint, $approvedBy)
+        );
+
+        $this->outletIngredientRepository->update($balance, [
+            'stock_qty' => $preview->stockAfter,
+            'wac_unit_cost' => $preview->wacAfter,
+            'inventory_value' => $preview->valueAfter,
+        ]);
+
+        // Dual-write for the transition: the legacy master column must
+        // keep matching the outlet balance until it is deprecated.
+        $material->current_stock = $preview->stockAfter;
+        $material->save();
+
+        return $movement;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function pendingRequestAttributes(
+        StockMovementPreview $preview,
+        StockMovementData $data,
+        User $actor,
+        ?string $idempotencyKey,
+        string $fingerprint
+    ): array {
+        return [
+            'outlet_id' => $preview->outletId,
+            'raw_material_id' => $preview->rawMaterialId,
+            'requested_by' => $actor->id,
+            'movement_type' => $preview->movementType,
+            'payload' => $data->toArray(),
+            'request_fingerprint' => $fingerprint,
+            'status' => StockMovementRequest::STATUS_PENDING,
+            'variance_percent' => $preview->variancePercent,
+            'unit_cost_snapshot' => $preview->unitCost,
+            'wac_before' => $preview->wacBefore,
+            'idempotency_key' => $idempotencyKey,
+        ];
+    }
+
+    /**
+     * An admin or manager records an anomalous purchase only after explicitly
+     * acknowledging it with a meaningful reason.
+     */
+    private function assertAnomalyAcknowledged(StockMovementPreview $preview, StockMovementData $data): void
+    {
+        if (! $data->anomalyAcknowledged) {
+            throw StockMovementRuleException::anomalyRequiresAcknowledgement($preview->variancePercent);
+        }
+
+        if (mb_strlen(trim($data->reason)) < 10) {
+            throw StockMovementRuleException::anomalyReasonTooShort();
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function movementAttributes(
@@ -503,7 +599,8 @@ class InventoryService
         StockMovementData $data,
         string $userId,
         ?string $idempotencyKey,
-        string $fingerprint
+        string $fingerprint,
+        ?string $approvedBy = null
     ): array {
         return [
             'raw_material_id' => $preview->rawMaterialId,
@@ -530,6 +627,7 @@ class InventoryService
             'value_delta' => $preview->valueDelta,
             'value_after' => $preview->valueAfter,
             'cost_source' => $preview->costSource,
+            'approved_by' => $approvedBy,
             'idempotency_key' => $idempotencyKey,
             'request_fingerprint' => $fingerprint,
         ];
@@ -586,6 +684,15 @@ class InventoryService
         return $existing;
     }
 
+    private function replayRequest(StockMovementRequest $existing, string $fingerprint): StockMovementRequest
+    {
+        if (! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
+            throw IdempotencyConflictException::keyReused();
+        }
+
+        return $existing;
+    }
+
     /**
      * Stable hash of the request payload, so a retry can be told apart from a
      * reuse of the same key with different data.
@@ -594,18 +701,7 @@ class InventoryService
     {
         return RequestFingerprint::make([
             'user_id' => $userId,
-            'raw_material_id' => $data->rawMaterialId,
-            'movement_type' => strtoupper(trim($data->movementType)),
-            'quantity' => $data->quantity !== null ? (string) $data->quantity : null,
-            'input_qty' => $data->inputQty,
-            'input_unit_id' => $data->inputUnitId,
-            'cost_input_mode' => $data->costInputMode,
-            'gross_total_cost' => $data->grossTotalCost,
-            'unit_cost' => $data->unitCost,
-            'discount_amount' => $data->discountAmount,
-            'allocated_extra_cost' => $data->allocatedExtraCost,
-            'reason' => $data->reason,
-            'reference_id' => $data->referenceId,
+            ...$data->toArray(),
         ]);
     }
 

@@ -7,9 +7,11 @@ namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 use App\DTOs\StockMovementData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\IndexStockMovementRequest;
-use App\Http\Requests\Inventory\StockMovementRequest;
+use App\Http\Requests\Inventory\StockMovementRequest as StoreStockMovementRequest;
+use App\Http\Resources\StockMovementRequestResource;
 use App\Http\Resources\StockMovementResource;
 use App\Models\StockMovement;
+use App\Models\User;
 use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,7 +51,7 @@ class StockMovementController extends Controller
      * Simulate a movement without writing: conversion chain, resulting
      * balance, effective cost, WAC, valuation and anomaly flags.
      */
-    public function preview(StockMovementRequest $request): JsonResponse
+    public function preview(StoreStockMovementRequest $request): JsonResponse
     {
         $this->authorize('create', StockMovement::class);
 
@@ -62,21 +64,41 @@ class StockMovementController extends Controller
         ], Response::HTTP_OK);
     }
 
-    public function store(StockMovementRequest $request): JsonResponse
+    public function store(StoreStockMovementRequest $request): JsonResponse
     {
         $this->authorize('create', StockMovement::class);
 
         $validated = $request->validated();
 
-        $userId = $request->user()->id;
+        /** @var User $actor */
+        $actor = $request->user();
         $idempotencyKey = $this->idempotencyKey($request);
 
-        $movement = $this->inventoryService->processStockMovement(
+        $result = $this->inventoryService->processStockMovement(
             StockMovementData::fromArray($validated),
-            $userId,
+            $actor,
             $idempotencyKey
         );
 
+        // An anomalous purchase from the inventory role waits for approval:
+        // nothing was written to the ledger or the balance.
+        if ($result->isPending()) {
+            $pending = $result->pendingRequest;
+            $pending->load(['requestedBy', 'rawMaterial.category']);
+
+            $response = response()->json([
+                'message' => 'Stock movement requires approval by an admin or manager.',
+                'data' => new StockMovementRequestResource($pending),
+            ], Response::HTTP_ACCEPTED);
+
+            if ($idempotencyKey !== null && $result->replayed) {
+                $response->header('Idempotent-Replay', 'true');
+            }
+
+            return $response;
+        }
+
+        $movement = $result->movement;
         $movement->load(['rawMaterial.category', 'user']);
 
         $response = response()->json([

@@ -98,7 +98,7 @@ class InventorySeeder extends Seeder
                         'reason' => 'Initial stock opname (Seeder)',
                         'reference_id' => 'INIT-'.date('Ymd'),
                     ]),
-                    $admin->id
+                    $admin
                 );
             }
         }

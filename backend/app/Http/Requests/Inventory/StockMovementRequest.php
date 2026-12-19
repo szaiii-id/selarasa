@@ -114,6 +114,10 @@ class StockMovementRequest extends FormRequest
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'allocated_extra_cost' => ['nullable', 'numeric', 'min:0'],
 
+            // Only meaningful for an anomalous PURCHASE_IN; the service
+            // enforces it together with a >= 10 character reason.
+            'anomaly_acknowledged' => ['sometimes', 'boolean'],
+
             'reason' => [
                 'required',
                 'string',
@@ -174,6 +178,7 @@ class StockMovementRequest extends FormRequest
             'discount_amount.min' => 'The discount cannot be negative.',
             'allocated_extra_cost.numeric' => 'The allocated extra cost must be a valid number.',
             'allocated_extra_cost.min' => 'The allocated extra cost cannot be negative.',
+            'anomaly_acknowledged.boolean' => 'The anomaly acknowledgement must be true or false.',
 
             // reason
             'reason.required' => 'You must provide a reason for this stock movement (e.g., Supplier Delivery, Spillage, Opname).',

@@ -11,6 +11,7 @@ use App\Contracts\Repositories\RawMaterialCategoryRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\ShiftRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
+use App\Contracts\Repositories\StockMovementRequestRepositoryInterface;
 use App\Contracts\Repositories\UnitConversionRepositoryInterface;
 use App\Contracts\Repositories\UnitRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
@@ -21,6 +22,7 @@ use App\Repositories\RawMaterialCategoryRepository;
 use App\Repositories\RawMaterialRepository;
 use App\Repositories\ShiftRepository;
 use App\Repositories\StockMovementRepository;
+use App\Repositories\StockMovementRequestRepository;
 use App\Repositories\UnitConversionRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
@@ -67,6 +69,11 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             StockMovementRepositoryInterface::class,
             StockMovementRepository::class
+        );
+
+        $this->app->bind(
+            StockMovementRequestRepositoryInterface::class,
+            StockMovementRequestRepository::class
         );
 
         $this->app->bind(

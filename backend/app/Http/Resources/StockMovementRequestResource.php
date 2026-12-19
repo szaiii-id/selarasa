@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use App\Models\StockMovementRequest;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin StockMovementRequest */
+class StockMovementRequestResource extends JsonResource
+{
+    /**
+     * Transform the resource into an array.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'status' => $this->status,
+            'outlet_id' => $this->outlet_id,
+            'raw_material_id' => $this->raw_material_id,
+            'movement_type' => $this->movement_type,
+
+            // The submitted input, exactly as it will be replayed on approval.
+            'payload' => $this->payload,
+            'quantity' => $this->payload['quantity'] ?? null,
+            'input_qty' => $this->payload['input_qty'] ?? null,
+            'input_unit_id' => $this->payload['input_unit_id'] ?? null,
+            'cost_input_mode' => $this->payload['cost_input_mode'] ?? null,
+            'gross_total_cost' => $this->payload['gross_total_cost'] ?? null,
+            'unit_cost' => $this->payload['unit_cost'] ?? null,
+            'discount_amount' => $this->payload['discount_amount'] ?? null,
+            'allocated_extra_cost' => $this->payload['allocated_extra_cost'] ?? null,
+            'reason' => $this->payload['reason'] ?? null,
+            'reference_id' => $this->payload['reference_id'] ?? null,
+
+            // Review context.
+            'variance_percent' => $this->variance_percent,
+            'unit_cost_snapshot' => $this->unit_cost_snapshot,
+            'wac_before' => $this->wac_before,
+
+            'request_fingerprint' => $this->request_fingerprint,
+            'resulting_movement_id' => $this->resulting_movement_id,
+            'review_note' => $this->review_note,
+            'reviewed_at' => $this->reviewed_at?->toIso8601String(),
+
+            'requested_by' => $this->whenLoaded('requestedBy', fn () => [
+                'id' => $this->requestedBy->id,
+                'name' => $this->requestedBy->name,
+                'role' => $this->requestedBy->role,
+            ]),
+            'reviewed_by' => $this->whenLoaded('reviewedBy', fn () => $this->reviewedBy === null ? null : [
+                'id' => $this->reviewedBy->id,
+                'name' => $this->reviewedBy->name,
+                'role' => $this->reviewedBy->role,
+            ]),
+
+            'raw_material' => new RawMaterialResource($this->whenLoaded('rawMaterial')),
+
+            'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
+        ];
+    }
+}
