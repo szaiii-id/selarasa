@@ -14,10 +14,10 @@ return new class extends Migration
         Schema::create('raw_materials', function (Blueprint $table) {
             $table->id();
             $table->foreignId('category_id')->constrained('raw_material_categories')->restrictOnDelete();
-            
+
             $table->string('sku', 50)->unique();
             $table->string('name', 150);
-            $table->string('unit', 20); 
+            $table->string('unit', 20);
             $table->decimal('current_stock', 10, 2)->default(0);
             $table->decimal('minimum_stock', 10, 2)->default(0);
             $table->boolean('is_active')->default(true);

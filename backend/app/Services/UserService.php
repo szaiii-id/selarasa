@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Contracts\Repositories\UserRepositoryInterface;
-use App\DTOs\UserData;
+use App\DTOs\CreateUserData;
+use App\DTOs\UpdateUserData;
 use App\Enums\Role;
 use App\Exceptions\LastAdminException;
 use App\Models\User;
@@ -122,7 +123,7 @@ class UserService
      *
      * @throws Exception
      */
-    public function createUser(UserData $data): User
+    public function createUser(CreateUserData $data): User
     {
         $payload = $data->toArray();
 
@@ -155,7 +156,7 @@ class UserService
      *
      * @throws Exception
      */
-    public function updateUser(string $id, UserData $data): User
+    public function updateUser(string $id, UpdateUserData $data): User
     {
         $user = $this->getFreshUser($id);
         $currentUser = auth()->user();

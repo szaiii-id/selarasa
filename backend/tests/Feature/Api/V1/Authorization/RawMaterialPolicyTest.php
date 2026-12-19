@@ -5,6 +5,7 @@ use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -103,3 +104,7 @@ it('forbids material update for cashier', function (callable $actor) {
         'is_active' => true,
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 })->with('inventory_forbidden');
+
+it('denies deleting a material at the gate for cashier', function () {
+    expect(Gate::forUser($this->cashier)->allows('delete', $this->material))->toBeFalse();
+});

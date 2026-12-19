@@ -14,35 +14,35 @@ class ShiftSeeder extends Seeder
     {
         $shifts = [
             [
-                'name'       => 'Morning Shift',
+                'name' => 'Morning Shift',
                 'start_time' => '08:00',
-                'end_time'   => '16:00',
-                'is_active'  => true,
+                'end_time' => '16:00',
+                'is_active' => true,
             ],
             [
-                'name'       => 'Evening Shift',
+                'name' => 'Evening Shift',
                 'start_time' => '16:00',
-                'end_time'   => '00:00',
-                'is_active'  => true,
+                'end_time' => '00:00',
+                'is_active' => true,
             ],
             [
-                'name'       => 'Night Shift',
+                'name' => 'Night Shift',
                 'start_time' => '00:00',
-                'end_time'   => '08:00',
-                'is_active'  => true,
+                'end_time' => '08:00',
+                'is_active' => true,
             ],
             [
-                'name'       => 'Weekend Special',
+                'name' => 'Weekend Special',
                 'start_time' => '10:00',
-                'end_time'   => '18:00',
-                'is_active'  => false,
+                'end_time' => '18:00',
+                'is_active' => false,
             ],
         ];
 
         foreach ($shifts as $shiftData) {
             $shiftExists = Shift::where('name', $shiftData['name'])->exists();
 
-            if (!$shiftExists) {
+            if (! $shiftExists) {
                 Shift::create($shiftData);
                 $this->command->info("Shift '{$shiftData['name']}' created successfully.");
             } else {

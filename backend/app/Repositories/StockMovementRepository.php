@@ -8,6 +8,7 @@ use App\Contracts\Repositories\StockMovementRepositoryInterface;
 use App\Models\StockMovement;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 
 /**
  * Class StockMovementRepository
@@ -50,14 +51,15 @@ class StockMovementRepository implements StockMovementRepositoryInterface
         // ==========================================
         // DATE RANGE FILTER
         // ==========================================
-        // Use whereDate() to compare DATE-only (ignore time component).
-        // This ensures end_date includes the entire day (00:00:00 → 23:59:59),
+        // Use range comparisons instead of whereDate() so the created_at index
+        // can be used. The upper bound is exclusive at the start of the next day,
+        // which still includes the entire end_date (00:00:00 → 23:59:59),
         // preventing missed records like a movement at 09:21 on the same day.
         if (! empty($filters['start_date'])) {
-            $query->whereDate('created_at', '>=', $filters['start_date']);
+            $query->where('created_at', '>=', Carbon::parse($filters['start_date'])->startOfDay());
         }
         if (! empty($filters['end_date'])) {
-            $query->whereDate('created_at', '<=', $filters['end_date']);
+            $query->where('created_at', '<', Carbon::parse($filters['end_date'])->addDay()->startOfDay());
         }
 
         $query->recent();

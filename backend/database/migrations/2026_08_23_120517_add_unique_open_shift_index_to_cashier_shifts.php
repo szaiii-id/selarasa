@@ -18,6 +18,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        DB::statement("DROP INDEX IF EXISTS unique_open_shift_per_user;");
+        DB::statement('DROP INDEX IF EXISTS unique_open_shift_per_user;');
     }
 };

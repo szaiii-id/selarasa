@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\DTOs;
 
 /**
- * Partial-safe DTO: supports both store (full payload) and update (partial payload).
+ * Partial-safe payload for updating a user: every field is optional.
  */
-final readonly class UserData
+final readonly class UpdateUserData
 {
     public function __construct(
         public ?string $name = null,

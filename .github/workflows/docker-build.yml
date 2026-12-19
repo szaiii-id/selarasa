@@ -1,0 +1,93 @@
+name: Docker Image Build
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'backend/**'
+      - 'frontend-pos/**'
+      - 'frontend-back-office/**'
+      - 'frontend-shared/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/docker-build.yml'
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - 'backend/**'
+      - 'frontend-pos/**'
+      - 'frontend-back-office/**'
+      - 'frontend-shared/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/docker-build.yml'
+
+# Build the production images only: no registry login and no push.
+jobs:
+  backend:
+    name: Build backend image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/dockerfile
+          push: false
+          tags: selarasa-backend:ci
+
+  frontend-pos:
+    name: Build frontend POS image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend POS image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend-pos
+          file: ./frontend-pos/dockerfile
+          target: prod
+          push: false
+          tags: selarasa-pos:ci
+          # frontend-shared sits outside ./frontend-pos, so it is mounted as a
+          # named build context (see frontend-pos/dockerfile).
+          build-contexts: |
+            frontend-shared=./frontend-shared
+          build-args: |
+            VITE_API_BASE_URL=http://localhost:8000/api/v1
+            VITE_APP_NAME=SelaRasa POS
+
+  frontend-back-office:
+    name: Build frontend back office image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend back office image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend-back-office
+          file: ./frontend-back-office/dockerfile
+          target: prod
+          push: false
+          tags: selarasa-backoffice:ci
+          # frontend-shared sits outside ./frontend-back-office, so it is
+          # mounted as a named build context (see frontend-back-office/dockerfile).
+          build-contexts: |
+            frontend-shared=./frontend-shared
+          build-args: |
+            VITE_API_BASE_URL=http://localhost:8000/api/v1
+            VITE_APP_NAME=SelaRasa Back Office

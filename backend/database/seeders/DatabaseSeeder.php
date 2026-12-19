@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -15,22 +14,21 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-      $this->call([
-        UserSeeder::class,
-        ShiftSeeder::class,
-        CashierShiftSeeder::class,
-        InventorySeeder::class,
-      ]);  
+        $this->call([
+            UserSeeder::class,
+            ShiftSeeder::class,
+            CashierShiftSeeder::class,
+            InventorySeeder::class,
+        ]);
 
         /**
-        * K6 load testing dummy accounts are only needed in the
-        * dedicated testing environment, never in local/production.
-        */
+         * K6 load testing dummy accounts are only needed in the
+         * dedicated testing environment, never in local/production.
+         */
         if (app()->environment('testing')) {
             $this->call([
                 K6LoadTestSeeder::class,
             ]);
         }
     }
-
 }

@@ -8,6 +8,7 @@ use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Models\CashierShift;
 use App\Models\CashierShiftHandover;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 
 class CashierShiftRepository implements CashierShiftRepositoryInterface
 {
@@ -51,18 +52,22 @@ class CashierShiftRepository implements CashierShiftRepositoryInterface
             $query->where('user_id', $filters['user_id']);
         }
 
+        // Range comparisons instead of whereDate() so the started_at index can be used.
         if (! empty($filters['date'])) {
-            $query->whereDate('started_at', $filters['date']);
+            $date = Carbon::parse($filters['date']);
+
+            $query->where('started_at', '>=', $date->copy()->startOfDay())
+                ->where('started_at', '<=', $date->copy()->endOfDay());
         } elseif (empty($filters['date_from']) && empty($filters['date_to'])) {
             $query->where('started_at', '>=', now()->subDays(7));
         }
 
         if (! empty($filters['date_from'])) {
-            $query->whereDate('started_at', '>=', $filters['date_from']);
+            $query->where('started_at', '>=', Carbon::parse($filters['date_from'])->startOfDay());
         }
 
         if (! empty($filters['date_to'])) {
-            $query->whereDate('started_at', '<=', $filters['date_to']);
+            $query->where('started_at', '<', Carbon::parse($filters['date_to'])->addDay()->startOfDay());
         }
 
         return $query->latest('started_at')->paginate($perPage);

@@ -33,9 +33,6 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
-        with:
-          # Full history is needed to diff the changed PHP files against the base branch.
-          fetch-depth: 0
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -50,22 +47,8 @@ jobs:
 
       - name: Check Code Style (Pint)
         working-directory: ./backend
-        env:
-          # Base commit of the PR (pull_request) or the previous commit (push).
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # The whole backend is not Pint-clean yet (18 pre-existing files), so only
-          # PHP files changed relative to the base commit are enforced.
-          BASE="${BASE_SHA:-HEAD^}"
-          if ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
-            BASE="HEAD^"
-          fi
-          CHANGED=$(git diff --name-only --relative --diff-filter=ACMR "$BASE" HEAD -- '*.php')
-          if [ -z "$CHANGED" ]; then
-            echo "No changed PHP files; skipping Pint."
-          else
-            printf '%s\n' "$CHANGED" | xargs vendor/bin/pint --test
-          fi
+        # The backend is fully Pint-clean, so enforce the style everywhere.
+        run: vendor/bin/pint --test
 
       - name: Audit Composer Dependencies
         working-directory: ./backend

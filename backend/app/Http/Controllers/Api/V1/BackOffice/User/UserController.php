@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\BackOffice\User;
 
-use App\DTOs\UserData;
+use App\DTOs\CreateUserData;
+use App\DTOs\UpdateUserData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\IndexUserRequest;
 use App\Http\Requests\User\StoreUserRequest;
@@ -13,6 +14,8 @@ use App\Http\Resources\UserDetailResource;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\UserService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
@@ -52,7 +55,7 @@ class UserController extends Controller
     {
         $this->authorize('create', User::class);
 
-        $user = $this->userService->createUser(UserData::fromArray($request->validated()));
+        $user = $this->userService->createUser(CreateUserData::fromArray($request->validated()));
 
         $user->makeVisible('pin_code');
 
@@ -78,13 +81,14 @@ class UserController extends Controller
 
     /**
      * Update the specified user in storage.
+     *
+     * @throws AuthorizationException
+     * @throws ModelNotFoundException
      */
     public function update(UpdateUserRequest $request, string $id): JsonResponse
     {
-        $target = $this->userService->getUserById($id);
-        $this->authorize('update', $target);
-
-        $user = $this->userService->updateUser($id, UserData::fromArray($request->validated()));
+        // UpdateUserRequest already authorized 'update' for the resolved target.
+        $user = $this->userService->updateUser($id, UpdateUserData::fromArray($request->validated()));
 
         return response()->json([
             'message' => 'User updated successfully.',

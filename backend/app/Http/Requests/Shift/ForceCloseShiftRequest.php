@@ -13,6 +13,9 @@ class ForceCloseShiftRequest extends FormRequest
     {
         $shift = CashierShift::query()->find($this->route('id'));
 
+        // A missing shift deliberately returns true: the service resolves it
+        // later and responds 409 (closed/not found), preserving the existing
+        // API contract. No action can ever run against a model that does not exist.
         return $shift ? ($this->user()?->can('forceClose', $shift) ?? false) : true;
     }
 

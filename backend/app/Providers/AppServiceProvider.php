@@ -66,17 +66,22 @@ class AppServiceProvider extends ServiceProvider
      * Configure the rate limiters for the application.
      *
      * Tier 1 (auth-strict): Restricts authentication endpoints (e.g., login)
-     *                       to 5 requests per minute per username + client IP.
+     *                       to 5 requests per minute per username + client IP,
+     *                       plus a secondary cap of 30 requests per minute per
+     *                       client IP so one IP cannot rotate usernames freely.
      *                       Different usernames or IPs have independent buckets.
      * Tier 2 (api):         Restricts standard Back Office API requests
      *                       to 60 requests per minute per authenticated user or IP.
      */
     protected function configureRateLimiting(): void
     {
-        RateLimiter::for('auth-strict', function (Request $request): Limit {
+        RateLimiter::for('auth-strict', function (Request $request): array {
             $username = Str::lower(trim((string) $request->input('username', '')));
 
-            return Limit::perMinute(5)->by('login|'.$username.'|'.$request->ip());
+            return [
+                Limit::perMinute(5)->by('login|'.$username.'|'.$request->ip()),
+                Limit::perMinute(30)->by('login-ip|'.$request->ip()),
+            ];
         });
 
         RateLimiter::for('api', function (Request $request): Limit {

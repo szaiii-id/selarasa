@@ -1,28 +1,9 @@
 <?php
 
-use App\DTOs\UserData;
-
-it('creates from array and casts known fields', function () {
-    $dto = UserData::fromArray([
-        'name' => 'Budi',
-        'username' => 'budi01',
-        'password' => 'secret123',
-        'pin_code' => '123456',
-        'role' => 'cashier',
-        'is_active' => 1,
-        'unknown' => 'ignored',
-    ]);
-
-    expect($dto->name)->toBe('Budi')
-        ->and($dto->username)->toBe('budi01')
-        ->and($dto->password)->toBe('secret123')
-        ->and($dto->pinCode)->toBe('123456')
-        ->and($dto->role)->toBe('cashier')
-        ->and($dto->isActive)->toBeTrue();
-});
+use App\DTOs\UpdateUserData;
 
 it('supports partial payloads for update and ignores unknown fields', function () {
-    $dto = UserData::fromArray([
+    $dto = UpdateUserData::fromArray([
         'name' => 'Nama Baru',
         'unknown' => 'ignored',
     ]);
@@ -35,16 +16,14 @@ it('supports partial payloads for update and ignores unknown fields', function (
         ->and($dto->isActive)->toBeNull();
 });
 
-it('treats missing required creation fields as absent values (partial-safe DTO)', function () {
-    $dto = UserData::fromArray([]);
+it('treats an empty payload as a no-op update', function () {
+    $dto = UpdateUserData::fromArray([]);
 
-    expect($dto->name)->toBeNull()
-        ->and($dto->username)->toBeNull()
-        ->and($dto->role)->toBeNull();
+    expect($dto->toArray())->toBe([]);
 });
 
 it('preserves an explicit null is_active instead of casting it to false', function () {
-    $dto = UserData::fromArray([
+    $dto = UpdateUserData::fromArray([
         'name' => 'Budi',
         'is_active' => null,
     ]);
@@ -54,7 +33,7 @@ it('preserves an explicit null is_active instead of casting it to false', functi
 });
 
 it('casts boolean-like is_active values to bool', function (mixed $input, bool $expected) {
-    $dto = UserData::fromArray(['is_active' => $input]);
+    $dto = UpdateUserData::fromArray(['is_active' => $input]);
 
     expect($dto->isActive)->toBe($expected);
 })->with([
@@ -65,7 +44,7 @@ it('casts boolean-like is_active values to bool', function (mixed $input, bool $
 ]);
 
 it('exports only non-null fields from toArray', function () {
-    $dto = UserData::fromArray([
+    $dto = UpdateUserData::fromArray([
         'name' => 'Budi',
         'is_active' => false,
     ]);

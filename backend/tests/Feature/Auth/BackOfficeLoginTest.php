@@ -413,6 +413,28 @@ it('allows requests from different IP addresses after one IP is blocked', functi
     )->assertStatus(Response::HTTP_UNAUTHORIZED);
 });
 
+it('caps login attempts per IP across different usernames', function () {
+    // 6 usernames x 5 attempts = 30 requests, which exhausts the per-IP cap.
+    for ($user = 0; $user < 6; $user++) {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/v1/backoffice/auth/login', [
+                'username' => "rotating_user_{$user}",
+                'password' => 'wrong_password',
+            ])->assertStatus(Response::HTTP_UNAUTHORIZED);
+        }
+    }
+
+    // A 7th fresh username from the same IP has its own username bucket,
+    // but the IP cap is already exhausted.
+    $this->postJson('/api/v1/backoffice/auth/login', [
+        'username' => 'rotating_user_6',
+        'password' => 'wrong_password',
+    ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS)
+        ->assertJson([
+            'message' => 'Too Many Attempts.',
+        ]);
+});
+
 // ==========================================
 // 4. SESSION MANAGEMENT
 // ==========================================
