@@ -20,6 +20,7 @@ use App\Models\OutletIngredient;
 use App\Models\RawMaterial;
 use App\Models\StockMovement;
 use App\Support\BcMath;
+use App\Support\RequestFingerprint;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -591,7 +592,7 @@ class InventoryService
      */
     private function fingerprint(StockMovementData $data, string $userId): string
     {
-        $payload = $this->canonicalize([
+        return RequestFingerprint::make([
             'user_id' => $userId,
             'raw_material_id' => $data->rawMaterialId,
             'movement_type' => strtoupper(trim($data->movementType)),
@@ -606,25 +607,6 @@ class InventoryService
             'reason' => $data->reason,
             'reference_id' => $data->referenceId,
         ]);
-
-        return hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
-     */
-    private function canonicalize(array $payload): array
-    {
-        ksort($payload);
-
-        foreach ($payload as $key => $value) {
-            if (is_array($value)) {
-                $payload[$key] = $this->canonicalize($value);
-            }
-        }
-
-        return $payload;
     }
 
     private function logMovementFailure(StockMovementData $data, string $userId, Exception $e): void
