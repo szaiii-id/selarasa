@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLog
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
@@ -120,6 +121,11 @@ Route::prefix('v1')->group(function () {
                     Route::get('materials/{id}/units', [RawMaterialController::class, 'units'])->name('materials.units');
                     Route::post('movements/preview', [StockMovementController::class, 'preview'])->name('movements.preview');
                     Route::apiResource('movements', StockMovementController::class)->only(['index', 'store'])->names('movements');
+                    Route::prefix('movement-requests')->name('movement-requests.')->group(function () {
+                        Route::get('/', [StockMovementRequestController::class, 'index'])->name('index');
+                        Route::post('/{id}/approve', [StockMovementRequestController::class, 'approve'])->name('approve');
+                        Route::post('/{id}/reject', [StockMovementRequestController::class, 'reject'])->name('reject');
+                    });
                     Route::apiResource('units', UnitController::class)->names('units');
                     Route::apiResource('unit-conversions', UnitConversionController::class)->names('unit-conversions');
                 });

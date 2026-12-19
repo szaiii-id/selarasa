@@ -17,6 +17,7 @@ use App\Enums\Role;
 use App\Exceptions\BaseUnitLockedException;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientStockException;
+use App\Exceptions\StockMovementRequestConflictException;
 use App\Exceptions\StockMovementRuleException;
 use App\Models\Outlet;
 use App\Models\OutletIngredient;
@@ -288,6 +289,122 @@ class InventoryService
 
             throw $e;
         }
+    }
+
+    // ==========================================
+    // MOVEMENT APPROVAL
+    // ==========================================
+
+    public function getPaginatedMovementRequests(int $perPage = 15, array $filters = []): LengthAwarePaginator
+    {
+        $perPage = max(1, $perPage);
+
+        return $this->movementRequestRepository->getAll($filters, $perPage);
+    }
+
+    public function getMovementRequestById(int $id): StockMovementRequest
+    {
+        $request = $this->movementRequestRepository->findById($id);
+
+        if (! $request) {
+            throw new ModelNotFoundException("Stock movement request with ID {$id} not found.");
+        }
+
+        return $request;
+    }
+
+    /**
+     * Approve a pending request: lock the request and the balance, recompute
+     * the movement against the *current* WAC, then write the ledger row and
+     * link it back. A second reviewer gets a 409 once the first commits.
+     *
+     * @throws ModelNotFoundException
+     * @throws StockMovementRequestConflictException
+     */
+    public function approveMovementRequest(int $id, User $reviewer, ?string $reviewNote = null): StockMovementRequest
+    {
+        return DB::transaction(function () use ($id, $reviewer, $reviewNote): StockMovementRequest {
+            $request = $this->movementRequestRepository->lockById($id);
+
+            if (! $request) {
+                throw new ModelNotFoundException("Stock movement request with ID {$id} not found.");
+            }
+
+            if (! $request->isPending()) {
+                throw StockMovementRequestConflictException::alreadyReviewed($request->status);
+            }
+
+            $data = StockMovementData::fromArray($request->payload);
+            $type = $this->normalizeMovementType($data->movementType);
+
+            $material = RawMaterial::where('id', $request->raw_material_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $material) {
+                throw new ModelNotFoundException("Raw material ID {$request->raw_material_id} not found.");
+            }
+
+            $this->assertMaterialMovable($material);
+
+            $outlet = $this->outletRepository->default();
+            $balance = $this->outletIngredientRepository->lockOrCreate($outlet, $material);
+
+            // Recompute with the latest balance: the WAC may have moved while
+            // the request was waiting (edge 13).
+            $preview = $this->evaluate($data, $material, $outlet, $balance, $type);
+
+            $movement = $this->persistMovement(
+                $preview,
+                $data,
+                $request->requested_by,
+                null,
+                (string) $request->request_fingerprint,
+                $reviewer->id,
+                $material,
+                $balance
+            );
+
+            $this->movementRequestRepository->update($request, [
+                'status' => StockMovementRequest::STATUS_APPROVED,
+                'reviewed_by' => $reviewer->id,
+                'review_note' => $reviewNote,
+                'reviewed_at' => now(),
+                'resulting_movement_id' => $movement->id,
+            ]);
+
+            return $request->fresh(['rawMaterial.category', 'requestedBy', 'reviewedBy', 'resultingMovement']);
+        });
+    }
+
+    /**
+     * Reject a pending request. The balance and the ledger stay untouched.
+     *
+     * @throws ModelNotFoundException
+     * @throws StockMovementRequestConflictException
+     */
+    public function rejectMovementRequest(int $id, User $reviewer, string $reviewNote): StockMovementRequest
+    {
+        return DB::transaction(function () use ($id, $reviewer, $reviewNote): StockMovementRequest {
+            $request = $this->movementRequestRepository->lockById($id);
+
+            if (! $request) {
+                throw new ModelNotFoundException("Stock movement request with ID {$id} not found.");
+            }
+
+            if (! $request->isPending()) {
+                throw StockMovementRequestConflictException::alreadyReviewed($request->status);
+            }
+
+            $this->movementRequestRepository->update($request, [
+                'status' => StockMovementRequest::STATUS_REJECTED,
+                'reviewed_by' => $reviewer->id,
+                'review_note' => $reviewNote,
+                'reviewed_at' => now(),
+            ]);
+
+            return $request->fresh(['rawMaterial.category', 'requestedBy', 'reviewedBy', 'resultingMovement']);
+        });
     }
 
     // ==========================================

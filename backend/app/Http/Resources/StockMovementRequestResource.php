@@ -61,6 +61,8 @@ class StockMovementRequestResource extends JsonResource
 
             'raw_material' => new RawMaterialResource($this->whenLoaded('rawMaterial')),
 
+            'resulting_movement' => new StockMovementResource($this->whenLoaded('resultingMovement')),
+
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
