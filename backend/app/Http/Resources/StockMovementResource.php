@@ -28,6 +28,26 @@ class StockMovementResource extends JsonResource
             'balance_before' => (float) $this->balance_before,
             'balance_after' => (float) $this->balance_after,
 
+            // Costing trail (decimal strings keep the 4-decimal precision).
+            'qty_delta' => $this->qty_delta,
+            'outlet_id' => $this->outlet_id,
+            'input_unit_id' => $this->input_unit_id,
+            'input_qty' => $this->input_qty,
+            'cost_input_mode' => $this->cost_input_mode,
+            'gross_total_cost' => $this->gross_total_cost,
+            'discount_amount' => $this->discount_amount,
+            'allocated_extra_cost' => $this->allocated_extra_cost,
+            'net_total_cost' => $this->net_total_cost,
+            'unit_cost_snapshot' => $this->unit_cost_snapshot,
+            'wac_before' => $this->wac_before,
+            'wac_after' => $this->wac_after,
+            'value_before' => $this->value_before,
+            'value_delta' => $this->value_delta,
+            'value_after' => $this->value_after,
+            'cost_source' => $this->cost_source,
+            'reference_movement_id' => $this->reference_movement_id,
+            'approved_by' => $this->approved_by,
+
             'reason' => $this->reason,
             'reference_id' => $this->reference_id,
 

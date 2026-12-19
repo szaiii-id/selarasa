@@ -9,6 +9,7 @@ use App\Contracts\Repositories\StockMovementRepositoryInterface;
 use App\DTOs\StockMovementData;
 use App\Exceptions\BaseUnitLockedException;
 use App\Exceptions\InsufficientStockException;
+use App\Models\Outlet;
 use App\Models\RawMaterial;
 use App\Models\StockMovement;
 use Exception;
@@ -239,8 +240,10 @@ class InventoryService
                 $movement = $this->movementRepository->create([
                     'raw_material_id' => $material->id,
                     'user_id' => $userId,
+                    'outlet_id' => Outlet::query()->where('code', Outlet::DEFAULT_CODE)->value('id'),
                     'movement_type' => $type,
                     'quantity' => $normalizedQuantity,
+                    'qty_delta' => $normalizedQuantity,
                     'balance_before' => $balanceBefore,
                     'balance_after' => $balanceAfter,
                     'reason' => $reason,
