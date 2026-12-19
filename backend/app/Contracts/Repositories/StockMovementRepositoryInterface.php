@@ -30,4 +30,14 @@ interface StockMovementRepositoryInterface
      * Note: Update or Delete is intentionally omitted to maintain audit trail integrity.
      */
     public function create(array $data): StockMovement;
+
+    /**
+     * Find a movement by its (optional) Idempotency-Key.
+     */
+    public function findByIdempotencyKey(string $key): ?StockMovement;
+
+    /**
+     * Unit cost of the latest costed purchase for a material at an outlet.
+     */
+    public function lastPurchaseUnitCost(int $rawMaterialId, int $outletId): ?string;
 }

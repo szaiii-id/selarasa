@@ -104,4 +104,26 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     {
         return $this->model->create($data);
     }
+
+    public function findByIdempotencyKey(string $key): ?StockMovement
+    {
+        return $this->model->newQuery()
+            ->with(['rawMaterial.category', 'user'])
+            ->where('idempotency_key', $key)
+            ->first();
+    }
+
+    public function lastPurchaseUnitCost(int $rawMaterialId, int $outletId): ?string
+    {
+        $cost = $this->model->newQuery()
+            ->where('raw_material_id', $rawMaterialId)
+            ->where('outlet_id', $outletId)
+            ->where('movement_type', 'PURCHASE_IN')
+            ->where('qty_delta', '>', 0)
+            ->whereNotNull('unit_cost_snapshot')
+            ->orderByDesc('id')
+            ->value('unit_cost_snapshot');
+
+        return $cost !== null ? (string) $cost : null;
+    }
 }

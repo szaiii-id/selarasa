@@ -45,6 +45,19 @@ class StockMovement extends Model
     public const TYPES = [...self::LEGACY_TYPES, ...self::COSTED_TYPES];
 
     /**
+     * Types a client may record through the movement endpoint. REVERSAL is
+     * excluded: it is only written by the reversal endpoint.
+     */
+    public const RECORDABLE_TYPES = [
+        ...self::LEGACY_TYPES,
+        'PURCHASE_IN',
+        'BONUS_IN',
+        'MANUAL_OUT',
+        'WASTE_OUT',
+        'MANUAL_ADJUST',
+    ];
+
+    /**
      * Types that increase the balance.
      */
     public const INBOUND_TYPES = ['IN', 'PURCHASE_IN', 'BONUS_IN'];

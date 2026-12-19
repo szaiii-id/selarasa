@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
+use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
+use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialCategoryRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\ShiftRepositoryInterface;
@@ -13,6 +15,8 @@ use App\Contracts\Repositories\UnitConversionRepositoryInterface;
 use App\Contracts\Repositories\UnitRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\Repositories\CashierShiftRepository;
+use App\Repositories\OutletIngredientRepository;
+use App\Repositories\OutletRepository;
 use App\Repositories\RawMaterialCategoryRepository;
 use App\Repositories\RawMaterialRepository;
 use App\Repositories\ShiftRepository;
@@ -73,6 +77,19 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             UnitRepositoryInterface::class,
             UnitRepository::class
+        );
+
+        // ==========================================
+        // OUTLET / COSTING REPOSITORIES
+        // ==========================================
+        $this->app->bind(
+            OutletRepositoryInterface::class,
+            OutletRepository::class
+        );
+
+        $this->app->bind(
+            OutletIngredientRepositoryInterface::class,
+            OutletIngredientRepository::class
         );
     }
 

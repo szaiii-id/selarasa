@@ -2,11 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\DTOs\StockMovementData;
 use App\Enums\Role;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
-use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\InventoryService;
 use Illuminate\Database\Seeder;
 
 class InventorySeeder extends Seeder
@@ -84,23 +85,21 @@ class InventorySeeder extends Seeder
             // 3. INJECT INITIAL STOCK (STOCK IN)
             // ==========================================
             // To make E2E data useful (not stuck at 0), give an initial stock
-            // slightly above the minimum stock.
+            // slightly above the minimum stock. Going through the service
+            // keeps the outlet balance and the legacy master column in sync.
             if ($material->wasRecentlyCreated) {
                 $initialQty = $item['min_stock'] * rand(2, 5); // e.g., min 10 → initial 20-50
 
-                StockMovement::create([
-                    'raw_material_id' => $material->id,
-                    'user_id' => $admin->id,
-                    'movement_type' => 'IN',
-                    'quantity' => $initialQty,
-                    'balance_before' => 0,
-                    'balance_after' => $initialQty,
-                    'reason' => 'Initial stock opname (Seeder)',
-                    'reference_id' => 'INIT-'.date('Ymd'),
-                ]);
-
-                // Sync the final balance in the master data
-                $material->update(['current_stock' => $initialQty]);
+                app(InventoryService::class)->processStockMovement(
+                    StockMovementData::fromArray([
+                        'raw_material_id' => $material->id,
+                        'movement_type' => 'IN',
+                        'quantity' => $initialQty,
+                        'reason' => 'Initial stock opname (Seeder)',
+                        'reference_id' => 'INIT-'.date('Ymd'),
+                    ]),
+                    $admin->id
+                );
             }
         }
 

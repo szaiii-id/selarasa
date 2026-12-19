@@ -30,8 +30,8 @@ class RawMaterial extends Model
     ];
 
     protected $casts = [
-        'current_stock' => 'decimal:2',
-        'minimum_stock' => 'decimal:2',
+        'current_stock' => 'decimal:4',
+        'minimum_stock' => 'decimal:4',
         'yield_percent' => 'decimal:2',
         'is_active' => 'boolean',
     ];

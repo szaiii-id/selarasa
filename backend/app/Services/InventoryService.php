@@ -4,17 +4,26 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
+use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
+use App\Contracts\Repositories\UnitRepositoryInterface;
 use App\DTOs\StockMovementData;
+use App\DTOs\StockMovementPreview;
 use App\Exceptions\BaseUnitLockedException;
+use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientStockException;
+use App\Exceptions\StockMovementRuleException;
 use App\Models\Outlet;
+use App\Models\OutletIngredient;
 use App\Models\RawMaterial;
 use App\Models\StockMovement;
+use App\Support\BcMath;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -22,18 +31,16 @@ use InvalidArgumentException;
 class InventoryService
 {
     /**
-     * Whitelist movement types.
-     * Single source of truth — dipakai untuk validasi di service layer
-     * sebagai defensive guard (di samping validasi di FormRequest).
-     */
-    protected const VALID_MOVEMENT_TYPES = ['IN', 'OUT', 'ADJUSTMENT'];
-
-    /**
-     * Inject the repositories.
+     * Inject the repositories and calculation services.
      */
     public function __construct(
         protected RawMaterialRepositoryInterface $materialRepository,
-        protected StockMovementRepositoryInterface $movementRepository
+        protected StockMovementRepositoryInterface $movementRepository,
+        protected OutletRepositoryInterface $outletRepository,
+        protected OutletIngredientRepositoryInterface $outletIngredientRepository,
+        protected UnitRepositoryInterface $unitRepository,
+        protected UnitConversionService $unitConversionService,
+        protected WacCalculationService $wacCalculationService,
     ) {}
 
     // ==========================================
@@ -72,7 +79,14 @@ class InventoryService
         $data['current_stock'] = 0;
 
         try {
-            return DB::transaction(fn () => $this->materialRepository->create($data));
+            return DB::transaction(function () use ($data) {
+                $material = $this->materialRepository->create($data);
+
+                // Keep the per-outlet balance row in step from day one.
+                $this->outletIngredientRepository->ensure($this->outletRepository->default(), $material);
+
+                return $material;
+            });
         } catch (Exception $e) {
             Log::error('Failed to create raw material: '.$e->getMessage());
             throw $e;
@@ -137,141 +151,492 @@ class InventoryService
     }
 
     /**
-     * Process a stock movement strictly inside a database transaction with Pessimistic Locking.
+     * Read-only simulation of a movement: conversion, resulting balance,
+     * effective cost, WAC, valuation and anomaly flags. Writes nothing.
+     */
+    public function previewStockMovement(StockMovementData $data): StockMovementPreview
+    {
+        $type = $this->normalizeMovementType($data->movementType);
+        $material = $this->getMaterialById($data->rawMaterialId);
+        $this->assertMaterialMovable($material);
+
+        $outlet = $this->outletRepository->default();
+
+        $balance = $this->outletIngredientRepository->find($outlet->id, $material->id)
+            ?? $this->pendingBalance($outlet, $material);
+
+        return $this->evaluate($data, $material, $outlet, $balance, $type);
+    }
+
+    /**
+     * Process a stock movement strictly inside a database transaction with
+     * pessimistic locking on the material and its outlet balance.
      *
-     * Interpretation:
-     * - IN         : quantity is positive delta (abs applied)  → stock += |qty|
-     * - OUT        : quantity is negative delta (abs applied) → stock -= |qty|
-     * - ADJUSTMENT : quantity is SIGNED delta (as-is)         → stock += qty
-     *
-     * Signed delta semantics ensure:
-     * - Immutable audit trail (quantity = "what happened")
-     * - Idempotent-safe (replay produces same result)
-     * - Race-condition safe (lockForUpdate + delta)
+     * Signed delta semantics are preserved for the legacy contract:
+     * - IN         : quantity is positive delta (abs applied)  -> stock += |qty|
+     * - OUT        : quantity is negative delta (abs applied) -> stock -= |qty|
+     * - ADJUSTMENT : quantity is SIGNED delta (as-is)          -> stock += qty
      *
      * @throws InvalidArgumentException
      * @throws ModelNotFoundException
      * @throws InsufficientStockException
+     * @throws StockMovementRuleException
      */
-    public function processStockMovement(StockMovementData $data, string $userId): StockMovement
-    {
-        $materialId = $data->rawMaterialId;
-        $type = $data->movementType;
-        $quantity = $data->quantity;
-        $reason = $data->reason;
-        $referenceId = $data->referenceId;
-        // ==========================================
-        // 0. DEFENSIVE VALIDATION (before transaction)
-        // ==========================================
-        $type = strtoupper(trim($type));
-
-        if (! in_array($type, self::VALID_MOVEMENT_TYPES, true)) {
-            throw new InvalidArgumentException(
-                "Invalid movement type: '{$type}'. Allowed: ".implode(', ', self::VALID_MOVEMENT_TYPES)
-            );
-        }
-
-        if ($quantity === 0.0) {
-            throw new InvalidArgumentException(
-                'Quantity cannot be zero. A movement must change the stock level.'
-            );
-        }
+    public function processStockMovement(
+        StockMovementData $data,
+        string $userId,
+        ?string $idempotencyKey = null
+    ): StockMovement {
+        $type = $this->normalizeMovementType($data->movementType);
 
         if (trim($userId) === '') {
-            throw new InvalidArgumentException(
-                'User ID is required to record a stock movement.'
-            );
+            throw new InvalidArgumentException('User ID is required to record a stock movement.');
+        }
+
+        $fingerprint = $this->fingerprint($data, $userId);
+
+        // Fast replay path outside the transaction.
+        if ($idempotencyKey !== null) {
+            $existing = $this->movementRepository->findByIdempotencyKey($idempotencyKey);
+
+            if ($existing !== null) {
+                return $this->replay($existing, $fingerprint);
+            }
         }
 
         try {
-            return DB::transaction(function () use ($materialId, $userId, $type, $quantity, $reason, $referenceId) {
-                // ==========================================
-                // 1. LOCK ROW (pessimistic locking)
-                // ==========================================
-                $material = RawMaterial::where('id', $materialId)
+            return DB::transaction(function () use ($data, $userId, $type, $idempotencyKey, $fingerprint): StockMovement {
+                $material = RawMaterial::where('id', $data->rawMaterialId)
                     ->lockForUpdate()
                     ->first();
 
                 if (! $material) {
-                    throw new ModelNotFoundException("Raw material ID {$materialId} not found.");
+                    throw new ModelNotFoundException("Raw material ID {$data->rawMaterialId} not found.");
                 }
 
-                // ==========================================
-                // 2. GUARD: INACTIVE MATERIAL
-                // ==========================================
-                if (! $material->is_active) {
-                    throw new InvalidArgumentException(
-                        "Cannot process stock movement: material '{$material->name}' (SKU: {$material->sku}) is inactive. ".
-                        'Reactivate the material first if you need to adjust its stock.'
-                    );
-                }
+                $this->assertMaterialMovable($material);
 
-                // ==========================================
-                // 3. NORMALIZE QUANTITY SIGN (delta semantics)
-                // ==========================================
-                $absQuantity = abs($quantity);
+                $outlet = $this->outletRepository->default();
 
-                $normalizedQuantity = match ($type) {
-                    'IN' => $absQuantity,       // always positive
-                    'OUT' => -$absQuantity,      // always negative
-                    'ADJUSTMENT' => $quantity,          // signed as-is (raw delta)
-                };
+                // SELECT ... FOR UPDATE on the per-outlet balance: concurrent
+                // movements on the same material serialize here.
+                $balance = $this->outletIngredientRepository->lockOrCreate($outlet, $material);
 
-                $balanceBefore = (float) $material->current_stock;
+                $preview = $this->evaluate($data, $material, $outlet, $balance, $type);
 
-                // Round to 2 decimals to prevent floating-point drift
-                $balanceAfter = round($balanceBefore + $normalizedQuantity, 2);
+                $movement = $this->movementRepository->create(
+                    $this->movementAttributes($preview, $data, $userId, $idempotencyKey, $fingerprint)
+                );
 
-                // ==========================================
-                // 4. BUSINESS GUARD: NO NEGATIVE STOCK
-                // ==========================================
-                if ($balanceAfter < 0) {
-                    throw new InsufficientStockException(
-                        "Insufficient stock for '{$material->name}'. ".
-                        "Available: {$balanceBefore} {$material->unit}, ".
-                        "Requested change: {$normalizedQuantity} {$material->unit}, ".
-                        "Result would be: {$balanceAfter} {$material->unit}."
-                    );
-                }
-
-                // ==========================================
-                // 5. INSERT MOVEMENT (immutable audit trail)
-                // ==========================================
-                $movement = $this->movementRepository->create([
-                    'raw_material_id' => $material->id,
-                    'user_id' => $userId,
-                    'outlet_id' => Outlet::query()->where('code', Outlet::DEFAULT_CODE)->value('id'),
-                    'movement_type' => $type,
-                    'quantity' => $normalizedQuantity,
-                    'qty_delta' => $normalizedQuantity,
-                    'balance_before' => $balanceBefore,
-                    'balance_after' => $balanceAfter,
-                    'reason' => $reason,
-                    'reference_id' => $referenceId,
+                $this->outletIngredientRepository->update($balance, [
+                    'stock_qty' => $preview->stockAfter,
+                    'wac_unit_cost' => $preview->wacAfter,
+                    'inventory_value' => $preview->valueAfter,
                 ]);
 
-                // ==========================================
-                // 6. UPDATE MATERIAL STOCK
-                // ==========================================
-                // Via Eloquent so observers, casts, and events are properly triggered
-                $material->current_stock = $balanceAfter;
+                // Dual-write for the transition: the legacy master column must
+                // keep matching the outlet balance until it is deprecated.
+                $material->current_stock = $preview->stockAfter;
                 $material->save();
 
                 return $movement;
             });
-        } catch (InsufficientStockException|ModelNotFoundException|InvalidArgumentException $e) {
-            // Business exceptions — rethrow tanpa log error (bukan system failure)
+        } catch (InsufficientStockException|ModelNotFoundException|InvalidArgumentException|StockMovementRuleException|IdempotencyConflictException $e) {
+            // Business exceptions - rethrow without logging as a system failure.
+            throw $e;
+        } catch (QueryException $e) {
+            // A concurrent retry may have inserted the same idempotency key
+            // between our lookup and insert; the unique index catches it.
+            if ($idempotencyKey !== null && $e->getCode() === '23505') {
+                $existing = $this->movementRepository->findByIdempotencyKey($idempotencyKey);
+
+                if ($existing !== null) {
+                    return $this->replay($existing, $fingerprint);
+                }
+            }
+
+            $this->logMovementFailure($data, $userId, $e);
+
             throw $e;
         } catch (Exception $e) {
-            Log::error('Failed to process stock movement', [
-                'material_id' => $materialId,
-                'user_id' => $userId,
-                'type' => $type,
-                'quantity' => $quantity,
-                'reference_id' => $referenceId,
-                'error' => $e->getMessage(),
-            ]);
+            $this->logMovementFailure($data, $userId, $e);
+
             throw $e;
         }
+    }
+
+    // ==========================================
+    // MOVEMENT INTERNALS
+    // ==========================================
+
+    /**
+     * Core movement math shared by preview and commit.
+     */
+    private function evaluate(
+        StockMovementData $data,
+        RawMaterial $material,
+        Outlet $outlet,
+        OutletIngredient $balance,
+        string $type
+    ): StockMovementPreview {
+        $isInbound = in_array($type, StockMovement::INBOUND_TYPES, true);
+        $isOutbound = in_array($type, StockMovement::OUTBOUND_TYPES, true);
+
+        if ($data->quantity !== null && $data->inputQty !== null) {
+            throw StockMovementRuleException::quantityOrInputQuantity();
+        }
+
+        $enteredQty = BcMath::normalize($data->inputQty ?? (string) $data->quantity);
+
+        if (BcMath::isZero(BcMath::round($enteredQty))) {
+            throw StockMovementRuleException::zeroQuantity();
+        }
+
+        $baseUnit = $material->base_unit_id !== null
+            ? $this->unitRepository->findById($material->base_unit_id)
+            : null;
+
+        $inputUnit = null;
+        $factor = '1';
+        $path = [];
+        $qtyBase = $enteredQty;
+
+        if ($data->inputUnitId !== null) {
+            $inputUnit = $this->unitRepository->findById($data->inputUnitId);
+
+            if ($inputUnit === null) {
+                throw new InvalidArgumentException("Input unit ID {$data->inputUnitId} not found.");
+            }
+
+            if ($baseUnit === null) {
+                throw StockMovementRuleException::inputUnitRequiresBaseUnit();
+            }
+
+            $factor = $this->unitConversionService->factor($inputUnit, $baseUnit, $material->id);
+            $path = $this->unitConversionService->path($inputUnit, $baseUnit, $material->id);
+            $qtyBase = bcmul($enteredQty, $factor, BcMath::SCALE);
+        }
+
+        $qtyDelta = match (true) {
+            $isInbound => BcMath::abs($qtyBase),
+            $isOutbound => BcMath::negate(BcMath::abs($qtyBase)),
+            default => $qtyBase, // ADJUSTMENT: already signed
+        };
+
+        $qtyDelta = BcMath::round($qtyDelta);
+
+        if (BcMath::isZero($qtyDelta)) {
+            throw StockMovementRuleException::zeroQuantity();
+        }
+
+        [$gross, $discount, $extra, $net, $costDelta, $costSource] = $this->resolveCost($data, $type, $enteredQty, $isInbound);
+
+        $kind = match (true) {
+            $isInbound => 'in',
+            $isOutbound => 'out',
+            default => 'adjust',
+        };
+
+        $wacResult = $this->wacCalculationService->calculate(
+            (string) $balance->stock_qty,
+            (string) $balance->inventory_value,
+            (string) $balance->wac_unit_cost,
+            $qtyDelta,
+            $costDelta,
+            $kind
+        );
+
+        if (bccomp($wacResult->stockQty, '0', 4) < 0) {
+            throw new InsufficientStockException(
+                "Insufficient stock for '{$material->name}'. ".
+                "Available: {$balance->stock_qty} {$material->unit}, ".
+                "Requested change: {$qtyDelta} {$material->unit}, ".
+                "Result would be: {$wacResult->stockQty} {$material->unit}."
+            );
+        }
+
+        $wacBefore = BcMath::round((string) $balance->wac_unit_cost);
+        $valueBefore = BcMath::round((string) $balance->inventory_value);
+        $valueAfter = $wacResult->inventoryValue;
+        $valueDelta = BcMath::round(bcsub($valueAfter, $valueBefore, BcMath::SCALE));
+
+        $unitCost = $isInbound && $net !== null
+            ? BcMath::round(bcdiv($net, $qtyDelta, BcMath::SCALE))
+            : ($isInbound ? null : $wacBefore);
+
+        [$variancePercent, $requiresApproval] = $this->assessVariance($type, $unitCost, $wacBefore, $material, $outlet);
+
+        return new StockMovementPreview(
+            rawMaterialId: $material->id,
+            outletId: $outlet->id,
+            movementType: $type,
+            inputUnitId: $inputUnit->id ?? $material->base_unit_id,
+            inputUnitCode: $inputUnit->code ?? $baseUnit?->code,
+            inputQty: BcMath::round($enteredQty),
+            baseUnitId: $material->base_unit_id,
+            baseUnitCode: $baseUnit?->code,
+            conversionFactor: BcMath::normalize($factor),
+            conversionPath: $path,
+            qtyDelta: $qtyDelta,
+            stockBefore: BcMath::round((string) $balance->stock_qty),
+            stockAfter: $wacResult->stockQty,
+            wacBefore: $wacBefore,
+            wacAfter: $wacResult->wacUnitCost,
+            unitCost: $unitCost,
+            grossTotalCost: $gross,
+            discountAmount: $discount,
+            allocatedExtraCost: $extra,
+            netTotalCost: $net,
+            costSource: $costSource,
+            valueBefore: $valueBefore,
+            valueDelta: $valueDelta,
+            valueAfter: $valueAfter,
+            requiresApproval: $requiresApproval,
+            variancePercent: $variancePercent,
+        );
+    }
+
+    /**
+     * @return array{0: ?string, 1: ?string, 2: ?string, 3: ?string, 4: string, 5: string}
+     *                                                                                     [gross, discount, extra, net, cost delta, cost source]
+     */
+    private function resolveCost(StockMovementData $data, string $type, string $enteredQty, bool $isInbound): array
+    {
+        $hasCostInput = $data->grossTotalCost !== null
+            || $data->unitCost !== null
+            || $data->discountAmount !== null
+            || $data->allocatedExtraCost !== null;
+
+        if (! $isInbound) {
+            if ($hasCostInput) {
+                throw StockMovementRuleException::costOnlyForInbound();
+            }
+
+            return [null, null, null, null, '0', 'wac'];
+        }
+
+        $gross = null;
+        $discount = null;
+        $extra = null;
+        $net = null;
+        $costDelta = '0';
+
+        if ($hasCostInput) {
+            $gross = $data->costInputMode === 'per_unit'
+                ? BcMath::round(bcmul($enteredQty, (string) $data->unitCost, BcMath::SCALE), BcMath::MONEY_SCALE)
+                : BcMath::round((string) $data->grossTotalCost, BcMath::MONEY_SCALE);
+
+            $discount = BcMath::round($data->discountAmount ?? '0', BcMath::MONEY_SCALE);
+            $extra = BcMath::round($data->allocatedExtraCost ?? '0', BcMath::MONEY_SCALE);
+
+            // net = (gross - discount) + allocated extra cost
+            $net = bcadd(bcsub($gross, $discount, BcMath::SCALE), $extra, BcMath::SCALE);
+
+            if (bccomp($net, '0', BcMath::SCALE) < 0) {
+                throw StockMovementRuleException::negativeNetCost();
+            }
+
+            $costDelta = $net;
+        }
+
+        if ($type === 'PURCHASE_IN' && BcMath::isZero($costDelta)) {
+            throw StockMovementRuleException::purchaseRequiresCost();
+        }
+
+        $costSource = match ($type) {
+            'PURCHASE_IN' => 'purchase',
+            'BONUS_IN' => 'bonus',
+            'IN' => 'legacy_unvalued',
+            default => 'manual',
+        };
+
+        return [
+            $gross !== null ? BcMath::round($gross, BcMath::MONEY_SCALE) : null,
+            $discount !== null ? BcMath::round($discount, BcMath::MONEY_SCALE) : null,
+            $extra !== null ? BcMath::round($extra, BcMath::MONEY_SCALE) : null,
+            $net !== null ? BcMath::round($net, BcMath::MONEY_SCALE) : null,
+            $costDelta,
+            $costSource,
+        ];
+    }
+
+    /**
+     * Anomaly check (DL-04): only costed purchases, against WAC or, when WAC
+     * is still zero, the last purchase price.
+     *
+     * @return array{0: ?string, 1: bool} [variance percent, requires approval]
+     */
+    private function assessVariance(
+        string $type,
+        ?string $unitCost,
+        string $wacBefore,
+        RawMaterial $material,
+        Outlet $outlet
+    ): array {
+        if ($type !== 'PURCHASE_IN' || $unitCost === null) {
+            return [null, false];
+        }
+
+        $reference = bccomp($wacBefore, '0', 8) > 0
+            ? $wacBefore
+            : ($this->movementRepository->lastPurchaseUnitCost($material->id, $outlet->id) ?? '0');
+
+        if (bccomp($reference, '0', 8) <= 0) {
+            return [null, false];
+        }
+
+        $variance = bcmul(bcdiv(bcsub($unitCost, $reference, 8), $reference, 8), '100', 8);
+        $threshold = $this->outletRepository->costVarianceThreshold($outlet);
+
+        return [
+            BcMath::round($variance, 2),
+            bccomp(BcMath::abs($variance), $threshold, 8) > 0,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function movementAttributes(
+        StockMovementPreview $preview,
+        StockMovementData $data,
+        string $userId,
+        ?string $idempotencyKey,
+        string $fingerprint
+    ): array {
+        return [
+            'raw_material_id' => $preview->rawMaterialId,
+            'user_id' => $userId,
+            'outlet_id' => $preview->outletId,
+            'movement_type' => $preview->movementType,
+            'quantity' => $preview->qtyDelta,
+            'qty_delta' => $preview->qtyDelta,
+            'balance_before' => $preview->stockBefore,
+            'balance_after' => $preview->stockAfter,
+            'reason' => $data->reason,
+            'reference_id' => $data->referenceId,
+            'input_unit_id' => $preview->inputUnitId,
+            'input_qty' => $preview->inputQty,
+            'cost_input_mode' => $data->costInputMode,
+            'gross_total_cost' => $preview->grossTotalCost,
+            'discount_amount' => $preview->discountAmount,
+            'allocated_extra_cost' => $preview->allocatedExtraCost,
+            'net_total_cost' => $preview->netTotalCost,
+            'unit_cost_snapshot' => $preview->unitCost,
+            'wac_before' => $preview->wacBefore,
+            'wac_after' => $preview->wacAfter,
+            'value_before' => $preview->valueBefore,
+            'value_delta' => $preview->valueDelta,
+            'value_after' => $preview->valueAfter,
+            'cost_source' => $preview->costSource,
+            'idempotency_key' => $idempotencyKey,
+            'request_fingerprint' => $fingerprint,
+        ];
+    }
+
+    /**
+     * A balance row that does not exist yet, shaped from the legacy columns
+     * without touching the database (used by preview).
+     */
+    private function pendingBalance(Outlet $outlet, RawMaterial $material): OutletIngredient
+    {
+        $stock = (string) $material->current_stock;
+
+        return new OutletIngredient([
+            'outlet_id' => $outlet->id,
+            'raw_material_id' => $material->id,
+            'stock_qty' => $stock,
+            'minimum_stock' => (string) $material->minimum_stock,
+            'wac_unit_cost' => '0',
+            'inventory_value' => '0',
+            'needs_cost_baseline' => bccomp($stock, '0', 4) > 0,
+        ]);
+    }
+
+    private function normalizeMovementType(string $type): string
+    {
+        $type = strtoupper(trim($type));
+
+        if (! in_array($type, StockMovement::RECORDABLE_TYPES, true)) {
+            throw new InvalidArgumentException(
+                "Invalid movement type: '{$type}'. Allowed: ".implode(', ', StockMovement::RECORDABLE_TYPES)
+            );
+        }
+
+        return $type;
+    }
+
+    private function assertMaterialMovable(RawMaterial $material): void
+    {
+        if (! $material->is_active) {
+            throw new InvalidArgumentException(
+                "Cannot process stock movement: material '{$material->name}' (SKU: {$material->sku}) is inactive. ".
+                'Reactivate the material first if you need to adjust its stock.'
+            );
+        }
+    }
+
+    private function replay(StockMovement $existing, string $fingerprint): StockMovement
+    {
+        if (! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
+            throw IdempotencyConflictException::keyReused();
+        }
+
+        return $existing;
+    }
+
+    /**
+     * Stable hash of the request payload, so a retry can be told apart from a
+     * reuse of the same key with different data.
+     */
+    private function fingerprint(StockMovementData $data, string $userId): string
+    {
+        $payload = $this->canonicalize([
+            'user_id' => $userId,
+            'raw_material_id' => $data->rawMaterialId,
+            'movement_type' => strtoupper(trim($data->movementType)),
+            'quantity' => $data->quantity !== null ? (string) $data->quantity : null,
+            'input_qty' => $data->inputQty,
+            'input_unit_id' => $data->inputUnitId,
+            'cost_input_mode' => $data->costInputMode,
+            'gross_total_cost' => $data->grossTotalCost,
+            'unit_cost' => $data->unitCost,
+            'discount_amount' => $data->discountAmount,
+            'allocated_extra_cost' => $data->allocatedExtraCost,
+            'reason' => $data->reason,
+            'reference_id' => $data->referenceId,
+        ]);
+
+        return hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function canonicalize(array $payload): array
+    {
+        ksort($payload);
+
+        foreach ($payload as $key => $value) {
+            if (is_array($value)) {
+                $payload[$key] = $this->canonicalize($value);
+            }
+        }
+
+        return $payload;
+    }
+
+    private function logMovementFailure(StockMovementData $data, string $userId, Exception $e): void
+    {
+        Log::error('Failed to process stock movement', [
+            'material_id' => $data->rawMaterialId,
+            'user_id' => $userId,
+            'type' => $data->movementType,
+            'quantity' => $data->quantity,
+            'input_qty' => $data->inputQty,
+            'reference_id' => $data->referenceId,
+            'error' => $e->getMessage(),
+        ]);
     }
 }
