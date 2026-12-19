@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import PosLayout from '../PosLayout.vue';
+import PosLayout from '@/layouts/PosLayout.vue';
 
 const state = vi.hoisted(() => ({
   systemMessage: null as string | null,
@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   logout: vi.fn(),
 }));
 
-vi.mock('@/stores/shiftStore', () => ({
+vi.mock('@/features/shift/stores/shiftStore', () => ({
   useShiftStore: () => ({
     get systemMessage() {
       return state.systemMessage;
@@ -19,7 +19,7 @@ vi.mock('@/stores/shiftStore', () => ({
   }),
 }));
 
-vi.mock('@/stores/authStore', () => ({
+vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: () => ({
     get isAuthenticated() {
       return state.isAuthenticated;

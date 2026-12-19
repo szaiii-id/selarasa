@@ -4,15 +4,15 @@ import { createTestingPinia } from '@pinia/testing';
 import { ref } from 'vue';
 
 import ShiftManagementPage from '../ShiftManagementPage.vue';
-import { useShiftStore } from '@/stores/shiftStore';
+import { useShiftStore } from '@/features/shifts/stores/shiftStore';
 
-import MasterShiftTable from '@/components/shift/MasterShiftTable.vue';
-import CashierShiftTable from '@/components/shift/CashierShiftTable.vue';
-import MasterShiftFormModal from '@/components/shift/MasterShiftFormModal.vue';
-import ForceCloseModal from '@/components/shift/ForceCloseModal.vue';
-import CashierShiftDetailModal from '@/components/shift/CashierShiftDetailModal.vue';
-import ConfirmModal from '@/components/common/ConfirmModal.vue';
-import SuccessModal from '@/components/common/SuccessModal.vue';
+import MasterShiftTable from '@/features/shifts/components/MasterShiftTable.vue';
+import CashierShiftTable from '@/features/shifts/components/CashierShiftTable.vue';
+import MasterShiftFormModal from '@/features/shifts/components/MasterShiftFormModal.vue';
+import ForceCloseModal from '@/features/shifts/components/ForceCloseModal.vue';
+import CashierShiftDetailModal from '@/features/shifts/components/CashierShiftDetailModal.vue';
+import ConfirmModal from '@shared/components/ConfirmModal.vue';
+import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 
 const mockPush = vi.fn();
 
@@ -31,7 +31,7 @@ vi.mock('vue-router', async (importOriginal) => {
 });
 
 // Mock useModal composable dengan state yang proper
-vi.mock('@/composables/useModal', () => {
+vi.mock('@/shared/composables/useModal', () => {
   return {
     useModal: <T,>(initialValue: T | null = null) => {
       const data = ref<T | null>(initialValue);

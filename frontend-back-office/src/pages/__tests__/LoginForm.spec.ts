@@ -2,8 +2,8 @@ import { mount } from '@vue/test-utils';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestingPinia } from '@pinia/testing';
 // Hapus import { useRouter } dari sini karena kita akan mock langsung
-import LoginForm from '../Login.vue'; 
-import { useAuthStore } from '../../stores/authStore'; 
+import LoginForm from '../Login.vue';
+import { useAuthStore } from '@/shared/stores/authStore';
 
 // 1. Mocking Vue Router dengan mempertahankan fungsi aslinya (importOriginal)
 const mockReplace = vi.fn();
@@ -32,7 +32,7 @@ describe('Login.vue (System/Integration UI Behavior)', () => {
         global: {
           plugins: [createTestingPinia({
             initialState: {
-              auth: { isLoading: true }, 
+              auth: { isLoading: true },
             },
           })],
         },
@@ -80,7 +80,7 @@ describe('Login.vue (System/Integration UI Behavior)', () => {
       });
 
       const store = useAuthStore();
-      
+
       // Simulasi backend mengembalikan respons sukses
       vi.mocked(store.login).mockResolvedValueOnce(true);
 
@@ -95,7 +95,7 @@ describe('Login.vue (System/Integration UI Behavior)', () => {
         username: 'admin',
         password: 'password123',
       });
-      
+
       // Menggunakan replace, BUKAN push (Sesuai kode komponen asli)
       expect(mockReplace).toHaveBeenCalledWith('/dashboard');
     });
@@ -113,7 +113,7 @@ describe('Login.vue (System/Integration UI Behavior)', () => {
       });
 
       const store = useAuthStore();
-      vi.mocked(store.login).mockResolvedValueOnce(false); 
+      vi.mocked(store.login).mockResolvedValueOnce(false);
 
       await wrapper.find('form').trigger('submit.prevent');
 
@@ -122,7 +122,7 @@ describe('Login.vue (System/Integration UI Behavior)', () => {
 
     it('menampilkan banner alert untuk pesan sistem umum (seperti 401 Unauthorized / 429 Rate Limit)', () => {
       const errorMessage = 'Too Many Attempts. Please try again in 60 seconds.';
-      
+
       const wrapper = mount(LoginForm, {
         global: {
           plugins: [createTestingPinia({
@@ -134,7 +134,7 @@ describe('Login.vue (System/Integration UI Behavior)', () => {
       });
 
       // Validasi kotak peringatan (Transition Banner) muncul & memiliki class error
-      const errorBanner = wrapper.find('.bg-error\\/10'); 
+      const errorBanner = wrapper.find('.bg-error\\/10');
       expect(errorBanner.exists()).toBe(true);
       expect(errorBanner.text()).toContain(errorMessage);
     });
@@ -174,7 +174,7 @@ describe('Login.vue (System/Integration UI Behavior)', () => {
       const wrapper = mount(LoginForm, {
         global: {
           // Aktifkan stubActions untuk memantau panggilan aksi Store tanpa mengeksekusi isinya
-          plugins: [createTestingPinia({ stubActions: true })], 
+          plugins: [createTestingPinia({ stubActions: true })],
         },
       });
 

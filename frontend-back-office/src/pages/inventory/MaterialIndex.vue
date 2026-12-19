@@ -1,25 +1,25 @@
 <script setup lang="ts">
 import { onMounted, watch, computed } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useRawMaterialStore } from '@/stores/rawMaterialStore';
-import { useTableFilters } from '@/composables/useTableFilters';
-import { useModal } from '@/composables/useModal';
-import { useCategoryOptions } from '@/composables/useCategoryOptions';
+import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMaterialStore';
+import { useTableFilters } from '@/shared/composables/useTableFilters';
+import { useModal } from '@/shared/composables/useModal';
+import { useCategoryOptions } from '@/features/inventory/categories/composables/useCategoryOptions';
 import type {
   RawMaterial,
   RawMaterialPayload,
   RawMaterialFilterState,
-} from '@/types/inventory';
+} from '@/features/inventory/types/inventory';
 
-import MaterialPageHeader from '@/components/inventory/materials/MaterialPageHeader.vue';
-import MaterialSummaryCards from '@/components/inventory/materials/MaterialSummaryCards.vue';
-import MaterialFilterBar from '@/components/inventory/materials/MaterialFilterBar.vue';
-import MaterialTable from '@/components/inventory/materials/MaterialTable.vue';
-import MaterialPagination from '@/components/inventory/materials/MaterialPagination.vue';
-import MaterialFormModal from '@/components/inventory/materials/MaterialFormModal.vue';
-import MaterialViewDrawer from '@/components/inventory/materials/MaterialViewDrawer.vue';
-import MaterialLegend from '@/components/inventory/materials/MaterialLegend.vue';
-import SuccessModal from '@/components/common/SuccessModal.vue';
+import MaterialPageHeader from '@/features/inventory/materials/components/MaterialPageHeader.vue';
+import MaterialSummaryCards from '@/features/inventory/materials/components/MaterialSummaryCards.vue';
+import MaterialFilterBar from '@/features/inventory/materials/components/MaterialFilterBar.vue';
+import MaterialTable from '@/features/inventory/materials/components/MaterialTable.vue';
+import MaterialPagination from '@/features/inventory/materials/components/MaterialPagination.vue';
+import MaterialFormModal from '@/features/inventory/materials/components/MaterialFormModal.vue';
+import MaterialViewDrawer from '@/features/inventory/materials/components/MaterialViewDrawer.vue';
+import MaterialLegend from '@/features/inventory/materials/components/MaterialLegend.vue';
+import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 
 const DEFAULT_PER_PAGE = 15;
 

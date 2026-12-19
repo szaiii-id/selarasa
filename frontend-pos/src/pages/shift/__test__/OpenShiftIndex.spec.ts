@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, VueWrapper, DOMWrapper } from '@vue/test-utils';
-import { useShiftStore } from '@/stores/shiftStore';
-import { useAuthStore } from '@/stores/authStore';
-import OpenShiftIndex from '../OpenShiftIndex.vue';
-import type { MasterShift } from '@/types/shift';
+import { useShiftStore } from '@/features/shift/stores/shiftStore';
+import { useAuthStore } from '@/shared/stores/authStore';
+import OpenShiftIndex from '@/pages/shift/OpenShiftIndex.vue';
+import type { MasterShift } from '@/features/shift/types/shift';
 
 // Mock router
 const mockPush = vi.fn();
@@ -15,23 +15,23 @@ vi.mock('vue-router', () => ({
 }));
 
 // Mock stores
-vi.mock('@/stores/shiftStore', () => ({
+vi.mock('@/features/shift/stores/shiftStore', () => ({
   useShiftStore: vi.fn(),
 }));
 
-vi.mock('@/stores/authStore', () => ({
+vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: vi.fn(),
 }));
 
 // Mock child components
-vi.mock('@/components/common/BrandLogo.vue', () => ({
+vi.mock('@/shared/components/common/BrandLogo.vue', () => ({
   default: {
     name: 'BrandLogo',
     template: '<div class="brand-logo">BrandLogo</div>',
   },
 }));
 
-vi.mock('@/components/shift/ShiftSetup.vue', () => ({
+vi.mock('@/features/shift/components/ShiftSetup.vue', () => ({
   default: {
     name: 'ShiftSetup',
     template: '<div class="shift-setup"><slot /></div>',
@@ -40,7 +40,7 @@ vi.mock('@/components/shift/ShiftSetup.vue', () => ({
   },
 }));
 
-vi.mock('@/components/shift/ShiftPin.vue', () => ({
+vi.mock('@/features/shift/components/ShiftPin.vue', () => ({
   default: {
     name: 'ShiftPin',
     template: '<div class="shift-pin"><slot /></div>',
@@ -49,7 +49,7 @@ vi.mock('@/components/shift/ShiftPin.vue', () => ({
   },
 }));
 
-vi.mock('@/components/common/ConfirmModal.vue', () => ({
+vi.mock('@shared/components/ConfirmModal.vue', () => ({
   default: {
     name: 'ConfirmModal',
     template: '<div class="confirm-modal"><slot /></div>',
@@ -58,7 +58,7 @@ vi.mock('@/components/common/ConfirmModal.vue', () => ({
   },
 }));
 
-vi.mock('@/components/common/AlertBanner.vue', () => ({
+vi.mock('@/shared/components/common/AlertBanner.vue', () => ({
   default: {
     name: 'AlertBanner',
     template: '<div class="alert-banner">{{ message }}</div>',

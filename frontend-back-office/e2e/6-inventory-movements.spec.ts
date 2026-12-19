@@ -132,7 +132,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       await clickMovementType(page, 'IN');
 
       const modal = page.locator('.fixed.inset-0.z-50').first();
-      await modal.locator('input[type="number"]').fill('50');
+      await modal.locator('input[inputmode="decimal"]').fill('50');
       await expect(modal.locator('text=Preview Balance')).toBeVisible({ timeout: 3000 });
 
       await modal.locator('input[placeholder*="Supplier Delivery"]').fill('E2E Test Restock');
@@ -159,7 +159,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       await selectMaterialInModal(page);
       await clickMovementType(page, 'OUT');
 
-      await modal.locator('input[type="number"]').fill('10');
+      await modal.locator('input[inputmode="decimal"]').fill('10');
       await modal.locator('input[placeholder*="Supplier Delivery"]').fill('E2E Test Usage');
 
       const submitBtn = modal.locator('button:has-text("Record Movement")');
@@ -184,7 +184,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       await expect(modal.locator('span:text-is("(signed delta)")')).toBeVisible();
       await expect(modal.locator('text=Enter a signed delta')).toBeVisible();
 
-      await modal.locator('input[type="number"]').fill('-3');
+      await modal.locator('input[inputmode="decimal"]').fill('-3');
       await modal.locator('input[placeholder*="Supplier Delivery"]').fill('Stock Opname E2E');
 
       const submitBtn = modal.locator('button:has-text("Record Movement")');
@@ -220,7 +220,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       await selectMaterialInModal(page);
       await clickMovementType(page, 'IN');
 
-      await modal.locator('input[type="number"]').fill('-5');
+      await modal.locator('input[inputmode="decimal"]').fill('-5');
       await modal.locator('input[placeholder*="Supplier Delivery"]').fill('Test');
 
       const submitBtn = modal.locator('button:has-text("Record Movement")');
@@ -255,7 +255,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
 
       await selectMaterialInModal(page);
       await clickMovementType(page, 'IN');
-      await modal.locator('input[type="number"]').fill('100');
+      await modal.locator('input[inputmode="decimal"]').fill('100');
 
       await expect(modal.locator('text=Preview Balance')).toBeVisible({ timeout: 3000 });
 
