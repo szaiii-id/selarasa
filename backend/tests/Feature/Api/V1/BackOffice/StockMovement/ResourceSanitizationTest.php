@@ -1,0 +1,52 @@
+<?php
+
+use App\Enums\Role;
+use App\Models\StockMovement;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpFoundation\Response;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true, 'username' => 'admin_sanitize']);
+    $this->inventory = User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true, 'username' => 'inventory_sanitize']);
+
+    $this->movement = StockMovement::factory()->create([
+        'movement_type' => 'PURCHASE_IN',
+        'value_before' => '100000',
+        'value_delta' => '50000',
+        'value_after' => '150000',
+        'wac_before' => '10000',
+        'wac_after' => '15000',
+    ]);
+});
+
+describe('movement recap sanitization per role', function () {
+
+    it('shows the movement valuation to admin', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->getJson('/api/v1/backoffice/inventory/movements')
+            ->assertStatus(Response::HTTP_OK)
+            ->assertJsonPath('data.0.value_before', '100000.0000')
+            ->assertJsonPath('data.0.value_delta', '50000.0000')
+            ->assertJsonPath('data.0.value_after', '150000.0000');
+    });
+
+    it('hides value_before, value_delta and value_after from inventory', function () {
+        Sanctum::actingAs($this->inventory);
+
+        $response = $this->getJson('/api/v1/backoffice/inventory/movements')
+            ->assertStatus(Response::HTTP_OK)
+            ->assertJsonPath('data.0.wac_before', '10000.0000')
+            ->assertJsonPath('data.0.wac_after', '15000.0000');
+
+        $row = $response->json('data.0');
+
+        expect($row)->not->toHaveKey('value_before')
+            ->and($row)->not->toHaveKey('value_delta')
+            ->and($row)->not->toHaveKey('value_after');
+    });
+});

@@ -43,7 +43,7 @@ class RawMaterialController extends Controller
         $this->authorize('create', RawMaterial::class);
 
         $material = $this->inventoryService->createMaterial($request->validated());
-        $material->load(['category', 'baseUnit', 'defaultPurchaseUnit', 'defaultRecipeUnit']);
+        $material->load(['category', 'baseUnit', 'defaultPurchaseUnit', 'defaultRecipeUnit', 'outletIngredients']);
 
         return response()->json([
             'message' => 'Raw material registered successfully. Current stock is 0.',
@@ -56,7 +56,7 @@ class RawMaterialController extends Controller
         $material = $this->inventoryService->getMaterialById($id);
         $this->authorize('view', $material);
 
-        $material->load(['category', 'baseUnit', 'defaultPurchaseUnit', 'defaultRecipeUnit']);
+        $material->load(['category', 'baseUnit', 'defaultPurchaseUnit', 'defaultRecipeUnit', 'outletIngredients']);
 
         return response()->json([
             'data' => new RawMaterialResource($material),
@@ -69,7 +69,7 @@ class RawMaterialController extends Controller
         $this->authorize('update', $material);
 
         $material = $this->inventoryService->updateMaterial($id, $request->validated());
-        $material->load(['category', 'baseUnit', 'defaultPurchaseUnit', 'defaultRecipeUnit']);
+        $material->load(['category', 'baseUnit', 'defaultPurchaseUnit', 'defaultRecipeUnit', 'outletIngredients']);
 
         return response()->json([
             'message' => 'Raw material profile updated successfully.',

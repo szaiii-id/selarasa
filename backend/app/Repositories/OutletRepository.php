@@ -36,4 +36,23 @@ class OutletRepository implements OutletRepositoryInterface
             ? (string) $threshold
             : InventorySetting::DEFAULT_COST_VARIANCE_THRESHOLD_PERCENT;
     }
+
+    public function settings(Outlet $outlet): InventorySetting
+    {
+        $setting = InventorySetting::query()->firstOrCreate(
+            ['outlet_id' => $outlet->id],
+            ['cost_variance_threshold_percent' => InventorySetting::DEFAULT_COST_VARIANCE_THRESHOLD_PERCENT]
+        );
+
+        return $setting->load('outlet');
+    }
+
+    public function updateSettings(Outlet $outlet, array $attributes): InventorySetting
+    {
+        $setting = $this->settings($outlet);
+
+        $setting->update($attributes);
+
+        return $setting->load('outlet');
+    }
 }

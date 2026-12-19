@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Enums\Role;
 use App\Models\RawMaterial;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -20,6 +21,14 @@ class RawMaterialResource extends JsonResource
     {
         $currentStock = (float) $this->current_stock;
         $minimumStock = (float) $this->minimum_stock;
+
+        // Valuation comes from the outlet balance (DL-01: the inventory role
+        // never sees the inventory value). Keys are omitted when the balance
+        // relation was not loaded, so nested resources stay unchanged.
+        $valuationLoaded = $this->relationLoaded('outletIngredients');
+        $balance = $valuationLoaded ? $this->outletIngredients->first() : null;
+        $role = $request->user()?->roleValue();
+        $canViewValue = in_array($role, [Role::Admin->value, Role::Manager->value], true);
 
         return [
             'id' => $this->id,
@@ -39,6 +48,10 @@ class RawMaterialResource extends JsonResource
             'is_active' => $this->is_active,
 
             'is_low_stock' => $currentStock <= $minimumStock,
+
+            'wac_unit_cost' => $this->when($valuationLoaded, fn () => $balance?->wac_unit_cost),
+            'inventory_value' => $this->when($valuationLoaded && $canViewValue, fn () => $balance?->inventory_value),
+            'needs_cost_baseline' => $this->when($valuationLoaded, fn () => (bool) $balance?->needs_cost_baseline),
 
             'category' => new RawMaterialCategoryResource($this->whenLoaded('category')),
 

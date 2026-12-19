@@ -19,6 +19,7 @@ use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientStockException;
 use App\Exceptions\StockMovementRequestConflictException;
 use App\Exceptions\StockMovementRuleException;
+use App\Models\InventorySetting;
 use App\Models\Outlet;
 use App\Models\OutletIngredient;
 use App\Models\RawMaterial;
@@ -289,6 +290,26 @@ class InventoryService
 
             throw $e;
         }
+    }
+
+    // ==========================================
+    // INVENTORY SETTINGS
+    // ==========================================
+
+    public function getInventorySettings(): InventorySetting
+    {
+        return $this->outletRepository->settings($this->outletRepository->default());
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updateInventorySettings(array $data): InventorySetting
+    {
+        return $this->outletRepository->updateSettings(
+            $this->outletRepository->default(),
+            $data
+        );
     }
 
     // ==========================================

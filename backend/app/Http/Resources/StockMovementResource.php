@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Enums\Role;
 use App\Models\StockMovement;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -18,6 +19,10 @@ class StockMovementResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        // DL-01: valuation recap fields are for admin/manager only.
+        $role = $request->user()?->roleValue();
+        $canViewValuation = in_array($role, [Role::Admin->value, Role::Manager->value], true);
+
         return [
             'id' => $this->id,
             'raw_material_id' => $this->raw_material_id,
@@ -41,9 +46,9 @@ class StockMovementResource extends JsonResource
             'unit_cost_snapshot' => $this->unit_cost_snapshot,
             'wac_before' => $this->wac_before,
             'wac_after' => $this->wac_after,
-            'value_before' => $this->value_before,
-            'value_delta' => $this->value_delta,
-            'value_after' => $this->value_after,
+            'value_before' => $this->when($canViewValuation, $this->value_before),
+            'value_delta' => $this->when($canViewValuation, $this->value_delta),
+            'value_after' => $this->when($canViewValuation, $this->value_after),
             'cost_source' => $this->cost_source,
             'reference_movement_id' => $this->reference_movement_id,
             'approved_by' => $this->approved_by,

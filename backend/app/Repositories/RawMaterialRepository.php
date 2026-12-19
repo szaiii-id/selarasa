@@ -32,7 +32,7 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
         // Always load category relation to prevent N+1 query problem
-        $query = $this->model->with('category');
+        $query = $this->model->with(['category', 'outletIngredients']);
 
         // Search filter — matches name or SKU
         if (! empty($filters['search'])) {

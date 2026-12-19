@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
@@ -153,6 +154,12 @@ Route::prefix('v1')->group(function () {
                 // ==========================================
                 Route::apiResource('units', UnitController::class)->names('units');
                 Route::apiResource('unit-conversions', UnitConversionController::class)->names('unit-conversions');
+
+                // ==========================================
+                // INVENTORY SETTINGS
+                // ==========================================
+                Route::get('settings', [InventorySettingController::class, 'show'])->name('settings.show');
+                Route::put('settings', [InventorySettingController::class, 'update'])->name('settings.update');
 
             });
 

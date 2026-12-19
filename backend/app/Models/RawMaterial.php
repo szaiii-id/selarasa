@@ -92,6 +92,16 @@ class RawMaterial extends Model
         return $this->hasMany(UnitConversion::class, 'ingredient_id');
     }
 
+    /**
+     * Per-outlet balances (stock, WAC and valuation) of this material.
+     *
+     * @return HasMany<OutletIngredient, $this>
+     */
+    public function outletIngredients(): HasMany
+    {
+        return $this->hasMany(OutletIngredient::class);
+    }
+
     // ==========================================
     // LOCAL SCOPES
     // ==========================================
