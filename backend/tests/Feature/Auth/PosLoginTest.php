@@ -19,12 +19,12 @@ beforeEach(function () {
     ]);
 
     // Clear rate limiter sebelum setiap test untuk isolasi yang bersih
-    RateLimiter::clear('127.0.0.1');
+    RateLimiter::clear('login|manager_pos|127.0.0.1');
 });
 
 afterEach(function () {
     // Cleanup rate limiter setelah setiap test
-    RateLimiter::clear('127.0.0.1');
+    RateLimiter::clear('login|manager_pos|127.0.0.1');
 });
 
 // ==========================================
@@ -295,15 +295,8 @@ it('blocks POS login after 5 failed attempts per minute', function () {
         ]);
 });
 
-it('shares rate limit between POS and Back Office login from same IP', function () {
-    // Create admin user for Back Office
-    User::factory()->create([
-        'username' => 'admin_bo',
-        'password' => Hash::make('secret123'),
-        'role' => Role::Admin->value,
-        'is_active' => true,
-    ]);
-
+it('shares rate limit between POS and Back Office login for the same username and IP', function () {
+    // Same username + IP uses one bucket across both login endpoints.
     // Exhaust rate limit via POS login (3 requests)
     for ($i = 0; $i < 3; $i++) {
         $this->postJson('/api/v1/pos/auth/login', [
@@ -312,28 +305,66 @@ it('shares rate limit between POS and Back Office login from same IP', function 
         ])->assertStatus(Response::HTTP_UNAUTHORIZED);
     }
 
-    // Try Back Office login (2 more requests)
-    $this->postJson('/api/v1/backoffice/auth/login', [
-        'username' => 'admin_bo',
-        'password' => 'wrong_password',
-    ])->assertStatus(Response::HTTP_UNAUTHORIZED);
-
-    $this->postJson('/api/v1/backoffice/auth/login', [
-        'username' => 'admin_bo',
-        'password' => 'wrong_password',
-    ])->assertStatus(Response::HTTP_UNAUTHORIZED);
+    // Continue on Back Office login with the SAME username (2 more requests)
+    for ($i = 0; $i < 2; $i++) {
+        $this->postJson('/api/v1/backoffice/auth/login', [
+            'username' => 'manager_pos',
+            'password' => 'wrong_password',
+        ])->assertStatus(Response::HTTP_UNAUTHORIZED);
+    }
 
     // 6th request (either endpoint) should be blocked
     $this->postJson('/api/v1/pos/auth/login', [
         'username' => 'manager_pos',
         'password' => 'wrong_password',
     ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS);
+
+    $this->postJson('/api/v1/backoffice/auth/login', [
+        'username' => 'manager_pos',
+        'password' => 'wrong_password',
+    ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS);
+});
+
+it('tracks the same username separately per IP address', function () {
+    // Exhaust rate limit for manager_pos from 127.0.0.1 (5 requests)
+    for ($i = 0; $i < 5; $i++) {
+        $this->postJson(
+            '/api/v1/pos/auth/login',
+            [
+                'username' => 'manager_pos',
+                'password' => 'wrong_password',
+            ],
+            ['REMOTE_ADDR' => '127.0.0.1']
+        )->assertStatus(Response::HTTP_UNAUTHORIZED);
+    }
+
+    // 6th request from the same IP should be blocked
+    $this->postJson(
+        '/api/v1/pos/auth/login',
+        [
+            'username' => 'manager_pos',
+            'password' => 'wrong_password',
+        ],
+        ['REMOTE_ADDR' => '127.0.0.1']
+    )->assertStatus(Response::HTTP_TOO_MANY_REQUESTS);
+
+    // The same username from a different IP is tracked separately: the throttle
+    // key contains BOTH the username and the IP, so neither dimension alone
+    // defines the bucket.
+    $this->postJson(
+        '/api/v1/pos/auth/login',
+        [
+            'username' => 'manager_pos',
+            'password' => 'wrong_password',
+        ],
+        ['REMOTE_ADDR' => '10.0.0.1']
+    )->assertStatus(Response::HTTP_UNAUTHORIZED);
 });
 
 it('allows requests from different IP addresses after one IP is blocked', function () {
     // Clear rate limiters for both IPs
-    RateLimiter::clear('127.0.0.1');
-    RateLimiter::clear('10.0.0.1');
+    RateLimiter::clear('login|manager_pos|127.0.0.1');
+    RateLimiter::clear('login|manager_pos|10.0.0.1');
 
     // Exhaust rate limit from first IP (5 requests)
     for ($i = 0; $i < 5; $i++) {
@@ -464,7 +495,7 @@ it('rejects cashier from Back Office but allows from POS', function () {
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 
     // Clear rate limiter for clean test
-    RateLimiter::clear('127.0.0.1');
+    RateLimiter::clear('login|cashier_dual|127.0.0.1');
 
     // Cashier should be allowed in POS
     $this->postJson('/api/v1/pos/auth/login', [
@@ -489,7 +520,7 @@ it('rejects inventory from POS but allows from Back Office', function () {
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 
     // Clear rate limiter for clean test
-    RateLimiter::clear('127.0.0.1');
+    RateLimiter::clear('login|inventory_dual|127.0.0.1');
 
     // Inventory should be allowed in Back Office
     $this->postJson('/api/v1/backoffice/auth/login', [

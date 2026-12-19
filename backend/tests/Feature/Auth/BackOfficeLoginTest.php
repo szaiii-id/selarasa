@@ -19,12 +19,12 @@ beforeEach(function () {
     ]);
 
     // Clear rate limiter sebelum setiap test untuk isolasi yang bersih
-    RateLimiter::clear('127.0.0.1');
+    RateLimiter::clear('login|admin_bo|127.0.0.1');
 });
 
 afterEach(function () {
     // Cleanup rate limiter setelah setiap test
-    RateLimiter::clear('127.0.0.1');
+    RateLimiter::clear('login|admin_bo|127.0.0.1');
 });
 
 // ==========================================
@@ -295,7 +295,7 @@ it('blocks login after 5 failed attempts per minute', function () {
         ]);
 });
 
-it('applies rate limits based on IP address across different users', function () {
+it('applies rate limits based on username and IP address across different users', function () {
     // Create another user
     User::factory()->create([
         'username' => 'another_user',
@@ -318,17 +318,67 @@ it('applies rate limits based on IP address across different users', function ()
         'password' => 'wrong_password',
     ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS);
 
-    // another_user from same IP should also be blocked
+    // another_user from the same IP has its own bucket and is NOT blocked
     $this->postJson('/api/v1/backoffice/auth/login', [
         'username' => 'another_user',
+        'password' => 'wrong_password',
+    ])->assertStatus(Response::HTTP_UNAUTHORIZED);
+});
+
+it('gives each username its own quota from the same IP', function () {
+    // Create another user
+    User::factory()->create([
+        'username' => 'another_user',
+        'password' => Hash::make('secret123'),
+        'role' => Role::Admin->value,
+        'is_active' => true,
+    ]);
+
+    // Exhaust the bucket for admin_bo (5 requests)
+    for ($i = 0; $i < 5; $i++) {
+        $this->postJson('/api/v1/backoffice/auth/login', [
+            'username' => 'admin_bo',
+            'password' => 'wrong_password',
+        ])->assertStatus(Response::HTTP_UNAUTHORIZED);
+    }
+
+    // admin_bo is now blocked
+    $this->postJson('/api/v1/backoffice/auth/login', [
+        'username' => 'admin_bo',
+        'password' => 'wrong_password',
+    ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS);
+
+    // another_user from the same IP still gets its first attempt through
+    $this->postJson('/api/v1/backoffice/auth/login', [
+        'username' => 'another_user',
+        'password' => 'wrong_password',
+    ])->assertStatus(Response::HTTP_UNAUTHORIZED);
+
+    // Exhaust another_user's bucket (4 more attempts to reach 5 total)
+    for ($i = 0; $i < 4; $i++) {
+        $this->postJson('/api/v1/backoffice/auth/login', [
+            'username' => 'another_user',
+            'password' => 'wrong_password',
+        ])->assertStatus(Response::HTTP_UNAUTHORIZED);
+    }
+
+    // another_user is now blocked...
+    $this->postJson('/api/v1/backoffice/auth/login', [
+        'username' => 'another_user',
+        'password' => 'wrong_password',
+    ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS);
+
+    // ...while admin_bo remains blocked in its own bucket
+    $this->postJson('/api/v1/backoffice/auth/login', [
+        'username' => 'admin_bo',
         'password' => 'wrong_password',
     ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS);
 });
 
 it('allows requests from different IP addresses after one IP is blocked', function () {
     // Clear rate limiters for both IPs
-    RateLimiter::clear('127.0.0.1');
-    RateLimiter::clear('10.0.0.1');
+    RateLimiter::clear('login|admin_bo|127.0.0.1');
+    RateLimiter::clear('login|admin_bo|10.0.0.1');
 
     // Exhaust rate limit from first IP (5 requests)
     for ($i = 0; $i < 5; $i++) {
