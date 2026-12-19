@@ -1,8 +1,8 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\RawMaterial;
-
-use App\Enums\Role;use App\Models\RawMaterialCategory;
+use App\Models\RawMaterialCategory;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,64 +14,64 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->admin = User::factory()->create([
-        'role'      => Role::Admin->value,
+        'role' => Role::Admin->value,
         'is_active' => true,
-        'username'  => 'admin_test',
+        'username' => 'admin_test',
     ]);
 
     $this->manager = User::factory()->create([
-        'role'      => Role::Manager->value,
+        'role' => Role::Manager->value,
         'is_active' => true,
-        'username'  => 'manager_test',
+        'username' => 'manager_test',
     ]);
 
     $this->cashier = User::factory()->create([
-        'role'      => Role::Cashier->value,
+        'role' => Role::Cashier->value,
         'is_active' => true,
-        'username'  => 'cashier_test',
+        'username' => 'cashier_test',
     ]);
 
     $this->inventory = User::factory()->create([
-        'role'      => Role::Inventory->value,
+        'role' => Role::Inventory->value,
         'is_active' => true,
-        'username'  => 'inventory_test',
+        'username' => 'inventory_test',
     ]);
 
     Cache::flush();
 
     $this->bahanPokok = RawMaterialCategory::factory()->create([
-        'name'        => 'Bahan Pokok',
+        'name' => 'Bahan Pokok',
         'description' => 'Kategori bahan pokok',
     ]);
 
     $this->beras = RawMaterial::factory()->create([
-        'category_id'   => $this->bahanPokok->id,
-        'sku'           => 'RM-0001-BRS',
-        'name'          => 'Beras Premium',
-        'unit'          => 'kg',
+        'category_id' => $this->bahanPokok->id,
+        'sku' => 'RM-0001-BRS',
+        'name' => 'Beras Premium',
+        'unit' => 'kg',
         'current_stock' => 100.00,
         'minimum_stock' => 20.00,
-        'is_active'     => true,
+        'is_active' => true,
     ]);
 
     $this->gula = RawMaterial::factory()->create([
-        'category_id'   => $this->bahanPokok->id,
-        'sku'           => 'RM-0002-GLA',
-        'name'          => 'Gula Pasir',
-        'unit'          => 'kg',
+        'category_id' => $this->bahanPokok->id,
+        'sku' => 'RM-0002-GLA',
+        'name' => 'Gula Pasir',
+        'unit' => 'kg',
         'current_stock' => 50.00,
         'minimum_stock' => 10.00,
-        'is_active'     => true,
+        'is_active' => true,
     ]);
 
     $this->garam = RawMaterial::factory()->create([
-        'category_id'   => $this->bahanPokok->id,
-        'sku'           => 'RM-0003-GRM',
-        'name'          => 'Garam Halus',
-        'unit'          => 'gr',
+        'category_id' => $this->bahanPokok->id,
+        'sku' => 'RM-0003-GRM',
+        'name' => 'Garam Halus',
+        'unit' => 'gr',
         'current_stock' => 5.00,
         'minimum_stock' => 10.00,
-        'is_active'     => true,
+        'is_active' => true,
     ]);
 });
 
@@ -86,10 +86,10 @@ describe('API Contract Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Pembelian dari supplier',
-            'reference_id'    => 'PO-001',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Pembelian dari supplier',
+            'reference_id' => 'PO-001',
         ]);
 
         $response = $this->getJson('/api/v1/backoffice/inventory/movements');
@@ -120,10 +120,10 @@ describe('API Contract Testing', function () {
 
         $response = $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Pembelian dari supplier',
-            'reference_id'    => 'PO-2024-001',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Pembelian dari supplier',
+            'reference_id' => 'PO-2024-001',
         ]);
 
         $response->assertStatus(Response::HTTP_CREATED)
@@ -144,14 +144,14 @@ describe('API Contract Testing', function () {
             ])
             ->assertJson([
                 'message' => 'Stock movement recorded successfully.',
-                'data'    => [
+                'data' => [
                     'raw_material_id' => $this->beras->id,
-                    'user_id'         => $this->admin->id,
-                    'movement_type'   => 'IN',
-                    'quantity'        => 50,
-                    'balance_before'  => 100,
-                    'balance_after'   => 150,
-                    'reference_id'    => 'PO-2024-001',
+                    'user_id' => $this->admin->id,
+                    'movement_type' => 'IN',
+                    'quantity' => 50,
+                    'balance_before' => 100,
+                    'balance_after' => 150,
+                    'reference_id' => 'PO-2024-001',
                 ],
             ]);
     });
@@ -161,17 +161,17 @@ describe('API Contract Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'OUT',
-            'quantity'        => 30,
-            'reason'          => 'Pemakaian harian',
+            'movement_type' => 'OUT',
+            'quantity' => 30,
+            'reason' => 'Pemakaian harian',
         ])->assertStatus(Response::HTTP_CREATED)
             ->assertJson([
                 'message' => 'Stock movement recorded successfully.',
-                'data'    => [
-                    'movement_type'  => 'OUT',
-                    'quantity'       => -30,
+                'data' => [
+                    'movement_type' => 'OUT',
+                    'quantity' => -30,
                     'balance_before' => 100,
-                    'balance_after'  => 70,
+                    'balance_after' => 70,
                 ],
             ]);
     });
@@ -181,16 +181,16 @@ describe('API Contract Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'ADJUSTMENT',
-            'quantity'        => -15,
-            'reason'          => 'Koreksi stok opname',
+            'movement_type' => 'ADJUSTMENT',
+            'quantity' => -15,
+            'reason' => 'Koreksi stok opname',
         ])->assertStatus(Response::HTTP_CREATED)
             ->assertJson([
                 'data' => [
-                    'movement_type'  => 'ADJUSTMENT',
-                    'quantity'       => -15,
+                    'movement_type' => 'ADJUSTMENT',
+                    'quantity' => -15,
                     'balance_before' => 100,
-                    'balance_after'  => 85,
+                    'balance_after' => 85,
                 ],
             ]);
     });
@@ -208,9 +208,9 @@ describe('Security & Authorization Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Test',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Test',
         ])->assertStatus(Response::HTTP_UNAUTHORIZED);
     });
 
@@ -222,9 +222,9 @@ describe('Security & Authorization Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Cashier Test',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Cashier Test',
         ])->assertStatus(Response::HTTP_FORBIDDEN);
     });
 
@@ -236,9 +236,9 @@ describe('Security & Authorization Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Inventory Test',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Inventory Test',
         ])->assertStatus(Response::HTTP_CREATED)
             ->assertJson([
                 'data' => ['user_id' => $this->inventory->id],
@@ -253,9 +253,9 @@ describe('Security & Authorization Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Admin Test',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Admin Test',
         ])->assertStatus(Response::HTTP_CREATED);
     });
 
@@ -267,15 +267,15 @@ describe('Security & Authorization Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Manager Test',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Manager Test',
         ])->assertStatus(Response::HTTP_CREATED);
     });
 
     it('prevents inactive users from accessing movement endpoints', function () {
         $inactiveAdmin = User::factory()->create([
-            'role'      => Role::Admin->value,
+            'role' => Role::Admin->value,
             'is_active' => false,
         ]);
 
@@ -290,13 +290,13 @@ describe('Security & Authorization Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Test user id',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Test user id',
         ])->assertStatus(Response::HTTP_CREATED);
 
         $this->assertDatabaseHas('stock_movements', [
-            'user_id'         => $this->inventory->id,
+            'user_id' => $this->inventory->id,
             'raw_material_id' => $this->beras->id,
         ]);
     });
@@ -306,20 +306,20 @@ describe('Security & Authorization Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Test',
-            'user_id'         => $this->admin->id,
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Test',
+            'user_id' => $this->admin->id,
         ])->assertStatus(Response::HTTP_CREATED);
 
         $this->assertDatabaseHas('stock_movements', [
             'raw_material_id' => $this->beras->id,
-            'user_id'         => $this->inventory->id,
+            'user_id' => $this->inventory->id,
         ]);
 
         $this->assertDatabaseMissing('stock_movements', [
             'raw_material_id' => $this->beras->id,
-            'user_id'         => $this->admin->id,
+            'user_id' => $this->admin->id,
         ]);
     });
 });
@@ -337,22 +337,22 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Pembelian',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Pembelian',
         ])->assertStatus(Response::HTTP_CREATED);
 
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => $originalStock + 50,
         ]);
 
         $this->assertDatabaseHas('stock_movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'balance_before'  => $originalStock,
-            'balance_after'   => $originalStock + 50,
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'balance_before' => $originalStock,
+            'balance_after' => $originalStock + 50,
         ]);
     });
 
@@ -363,21 +363,21 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'OUT',
-            'quantity'        => 30,
-            'reason'          => 'Pemakaian',
+            'movement_type' => 'OUT',
+            'quantity' => 30,
+            'reason' => 'Pemakaian',
         ])->assertStatus(Response::HTTP_CREATED);
 
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => $originalStock - 30,
         ]);
 
         $this->assertDatabaseHas('stock_movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'OUT',
-            'quantity'        => -30,
-            'balance_after'   => $originalStock - 30,
+            'movement_type' => 'OUT',
+            'quantity' => -30,
+            'balance_after' => $originalStock - 30,
         ]);
     });
 
@@ -388,15 +388,15 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => -50,
-            'reason'          => 'Test negative IN rejected',
+            'movement_type' => 'IN',
+            'quantity' => -50,
+            'reason' => 'Test negative IN rejected',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['quantity']);
 
         // Verify stock was NOT changed
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => 100.00,
         ]);
     });
@@ -408,15 +408,15 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'OUT',
-            'quantity'        => -30,
-            'reason'          => 'Test negative OUT rejected',
+            'movement_type' => 'OUT',
+            'quantity' => -30,
+            'reason' => 'Test negative OUT rejected',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['quantity']);
 
         // Verify stock was NOT changed
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => 100.00,
         ]);
     });
@@ -428,13 +428,13 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'ADJUSTMENT',
-            'quantity'        => 10,
-            'reason'          => 'Koreksi positif',
+            'movement_type' => 'ADJUSTMENT',
+            'quantity' => 10,
+            'reason' => 'Koreksi positif',
         ])->assertStatus(Response::HTTP_CREATED);
 
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => $originalStock + 10,
         ]);
     });
@@ -446,13 +446,13 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'ADJUSTMENT',
-            'quantity'        => -10,
-            'reason'          => 'Koreksi negatif',
+            'movement_type' => 'ADJUSTMENT',
+            'quantity' => -10,
+            'reason' => 'Koreksi negatif',
         ])->assertStatus(Response::HTTP_CREATED);
 
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => $originalStock - 10,
         ]);
     });
@@ -462,13 +462,13 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'OUT',
-            'quantity'        => 99999,
-            'reason'          => 'Test insufficient stock',
+            'movement_type' => 'OUT',
+            'quantity' => 99999,
+            'reason' => 'Test insufficient stock',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => 100.00,
         ]);
     });
@@ -478,9 +478,9 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'ADJUSTMENT',
-            'quantity'        => -99999,
-            'reason'          => 'Test negative adjustment',
+            'movement_type' => 'ADJUSTMENT',
+            'quantity' => -99999,
+            'reason' => 'Test negative adjustment',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
     });
 
@@ -489,13 +489,13 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'OUT',
-            'quantity'        => 100,
-            'reason'          => 'Boundary test',
+            'movement_type' => 'OUT',
+            'quantity' => 100,
+            'reason' => 'Boundary test',
         ])->assertStatus(Response::HTTP_CREATED);
 
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => 0,
         ]);
     });
@@ -505,9 +505,9 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Audit test',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Audit test',
         ])->assertStatus(Response::HTTP_CREATED);
 
         $movement = StockMovement::where('raw_material_id', $this->beras->id)
@@ -525,13 +525,13 @@ describe('Data Integrity & State Transition', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'OUT',
-            'quantity'        => 99999,
-            'reason'          => 'Trigger rollback',
+            'movement_type' => 'OUT',
+            'quantity' => 99999,
+            'reason' => 'Trigger rollback',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
 
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => $originalStock,
         ]);
 
@@ -552,9 +552,9 @@ describe('Non-Idempotent By Design (Audit Trail)', function () {
 
         $payload = [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Repeated request',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Repeated request',
         ];
 
         $this->postJson('/api/v1/backoffice/inventory/movements', $payload)
@@ -571,7 +571,7 @@ describe('Non-Idempotent By Design (Audit Trail)', function () {
         expect($movements->count())->toBe(2);
 
         $this->assertDatabaseHas('raw_materials', [
-            'id'            => $this->beras->id,
+            'id' => $this->beras->id,
             'current_stock' => 200.00,
         ]);
     });
@@ -581,44 +581,44 @@ describe('Non-Idempotent By Design (Audit Trail)', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => 99999,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Non-existent material',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Non-existent material',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['raw_material_id']);
     });
 
     it('returns 422 when material is inactive (FormRequest blocks before service)', function () {
         $inactiveMaterial = RawMaterial::factory()->create([
-            'category_id'   => $this->bahanPokok->id,
-            'sku'           => 'RM-INACTIVE',
-            'name'          => 'Beras Basi',
-            'unit'          => 'kg',
+            'category_id' => $this->bahanPokok->id,
+            'sku' => 'RM-INACTIVE',
+            'name' => 'Beras Basi',
+            'unit' => 'kg',
             'current_stock' => 50.00,
             'minimum_stock' => 10.00,
-            'is_active'     => false,
+            'is_active' => false,
         ]);
 
         Sanctum::actingAs($this->admin);
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $inactiveMaterial->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 10,
-            'reason'          => 'Test inactive',
+            'movement_type' => 'IN',
+            'quantity' => 10,
+            'reason' => 'Test inactive',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['raw_material_id']);
     });
 
     it('returns 422 when material is soft-deleted', function () {
         $softDeleted = RawMaterial::factory()->create([
-            'category_id'   => $this->bahanPokok->id,
-            'sku'           => 'RM-DELETED',
-            'name'          => 'Beras Deleted',
-            'unit'          => 'kg',
+            'category_id' => $this->bahanPokok->id,
+            'sku' => 'RM-DELETED',
+            'name' => 'Beras Deleted',
+            'unit' => 'kg',
             'current_stock' => 50.00,
             'minimum_stock' => 10.00,
-            'is_active'     => true,
+            'is_active' => true,
         ]);
 
         $softDeleted->delete();
@@ -627,9 +627,9 @@ describe('Non-Idempotent By Design (Audit Trail)', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $softDeleted->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 10,
-            'reason'          => 'Test soft-deleted',
+            'movement_type' => 'IN',
+            'quantity' => 10,
+            'reason' => 'Test soft-deleted',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['raw_material_id']);
     });
@@ -654,9 +654,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'INVALID_TYPE',
-            'quantity'        => 50,
-            'reason'          => 'Test invalid type',
+            'movement_type' => 'INVALID_TYPE',
+            'quantity' => 50,
+            'reason' => 'Test invalid type',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['movement_type']);
     });
@@ -666,9 +666,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'in',
-            'quantity'        => 10,
-            'reason'          => 'Test lowercase',
+            'movement_type' => 'in',
+            'quantity' => 10,
+            'reason' => 'Test lowercase',
         ])->assertStatus(Response::HTTP_CREATED)
             ->assertJson(['data' => ['movement_type' => 'IN']]);
     });
@@ -678,9 +678,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => '  out  ',
-            'quantity'        => 10,
-            'reason'          => 'Test whitespace',
+            'movement_type' => '  out  ',
+            'quantity' => 10,
+            'reason' => 'Test whitespace',
         ])->assertStatus(Response::HTTP_CREATED)
             ->assertJson(['data' => ['movement_type' => 'OUT']]);
     });
@@ -690,9 +690,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 0,
-            'reason'          => 'Zero quantity',
+            'movement_type' => 'IN',
+            'quantity' => 0,
+            'reason' => 'Zero quantity',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['quantity']);
     });
@@ -702,9 +702,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'ADJUSTMENT',
-            'quantity'        => 0,
-            'reason'          => 'Zero adjustment',
+            'movement_type' => 'ADJUSTMENT',
+            'quantity' => 0,
+            'reason' => 'Zero adjustment',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['quantity']);
     });
@@ -714,9 +714,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => -50,
-            'reason'          => 'Negative IN',
+            'movement_type' => 'IN',
+            'quantity' => -50,
+            'reason' => 'Negative IN',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['quantity']);
     });
@@ -726,8 +726,8 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
+            'movement_type' => 'IN',
+            'quantity' => 50,
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['reason']);
     });
@@ -737,9 +737,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'ab',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'ab',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['reason']);
     });
@@ -749,9 +749,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => '     ',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => '     ',
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['reason']);
     });
@@ -761,9 +761,9 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => str_repeat('a', 256),
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => str_repeat('a', 256),
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['reason']);
     });
@@ -773,10 +773,10 @@ describe('Error Handling & Validation', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Test reference',
-            'reference_id'    => str_repeat('a', 101),
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Test reference',
+            'reference_id' => str_repeat('a', 101),
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['reference_id']);
     });
@@ -868,23 +868,23 @@ describe('Filter & Search Testing', function () {
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 50,
-            'reason'          => 'Pembelian beras',
+            'movement_type' => 'IN',
+            'quantity' => 50,
+            'reason' => 'Pembelian beras',
         ]);
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->gula->id,
-            'movement_type'   => 'IN',
-            'quantity'        => 30,
-            'reason'          => 'Pembelian gula',
+            'movement_type' => 'IN',
+            'quantity' => 30,
+            'reason' => 'Pembelian gula',
         ]);
 
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->beras->id,
-            'movement_type'   => 'OUT',
-            'quantity'        => 10,
-            'reason'          => 'Pemakaian beras',
+            'movement_type' => 'OUT',
+            'quantity' => 10,
+            'reason' => 'Pemakaian beras',
         ]);
     });
 
@@ -924,8 +924,8 @@ describe('Filter & Search Testing', function () {
 
     it('filters movements by date range', function () {
         $response = $this->getJson(
-            '/api/v1/backoffice/inventory/movements?start_date=' . now()->toDateString()
-            . '&end_date=' . now()->toDateString()
+            '/api/v1/backoffice/inventory/movements?start_date='.now()->toDateString()
+            .'&end_date='.now()->toDateString()
         );
 
         $response->assertStatus(Response::HTTP_OK);
@@ -936,9 +936,9 @@ describe('Filter & Search Testing', function () {
         for ($i = 0; $i < 20; $i++) {
             $this->postJson('/api/v1/backoffice/inventory/movements', [
                 'raw_material_id' => $this->beras->id,
-                'movement_type'   => 'IN',
-                'quantity'        => 1,
-                'reason'          => "Bulk movement {$i}",
+                'movement_type' => 'IN',
+                'quantity' => 1,
+                'reason' => "Bulk movement {$i}",
             ]);
         }
 
@@ -949,7 +949,7 @@ describe('Filter & Search Testing', function () {
             ->assertJsonStructure([
                 'data',
                 'links' => ['first', 'last', 'prev', 'next'],
-                'meta'  => ['current_page', 'from', 'last_page', 'path', 'per_page', 'to', 'total'],
+                'meta' => ['current_page', 'from', 'last_page', 'path', 'per_page', 'to', 'total'],
             ]);
     });
 

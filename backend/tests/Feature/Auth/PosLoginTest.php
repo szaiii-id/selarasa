@@ -1,9 +1,9 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\User;
-
-use App\Enums\Role;use Illuminate\Support\Facades\Hash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -12,12 +12,12 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     // Siapkan akun Manager (Valid untuk POS)
     $this->managerUser = User::factory()->create([
-        'username'  => 'manager_pos',
-        'password'  => Hash::make('secret123'),
-        'role'      => Role::Manager->value,
+        'username' => 'manager_pos',
+        'password' => Hash::make('secret123'),
+        'role' => Role::Manager->value,
         'is_active' => true,
     ]);
-    
+
     // Clear rate limiter sebelum setiap test untuk isolasi yang bersih
     RateLimiter::clear('127.0.0.1');
 });
@@ -47,9 +47,9 @@ it('returns correct json schema on successful POS Terminal login', function () {
                     'username',
                     'role',
                     'is_active',
-                    'joined_at'
-                ]
-            ]
+                    'joined_at',
+                ],
+            ],
         ])
         ->assertJson([
             'message' => 'Login Successful.',
@@ -57,24 +57,24 @@ it('returns correct json schema on successful POS Terminal login', function () {
                 'user' => [
                     'username' => 'manager_pos',
                     'role' => Role::Manager->value,
-                    'is_active' => true
-                ]
-            ]
+                    'is_active' => true,
+                ],
+            ],
         ]);
-        
+
     $this->assertAuthenticated();
 });
 
 it('updates last_login_at and last_login_ip after successful POS login', function () {
     $beforeLogin = now();
-    
+
     $this->postJson('/api/v1/pos/auth/login', [
         'username' => 'manager_pos',
         'password' => 'secret123',
     ])->assertStatus(Response::HTTP_OK);
 
     $this->managerUser->refresh();
-    
+
     expect($this->managerUser->last_login_at)
         ->not->toBeNull()
         ->and($this->managerUser->last_login_at->timestamp)
@@ -105,8 +105,8 @@ it('allows admin role to access POS Terminal successfully', function () {
     User::factory()->create([
         'username' => 'admin_pos',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Admin->value,
-        'is_active'=> true,
+        'role' => Role::Admin->value,
+        'is_active' => true,
     ]);
 
     $response = $this->postJson('/api/v1/pos/auth/login', [
@@ -119,9 +119,9 @@ it('allows admin role to access POS Terminal successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'admin_pos',
-                    'role' => Role::Admin->value
-                ]
-            ]
+                    'role' => Role::Admin->value,
+                ],
+            ],
         ]);
 });
 
@@ -136,9 +136,9 @@ it('allows manager role to access POS Terminal successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'manager_pos',
-                    'role' => Role::Manager->value
-                ]
-            ]
+                    'role' => Role::Manager->value,
+                ],
+            ],
         ]);
 });
 
@@ -146,8 +146,8 @@ it('allows cashier role to access POS Terminal successfully', function () {
     User::factory()->create([
         'username' => 'cashier_siti',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Cashier->value,
-        'is_active'=> true,
+        'role' => Role::Cashier->value,
+        'is_active' => true,
     ]);
 
     $response = $this->postJson('/api/v1/pos/auth/login', [
@@ -160,9 +160,9 @@ it('allows cashier role to access POS Terminal successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'cashier_siti',
-                    'role' => Role::Cashier->value
-                ]
-            ]
+                    'role' => Role::Cashier->value,
+                ],
+            ],
         ]);
 });
 
@@ -170,8 +170,8 @@ it('rejects inventory role from accessing POS Terminal', function () {
     User::factory()->create([
         'username' => 'staff_gudang',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Inventory->value,
-        'is_active'=> true,
+        'role' => Role::Inventory->value,
+        'is_active' => true,
     ]);
 
     $response = $this->postJson('/api/v1/pos/auth/login', [
@@ -181,9 +181,9 @@ it('rejects inventory role from accessing POS Terminal', function () {
 
     $response->assertStatus(Response::HTTP_FORBIDDEN)
         ->assertJson([
-            'message' => 'Invalid credentials or insufficient permissions to access this area.'
+            'message' => 'Invalid credentials or insufficient permissions to access this area.',
         ]);
-    
+
     $this->assertGuest();
 });
 
@@ -191,8 +191,8 @@ it('rejects inactive users from POS Terminal', function () {
     User::factory()->create([
         'username' => 'inactive_cashier',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Cashier->value,
-        'is_active'=> false,
+        'role' => Role::Cashier->value,
+        'is_active' => false,
     ]);
 
     $response = $this->postJson('/api/v1/pos/auth/login', [
@@ -202,9 +202,9 @@ it('rejects inactive users from POS Terminal', function () {
 
     $response->assertStatus(Response::HTTP_FORBIDDEN)
         ->assertJson([
-            'message' => 'Your account has been deactivated. Please contact the manager.'
+            'message' => 'Your account has been deactivated. Please contact the manager.',
         ]);
-    
+
     $this->assertGuest();
 });
 
@@ -216,9 +216,9 @@ it('rejects invalid password on POS login', function () {
 
     $response->assertStatus(Response::HTTP_UNAUTHORIZED)
         ->assertJson([
-            'message' => 'Invalid username or password.'
+            'message' => 'Invalid username or password.',
         ]);
-    
+
     $this->assertGuest();
 });
 
@@ -230,9 +230,9 @@ it('rejects non-existent username on POS login', function () {
 
     $response->assertStatus(Response::HTTP_UNAUTHORIZED)
         ->assertJson([
-            'message' => 'Invalid username or password.'
+            'message' => 'Invalid username or password.',
         ]);
-    
+
     $this->assertGuest();
 });
 
@@ -248,7 +248,7 @@ it('rejects missing fields with validation errors on POS login', function () {
             'errors' => [
                 'username' => ['The username field is required to log in.'],
                 'password' => ['The password field is required to log in.'],
-            ]
+            ],
         ]);
 });
 
@@ -290,9 +290,9 @@ it('blocks POS login after 5 failed attempts per minute', function () {
         'username' => 'manager_pos',
         'password' => 'wrong_password',
     ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS)
-    ->assertJson([
-        'message' => 'Too Many Attempts.'
-    ]);
+        ->assertJson([
+            'message' => 'Too Many Attempts.',
+        ]);
 });
 
 it('shares rate limit between POS and Back Office login from same IP', function () {
@@ -300,8 +300,8 @@ it('shares rate limit between POS and Back Office login from same IP', function 
     User::factory()->create([
         'username' => 'admin_bo',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Admin->value,
-        'is_active'=> true,
+        'role' => Role::Admin->value,
+        'is_active' => true,
     ]);
 
     // Exhaust rate limit via POS login (3 requests)
@@ -334,7 +334,7 @@ it('allows requests from different IP addresses after one IP is blocked', functi
     // Clear rate limiters for both IPs
     RateLimiter::clear('127.0.0.1');
     RateLimiter::clear('10.0.0.1');
-    
+
     // Exhaust rate limit from first IP (5 requests)
     for ($i = 0; $i < 5; $i++) {
         $this->postJson(
@@ -400,8 +400,8 @@ it('does not create session when role is unauthorized for POS', function () {
     User::factory()->create([
         'username' => 'staff_gudang',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Inventory->value,
-        'is_active'=> true,
+        'role' => Role::Inventory->value,
+        'is_active' => true,
     ]);
 
     $this->postJson('/api/v1/pos/auth/login', [
@@ -453,8 +453,8 @@ it('rejects cashier from Back Office but allows from POS', function () {
     User::factory()->create([
         'username' => 'cashier_dual',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Cashier->value,
-        'is_active'=> true,
+        'role' => Role::Cashier->value,
+        'is_active' => true,
     ]);
 
     // Cashier should be rejected from Back Office
@@ -478,8 +478,8 @@ it('rejects inventory from POS but allows from Back Office', function () {
     User::factory()->create([
         'username' => 'inventory_dual',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Inventory->value,
-        'is_active'=> true,
+        'role' => Role::Inventory->value,
+        'is_active' => true,
     ]);
 
     // Inventory should be rejected from POS

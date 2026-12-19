@@ -1,9 +1,9 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\User;
-
-use App\Enums\Role;use Illuminate\Support\Facades\Hash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -12,12 +12,12 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     // Siapkan akun Admin (Valid untuk Back Office)
     $this->adminUser = User::factory()->create([
-        'username'  => 'admin_bo',
-        'password'  => Hash::make('secret123'),
-        'role'      => Role::Admin->value,
+        'username' => 'admin_bo',
+        'password' => Hash::make('secret123'),
+        'role' => Role::Admin->value,
         'is_active' => true,
     ]);
-    
+
     // Clear rate limiter sebelum setiap test untuk isolasi yang bersih
     RateLimiter::clear('127.0.0.1');
 });
@@ -47,9 +47,9 @@ it('returns correct json schema on successful Back Office login', function () {
                     'username',
                     'role',
                     'is_active',
-                    'joined_at'
-                ]
-            ]
+                    'joined_at',
+                ],
+            ],
         ])
         ->assertJson([
             'message' => 'Login Successful.',
@@ -57,24 +57,24 @@ it('returns correct json schema on successful Back Office login', function () {
                 'user' => [
                     'username' => 'admin_bo',
                     'role' => Role::Admin->value,
-                    'is_active' => true
-                ]
-            ]
+                    'is_active' => true,
+                ],
+            ],
         ]);
-        
+
     $this->assertAuthenticated();
 });
 
 it('updates last_login_at and last_login_ip after successful login', function () {
     $beforeLogin = now();
-    
+
     $this->postJson('/api/v1/backoffice/auth/login', [
         'username' => 'admin_bo',
         'password' => 'secret123',
     ])->assertStatus(Response::HTTP_OK);
 
     $this->adminUser->refresh();
-    
+
     expect($this->adminUser->last_login_at)
         ->not->toBeNull()
         ->and($this->adminUser->last_login_at->timestamp)
@@ -112,9 +112,9 @@ it('allows admin role to access Back Office successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'admin_bo',
-                    'role' => Role::Admin->value
-                ]
-            ]
+                    'role' => Role::Admin->value,
+                ],
+            ],
         ]);
 });
 
@@ -122,8 +122,8 @@ it('allows manager role to access Back Office successfully', function () {
     User::factory()->create([
         'username' => 'manager_bo',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Manager->value,
-        'is_active'=> true,
+        'role' => Role::Manager->value,
+        'is_active' => true,
     ]);
 
     $response = $this->postJson('/api/v1/backoffice/auth/login', [
@@ -136,9 +136,9 @@ it('allows manager role to access Back Office successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'manager_bo',
-                    'role' => Role::Manager->value
-                ]
-            ]
+                    'role' => Role::Manager->value,
+                ],
+            ],
         ]);
 });
 
@@ -146,8 +146,8 @@ it('allows inventory staff to access Back Office successfully', function () {
     User::factory()->create([
         'username' => 'staff_gudang',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Inventory->value,
-        'is_active'=> true,
+        'role' => Role::Inventory->value,
+        'is_active' => true,
     ]);
 
     $response = $this->postJson('/api/v1/backoffice/auth/login', [
@@ -160,9 +160,9 @@ it('allows inventory staff to access Back Office successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'staff_gudang',
-                    'role' => Role::Inventory->value
-                ]
-            ]
+                    'role' => Role::Inventory->value,
+                ],
+            ],
         ]);
 });
 
@@ -170,8 +170,8 @@ it('rejects cashier role from accessing Back Office', function () {
     User::factory()->create([
         'username' => 'kasir_budi',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Cashier->value,
-        'is_active'=> true,
+        'role' => Role::Cashier->value,
+        'is_active' => true,
     ]);
 
     $response = $this->postJson('/api/v1/backoffice/auth/login', [
@@ -181,9 +181,9 @@ it('rejects cashier role from accessing Back Office', function () {
 
     $response->assertStatus(Response::HTTP_FORBIDDEN)
         ->assertJson([
-            'message' => 'Invalid credentials or insufficient permissions to access this area.'
+            'message' => 'Invalid credentials or insufficient permissions to access this area.',
         ]);
-    
+
     $this->assertGuest();
 });
 
@@ -191,8 +191,8 @@ it('rejects inactive users', function () {
     User::factory()->create([
         'username' => 'inactive_admin',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Admin->value,
-        'is_active'=> false,
+        'role' => Role::Admin->value,
+        'is_active' => false,
     ]);
 
     $response = $this->postJson('/api/v1/backoffice/auth/login', [
@@ -202,9 +202,9 @@ it('rejects inactive users', function () {
 
     $response->assertStatus(Response::HTTP_FORBIDDEN)
         ->assertJson([
-            'message' => 'Your account has been deactivated. Please contact the manager.'
+            'message' => 'Your account has been deactivated. Please contact the manager.',
         ]);
-    
+
     $this->assertGuest();
 });
 
@@ -216,9 +216,9 @@ it('rejects invalid password', function () {
 
     $response->assertStatus(Response::HTTP_UNAUTHORIZED)
         ->assertJson([
-            'message' => 'Invalid username or password.'
+            'message' => 'Invalid username or password.',
         ]);
-    
+
     $this->assertGuest();
 });
 
@@ -230,9 +230,9 @@ it('rejects non-existent username', function () {
 
     $response->assertStatus(Response::HTTP_UNAUTHORIZED)
         ->assertJson([
-            'message' => 'Invalid username or password.'
+            'message' => 'Invalid username or password.',
         ]);
-    
+
     $this->assertGuest();
 });
 
@@ -248,7 +248,7 @@ it('rejects missing fields with validation errors', function () {
             'errors' => [
                 'username' => ['The username field is required to log in.'],
                 'password' => ['The password field is required to log in.'],
-            ]
+            ],
         ]);
 });
 
@@ -290,9 +290,9 @@ it('blocks login after 5 failed attempts per minute', function () {
         'username' => 'admin_bo',
         'password' => 'wrong_password',
     ])->assertStatus(Response::HTTP_TOO_MANY_REQUESTS)
-    ->assertJson([
-        'message' => 'Too Many Attempts.'
-    ]);
+        ->assertJson([
+            'message' => 'Too Many Attempts.',
+        ]);
 });
 
 it('applies rate limits based on IP address across different users', function () {
@@ -300,8 +300,8 @@ it('applies rate limits based on IP address across different users', function ()
     User::factory()->create([
         'username' => 'another_user',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Admin->value,
-        'is_active'=> true,
+        'role' => Role::Admin->value,
+        'is_active' => true,
     ]);
 
     // Exhaust rate limit with admin_bo (5 requests)
@@ -329,7 +329,7 @@ it('allows requests from different IP addresses after one IP is blocked', functi
     // Clear rate limiters for both IPs
     RateLimiter::clear('127.0.0.1');
     RateLimiter::clear('10.0.0.1');
-    
+
     // Exhaust rate limit from first IP (5 requests)
     for ($i = 0; $i < 5; $i++) {
         $this->postJson(
@@ -395,8 +395,8 @@ it('does not create session when role is unauthorized', function () {
     User::factory()->create([
         'username' => 'kasir_budi',
         'password' => Hash::make('secret123'),
-        'role'     => Role::Cashier->value,
-        'is_active'=> true,
+        'role' => Role::Cashier->value,
+        'is_active' => true,
     ]);
 
     $this->postJson('/api/v1/backoffice/auth/login', [

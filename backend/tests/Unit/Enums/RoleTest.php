@@ -9,10 +9,10 @@ uses(TestCase::class, RefreshDatabase::class);
 
 describe('Role enum', function () {
     it('has the expected backed values', function () {
-        expect(Role::Admin->value)->toBe(Role::Admin->value)
-            ->and(Role::Manager->value)->toBe(Role::Manager->value)
-            ->and(Role::Inventory->value)->toBe(Role::Inventory->value)
-            ->and(Role::Cashier->value)->toBe(Role::Cashier->value);
+        expect(Role::Admin->value)->toBe('admin')
+            ->and(Role::Manager->value)->toBe('manager')
+            ->and(Role::Inventory->value)->toBe('inventory')
+            ->and(Role::Cashier->value)->toBe('cashier');
     });
 
     it('returns all values', function () {

@@ -1,17 +1,18 @@
 <?php
 
-use App\Services\AuthService;
-
-use App\Enums\Role;use App\Models\User;
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\Enums\Role;
+use App\Models\User;
+use App\Services\AuthService;
+use Carbon\Carbon;
 use Illuminate\Auth\AuthenticationException;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Mockery\MockInterface;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class);
+uses(TestCase::class);
 
 beforeEach(function () {
     $this->userRepository = Mockery::mock(UserRepositoryInterface::class);
@@ -29,9 +30,9 @@ afterEach(function () {
 describe('Happy Path Tests', function () {
     it('returns User instance on successful credentials validation', function () {
         $user = new User([
-            'username'  => 'manager_selarasa',
-            'password'  => Hash::make('password123'),
-            'role'      => Role::Manager->value,
+            'username' => 'manager_selarasa',
+            'password' => Hash::make('password123'),
+            'role' => Role::Manager->value,
             'is_active' => true,
         ]);
         $user->id = 1;
@@ -56,9 +57,9 @@ describe('Happy Path Tests', function () {
 
     it('successfully validates user with matching role', function () {
         $user = new User([
-            'username'  => 'admin_user',
-            'password'  => Hash::make('password123'),
-            'role'      => Role::Admin->value,
+            'username' => 'admin_user',
+            'password' => Hash::make('password123'),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -81,9 +82,9 @@ describe('Happy Path Tests', function () {
         $user->shouldReceive('update')
             ->once()
             ->with(Mockery::on(function ($data) {
-                return isset($data['last_login_at']) 
+                return isset($data['last_login_at'])
                     && isset($data['last_login_ip'])
-                    && $data['last_login_at'] instanceof \Carbon\Carbon;
+                    && $data['last_login_at'] instanceof Carbon;
             }))
             ->andReturn(true);
 
@@ -93,20 +94,20 @@ describe('Happy Path Tests', function () {
             ->andReturn(true);
 
         $this->authService->createSession($user);
-        
+
         expect(true)->toBeTrue();
     });
 
     it('successfully verifies PIN code', function () {
         $pinCode = '123456';
         $user = new User([
-            'username'  => 'user_pin',
-            'pin_code'  => Hash::make($pinCode),
+            'username' => 'user_pin',
+            'pin_code' => Hash::make($pinCode),
             'is_active' => true,
         ]);
 
         $this->authService->verifyPin($user, $pinCode);
-        
+
         expect(true)->toBeTrue();
     });
 
@@ -134,7 +135,7 @@ describe('Happy Path Tests', function () {
             ->andReturnNull();
 
         $this->authService->logout($request);
-        
+
         expect(true)->toBeTrue();
     });
 });
@@ -142,9 +143,9 @@ describe('Happy Path Tests', function () {
 describe('Negative Path Tests', function () {
     it('throws AuthenticationException when password does not match', function () {
         $user = new User([
-            'username'  => 'admin_selarasa',
-            'password'  => Hash::make('correct_password'),
-            'role'      => Role::Admin->value,
+            'username' => 'admin_selarasa',
+            'password' => Hash::make('correct_password'),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -188,8 +189,8 @@ describe('Negative Path Tests', function () {
 
     it('throws AuthenticationException when PIN is incorrect', function () {
         $user = new User([
-            'username'  => 'user_pin',
-            'pin_code'  => Hash::make('correct_pin'),
+            'username' => 'user_pin',
+            'pin_code' => Hash::make('correct_pin'),
             'is_active' => true,
         ]);
 
@@ -204,9 +205,9 @@ describe('Negative Path Tests', function () {
 describe('Equivalence Partitioning Tests', function () {
     it('throws AccessDeniedHttpException when user is inactive (Partition: Inactive Status)', function () {
         $user = new User([
-            'username'  => 'suspended_user',
-            'password'  => Hash::make('password123'),
-            'role'      => Role::Admin->value,
+            'username' => 'suspended_user',
+            'password' => Hash::make('password123'),
+            'role' => Role::Admin->value,
             'is_active' => false,
         ]);
 
@@ -224,9 +225,9 @@ describe('Equivalence Partitioning Tests', function () {
 
     it('throws AccessDeniedHttpException when role is not in allowed list (Partition: Unauthorized Role)', function () {
         $user = new User([
-            'username'  => 'cashier_user',
-            'password'  => Hash::make('password123'),
-            'role'      => Role::Cashier->value,
+            'username' => 'cashier_user',
+            'password' => Hash::make('password123'),
+            'role' => Role::Cashier->value,
             'is_active' => true,
         ]);
 
@@ -244,8 +245,8 @@ describe('Equivalence Partitioning Tests', function () {
 
     it('accepts user when role matches allowed list case-insensitively (Partition: Case Insensitive Role)', function () {
         $user = new User([
-            'username'  => 'manager_user',
-            'password'  => Hash::make('password123'),
+            'username' => 'manager_user',
+            'password' => Hash::make('password123'),
             'is_active' => true,
         ]);
         $user->setRawAttributes(array_merge($user->getAttributes(), [
@@ -268,9 +269,9 @@ describe('Equivalence Partitioning Tests', function () {
 
     it('accepts user with lowercase role matching uppercase allowed role (Partition: Mixed Case Roles)', function () {
         $user = new User([
-            'username'  => 'admin_user',
-            'password'  => Hash::make('password123'),
-            'role'      => Role::Admin->value,
+            'username' => 'admin_user',
+            'password' => Hash::make('password123'),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -290,8 +291,8 @@ describe('Equivalence Partitioning Tests', function () {
 
     it('throws AccessDeniedHttpException for PIN verification on inactive account (Partition: Inactive Account)', function () {
         $user = new User([
-            'username'  => 'inactive_pin_user',
-            'pin_code'  => Hash::make('123456'),
+            'username' => 'inactive_pin_user',
+            'pin_code' => Hash::make('123456'),
             'is_active' => false,
         ]);
 
@@ -306,7 +307,7 @@ describe('Equivalence Partitioning Tests', function () {
 describe('Boundary Value Analysis Tests', function () {
     it('handles maximum username length (BVA: 255 chars)', function () {
         $maxUsername = str_repeat('a', 255);
-        
+
         $this->userRepository
             ->shouldReceive('findByUsername')
             ->once()
@@ -321,7 +322,7 @@ describe('Boundary Value Analysis Tests', function () {
 
     it('handles username at boundary minus 1 (BVA: 254 chars)', function () {
         $username = str_repeat('a', 254);
-        
+
         $this->userRepository
             ->shouldReceive('findByUsername')
             ->once()
@@ -336,7 +337,7 @@ describe('Boundary Value Analysis Tests', function () {
 
     it('handles username at boundary plus 1 (BVA: 256 chars)', function () {
         $username = str_repeat('a', 256);
-        
+
         $this->userRepository
             ->shouldReceive('findByUsername')
             ->once()
@@ -351,7 +352,7 @@ describe('Boundary Value Analysis Tests', function () {
 
     it('handles minimum username length (BVA: 1 char)', function () {
         $minUsername = 'a';
-        
+
         $this->userRepository
             ->shouldReceive('findByUsername')
             ->once()
@@ -366,9 +367,9 @@ describe('Boundary Value Analysis Tests', function () {
 
     it('handles empty allowed roles array (BVA: Empty Array)', function () {
         $user = new User([
-            'username'  => 'normal_user',
-            'password'  => Hash::make('password123'),
-            'role'      => Role::Cashier->value,
+            'username' => 'normal_user',
+            'password' => Hash::make('password123'),
+            'role' => Role::Cashier->value,
             'is_active' => true,
         ]);
 
@@ -388,9 +389,9 @@ describe('Boundary Value Analysis Tests', function () {
 
     it('handles single allowed role (BVA: One Element Array)', function () {
         $user = new User([
-            'username'  => 'admin_user',
-            'password'  => Hash::make('password123'),
-            'role'      => Role::Admin->value,
+            'username' => 'admin_user',
+            'password' => Hash::make('password123'),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -411,9 +412,9 @@ describe('Boundary Value Analysis Tests', function () {
     it('handles long password (BVA: 100+ chars)', function () {
         $longPassword = str_repeat('p', 100);
         $user = new User([
-            'username'  => 'user_long_pass',
-            'password'  => Hash::make($longPassword),
-            'role'      => Role::Admin->value,
+            'username' => 'user_long_pass',
+            'password' => Hash::make($longPassword),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -439,11 +440,11 @@ describe('Boundary Value Analysis Tests', function () {
 describe('Edge Cases & Corner Cases Tests', function () {
     it('handles password with special characters (Edge Case: SQL Injection Attempt)', function () {
         $maliciousPassword = "'; DROP TABLE users; --";
-        
+
         $user = new User([
-            'username'  => 'admin_selarasa',
-            'password'  => Hash::make($maliciousPassword),
-            'role'      => Role::Admin->value,
+            'username' => 'admin_selarasa',
+            'password' => Hash::make($maliciousPassword),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -463,7 +464,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
 
     it('handles username with SQL injection attempt (Edge Case: Malicious Username)', function () {
         $maliciousUsername = "admin' OR '1'='1";
-        
+
         $this->userRepository
             ->shouldReceive('findByUsername')
             ->once()
@@ -485,9 +486,9 @@ describe('Edge Cases & Corner Cases Tests', function () {
 
     it('handles null password as invalid credentials (Edge Case: Null Password)', function () {
         $user = new User([
-            'username'  => 'valid_user',
-            'password'  => Hash::make('correct_password'),
-            'role'      => Role::Admin->value,
+            'username' => 'valid_user',
+            'password' => Hash::make('correct_password'),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -505,9 +506,9 @@ describe('Edge Cases & Corner Cases Tests', function () {
 
     it('handles user with null role value (Corner Case: Missing Role)', function () {
         $user = new User([
-            'username'  => 'no_role_user',
-            'password'  => Hash::make('password123'),
-            'role'      => null,
+            'username' => 'no_role_user',
+            'password' => Hash::make('password123'),
+            'role' => null,
             'is_active' => true,
         ]);
 
@@ -538,13 +539,13 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->andReturnNull();
 
         $this->authService->logout($request);
-        
+
         expect(true)->toBeTrue();
     });
 
     it('handles Unicode username (Edge Case: International Characters)', function () {
         $unicodeUsername = '用户_管理員_123';
-        
+
         $this->userRepository
             ->shouldReceive('findByUsername')
             ->once()
@@ -560,9 +561,9 @@ describe('Edge Cases & Corner Cases Tests', function () {
     it('handles password with Unicode characters (Edge Case: International Password)', function () {
         $unicodePassword = '密码_パスワード_비밀번호';
         $user = new User([
-            'username'  => 'intl_user',
-            'password'  => Hash::make($unicodePassword),
-            'role'      => Role::Admin->value,
+            'username' => 'intl_user',
+            'password' => Hash::make($unicodePassword),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -582,8 +583,8 @@ describe('Edge Cases & Corner Cases Tests', function () {
 
     it('handles user with empty string role (Corner Case: Empty Role)', function () {
         $user = new User([
-            'username'  => 'empty_role_user',
-            'password'  => Hash::make('password123'),
+            'username' => 'empty_role_user',
+            'password' => Hash::make('password123'),
             'is_active' => true,
         ]);
         $user->setRawAttributes(array_merge($user->getAttributes(), [
@@ -611,7 +612,7 @@ describe('Internal Logic Tests', function () {
     it('correctly validates password hash comparison (Unit: Hash Logic)', function () {
         $plainPassword = 'mySecret123';
         $hashedPassword = Hash::make($plainPassword);
-        
+
         expect(Hash::check($plainPassword, $hashedPassword))
             ->toBeTrue()
             ->and(Hash::check('wrongPassword', $hashedPassword))
@@ -630,11 +631,11 @@ describe('Internal Logic Tests', function () {
             [Role::Cashier->value, ['MANAGER', 'ADMIN'], false],
             ['', ['MANAGER', 'ADMIN'], false],
         ];
-        
+
         foreach ($testCases as [$userRole, $allowedRoles, $expected]) {
             $normalizedRole = strtolower($userRole);
             $normalizedAllowed = array_map('strtolower', $allowedRoles);
-            
+
             expect(in_array($normalizedRole, $normalizedAllowed, true))
                 ->toBe($expected);
         }
@@ -649,9 +650,9 @@ describe('Internal Logic Tests', function () {
 
     it('validates repository pattern interaction (Unit: Mock Verification)', function () {
         $user = new User([
-            'username'  => 'test_user',
-            'password'  => Hash::make('password123'),
-            'role'      => Role::Admin->value,
+            'username' => 'test_user',
+            'password' => Hash::make('password123'),
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -667,7 +668,7 @@ describe('Internal Logic Tests', function () {
         ]);
 
         expect($result)->toBeInstanceOf(User::class);
-        
+
         // Verify that the repository was called exactly once
         $this->userRepository
             ->shouldHaveReceived('findByUsername')

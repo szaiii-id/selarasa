@@ -1,8 +1,8 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\RawMaterial;
-
-use App\Enums\Role;use App\Models\RawMaterialCategory;
+use App\Models\RawMaterialCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -16,25 +16,25 @@ beforeEach(function () {
     $this->admin = User::factory()->create([
         'role' => Role::Admin->value,
         'is_active' => true,
-        'username' => 'admin_test'
+        'username' => 'admin_test',
     ]);
 
     $this->manager = User::factory()->create([
         'role' => Role::Manager->value,
         'is_active' => true,
-        'username' => 'manager_test'
+        'username' => 'manager_test',
     ]);
 
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
-        'username' => 'cashier_test'
+        'username' => 'cashier_test',
     ]);
 
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
-        'username' => 'inventory_test'
+        'username' => 'inventory_test',
     ]);
 
     // Clear cache before each test
@@ -43,12 +43,12 @@ beforeEach(function () {
     // Create test categories
     $this->bahanPokok = RawMaterialCategory::factory()->create([
         'name' => 'Bahan Pokok',
-        'description' => 'Kategori bahan pokok'
+        'description' => 'Kategori bahan pokok',
     ]);
 
     $this->bumbuDapur = RawMaterialCategory::factory()->create([
         'name' => 'Bumbu Dapur',
-        'description' => 'Kategori bumbu dapur'
+        'description' => 'Kategori bumbu dapur',
     ]);
 
     // Create test materials
@@ -113,10 +113,10 @@ describe('API Contract Testing', function () {
                         ],
                         'created_at',
                         'updated_at',
-                    ]
+                    ],
                 ],
                 'links',
-                'meta'
+                'meta',
             ]);
     });
 
@@ -150,7 +150,7 @@ describe('API Contract Testing', function () {
                     'category',
                     'created_at',
                     'updated_at',
-                ]
+                ],
             ])
             ->assertJson([
                 'message' => 'Raw material registered successfully. Current stock is 0.',
@@ -161,7 +161,7 @@ describe('API Contract Testing', function () {
                     'current_stock' => 0,
                     'minimum_stock' => 15.00,
                     'is_active' => true,
-                ]
+                ],
             ]);
     });
 
@@ -189,7 +189,7 @@ describe('API Contract Testing', function () {
                     ],
                     'created_at',
                     'updated_at',
-                ]
+                ],
             ]);
     });
 
@@ -223,14 +223,14 @@ describe('API Contract Testing', function () {
                     'category',
                     'created_at',
                     'updated_at',
-                ]
+                ],
             ])
             ->assertJson([
                 'message' => 'Raw material profile updated successfully.',
                 'data' => [
                     'name' => 'Beras Premium Updated',
                     'minimum_stock' => 25.00,
-                ]
+                ],
             ]);
     });
 
@@ -245,7 +245,7 @@ describe('API Contract Testing', function () {
                 'data' => [
                     'id' => $this->garam->id,
                     'is_low_stock' => true,
-                ]
+                ],
             ]);
     });
 
@@ -260,7 +260,7 @@ describe('API Contract Testing', function () {
                 'data' => [
                     'id' => $this->beras->id,
                     'is_low_stock' => false,
-                ]
+                ],
             ]);
     });
 });
@@ -366,7 +366,7 @@ describe('Security & Authorization Testing', function () {
 
         $maliciousSearch = "test' OR '1'='1";
 
-        $response = $this->getJson('/api/v1/backoffice/inventory/materials?search=' . urlencode($maliciousSearch));
+        $response = $this->getJson('/api/v1/backoffice/inventory/materials?search='.urlencode($maliciousSearch));
 
         $response->assertStatus(Response::HTTP_OK);
 
@@ -793,7 +793,7 @@ describe('Filter & Search Testing', function () {
     it('filters materials by keyword (name)', function () {
         Sanctum::actingAs($this->admin);
 
-        $response = $this->getJson('/api/v1/backoffice/inventory/materials?search=' . urlencode('Beras'));
+        $response = $this->getJson('/api/v1/backoffice/inventory/materials?search='.urlencode('Beras'));
 
         $response->assertStatus(Response::HTTP_OK);
 
@@ -805,7 +805,7 @@ describe('Filter & Search Testing', function () {
     it('filters materials by keyword (SKU)', function () {
         Sanctum::actingAs($this->admin);
 
-        $response = $this->getJson('/api/v1/backoffice/inventory/materials?search=' . urlencode('RM-0002'));
+        $response = $this->getJson('/api/v1/backoffice/inventory/materials?search='.urlencode('RM-0002'));
 
         $response->assertStatus(Response::HTTP_OK);
 
@@ -917,7 +917,7 @@ describe('Filter & Search Testing', function () {
                     'per_page',
                     'to',
                     'total',
-                ]
+                ],
             ]);
     });
 });
@@ -949,11 +949,11 @@ describe('Performance Testing', function () {
             'category_id' => $this->bahanPokok->id,
         ]);
 
-        \DB::enableQueryLog();
+        DB::enableQueryLog();
 
         $this->getJson('/api/v1/backoffice/inventory/materials');
 
-        $queries = \DB::getQueryLog();
+        $queries = DB::getQueryLog();
 
         // Should only have a few queries (not 1 + N)
         expect(count($queries))->toBeLessThan(5);

@@ -52,7 +52,7 @@ class AuthService
             try {
                 $roleValue = $user->role instanceof Role ? $user->role->value : $user->role;
             } catch (\ValueError) {
-                $roleValue = $user->getRawOriginal('role') ?? $user->getAttributes()['role'] ?? null;
+                $roleValue = $user->getRawOriginal('role') ?? null;
             }
 
             $userRole = is_string($roleValue) ? strtolower($roleValue) : $roleValue;

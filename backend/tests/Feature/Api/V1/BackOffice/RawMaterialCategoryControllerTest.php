@@ -1,8 +1,8 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\RawMaterialCategory;
-
-use App\Enums\Role;use App\Models\User;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
@@ -15,44 +15,44 @@ beforeEach(function () {
     $this->admin = User::factory()->create([
         'role' => Role::Admin->value,
         'is_active' => true,
-        'username' => 'admin_test'
+        'username' => 'admin_test',
     ]);
-    
+
     $this->manager = User::factory()->create([
         'role' => Role::Manager->value,
         'is_active' => true,
-        'username' => 'manager_test'
+        'username' => 'manager_test',
     ]);
-    
+
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
-        'username' => 'cashier_test'
+        'username' => 'cashier_test',
     ]);
-    
+
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
-        'username' => 'inventory_test'
+        'username' => 'inventory_test',
     ]);
-    
+
     // Clear cache before each test
     Cache::flush();
-    
+
     // Create test categories
     $this->bahanPokok = RawMaterialCategory::factory()->create([
         'name' => 'Bahan Pokok',
-        'description' => 'Kategori bahan pokok'
+        'description' => 'Kategori bahan pokok',
     ]);
-    
+
     $this->bumbuDapur = RawMaterialCategory::factory()->create([
         'name' => 'Bumbu Dapur',
-        'description' => 'Kategori bumbu dapur'
+        'description' => 'Kategori bumbu dapur',
     ]);
-    
+
     $this->minuman = RawMaterialCategory::factory()->create([
         'name' => 'Minuman',
-        'description' => 'Kategori minuman'
+        'description' => 'Kategori minuman',
     ]);
 });
 
@@ -74,11 +74,11 @@ describe('API Contract Testing', function () {
                         'name',
                         'description',
                         'created_at',
-                        'updated_at'
-                    ]
+                        'updated_at',
+                    ],
                 ],
                 'links',
-                'meta'
+                'meta',
             ]);
     });
 
@@ -95,9 +95,9 @@ describe('API Contract Testing', function () {
                         'name',
                         'description',
                         'created_at',
-                        'updated_at'
-                    ]
-                ]
+                        'updated_at',
+                    ],
+                ],
             ]);
     });
 
@@ -106,7 +106,7 @@ describe('API Contract Testing', function () {
 
         $payload = [
             'name' => 'Protein Hewani',
-            'description' => 'Kategori protein hewani'
+            'description' => 'Kategori protein hewani',
         ];
 
         $response = $this->postJson('/api/v1/backoffice/inventory/categories', $payload);
@@ -119,15 +119,15 @@ describe('API Contract Testing', function () {
                     'name',
                     'description',
                     'created_at',
-                    'updated_at'
-                ]
+                    'updated_at',
+                ],
             ])
             ->assertJson([
                 'message' => 'Raw material category created successfully.',
                 'data' => [
                     'name' => 'Protein Hewani',
-                    'description' => 'Kategori protein hewani'
-                ]
+                    'description' => 'Kategori protein hewani',
+                ],
             ]);
     });
 
@@ -143,8 +143,8 @@ describe('API Contract Testing', function () {
                     'name',
                     'description',
                     'created_at',
-                    'updated_at'
-                ]
+                    'updated_at',
+                ],
             ]);
     });
 
@@ -153,7 +153,7 @@ describe('API Contract Testing', function () {
 
         $payload = [
             'name' => 'Bahan Pokok Updated',
-            'description' => 'Deskripsi baru'
+            'description' => 'Deskripsi baru',
         ];
 
         $response = $this->putJson("/api/v1/backoffice/inventory/categories/{$this->bahanPokok->id}", $payload);
@@ -166,15 +166,15 @@ describe('API Contract Testing', function () {
                     'name',
                     'description',
                     'created_at',
-                    'updated_at'
-                ]
+                    'updated_at',
+                ],
             ])
             ->assertJson([
                 'message' => 'Raw material category updated successfully.',
                 'data' => [
                     'name' => 'Bahan Pokok Updated',
-                    'description' => 'Deskripsi baru'
-                ]
+                    'description' => 'Deskripsi baru',
+                ],
             ]);
     });
 });
@@ -187,56 +187,56 @@ describe('Security & Authorization Testing', function () {
     it('prevents unauthenticated users from accessing category endpoints', function () {
         $this->getJson('/api/v1/backoffice/inventory/categories')
             ->assertStatus(Response::HTTP_UNAUTHORIZED);
-        
+
         $this->postJson('/api/v1/backoffice/inventory/categories', [
-            'name' => 'Test Category'
+            'name' => 'Test Category',
         ])->assertStatus(Response::HTTP_UNAUTHORIZED);
     });
 
     it('prevents cashiers from accessing category management', function () {
         Sanctum::actingAs($this->cashier);
-        
+
         $this->getJson('/api/v1/backoffice/inventory/categories')
             ->assertStatus(Response::HTTP_FORBIDDEN);
-        
+
         $this->postJson('/api/v1/backoffice/inventory/categories', [
-            'name' => 'Cashier Category'
+            'name' => 'Cashier Category',
         ])->assertStatus(Response::HTTP_FORBIDDEN);
     });
 
     it('allows inventory to access category management', function () {
         Sanctum::actingAs($this->inventory);
-        
+
         $this->getJson('/api/v1/backoffice/inventory/categories')
             ->assertStatus(Response::HTTP_OK);
-        
+
         $this->postJson('/api/v1/backoffice/inventory/categories', [
             'name' => 'Inventory Category',
-            'description' => 'Created by inventory'
+            'description' => 'Created by inventory',
         ])->assertStatus(Response::HTTP_CREATED);
     });
 
     it('allows admin to manage categories', function () {
         Sanctum::actingAs($this->admin);
-        
+
         $this->getJson('/api/v1/backoffice/inventory/categories')
             ->assertStatus(Response::HTTP_OK);
-        
+
         $this->postJson('/api/v1/backoffice/inventory/categories', [
             'name' => 'Admin Category',
-            'description' => 'Created by admin'
+            'description' => 'Created by admin',
         ])->assertStatus(Response::HTTP_CREATED);
     });
 
     it('allows manager to manage categories', function () {
         Sanctum::actingAs($this->manager);
-        
+
         $this->getJson('/api/v1/backoffice/inventory/categories')
             ->assertStatus(Response::HTTP_OK);
-        
+
         $this->postJson('/api/v1/backoffice/inventory/categories', [
             'name' => 'Manager Category',
-            'description' => 'Created by manager'
+            'description' => 'Created by manager',
         ])->assertStatus(Response::HTTP_CREATED);
     });
 
@@ -245,9 +245,9 @@ describe('Security & Authorization Testing', function () {
             'role' => Role::Admin->value,
             'is_active' => false,
         ]);
-        
+
         Sanctum::actingAs($inactiveAdmin);
-        
+
         $this->getJson('/api/v1/backoffice/inventory/categories')
             ->assertStatus(Response::HTTP_FORBIDDEN);
     });
@@ -256,11 +256,11 @@ describe('Security & Authorization Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $maliciousSearch = "test' OR '1'='1";
-        
-        $response = $this->getJson('/api/v1/backoffice/inventory/categories?keyword=' . urlencode($maliciousSearch));
+
+        $response = $this->getJson('/api/v1/backoffice/inventory/categories?keyword='.urlencode($maliciousSearch));
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         // Should not return all categories
         $responseData = $response->json('data');
         expect(count($responseData))->toBeLessThanOrEqual(RawMaterialCategory::count());
@@ -277,16 +277,16 @@ describe('Data Integrity & State Transition', function () {
 
         $payload = [
             'name' => 'Sayuran Segar',
-            'description' => 'Kategori sayuran segar'
+            'description' => 'Kategori sayuran segar',
         ];
 
         $response = $this->postJson('/api/v1/backoffice/inventory/categories', $payload);
 
         $response->assertStatus(Response::HTTP_CREATED);
-        
+
         $this->assertDatabaseHas('raw_material_categories', [
             'name' => 'Sayuran Segar',
-            'description' => 'Kategori sayuran segar'
+            'description' => 'Kategori sayuran segar',
         ]);
     });
 
@@ -295,15 +295,15 @@ describe('Data Integrity & State Transition', function () {
 
         $response = $this->putJson("/api/v1/backoffice/inventory/categories/{$this->bahanPokok->id}", [
             'name' => 'Bahan Pokok Premium',
-            'description' => 'Deskripsi premium'
+            'description' => 'Deskripsi premium',
         ]);
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         $this->assertDatabaseHas('raw_material_categories', [
             'id' => $this->bahanPokok->id,
             'name' => 'Bahan Pokok Premium',
-            'description' => 'Deskripsi premium'
+            'description' => 'Deskripsi premium',
         ]);
     });
 
@@ -311,19 +311,19 @@ describe('Data Integrity & State Transition', function () {
         Sanctum::actingAs($this->admin);
 
         $categoryToDelete = RawMaterialCategory::factory()->create([
-            'name' => 'Category To Delete'
+            'name' => 'Category To Delete',
         ]);
 
         $response = $this->deleteJson("/api/v1/backoffice/inventory/categories/{$categoryToDelete->id}");
 
         $response->assertStatus(Response::HTTP_OK)
             ->assertJson([
-                'message' => 'Raw material category deleted successfully.'
+                'message' => 'Raw material category deleted successfully.',
             ]);
-        
+
         // Since RawMaterialCategory uses SoftDeletes, use assertSoftDeleted
         $this->assertSoftDeleted('raw_material_categories', [
-            'id' => $categoryToDelete->id
+            'id' => $categoryToDelete->id,
         ]);
     });
 
@@ -332,7 +332,7 @@ describe('Data Integrity & State Transition', function () {
 
         $response = $this->postJson('/api/v1/backoffice/inventory/categories', [
             'name' => 'Bahan Pokok', // Already exists
-            'description' => 'Duplicate name'
+            'description' => 'Duplicate name',
         ]);
 
         $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
@@ -344,7 +344,7 @@ describe('Data Integrity & State Transition', function () {
 
         $response = $this->putJson("/api/v1/backoffice/inventory/categories/{$this->bahanPokok->id}", [
             'name' => 'Bahan Pokok', // Same name
-            'description' => 'Updated description'
+            'description' => 'Updated description',
         ]);
 
         $response->assertStatus(Response::HTTP_OK);
@@ -360,7 +360,7 @@ describe('Idempotency Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $categoryToDelete = RawMaterialCategory::factory()->create([
-            'name' => 'Delete Me'
+            'name' => 'Delete Me',
         ]);
 
         // First delete - should succeed
@@ -377,7 +377,7 @@ describe('Idempotency Testing', function () {
 
         $payload = [
             'name' => 'Bahan Pokok',
-            'description' => 'Kategori bahan pokok'
+            'description' => 'Kategori bahan pokok',
         ];
 
         // Update twice with same data
@@ -395,10 +395,10 @@ describe('Idempotency Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $nonExistentId = 99999;
-        
+
         $this->putJson("/api/v1/backoffice/inventory/categories/{$nonExistentId}", [
             'name' => 'Non-existent',
-            'description' => 'Test'
+            'description' => 'Test',
         ])->assertStatus(Response::HTTP_NOT_FOUND);
     });
 
@@ -406,7 +406,7 @@ describe('Idempotency Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $nonExistentId = 99999;
-        
+
         $this->getJson("/api/v1/backoffice/inventory/categories/{$nonExistentId}")
             ->assertStatus(Response::HTTP_NOT_FOUND);
     });
@@ -431,7 +431,7 @@ describe('Error Handling & Validation', function () {
 
         $response = $this->postJson('/api/v1/backoffice/inventory/categories', [
             'name' => str_repeat('a', 101), // 101 characters, max is 100
-            'description' => 'Test'
+            'description' => 'Test',
         ]);
 
         $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
@@ -484,7 +484,7 @@ describe('Error Handling & Validation', function () {
         $response = $this->getJson('/api/v1/backoffice/inventory/categories?per_page=100');
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         $meta = $response->json('meta');
         expect($meta['per_page'])->toBe(100);
     });
@@ -495,7 +495,7 @@ describe('Error Handling & Validation', function () {
         $response = $this->getJson('/api/v1/backoffice/inventory/categories?per_page=1');
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         $meta = $response->json('meta');
         expect($meta['per_page'])->toBe(1);
     });
@@ -506,7 +506,7 @@ describe('Error Handling & Validation', function () {
         $response = $this->getJson('/api/v1/backoffice/inventory/categories');
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         $meta = $response->json('meta');
         expect($meta['per_page'])->toBe(15);
     });
@@ -525,7 +525,7 @@ describe('Concurrency / Race Condition', function () {
         for ($i = 1; $i <= 5; $i++) {
             $responses[] = $this->postJson('/api/v1/backoffice/inventory/categories', [
                 'name' => "Concurrent Category {$i}",
-                'description' => "Description {$i}"
+                'description' => "Description {$i}",
             ]);
         }
 
@@ -548,7 +548,7 @@ describe('Concurrency / Race Condition', function () {
         for ($i = 1; $i <= 3; $i++) {
             $responses[] = $this->putJson("/api/v1/backoffice/inventory/categories/{$categoryId}", [
                 'name' => "Updated Category {$i}",
-                'description' => "Updated {$i}"
+                'description' => "Updated {$i}",
             ]);
         }
 
@@ -570,14 +570,14 @@ describe('Concurrency / Race Condition', function () {
         for ($i = 1; $i <= 3; $i++) {
             $responses[] = $this->postJson('/api/v1/backoffice/inventory/categories', [
                 'name' => 'Duplicate Concurrent',
-                'description' => 'Attempt to create duplicate'
+                'description' => 'Attempt to create duplicate',
             ]);
         }
 
         // Only one should succeed
         $successCount = 0;
         $conflictCount = 0;
-        
+
         foreach ($responses as $response) {
             if ($response->status() === Response::HTTP_CREATED) {
                 $successCount++;
@@ -588,7 +588,7 @@ describe('Concurrency / Race Condition', function () {
 
         expect($successCount)->toBe(1);
         expect($conflictCount)->toBe(2);
-        
+
         // Only one category should exist with this name
         expect(RawMaterialCategory::where('name', 'Duplicate Concurrent')->count())->toBe(1);
     });
@@ -604,11 +604,11 @@ describe('Cache Testing', function () {
 
         // Clear cache first
         Cache::flush();
-        
+
         // Fetch all categories
         $response = $this->getJson('/api/v1/backoffice/inventory/categories?all=true');
         $response->assertStatus(Response::HTTP_OK);
-        
+
         // Verify cache exists
         expect(Cache::has('raw_material_categories:all'))->toBeTrue();
     });
@@ -620,17 +620,17 @@ describe('Cache Testing', function () {
         Cache::flush();
         $this->getJson('/api/v1/backoffice/inventory/categories?all=true')
             ->assertStatus(Response::HTTP_OK);
-        
+
         // Verify cache was created
         expect(Cache::has('raw_material_categories:all'))->toBeTrue();
-        
+
         // Delete a category directly from database
         RawMaterialCategory::where('id', $this->minuman->id)->delete();
-        
+
         // Second request should return cached data (including deleted category)
         $response = $this->getJson('/api/v1/backoffice/inventory/categories?all=true');
         $response->assertStatus(Response::HTTP_OK);
-        
+
         // Cache still has 3 categories even though DB has 2
         $cachedData = Cache::get('raw_material_categories:all');
         expect(count($cachedData))->toBe(3);
@@ -642,13 +642,13 @@ describe('Cache Testing', function () {
         // Populate cache
         $this->getJson('/api/v1/backoffice/inventory/categories?all=true');
         expect(Cache::has('raw_material_categories:all'))->toBeTrue();
-        
+
         // Create new category
         $this->postJson('/api/v1/backoffice/inventory/categories', [
             'name' => 'New Category',
-            'description' => 'Test'
+            'description' => 'Test',
         ])->assertStatus(Response::HTTP_CREATED);
-        
+
         // Cache should be cleared (if observer exists)
         // If no observer, this test will fail - adjust accordingly
         // expect(Cache::has('raw_material_categories:all'))->toBeFalse();
@@ -663,7 +663,7 @@ describe('Filter & Search Testing', function () {
     it('filters categories by keyword', function () {
         Sanctum::actingAs($this->admin);
 
-        $response = $this->getJson('/api/v1/backoffice/inventory/categories?keyword=' . urlencode('Bahan'));
+        $response = $this->getJson('/api/v1/backoffice/inventory/categories?keyword='.urlencode('Bahan'));
 
         $response->assertStatus(Response::HTTP_OK)
             ->assertJsonFragment([
@@ -677,7 +677,7 @@ describe('Filter & Search Testing', function () {
     it('performs case-insensitive search', function () {
         Sanctum::actingAs($this->admin);
 
-        $response = $this->getJson('/api/v1/backoffice/inventory/categories?keyword=' . urlencode('BAHAN'));
+        $response = $this->getJson('/api/v1/backoffice/inventory/categories?keyword='.urlencode('BAHAN'));
 
         $response->assertStatus(Response::HTTP_OK)
             ->assertJsonFragment([
@@ -688,7 +688,7 @@ describe('Filter & Search Testing', function () {
     it('returns empty result when no categories match filter', function () {
         Sanctum::actingAs($this->admin);
 
-        $response = $this->getJson('/api/v1/backoffice/inventory/categories?keyword=' . urlencode('NonexistentCategory'));
+        $response = $this->getJson('/api/v1/backoffice/inventory/categories?keyword='.urlencode('NonexistentCategory'));
 
         $response->assertStatus(Response::HTTP_OK)
             ->assertJsonCount(0, 'data');
@@ -720,7 +720,7 @@ describe('Filter & Search Testing', function () {
                     'per_page',
                     'to',
                     'total',
-                ]
+                ],
             ]);
     });
 });
@@ -734,14 +734,14 @@ describe('Performance Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $startTime = microtime(true);
-        
+
         $response = $this->getJson('/api/v1/backoffice/inventory/categories');
-        
+
         $endTime = microtime(true);
         $responseTime = ($endTime - $startTime) * 1000;
 
         $response->assertStatus(Response::HTTP_OK);
-        
+
         expect($responseTime)->toBeLessThan(500);
     });
 
@@ -750,19 +750,19 @@ describe('Performance Testing', function () {
 
         // Clear cache for first request
         Cache::flush();
-        
+
         // First request (uncached)
         $startTime = microtime(true);
         $this->getJson('/api/v1/backoffice/inventory/categories?all=true')
             ->assertStatus(Response::HTTP_OK);
         $uncachedTime = (microtime(true) - $startTime) * 1000;
-        
+
         // Second request (cached)
         $startTime = microtime(true);
         $this->getJson('/api/v1/backoffice/inventory/categories?all=true')
             ->assertStatus(Response::HTTP_OK);
         $cachedTime = (microtime(true) - $startTime) * 1000;
-        
+
         expect($cachedTime)->toBeLessThanOrEqual($uncachedTime + 5);
     });
 });
@@ -776,7 +776,7 @@ describe('Rate Limiting & Throttling', function () {
         Sanctum::actingAs($this->admin);
 
         $response = $this->getJson('/api/v1/backoffice/inventory/categories');
-        
+
         expect($response->headers->has('X-RateLimit-Limit'))->toBeTrue();
         expect($response->headers->has('X-RateLimit-Remaining'))->toBeTrue();
     });

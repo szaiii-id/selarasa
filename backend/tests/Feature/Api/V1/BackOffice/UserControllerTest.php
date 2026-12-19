@@ -1,8 +1,8 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\User;
-
-use App\Enums\Role;use App\Services\UserService;
+use App\Services\UserService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;

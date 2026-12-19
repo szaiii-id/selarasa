@@ -1,8 +1,8 @@
 <?php
 
+use App\Enums\Role;
 use App\Models\CashierShift;
-
-use App\Enums\Role;use App\Models\Shift;
+use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -19,35 +19,35 @@ beforeEach(function () {
         'username' => 'admin_test',
         'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->manager = User::factory()->create([
         'role' => Role::Manager->value,
         'is_active' => true,
         'username' => 'manager_test',
         'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_test',
         'pin_code' => Hash::make('123456'),
     ]);
-    
+
     $this->cashier2 = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier2_test',
         'pin_code' => Hash::make('567890'),
     ]);
-    
+
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_test',
         'pin_code' => Hash::make('123456'),
     ]);
-    
+
     // Create shift master data
     $this->morningShift = Shift::factory()->create([
         'name' => 'Morning Shift',
@@ -55,14 +55,14 @@ beforeEach(function () {
         'end_time' => '16:00:00',
         'is_active' => true,
     ]);
-    
+
     $this->eveningShift = Shift::factory()->create([
         'name' => 'Evening Shift',
         'start_time' => '16:00:00',
         'end_time' => '23:59:00',
         'is_active' => true,
     ]);
-    
+
     // Create an open cashier shift for testing
     $this->openCashierShift = CashierShift::factory()->create([
         'user_id' => $this->cashier->id,
@@ -97,14 +97,14 @@ it('returns correct JSON schema for current active shift (API Contract)', functi
                 'started_at',
                 'ended_at',
                 'notes',
-            ]
+            ],
         ])
         ->assertJson([
             'message' => 'Active shift session retrieved successfully.',
             'data' => [
                 'id' => $this->openCashierShift->id,
                 'status' => CashierShift::STATUS_OPEN,
-            ]
+            ],
         ]);
 });
 
@@ -116,7 +116,7 @@ it('returns correct JSON schema when no active shift (API Contract)', function (
     $response->assertStatus(Response::HTTP_OK)
         ->assertJson([
             'message' => 'No active shift session found.',
-            'data' => null
+            'data' => null,
         ]);
 });
 
@@ -127,7 +127,7 @@ it('returns correct JSON schema when starting a shift (API Contract)', function 
         'shift_id' => $this->eveningShift->id,
         'opening_balance' => 150000,
         'pin_code' => '567890',
-        'notes' => 'Evening shift start'
+        'notes' => 'Evening shift start',
     ];
 
     $response = $this->postJson('/api/v1/pos/shifts/start', $payload);
@@ -143,7 +143,7 @@ it('returns correct JSON schema when starting a shift (API Contract)', function 
                 'status',
                 'started_at',
                 'notes',
-            ]
+            ],
         ])
         ->assertJson([
             'message' => 'Shift session started successfully.',
@@ -152,7 +152,7 @@ it('returns correct JSON schema when starting a shift (API Contract)', function 
                 'shift_id' => $this->eveningShift->id,
                 'opening_balance' => 150000,
                 'status' => CashierShift::STATUS_OPEN,
-            ]
+            ],
         ]);
 });
 
@@ -163,7 +163,7 @@ it('returns correct JSON schema when closing a shift (API Contract)', function (
         'closing_balance' => 150000,
         'expected_balance' => 150000,
         'pin_code' => '123456',
-        'notes' => 'Shift closed normally'
+        'notes' => 'Shift closed normally',
     ];
 
     $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
@@ -183,7 +183,7 @@ it('returns correct JSON schema when closing a shift (API Contract)', function (
                 'started_at',
                 'ended_at',
                 'notes',
-            ]
+            ],
         ])
         ->assertJson([
             'message' => 'Shift session closed successfully.',
@@ -191,7 +191,7 @@ it('returns correct JSON schema when closing a shift (API Contract)', function (
                 'id' => $this->openCashierShift->id,
                 'status' => CashierShift::STATUS_CLOSED,
                 'variance' => 0,
-            ]
+            ],
         ]);
 });
 
@@ -203,7 +203,7 @@ it('returns correct JSON schema when handing over shift (API Contract)', functio
         'pin_code' => '123456',
         'to_user_pin' => '567890',
         'amount_counted' => 150000,
-        'notes' => 'Emergency handover'
+        'notes' => 'Emergency handover',
     ];
 
     $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", $payload);
@@ -219,7 +219,7 @@ it('returns correct JSON schema when handing over shift (API Contract)', functio
                 'status',
                 'started_at',
                 'notes',
-            ]
+            ],
         ])
         ->assertJson([
             'message' => 'Shift session handed over successfully.',
@@ -227,7 +227,7 @@ it('returns correct JSON schema when handing over shift (API Contract)', functio
                 'id' => $this->openCashierShift->id,
                 'user_id' => $this->cashier2->id, // Ownership transferred
                 'status' => CashierShift::STATUS_OPEN,
-            ]
+            ],
         ]);
 });
 
@@ -238,7 +238,7 @@ it('returns correct JSON schema when handing over shift (API Contract)', functio
 it('prevents unauthenticated users from accessing POS shift endpoints (Security)', function () {
     $this->getJson('/api/v1/pos/shifts/current')
         ->assertStatus(Response::HTTP_UNAUTHORIZED);
-    
+
     $this->postJson('/api/v1/pos/shifts/start', [
         'shift_id' => $this->morningShift->id,
         'opening_balance' => 100000,
@@ -248,10 +248,10 @@ it('prevents unauthenticated users from accessing POS shift endpoints (Security)
 
 it('prevents inventory from accessing POS shift endpoints (Authorization)', function () {
     Sanctum::actingAs($this->inventory);
-    
+
     $this->getJson('/api/v1/pos/shifts/current')
         ->assertStatus(Response::HTTP_FORBIDDEN);
-    
+
     $this->postJson('/api/v1/pos/shifts/start', [
         'shift_id' => $this->morningShift->id,
         'opening_balance' => 100000,
@@ -261,14 +261,14 @@ it('prevents inventory from accessing POS shift endpoints (Authorization)', func
 
 it('allows admin to access POS shift endpoints (Authorization)', function () {
     Sanctum::actingAs($this->admin);
-    
+
     $this->getJson('/api/v1/pos/shifts/current')
         ->assertStatus(Response::HTTP_OK);
 });
 
 it('allows manager to access POS shift endpoints (Authorization)', function () {
     Sanctum::actingAs($this->manager);
-    
+
     $this->getJson('/api/v1/pos/shifts/current')
         ->assertStatus(Response::HTTP_OK);
 });
@@ -279,9 +279,9 @@ it('prevents inactive cashier from accessing POS shift endpoints (Security)', fu
         'is_active' => false,
         'pin_code' => Hash::make('123456'),
     ]);
-    
+
     Sanctum::actingAs($inactiveCashier);
-    
+
     $this->getJson('/api/v1/pos/shifts/current')
         ->assertStatus(Response::HTTP_FORBIDDEN);
 });
@@ -297,13 +297,13 @@ it('successfully starts a new shift session (State Transition)', function () {
         'shift_id' => $this->eveningShift->id,
         'opening_balance' => 200000,
         'pin_code' => '567890',
-        'notes' => 'Starting evening shift'
+        'notes' => 'Starting evening shift',
     ];
 
     $response = $this->postJson('/api/v1/pos/shifts/start', $payload);
 
     $response->assertStatus(Response::HTTP_CREATED);
-    
+
     $this->assertDatabaseHas('cashier_shifts', [
         'user_id' => $this->cashier2->id,
         'shift_id' => $this->eveningShift->id,
@@ -320,13 +320,13 @@ it('successfully closes an open shift with zero variance (State Transition)', fu
         'closing_balance' => 100000,
         'expected_balance' => 100000,
         'pin_code' => '123456',
-        'notes' => 'Balanced shift'
+        'notes' => 'Balanced shift',
     ];
 
     $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
 
     $response->assertStatus(Response::HTTP_OK);
-    
+
     $this->assertDatabaseHas('cashier_shifts', [
         'id' => $this->openCashierShift->id,
         'status' => CashierShift::STATUS_CLOSED,
@@ -344,13 +344,13 @@ it('calculates positive variance when closing balance exceeds expected (Data Int
         'closing_balance' => 120000,
         'expected_balance' => 100000,
         'pin_code' => '123456',
-        'notes' => 'Cash overage'
+        'notes' => 'Cash overage',
     ];
 
     $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
 
     $response->assertStatus(Response::HTTP_OK);
-    
+
     $this->assertDatabaseHas('cashier_shifts', [
         'id' => $this->openCashierShift->id,
         'variance' => 20000,
@@ -364,13 +364,13 @@ it('calculates negative variance when closing balance is less than expected (Dat
         'closing_balance' => 80000,
         'expected_balance' => 100000,
         'pin_code' => '123456',
-        'notes' => 'Cash shortage'
+        'notes' => 'Cash shortage',
     ];
 
     $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
 
     $response->assertStatus(Response::HTTP_OK);
-    
+
     $this->assertDatabaseHas('cashier_shifts', [
         'id' => $this->openCashierShift->id,
         'variance' => -20000,
@@ -385,20 +385,20 @@ it('successfully hands over shift and creates handover record (State Transition)
         'pin_code' => '123456',
         'to_user_pin' => '567890',
         'amount_counted' => 150000,
-        'notes' => 'Shift handover due to emergency'
+        'notes' => 'Shift handover due to emergency',
     ];
 
     $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", $payload);
 
     $response->assertStatus(Response::HTTP_OK);
-    
+
     // Verify ownership transferred
     $this->assertDatabaseHas('cashier_shifts', [
         'id' => $this->openCashierShift->id,
         'user_id' => $this->cashier2->id,
         'status' => CashierShift::STATUS_OPEN,
     ]);
-    
+
     // Verify handover record created
     $this->assertDatabaseHas('cashier_shift_handovers', [
         'cashier_shift_id' => $this->openCashierShift->id,
@@ -426,7 +426,7 @@ it('prevents starting shift with invalid PIN (Security)', function () {
 
     $response->assertStatus(Response::HTTP_FORBIDDEN)
         ->assertJson([
-            'message' => 'Invalid PIN code. Access denied.'
+            'message' => 'Invalid PIN code. Access denied.',
         ]);
 });
 
@@ -443,7 +443,7 @@ it('prevents closing shift with invalid PIN (Security)', function () {
 
     $response->assertStatus(Response::HTTP_FORBIDDEN)
         ->assertJson([
-            'message' => 'Invalid PIN code. Access denied.'
+            'message' => 'Invalid PIN code. Access denied.',
         ]);
 });
 
@@ -501,7 +501,7 @@ it('prevents starting a new shift when one is already active (Business Rule)', f
 
     $response->assertStatus(Response::HTTP_CONFLICT)
         ->assertJson([
-            'message' => 'You already have an active shift session. Please close it before starting a new one.'
+            'message' => 'You already have an active shift session. Please close it before starting a new one.',
         ]);
 });
 
@@ -519,7 +519,7 @@ it('prevents handing over shift to yourself (Business Rule)', function () {
 
     $response->assertStatus(Response::HTTP_CONFLICT)
         ->assertJson([
-            'message' => 'Cannot hand over a shift to yourself.'
+            'message' => 'Cannot hand over a shift to yourself.',
         ]);
 });
 
@@ -532,7 +532,7 @@ it('prevents handing over to cashier with existing active shift (Business Rule)'
         'status' => CashierShift::STATUS_OPEN,
         'started_at' => now()->subHours(2),
     ]);
-    
+
     Sanctum::actingAs($this->cashier);
 
     $payload = [
@@ -546,7 +546,7 @@ it('prevents handing over to cashier with existing active shift (Business Rule)'
 
     $response->assertStatus(Response::HTTP_CONFLICT)
         ->assertJson([
-            'message' => 'The selected cashier already has an active shift session and cannot receive a handover.'
+            'message' => 'The selected cashier already has an active shift session and cannot receive a handover.',
         ]);
 });
 
@@ -563,7 +563,7 @@ it('prevents closing shift that belongs to another cashier (Authorization)', fun
 
     $response->assertStatus(Response::HTTP_FORBIDDEN)
         ->assertJson([
-            'message' => 'Unauthorized action: You cannot close a shift session that belongs to another cashier.'
+            'message' => 'Unauthorized action: You cannot close a shift session that belongs to another cashier.',
         ]);
 });
 
@@ -595,7 +595,7 @@ it('returns 404 when handing over non-existent shift (Idempotency)', function ()
     Sanctum::actingAs($this->cashier);
 
     $nonExistentId = 99999;
-    
+
     $response = $this->postJson("/api/v1/pos/shifts/{$nonExistentId}/handover", [
         'to_user_id' => $this->cashier2->id,
         'pin_code' => '123456',
@@ -628,7 +628,7 @@ it('handles concurrent close requests safely', function () {
     // One should succeed (200), one should fail (404)
     $successCount = 0;
     $notFoundCount = 0;
-    
+
     foreach ($responses as $response) {
         if ($response->getStatusCode() === Response::HTTP_OK) {
             $successCount++;
@@ -639,7 +639,7 @@ it('handles concurrent close requests safely', function () {
 
     expect($successCount)->toBe(1);
     expect($notFoundCount)->toBe(1);
-    
+
     // Final state should be closed
     $this->assertDatabaseHas('cashier_shifts', [
         'id' => $this->openCashierShift->id,
@@ -665,7 +665,7 @@ it('handles concurrent start requests safely', function () {
     // One should succeed (201), one should fail (409)
     $createdCount = 0;
     $conflictCount = 0;
-    
+
     foreach ($responses as $response) {
         if ($response->getStatusCode() === Response::HTTP_CREATED) {
             $createdCount++;
@@ -676,7 +676,7 @@ it('handles concurrent start requests safely', function () {
 
     expect($createdCount)->toBe(1);
     expect($conflictCount)->toBe(1);
-    
+
     // Only one active shift should exist
     $activeShifts = CashierShift::where('user_id', $this->cashier2->id)
         ->where('status', CashierShift::STATUS_OPEN)
@@ -692,14 +692,14 @@ it('responds within acceptable time for current shift check', function () {
     Sanctum::actingAs($this->cashier);
 
     $startTime = microtime(true);
-    
+
     $response = $this->getJson('/api/v1/pos/shifts/current');
-    
+
     $endTime = microtime(true);
     $responseTime = ($endTime - $startTime) * 1000;
 
     $response->assertStatus(Response::HTTP_OK);
-    
+
     expect($responseTime)->toBeLessThan(500);
 });
 
@@ -713,14 +713,14 @@ it('start shift endpoint responds within acceptable time', function () {
     ];
 
     $startTime = microtime(true);
-    
+
     $response = $this->postJson('/api/v1/pos/shifts/start', $payload);
-    
+
     $endTime = microtime(true);
     $responseTime = ($endTime - $startTime) * 1000;
 
     $response->assertStatus(Response::HTTP_CREATED);
-    
+
     expect($responseTime)->toBeLessThan(500);
 });
 
@@ -734,7 +734,7 @@ it('rejects starting a shift on a soft-deleted master shift', function () {
         'pin_code' => '567890',
         'notes' => 'invalid shift',
     ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-      ->assertJsonValidationErrors('shift_id');
+        ->assertJsonValidationErrors('shift_id');
 });
 
 it('rejects starting a shift on an inactive master shift', function () {
@@ -747,5 +747,5 @@ it('rejects starting a shift on an inactive master shift', function () {
         'pin_code' => '567890',
         'notes' => 'invalid shift',
     ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-      ->assertJsonValidationErrors('shift_id');
+        ->assertJsonValidationErrors('shift_id');
 });
