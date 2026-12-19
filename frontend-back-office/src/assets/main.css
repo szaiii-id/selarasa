@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "../../../frontend-shared/src";
 
 @theme {
   /* Konfigurasi Palet Terakota Hangat untuk Tailwind v4 */

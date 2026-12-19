@@ -49,7 +49,7 @@ vi.mock('@/components/shift/ShiftPin.vue', () => ({
   },
 }));
 
-vi.mock('@/components/common/ConfirmModal.vue', () => ({
+vi.mock('@shared/components/ConfirmModal.vue', () => ({
   default: {
     name: 'ConfirmModal',
     template: '<div class="confirm-modal"><slot /></div>',

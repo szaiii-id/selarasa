@@ -7,7 +7,7 @@ import type { StartShiftPayload } from '@/types/shift';
 import BrandLogo from '@/components/common/BrandLogo.vue';
 import ShiftSetup from '@/components/shift/ShiftSetup.vue';
 import ShiftPin from '@/components/shift/ShiftPin.vue';
-import ConfirmModal from '@/components/common/ConfirmModal.vue';
+import ConfirmModal from '@shared/components/ConfirmModal.vue';
 import AlertBanner from '@/components/common/AlertBanner.vue';
 
 const router = useRouter();

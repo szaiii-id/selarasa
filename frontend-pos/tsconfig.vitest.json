@@ -5,6 +5,6 @@
   "compilerOptions": {
     "ignoreDeprecations": "6.0",
     "composite": true,
-    "types": ["node", "jsdom"]
+    "types": ["node", "jsdom", "vitest/globals"]
   }
 }

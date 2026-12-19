@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
 import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
-import ConfirmModal from '../ConfirmModal.vue';
+import ConfirmModal from '@shared/components/ConfirmModal.vue';
 
 describe('ConfirmModal.vue (Common Component Testing)', () => {
   beforeEach(() => {

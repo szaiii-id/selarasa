@@ -19,7 +19,7 @@ import CategoryTable from '@/components/inventory/categories/CategoryTable.vue';
 import CategoryPagination from '@/components/inventory/categories/CategoryPagination.vue';
 import CategoryFormModal from '@/components/inventory/categories/CategoryFormModal.vue';
 import CategoryViewModal from '@/components/inventory/categories/CategoryViewModal.vue';
-import ConfirmModal from '@/components/common/ConfirmModal.vue';
+import ConfirmModal from '@shared/components/ConfirmModal.vue';
 import SuccessModal from '@/components/common/SuccessModal.vue';
 
 // ==========================================

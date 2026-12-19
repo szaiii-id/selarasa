@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
-import AuthLayout from '../layouts/AuthLayout.vue';
+import AuthLayout from '@shared/layouts/AuthLayout.vue';
 import PosLayout from '../layouts/PosLayout.vue';
 import Login from '../pages/Login.vue';
 import Home from '../pages/cashier/Home.vue';

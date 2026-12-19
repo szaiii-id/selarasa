@@ -10,7 +10,7 @@ import MasterShiftFormModal from '@/components/shift/MasterShiftFormModal.vue';
 import ForceCloseModal from '@/components/shift/ForceCloseModal.vue';
 import CashierShiftDetailModal from '@/components/shift/CashierShiftDetailModal.vue';
 import SuccessModal from '@/components/common/SuccessModal.vue';
-import ConfirmModal from '@/components/common/ConfirmModal.vue';
+import ConfirmModal from '@shared/components/ConfirmModal.vue';
 
 const shiftStore = useShiftStore();
 

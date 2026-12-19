@@ -10,7 +10,7 @@ import { useAuthStore } from '@/stores/authStore';
 import UserPageHeader from '@/components/user/UserPageHeader.vue';
 import UserTable from '@/components/user/UserTable.vue';
 import UserFormModal from '@/components/user/UserFormModal.vue';
-import ConfirmModal from '@/components/common/ConfirmModal.vue';
+import ConfirmModal from '@shared/components/ConfirmModal.vue';
 import SuccessModal from '@/components/user/SuccessModal.vue';
 import UserPagination from '@/components/user/UserPagination.vue';
 

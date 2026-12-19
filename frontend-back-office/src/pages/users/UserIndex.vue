@@ -14,7 +14,7 @@ import UserTable from '@/components/user/UserTable.vue';
 import UserPagination from '@/components/user/UserPagination.vue';
 import UserFormModal from '@/components/user/UserFormModal.vue';
 import SuccessModal from '@/components/user/SuccessModal.vue';
-import ConfirmModal from '@/components/common/ConfirmModal.vue';
+import ConfirmModal from '@shared/components/ConfirmModal.vue';
 import UserViewModal from '@/components/user/UserViewModal.vue';
 
 const userStore = useUserStore();
