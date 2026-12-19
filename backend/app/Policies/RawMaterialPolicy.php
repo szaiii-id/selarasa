@@ -35,6 +35,14 @@ class RawMaterialPolicy
         return $this->canManageInventory($user);
     }
 
+    /**
+     * The cost trail is valuation data: admin/manager only (DL-01).
+     */
+    public function viewCostHistory(User $user): bool
+    {
+        return in_array($user->role, [Role::Admin, Role::Manager], true);
+    }
+
     private function canManageInventory(User $user): bool
     {
         return in_array($user->role, [Role::Admin, Role::Manager, Role::Inventory], true);

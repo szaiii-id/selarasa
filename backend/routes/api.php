@@ -132,6 +132,10 @@ Route::prefix('v1')->group(function () {
                 Route::get('materials/{id}/units', [RawMaterialController::class, 'units'])
                     ->name('materials.units');
 
+                // Cost trail of one material (admin/manager only).
+                Route::get('materials/{id}/cost-history', [RawMaterialController::class, 'costHistory'])
+                    ->name('materials.cost-history');
+
                 // ==========================================
                 // STOCK MOVEMENTS (AUDIT TRAIL)
                 // ==========================================

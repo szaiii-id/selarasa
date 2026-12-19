@@ -120,6 +120,7 @@ Route::prefix('v1')->group(function () {
                     Route::apiResource('categories', RawMaterialCategoryController::class)->names('categories');
                     Route::apiResource('materials', RawMaterialController::class)->except(['destroy'])->names('materials');
                     Route::get('materials/{id}/units', [RawMaterialController::class, 'units'])->name('materials.units');
+                    Route::get('materials/{id}/cost-history', [RawMaterialController::class, 'costHistory'])->name('materials.cost-history');
                     Route::post('movements/preview', [StockMovementController::class, 'preview'])->name('movements.preview');
                     Route::post('movements/{id}/reverse', [StockMovementController::class, 'reverse'])->name('movements.reverse');
                     Route::apiResource('movements', StockMovementController::class)->only(['index', 'store'])->names('movements');

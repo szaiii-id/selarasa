@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Inventory\IndexCostHistoryRequest;
 use App\Http\Requests\Inventory\IndexRawMaterialRequest;
 use App\Http\Requests\Inventory\RawMaterialRequest;
 use App\Http\Resources\RawMaterialResource;
+use App\Http\Resources\StockMovementResource;
 use App\Models\RawMaterial;
 use App\Services\InventoryService;
 use App\Services\UnitService;
@@ -100,5 +102,27 @@ class RawMaterialController extends Controller
         return response()->json([
             'data' => $this->unitService->getValidUnitsForMaterial($material),
         ], Response::HTTP_OK);
+    }
+
+    /**
+     * Cost trail of one material (admin/manager only, enforced by the request
+     * policy): paginated movements with their WAC and valuation snapshots.
+     */
+    public function costHistory(IndexCostHistoryRequest $request, int $id): AnonymousResourceCollection
+    {
+        $material = $this->inventoryService->getMaterialById($id);
+
+        $validated = $request->validated();
+
+        $perPage = (int) ($validated['per_page'] ?? 15);
+
+        $filters = collect($validated)
+            ->except(['page', 'per_page'])
+            ->reject(fn ($value) => $value === null || $value === '')
+            ->all();
+
+        return StockMovementResource::collection(
+            $this->inventoryService->getMaterialCostHistory($material->id, $perPage, $filters)
+        );
     }
 }

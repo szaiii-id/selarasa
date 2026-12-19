@@ -104,6 +104,28 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     }
 
     /**
+     * Cost trail of one material, newest first, with optional date filters.
+     */
+    public function getCostHistory(int $rawMaterialId, array $filters = [], ?int $perPage = null): LengthAwarePaginator
+    {
+        $query = $this->model->newQuery()
+            ->with(['user', 'inputUnit'])
+            ->where('raw_material_id', $rawMaterialId);
+
+        if (! empty($filters['start_date'])) {
+            $query->where('created_at', '>=', Carbon::parse($filters['start_date'])->startOfDay());
+        }
+
+        if (! empty($filters['end_date'])) {
+            $query->where('created_at', '<', Carbon::parse($filters['end_date'])->addDay()->startOfDay());
+        }
+
+        $query->orderByDesc('created_at')->orderByDesc('id');
+
+        return $query->paginate($perPage ?? 15);
+    }
+
+    /**
      * Record a new stock movement (In, Out, Adjustment).
      *
      * @param  array  $data  Data for creating a stock movement log.

@@ -31,6 +31,11 @@ interface StockMovementRepositoryInterface
     public function lockById(int $id): ?StockMovement;
 
     /**
+     * Cost trail of one material, newest first, with optional date filters.
+     */
+    public function getCostHistory(int $rawMaterialId, array $filters = [], ?int $perPage = null): LengthAwarePaginator;
+
+    /**
      * Record a new stock movement (In, Out, Adjustment).
      * Note: Update or Delete is intentionally omitted to maintain audit trail integrity.
      */

@@ -163,6 +163,16 @@ class InventoryService
     }
 
     /**
+     * Cost trail of one material (valued movements with their WAC snapshots).
+     */
+    public function getMaterialCostHistory(int $materialId, int $perPage = 15, array $filters = []): LengthAwarePaginator
+    {
+        $perPage = max(1, $perPage);
+
+        return $this->movementRepository->getCostHistory($materialId, $filters, $perPage);
+    }
+
+    /**
      * Read-only simulation of a movement: conversion, resulting balance,
      * effective cost, WAC, valuation and anomaly flags. Writes nothing.
      */
