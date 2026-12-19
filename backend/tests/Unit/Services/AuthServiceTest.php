@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\DTOs\LoginCredentials;
 use App\Enums\Role;
 use App\Models\User;
 use App\Services\AuthService;
@@ -43,7 +44,7 @@ describe('Happy Path Tests', function () {
             ->with('manager_selarasa')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'manager_selarasa',
             'password' => 'password123',
         ]));
@@ -69,7 +70,7 @@ describe('Happy Path Tests', function () {
             ->with('admin_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'admin_user',
             'password' => 'password123',
         ]), [Role::Admin, Role::Manager]);
@@ -155,7 +156,7 @@ describe('Negative Path Tests', function () {
             ->with('admin_selarasa')
             ->andReturn($user);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'admin_selarasa',
             'password' => 'wrong_password',
         ]));
@@ -168,7 +169,7 @@ describe('Negative Path Tests', function () {
             ->with('')
             ->andReturn(null);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => '',
             'password' => '',
         ]));
@@ -181,7 +182,7 @@ describe('Negative Path Tests', function () {
             ->with('nonexistent_user')
             ->andReturn(null);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'nonexistent_user',
             'password' => 'password123',
         ]));
@@ -217,7 +218,7 @@ describe('Equivalence Partitioning Tests', function () {
             ->with('suspended_user')
             ->andReturn($user);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'suspended_user',
             'password' => 'password123',
         ]));
@@ -237,7 +238,7 @@ describe('Equivalence Partitioning Tests', function () {
             ->with('cashier_user')
             ->andReturn($user);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'cashier_user',
             'password' => 'password123',
         ]), [Role::Admin, Role::Manager]);
@@ -259,7 +260,7 @@ describe('Equivalence Partitioning Tests', function () {
             ->with('manager_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'manager_user',
             'password' => 'password123',
         ]), [Role::Manager, Role::Admin]);
@@ -281,7 +282,7 @@ describe('Equivalence Partitioning Tests', function () {
             ->with('admin_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'admin_user',
             'password' => 'password123',
         ]), ['ADMIN', 'MANAGER']);
@@ -314,7 +315,7 @@ describe('Boundary Value Analysis Tests', function () {
             ->with($maxUsername)
             ->andReturn(null);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => $maxUsername,
             'password' => 'password123',
         ]));
@@ -329,7 +330,7 @@ describe('Boundary Value Analysis Tests', function () {
             ->with($username)
             ->andReturn(null);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => $username,
             'password' => 'password123',
         ]));
@@ -344,7 +345,7 @@ describe('Boundary Value Analysis Tests', function () {
             ->with($username)
             ->andReturn(null);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => $username,
             'password' => 'password123',
         ]));
@@ -359,7 +360,7 @@ describe('Boundary Value Analysis Tests', function () {
             ->with($minUsername)
             ->andReturn(null);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => $minUsername,
             'password' => 'p',
         ]));
@@ -379,7 +380,7 @@ describe('Boundary Value Analysis Tests', function () {
             ->with('normal_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'normal_user',
             'password' => 'password123',
         ]), []);
@@ -401,7 +402,7 @@ describe('Boundary Value Analysis Tests', function () {
             ->with('admin_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'admin_user',
             'password' => 'password123',
         ]), [Role::Admin]);
@@ -424,7 +425,7 @@ describe('Boundary Value Analysis Tests', function () {
             ->with('user_long_pass')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'user_long_pass',
             'password' => $longPassword,
         ]));
@@ -454,7 +455,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with('admin_selarasa')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'admin_selarasa',
             'password' => $maliciousPassword,
         ]));
@@ -471,25 +472,29 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with($maliciousUsername)
             ->andReturn(null);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => $maliciousUsername,
             'password' => 'password123',
         ]));
     })->throws(AuthenticationException::class, 'Invalid username or password.');
 
     it('throws TypeError when username is null (Edge Case: Null Input)', function () {
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => null,
             'password' => 'password123',
         ]));
     })->throws(TypeError::class);
 
     it('throws TypeError when password is null (Edge Case: Null Password)', function () {
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->userRepository
+            ->shouldReceive('findByUsername')
+            ->never();
+
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'valid_user',
             'password' => null,
         ]));
-    })->throws(TypeError::class);
+    })->throws(TypeError::class, 'Argument #2 ($password) must be of type string');
 
     it('handles user with null role value (Corner Case: Missing Role)', function () {
         $user = new User([
@@ -505,7 +510,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with('no_role_user')
             ->andReturn($user);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'no_role_user',
             'password' => 'password123',
         ]), [Role::Admin]);
@@ -539,7 +544,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with($unicodeUsername)
             ->andReturn(null);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => $unicodeUsername,
             'password' => 'password123',
         ]));
@@ -560,7 +565,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with('intl_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'intl_user',
             'password' => $unicodePassword,
         ]));
@@ -584,7 +589,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
             ->with('empty_role_user')
             ->andReturn($user);
 
-        $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'empty_role_user',
             'password' => 'password123',
         ]), [Role::Admin]);
@@ -649,7 +654,7 @@ describe('Internal Logic Tests', function () {
             ->with('test_user')
             ->andReturn($user);
 
-        $result = $this->authService->validateCredentials(\App\DTOs\LoginCredentials::fromArray([
+        $result = $this->authService->validateCredentials(LoginCredentials::fromArray([
             'username' => 'test_user',
             'password' => 'password123',
         ]));

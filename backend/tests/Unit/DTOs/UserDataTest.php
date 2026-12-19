@@ -42,3 +42,36 @@ it('treats missing required creation fields as absent values (partial-safe DTO)'
         ->and($dto->username)->toBeNull()
         ->and($dto->role)->toBeNull();
 });
+
+it('preserves an explicit null is_active instead of casting it to false', function () {
+    $dto = UserData::fromArray([
+        'name' => 'Budi',
+        'is_active' => null,
+    ]);
+
+    expect($dto->isActive)->toBeNull()
+        ->and($dto->toArray())->not->toHaveKey('is_active');
+});
+
+it('casts boolean-like is_active values to bool', function (mixed $input, bool $expected) {
+    $dto = UserData::fromArray(['is_active' => $input]);
+
+    expect($dto->isActive)->toBe($expected);
+})->with([
+    'true' => [true, true],
+    'false' => [false, false],
+    'one' => [1, true],
+    'zero' => [0, false],
+]);
+
+it('exports only non-null fields from toArray', function () {
+    $dto = UserData::fromArray([
+        'name' => 'Budi',
+        'is_active' => false,
+    ]);
+
+    expect($dto->toArray())->toBe([
+        'name' => 'Budi',
+        'is_active' => false,
+    ]);
+});

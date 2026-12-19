@@ -29,7 +29,7 @@ final readonly class UserData
             password: $data['password'] ?? null,
             pinCode: $data['pin_code'] ?? null,
             role: $data['role'] ?? null,
-            isActive: array_key_exists('is_active', $data) ? (bool) $data['is_active'] : null,
+            isActive: isset($data['is_active']) ? (bool) $data['is_active'] : null,
         );
     }
 

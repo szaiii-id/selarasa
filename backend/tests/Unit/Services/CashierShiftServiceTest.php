@@ -399,7 +399,7 @@ describe('Happy Path - Successful Operations', function () {
 describe('Negative Path - Exception Handling', function () {
     test('prevents double opening', function () {
         $userId = 'user-1';
-        $data = \App\DTOs\StartShiftData::fromArray([
+        $data = StartShiftData::fromArray([
             'shift_id' => 1,
             'opening_balance' => 50000,
             'pin_code' => '123456',
