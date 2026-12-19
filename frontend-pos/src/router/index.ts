@@ -1,10 +1,10 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import AuthLayout from '@shared/layouts/AuthLayout.vue';
-import PosLayout from '../layouts/PosLayout.vue';
-import Login from '../pages/Login.vue';
-import Home from '../pages/cashier/Home.vue';
-import { useAuthStore } from '../stores/authStore';
-import { useShiftStore } from '../stores/shiftStore';
+import PosLayout from '@/layouts/PosLayout.vue';
+import Login from '@/pages/Login.vue';
+import Home from '@/pages/cashier/Home.vue';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useShiftStore } from '@/features/shift/stores/shiftStore';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -25,7 +25,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/shift',
-    component: () => import('../layouts/ShiftLayout.vue'),
+    component: () => import('@/layouts/ShiftLayout.vue'),
     meta: { 
       requiresAuth: true 
     },
@@ -33,7 +33,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'open',
         name: 'OpenShift',
-        component: () => import('../pages/shift/OpenShiftIndex.vue'),
+        component: () => import('@/pages/shift/OpenShiftIndex.vue'),
       }
     ]
   },

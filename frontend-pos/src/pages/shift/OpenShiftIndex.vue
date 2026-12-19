@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { useShiftStore } from '@/stores/shiftStore';
-import { useAuthStore } from '@/stores/authStore';
-import type { StartShiftPayload } from '@/types/shift';
-import BrandLogo from '@/components/common/BrandLogo.vue';
-import ShiftSetup from '@/components/shift/ShiftSetup.vue';
-import ShiftPin from '@/components/shift/ShiftPin.vue';
+import { useShiftStore } from '@/features/shift/stores/shiftStore';
+import { useAuthStore } from '@/features/auth/stores/authStore';
+import type { StartShiftPayload } from '@/features/shift/types/shift';
+import BrandLogo from '@/shared/components/common/BrandLogo.vue';
+import ShiftSetup from '@/features/shift/components/ShiftSetup.vue';
+import ShiftPin from '@/features/shift/components/ShiftPin.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
-import AlertBanner from '@/components/common/AlertBanner.vue';
+import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 
 const router = useRouter();
 const shiftStore = useShiftStore();

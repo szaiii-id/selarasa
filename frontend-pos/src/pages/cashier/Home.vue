@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useShiftStore } from '@/stores/shiftStore';
-import AlertBanner from '@/components/common/AlertBanner.vue';
-import ProductCatalog from '@/components/cashier/ProductCatalog.vue';
-import CartPanel from '@/components/cashier/CartPanel.vue';
-import { useNoticeQueue } from '@/composables/useNoticeQueue';
-import { formatCurrency } from '@/utils/currency';
-import type { CartItem, Product } from '@/types/cashier';
+import { useShiftStore } from '@/features/shift/stores/shiftStore';
+import AlertBanner from '@/shared/components/common/AlertBanner.vue';
+import ProductCatalog from '@/features/cashier/components/ProductCatalog.vue';
+import CartPanel from '@/features/cashier/components/CartPanel.vue';
+import { useNoticeQueue } from '@/features/cashier/composables/useNoticeQueue';
+import { formatCurrency } from '@/shared/utils/currency';
+import type { CartItem, Product } from '@/features/cashier/types/cashier';
 
 const shiftStore = useShiftStore();
 const { activeNotice, showNotice, dismissNotice } = useNoticeQueue();
