@@ -41,11 +41,13 @@ build args (`.env` files are excluded from the build context):
 GIT_SHA=$(git rev-parse --short HEAD)
 
 docker build -t selarasa-pos:${GIT_SHA} --target prod \
+  --build-context frontend-shared=./frontend-shared \
   --build-arg VITE_API_BASE_URL=https://api.example.com/api/v1 \
   --build-arg VITE_APP_NAME="SelaRasa POS" \
   ./frontend-pos
 
 docker build -t selarasa-backoffice:${GIT_SHA} --target prod \
+  --build-context frontend-shared=./frontend-shared \
   --build-arg VITE_API_BASE_URL=https://api.example.com/api/v1 \
   ./frontend-back-office
 

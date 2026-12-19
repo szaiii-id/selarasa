@@ -15,6 +15,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+# frontend-shared lives outside this build context, so production builds pass
+# it as an additional named context (frontend-shared=./frontend-shared).
+COPY --from=frontend-shared . /frontend-shared
 # Vite inlines VITE_* variables at build time, so they are build args here.
 ARG VITE_API_BASE_URL
 ARG VITE_APP_NAME
