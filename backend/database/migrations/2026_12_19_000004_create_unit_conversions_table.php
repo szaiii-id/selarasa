@@ -25,9 +25,11 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
-            // PostgreSQL does not index foreign keys automatically. The two
-            // unique indexes below cover from_unit_id and ingredient_id, but
-            // to_unit_id needs its own index for reverse lookups/deletes.
+            // PostgreSQL does not index foreign keys automatically. The partial
+            // unique indexes only lead with from_unit_id for global rows (their
+            // leading column is ingredient_id for scoped rows), so both FK
+            // columns get their own index for restrict-delete checks.
+            $table->index(['from_unit_id'], 'unit_conversions_from_unit_id_index');
             $table->index(['to_unit_id'], 'unit_conversions_to_unit_id_index');
         });
 

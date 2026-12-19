@@ -163,6 +163,24 @@ describe('crud', function () {
             ->assertJsonPath('data.0.scope', 'ingredient');
     });
 
+    it('lists only ingredient-scoped conversions for scope=ingredient', function () {
+        UnitConversion::factory()->create([
+            'ingredient_id' => null,
+            'from_unit_id' => $this->kilogram->id,
+            'to_unit_id' => $this->gram->id,
+        ]);
+        UnitConversion::factory()->create([
+            'ingredient_id' => $this->ingredient->id,
+            'from_unit_id' => $this->kotak->id,
+            'to_unit_id' => $this->gram->id,
+        ]);
+
+        $this->getJson($this->endpoint.'?scope=ingredient')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.scope', 'ingredient');
+    });
+
     it('rejects combining ingredient_id and scope filters', function () {
         $this->getJson($this->endpoint.'?scope=global&ingredient_id='.$this->ingredient->id)
             ->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -195,6 +213,33 @@ describe('crud', function () {
         $this->deleteJson("{$this->endpoint}/{$conversion->id}")->assertOk();
 
         $this->assertDatabaseMissing('unit_conversions', ['id' => $conversion->id]);
+    });
+
+    it('updates a scoped conversion when a global rule shares the same pair and ingredient_id is omitted', function () {
+        UnitConversion::factory()->create([
+            'ingredient_id' => null,
+            'from_unit_id' => $this->kotak->id,
+            'to_unit_id' => $this->gram->id,
+            'multiplier' => 500,
+        ]);
+
+        $scoped = UnitConversion::factory()->create([
+            'ingredient_id' => $this->ingredient->id,
+            'from_unit_id' => $this->kotak->id,
+            'to_unit_id' => $this->gram->id,
+            'multiplier' => 450,
+        ]);
+
+        $this->putJson("{$this->endpoint}/{$scoped->id}", [
+            'from_unit_id' => $this->kotak->id,
+            'to_unit_id' => $this->gram->id,
+            'multiplier' => 400,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.multiplier', '400.0000')
+            ->assertJsonPath('data.ingredient_id', $this->ingredient->id);
+
+        expect($scoped->fresh()->ingredient_id)->toBe($this->ingredient->id);
     });
 
     it('returns 404 for an unknown conversion', function () {

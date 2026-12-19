@@ -5,6 +5,7 @@ use App\Models\Unit;
 use App\Models\UnitConversion;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -84,5 +85,10 @@ describe('UnitConversion model', function () {
         $conversion = UnitConversion::factory()->create(['multiplier' => '12.5']);
 
         expect($conversion->fresh()->multiplier)->toBe('12.5000');
+    });
+
+    it('indexes both foreign key columns for restrict-delete checks', function () {
+        expect(Schema::hasIndex('unit_conversions', 'unit_conversions_from_unit_id_index'))->toBeTrue()
+            ->and(Schema::hasIndex('unit_conversions', 'unit_conversions_to_unit_id_index'))->toBeTrue();
     });
 });

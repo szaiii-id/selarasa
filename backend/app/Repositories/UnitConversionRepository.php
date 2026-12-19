@@ -24,6 +24,8 @@ class UnitConversionRepository implements UnitConversionRepositoryInterface
 
         if (($filters['scope'] ?? null) === 'global') {
             $query->whereNull('ingredient_id');
+        } elseif (($filters['scope'] ?? null) === 'ingredient') {
+            $query->whereNotNull('ingredient_id');
         }
 
         if (! empty($filters['ingredient_id'])) {

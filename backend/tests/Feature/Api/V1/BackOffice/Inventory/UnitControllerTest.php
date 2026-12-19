@@ -172,9 +172,20 @@ describe('crud', function () {
         $this->assertDatabaseMissing('units', ['id' => $unit->id]);
     });
 
-    it('refuses to delete a unit used as a material base unit', function () {
-        $unit = Unit::factory()->create(['code' => 'USED']);
-        RawMaterial::factory()->create(['unit' => 'used', 'base_unit_id' => $unit->id]);
+    it('refuses to delete a unit referenced by a material unit column', function (string $column) {
+        $unit = Unit::factory()->create(['code' => 'LOCKED']);
+        // The legacy string deliberately does NOT match, so only the FK column
+        // can trip the guard.
+        RawMaterial::factory()->create(['unit' => 'kg', $column => $unit->id]);
+
+        $this->deleteJson("/api/v1/backoffice/inventory/units/{$unit->id}")
+            ->assertStatus(Response::HTTP_CONFLICT);
+    })->with(['base_unit_id', 'default_purchase_unit_id', 'default_recipe_unit_id']);
+
+    it('refuses to delete a unit referenced by a soft-deleted material', function () {
+        $unit = Unit::factory()->create(['code' => 'TRASHED']);
+        $material = RawMaterial::factory()->create(['unit' => 'kg', 'base_unit_id' => $unit->id]);
+        $material->delete();
 
         $this->deleteJson("/api/v1/backoffice/inventory/units/{$unit->id}")
             ->assertStatus(Response::HTTP_CONFLICT);
