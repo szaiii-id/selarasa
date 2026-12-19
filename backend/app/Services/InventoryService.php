@@ -506,6 +506,12 @@ class InventoryService
             return $this->replayReversal($existing, $movementId, $fingerprint);
         }
 
+        // The key space is shared with movement submissions: reusing a key
+        // from a pending request is a conflict, never a second write.
+        if ($this->movementRequestRepository->findByIdempotencyKey($idempotencyKey) !== null) {
+            throw IdempotencyConflictException::keyReused();
+        }
+
         try {
             return DB::transaction(function () use ($movementId, $actor, $reason, $idempotencyKey, $fingerprint): ReversalResult {
                 $original = $this->movementRepository->lockById($movementId);
@@ -551,8 +557,15 @@ class InventoryService
                     );
                 }
 
+                $wacBefore = BcMath::round((string) $balance->wac_unit_cost);
                 $valueBefore = BcMath::round((string) $balance->inventory_value);
-                $valueDelta = BcMath::round(BcMath::negate((string) ($original->value_delta ?? '0')));
+
+                // Legacy rows carry no cost basis; value the reversal at the
+                // current WAC so removing unpriced stock does not distort the
+                // average cost of what remains.
+                $valueDelta = $original->value_delta !== null
+                    ? BcMath::round(BcMath::negate((string) $original->value_delta))
+                    : BcMath::round(bcmul($qtyDelta, $wacBefore, BcMath::SCALE));
                 $valueAfter = BcMath::round(bcadd($valueBefore, $valueDelta, BcMath::SCALE));
 
                 if (bccomp($valueAfter, '0', BcMath::STORAGE_SCALE) < 0) {
@@ -568,7 +581,6 @@ class InventoryService
                     $valueAfter = '0';
                 }
 
-                $wacBefore = BcMath::round((string) $balance->wac_unit_cost);
                 $wacAfter = BcMath::isZero($stockAfter)
                     ? '0'
                     : BcMath::round(bcdiv($valueAfter, $stockAfter, BcMath::SCALE));

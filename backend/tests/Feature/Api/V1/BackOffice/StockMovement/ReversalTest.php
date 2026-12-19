@@ -6,6 +6,7 @@ use App\Models\OutletIngredient;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
 use App\Models\StockMovement;
+use App\Models\StockMovementRequest;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -393,5 +394,59 @@ describe('movement reversal', function () {
         $after = DB::table('stock_movements')->where('id', $purchase['id'])->first();
 
         expect((array) $after)->toBe((array) $before);
+    });
+
+    it('values the reversal of an unvalued legacy movement at the current WAC', function () {
+        $legacy = StockMovement::factory()->create([
+            'raw_material_id' => $this->material->id,
+            'outlet_id' => $this->outlet->id,
+            'movement_type' => 'IN',
+            'quantity' => '5',
+            'qty_delta' => '5',
+            'balance_before' => '5',
+            'balance_after' => '10',
+            'value_delta' => null,
+            'wac_before' => null,
+            'wac_after' => null,
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'reverse-legacy')
+            ->postJson("/api/v1/backoffice/inventory/movements/{$legacy->id}/reverse", [
+                'reason' => 'Koreksi data lama',
+            ])
+            ->assertStatus(Response::HTTP_CREATED)
+            ->assertJsonPath('data.qty_delta', '-5.0000')
+            ->assertJsonPath('data.value_delta', '-75000.0000')
+            ->assertJsonPath('data.wac_after', '15000.0000');
+
+        $this->assertDatabaseHas('outlet_ingredients', [
+            'id' => $this->balance->id,
+            'stock_qty' => '5',
+            'wac_unit_cost' => '15000',
+            'inventory_value' => '75000',
+        ]);
+    });
+
+    it('rejects an idempotency key already used by a pending request', function () {
+        StockMovementRequest::factory()->create([
+            'outlet_id' => $this->outlet->id,
+            'raw_material_id' => $this->material->id,
+            'idempotency_key' => 'pending-key',
+        ]);
+
+        $purchase = recordReversalMovement($this, [
+            'raw_material_id' => $this->material->id,
+            'movement_type' => 'PURCHASE_IN',
+            'input_qty' => '5',
+            'cost_input_mode' => 'total',
+            'gross_total_cost' => '75000',
+            'reason' => 'Pembelian',
+        ]);
+
+        $this->withHeader('Idempotency-Key', 'pending-key')
+            ->postJson("/api/v1/backoffice/inventory/movements/{$purchase['id']}/reverse", [
+                'reason' => 'Batal beli',
+            ])
+            ->assertStatus(Response::HTTP_CONFLICT);
     });
 });

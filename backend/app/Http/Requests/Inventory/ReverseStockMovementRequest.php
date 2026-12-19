@@ -13,6 +13,13 @@ class ReverseStockMovementRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('reason') !== null) {
+            $this->merge(['reason' => trim((string) $this->input('reason'))]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
