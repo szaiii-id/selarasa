@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises, VueWrapper, DOMWrapper } from '@vue/test-utils';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import { useSessionStore } from '@/features/auth/stores/sessionStore';
+import { useSessionStore } from '@/shared/stores/sessionStore';
 import PosTopbar from '@/shared/components/layout/PosTopbar.vue';
 
 // Mock stores
-vi.mock('@/features/auth/stores/authStore', () => ({
+vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: vi.fn(),
 }));
 
@@ -15,7 +15,7 @@ vi.mock('@/features/shift/stores/shiftStore', () => ({
   useShiftStore: vi.fn(),
 }));
 
-vi.mock('@/features/auth/stores/sessionStore', () => ({
+vi.mock('@/shared/stores/sessionStore', () => ({
   useSessionStore: vi.fn(),
 }));
 

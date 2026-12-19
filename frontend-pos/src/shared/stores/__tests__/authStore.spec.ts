@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
-import { useAuthStore } from '@/features/auth/stores/authStore';
-import { authApi } from '@/features/auth/api/authApi';
+import { useAuthStore } from '@/shared/stores/authStore';
+import { authApi } from '@/shared/api/authApi';
 import router from '@/router';
 import type { AxiosResponse } from 'axios';
 import type { User } from '@shared/types/auth';
@@ -10,7 +10,7 @@ import type { User } from '@shared/types/auth';
 // =====================================================================
 // SETUP & MOCKING
 // =====================================================================
-vi.mock('@/features/auth/api/authApi', () => ({
+vi.mock('@/shared/api/authApi', () => ({
   authApi: {
     getUser: vi.fn(),
     ensureCsrfCookie: vi.fn(),

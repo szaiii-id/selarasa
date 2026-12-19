@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { authApi } from '@/features/auth/api/authApi';
+import { authApi } from '@/shared/api/authApi';
 import { isApiError } from '@shared/utils/getErrorMessage';
 
 export const useSessionStore = defineStore('session', () => {

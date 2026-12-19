@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
-import { useSessionStore } from '@/features/auth/stores/sessionStore';
-import { authApi } from '@/features/auth/api/authApi';
+import { useSessionStore } from '@/shared/stores/sessionStore';
+import { authApi } from '@/shared/api/authApi';
 
 // =====================================================================
 // SETUP & MOCKING
 // =====================================================================
-vi.mock('@/features/auth/api/authApi', () => ({
+vi.mock('@/shared/api/authApi', () => ({
   authApi: {
     ensureCsrfCookie: vi.fn(),
     refreshCsrfCookie: vi.fn(),

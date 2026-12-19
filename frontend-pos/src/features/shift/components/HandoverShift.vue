@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import type { HandoverShiftPayload } from '@/features/shift/types/shift';
 import ShiftPin from '@/features/shift/components/ShiftPin.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';

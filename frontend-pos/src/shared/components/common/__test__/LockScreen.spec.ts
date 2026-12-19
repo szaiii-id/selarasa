@@ -2,8 +2,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { useSessionStore } from '@/features/auth/stores/sessionStore';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useSessionStore } from '@/shared/stores/sessionStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import LockScreen from '@/shared/components/common/LockScreen.vue';
 
 // Mock BrandLogo
@@ -15,12 +15,12 @@ vi.mock('@/shared/components/common/BrandLogo.vue', () => ({
 }));
 
 // Mock sessionStore
-vi.mock('@/features/auth/stores/sessionStore', () => ({
+vi.mock('@/shared/stores/sessionStore', () => ({
   useSessionStore: vi.fn(),
 }));
 
 // Mock authStore
-vi.mock('@/features/auth/stores/authStore', () => ({
+vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: vi.fn(),
 }));
 

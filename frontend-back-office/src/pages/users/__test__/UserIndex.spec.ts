@@ -4,14 +4,14 @@ import { createTestingPinia } from '@pinia/testing';
 
 import UserIndex from '../UserIndex.vue'; 
 import { useUserStore } from '@/features/users/stores/userStore';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 
 // Import child components untuk referensi findComponent
 import UserPageHeader from '@/features/users/components/UserPageHeader.vue';
 import UserTable from '@/features/users/components/UserTable.vue';
 import UserFormModal from '@/features/users/components/UserFormModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
-import SuccessModal from '@/features/users/components/SuccessModal.vue';
+import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 import UserPagination from '@/features/users/components/UserPagination.vue';
 
 const mockPush = vi.fn();

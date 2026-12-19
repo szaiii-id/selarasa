@@ -1,9 +1,10 @@
 {
   "extends": "./tsconfig.app.json",
+  "include": ["env.d.ts", "src/**/*", "src/**/*.vue", "../frontend-shared/src/**/*"],
   "exclude": [],
   "compilerOptions": {
     "ignoreDeprecations": "6.0",
     "composite": true,
-    "types": ["node", "jsdom"]
+    "types": ["node", "jsdom", "vitest/globals"]
   }
 }

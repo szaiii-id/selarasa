@@ -2,7 +2,7 @@
 import { ref, onMounted, watch, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useUserStore } from '@/features/users/stores/userStore';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
 import type { UserRole, User, UserPayload, UserFilterState } from '@/features/users/types/user';
@@ -13,7 +13,7 @@ import UserFilterBar from '@/features/users/components/UserFilterBar.vue';
 import UserTable from '@/features/users/components/UserTable.vue';
 import UserPagination from '@/features/users/components/UserPagination.vue';
 import UserFormModal from '@/features/users/components/UserFormModal.vue';
-import SuccessModal from '@/features/users/components/SuccessModal.vue';
+import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
 import UserViewModal from '@/features/users/components/UserViewModal.vue';
 
@@ -304,6 +304,7 @@ onMounted(() => {
       :message="successModal.data.value?.message || ''"
       :pin-code="successModal.data.value?.pinCode || null"
       :username="successModal.data.value?.username || null"
+      close-text="Done"
       @close="handleSuccessModalClose"
     />
 

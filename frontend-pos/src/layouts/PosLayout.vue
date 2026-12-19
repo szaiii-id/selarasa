@@ -2,7 +2,7 @@
 import PosTopbar from '@/shared/components/layout/PosTopbar.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 
 const shiftStore = useShiftStore();
 const authStore = useAuthStore();

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import { useSessionStore } from '@/features/auth/stores/sessionStore';
+import { useSessionStore } from '@/shared/stores/sessionStore';
 import { useIdleTimeout } from '@/shared/composables/useIdleTimeout';
 import CloseShiftModal from '@/features/shift/components/CloseShift.vue';
 import HandoverShiftModal from '@/features/shift/components/HandoverShift.vue';

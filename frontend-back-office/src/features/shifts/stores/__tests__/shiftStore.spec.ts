@@ -4,7 +4,7 @@ import { useShiftStore } from '../shiftStore';
 import { shiftApi } from '@/features/shifts/api/shiftApi';
 import type { MasterShift, ForceClosePayload } from '@/features/shifts/types/shift';
 
-vi.mock('../../api/shiftApi', () => ({
+vi.mock('@/features/shifts/api/shiftApi', () => ({
   shiftApi: {
     getCashierShifts: vi.fn(),
     forceCloseShift: vi.fn(),

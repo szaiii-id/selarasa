@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestingPinia } from '@pinia/testing';
 // Hapus import { useRouter } dari sini karena kita akan mock langsung
 import LoginForm from '../Login.vue'; 
-import { useAuthStore } from '@/features/auth/stores/authStore'; 
+import { useAuthStore } from '@/shared/stores/authStore'; 
 
 // 1. Mocking Vue Router dengan mempertahankan fungsi aslinya (importOriginal)
 const mockReplace = vi.fn();

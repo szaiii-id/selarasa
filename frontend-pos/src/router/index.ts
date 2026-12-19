@@ -3,7 +3,7 @@ import AuthLayout from '@shared/layouts/AuthLayout.vue';
 import PosLayout from '@/layouts/PosLayout.vue';
 import Login from '@/pages/Login.vue';
 import Home from '@/pages/cashier/Home.vue';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 
 declare module 'vue-router' {

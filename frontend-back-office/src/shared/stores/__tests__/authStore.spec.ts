@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useAuthStore } from '../authStore';
-import { authApi } from '../../api/authApi';
+import { authApi } from '@/shared/api/authApi';
 import router from '@/router';
 
 // 1. Mock module authApi
-vi.mock('../../api/authApi', () => ({
+vi.mock('@/shared/api/authApi', () => ({
   authApi: {
     ensureCsrfCookie: vi.fn(),
     refreshCsrfCookie: vi.fn(),

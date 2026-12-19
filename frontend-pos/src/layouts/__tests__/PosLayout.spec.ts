@@ -19,7 +19,7 @@ vi.mock('@/features/shift/stores/shiftStore', () => ({
   }),
 }));
 
-vi.mock('@/features/auth/stores/authStore', () => ({
+vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: () => ({
     get isAuthenticated() {
       return state.isAuthenticated;

@@ -1,7 +1,9 @@
+import type { UserRole } from '@shared/types/auth';
+
 /**
  * Available user roles in the system.
  */
-export type UserRole = 'admin' | 'manager' | 'inventory' | 'cashier';
+export type { UserRole };
 
 /**
  * User resource representation returned by the API.

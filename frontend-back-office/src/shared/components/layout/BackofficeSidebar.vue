@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import { useLowStockAlert } from '@/shared/composables/useLowStockAlert';
 import SidebarNavLink from './SidebarNavLink.vue';
 import SidebarInventorySection from './SidebarInventorySection.vue';

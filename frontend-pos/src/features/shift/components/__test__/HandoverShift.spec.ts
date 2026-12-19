@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import HandoverShift from '@/features/shift/components/HandoverShift.vue';
 import type { User } from '@/features/shift/types/shift';
 
@@ -11,7 +11,7 @@ vi.mock('@/features/shift/stores/shiftStore', () => ({
   useShiftStore: vi.fn(),
 }));
 
-vi.mock('@/features/auth/stores/authStore', () => ({
+vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: vi.fn(),
 }));
 

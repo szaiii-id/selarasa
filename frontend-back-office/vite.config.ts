@@ -21,7 +21,7 @@ export default defineConfig({
         new URL('./node_modules/axios-mock-adapter/src/index.js', import.meta.url),
       ),
     },
-    dedupe: ['vue', 'vue-router', 'pinia', 'axios'],
+    dedupe: ['vue', 'vue-router', 'pinia', 'axios', '@vue/test-utils'],
   },
   server: {
     host: true, 

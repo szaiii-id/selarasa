@@ -4,7 +4,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import { useRouter } from 'vue-router';
 import Login from '@/pages/Login.vue';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 
 // =====================================================================
 // SETUP & PARTIAL MOCKING

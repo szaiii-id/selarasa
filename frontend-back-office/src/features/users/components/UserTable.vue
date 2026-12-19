@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { User } from '@/features/users/types/user';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 
 const authStore = useAuthStore();
 

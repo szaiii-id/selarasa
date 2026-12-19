@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
-import { useSessionStore } from '@/features/auth/stores/sessionStore';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useSessionStore } from '@/shared/stores/sessionStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import BrandLogo from '@/shared/components/common/BrandLogo.vue';
 
 const sessionStore = useSessionStore();

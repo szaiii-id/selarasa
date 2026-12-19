@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import SuccessModal from '../SuccessModal.vue';
@@ -308,6 +308,113 @@ describe('SuccessModal Component', () => {
       await nextTick();
       expect(document.activeElement).toBe(first);
     });
+
+  // =========================================================================
+  // 6. PIN / CREDENTIALS (merged from users SuccessModal spec)
+  // =========================================================================
+  describe('PIN / Credentials (UI, Clipboard API & Timers)', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+
+      Object.assign(navigator, {
+        clipboard: { writeText: vi.fn().mockResolvedValue(undefined) }
+      });
+      Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true, writable: true });
+      document.execCommand = vi.fn().mockReturnValue(true);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    const mountModal = async (propsData: any = {}) => {
+      const wrapper = mount(SuccessModal, {
+        props: { isOpen: false, ...propsData },
+        global: { stubs: { Teleport: true, Transition: true } }
+      });
+      await wrapper.setProps({ isOpen: true });
+      return wrapper;
+    };
+
+    it('[UI] Menampilkan teks bawaan (default) jika title dan message tidak dikirim', async () => {
+      const wrapper = await mountModal();
+
+      expect(wrapper.text()).toContain('Success!');
+      expect(wrapper.text()).toContain('Action completed successfully.');
+      expect(wrapper.text()).not.toContain('Generated PIN');
+    });
+
+    it('[UI] Menampilkan kotak kredensial PIN dan Username jika props pinCode dikirim', async () => {
+      const wrapper = await mountModal({
+        title: 'Akun Dibuat',
+        message: 'User berhasil dibuat.',
+        pinCode: '123456',
+        username: 'johndoe',
+        closeText: 'Done',
+      });
+
+      expect(wrapper.text()).toContain('Akun Dibuat');
+      expect(wrapper.text()).toContain('123456');
+      expect(wrapper.text()).toContain('@johndoe');
+      expect(wrapper.findAll('button').some(b => b.text().includes('Copy PIN Code'))).toBe(true);
+    });
+
+    it('[Event] Memancarkan event "close" saat tombol Done diklik', async () => {
+      const wrapper = await mountModal({ closeText: 'Done' });
+
+      const doneBtn = wrapper.findAll('button').find(b => b.text() === 'Done')!;
+      await doneBtn.trigger('click');
+
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('[Clipboard] Menggunakan Modern API (navigator.clipboard) di lingkungan HTTPS (Secure Context)', async () => {
+      const wrapper = await mountModal({ pinCode: '999999', username: 'u' });
+
+      const copyBtn = wrapper.findAll('button').find(b => b.text().includes('Copy PIN Code'))!;
+      await copyBtn.trigger('click');
+
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('999999');
+      expect(wrapper.text()).toContain('Copied to Clipboard!');
+    });
+
+    it('[Clipboard] Menggunakan Fallback (document.execCommand) jika navigator.clipboard tidak tersedia (HTTP Biasa)', async () => {
+      Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true, writable: true });
+
+      const wrapper = await mountModal({ pinCode: '555555', username: 'u' });
+      const copyBtn = wrapper.findAll('button').find(b => b.text().includes('Copy PIN Code'))!;
+
+      await copyBtn.trigger('click');
+
+      expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+      expect(document.execCommand).toHaveBeenCalledWith('copy');
+      expect(wrapper.text()).toContain('Copied to Clipboard!');
+    });
+
+    it('[Timer & Watcher] Status "Copied" hilang setelah 2 detik, dan reset saat modal dibuka ulang', async () => {
+      vi.useFakeTimers();
+      const wrapper = await mountModal({ pinCode: '111111', username: 'u' });
+
+      const copyBtn = wrapper.findAll('button').find(b => b.text().includes('Copy PIN Code'))!;
+
+      await copyBtn.trigger('click');
+      expect(wrapper.text()).toContain('Copied to Clipboard!');
+
+      vi.advanceTimersByTime(2000);
+      await wrapper.vm.$nextTick();
+
+      expect(wrapper.text()).toContain('Copy PIN Code');
+      expect(wrapper.text()).not.toContain('Copied to Clipboard!');
+
+      await copyBtn.trigger('click');
+
+      await wrapper.setProps({ isOpen: false });
+      await wrapper.setProps({ isOpen: true });
+
+      expect(wrapper.text()).toContain('Copy PIN Code');
+    });
+  });
   });
 
 });

@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import type { StartShiftPayload } from '@/features/shift/types/shift';
 import BrandLogo from '@/shared/components/common/BrandLogo.vue';
 import ShiftSetup from '@/features/shift/components/ShiftSetup.vue';

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import { authApi } from '@/features/auth/api/authApi';
+import { authApi } from '@/shared/api/authApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type { User } from '@shared/types/auth';
 import router from '@/router';

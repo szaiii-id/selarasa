@@ -5,7 +5,7 @@ import { userApi } from '@/features/users/api/userApi';
 import type { UserPayload } from '@/features/users/types/user';
 
 // 1. Mock module userApi
-vi.mock('../../api/userApi', () => ({
+vi.mock('@/features/users/api/userApi', () => ({
   userApi: {
     getUsers: vi.fn(),
     getUserById: vi.fn(),

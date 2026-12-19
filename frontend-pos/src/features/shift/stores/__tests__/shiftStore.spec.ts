@@ -4,7 +4,7 @@ import { setActivePinia, createPinia } from 'pinia';
 import { ref } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { shiftApi } from '@/features/shift/api/shiftApi';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import type { CashierShift, MasterShift, User } from '@/features/shift/types/shift';
 
 // =====================================================================
@@ -21,7 +21,7 @@ vi.mock('@/features/shift/api/shiftApi', () => ({
   },
 }));
 
-vi.mock('@/features/auth/stores/authStore', () => ({
+vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: vi.fn(() => ({
     logout: vi.fn(),
   })),

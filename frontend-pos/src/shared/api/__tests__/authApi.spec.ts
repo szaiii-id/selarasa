@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { authApi } from '@/features/auth/api/authApi';
+import { authApi } from '@/shared/api/authApi';
 import api from '@/shared/api/axios';
 
 vi.mock('@/shared/api/axios', () => ({

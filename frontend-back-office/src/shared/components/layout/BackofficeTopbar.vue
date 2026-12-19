@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useAuthStore } from '@/features/auth/stores/authStore';
+import { useAuthStore } from '@/shared/stores/authStore';
 import LogoutModal from '@/shared/components/common/LogoutModal.vue';
 
 const authStore = useAuthStore();
