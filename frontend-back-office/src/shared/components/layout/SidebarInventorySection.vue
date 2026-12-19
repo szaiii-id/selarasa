@@ -174,6 +174,37 @@ const toggleInventory = () => {
           </a>
         </router-link>
 
+        <!-- Units & Conversions -->
+        <router-link
+          to="/inventory/units"
+          custom
+          v-slot="{ isActive, navigate, href }"
+        >
+          <a
+            :href="href"
+            @click="navigate"
+            :class="[
+              'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
+              isActive
+                ? 'bg-primary text-surface shadow-sm'
+                : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
+            ]"
+          >
+            <svg
+              class="w-4 h-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M3 6l3 1m0 0l-3 9a5 5 0 006 0l-3-9m9 0l-3-9m3 9l3 9a5 5 0 006 0l-3-9m-6-1V4m0 2h4m-4 0H7" />
+            </svg>
+            <span>Satuan &amp; Konversi</span>
+          </a>
+        </router-link>
+
       </div>
     </Transition>
 

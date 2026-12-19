@@ -2,6 +2,7 @@
 import { onMounted, watch, computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMaterialStore';
+import { useUnitStore } from '@/features/inventory/units/stores/unitStore';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
 import { useCategoryOptions } from '@/features/inventory/categories/composables/useCategoryOptions';
@@ -29,6 +30,14 @@ const DEFAULT_PER_PAGE = 15;
 const materialStore = useRawMaterialStore();
 const { materials, isLoading, errorMessage, validationErrors, pagination } =
   storeToRefs(materialStore);
+
+const unitStore = useUnitStore();
+const {
+  units: unitMasterOptions,
+  materialUnits,
+  materialHasMovements,
+  globalConversions,
+} = storeToRefs(unitStore);
 
 const { options: categoryOptions, load: loadCategoryOptions } = useCategoryOptions();
 
@@ -142,13 +151,24 @@ const handleStockFilterChange = (value: '' | 'low_stock' | 'out_of_stock') => {
 // ==========================================
 const handleAddMaterial = async () => {
   materialStore.clearErrors();
-  await loadCategoryOptions();
+  unitStore.clearErrors();
+  unitStore.clearMaterialContext();
+  await Promise.all([
+    loadCategoryOptions(),
+    unitStore.fetchUnits({ all: 'true' }),
+    unitStore.fetchGlobalConversions(),
+  ]);
   formModal.open(null);
 };
 
 const handleEditMaterial = async (material: RawMaterial) => {
   materialStore.clearErrors();
-  await loadCategoryOptions();
+  unitStore.clearErrors();
+  await Promise.all([
+    loadCategoryOptions(),
+    unitStore.fetchUnits({ all: 'true' }),
+    unitStore.fetchMaterialContext(material.id),
+  ]);
   formModal.open(material);
 };
 
@@ -270,6 +290,10 @@ onMounted(() => {
       :is-loading="isLoading"
       :material-to-edit="formModal.data.value"
       :category-options="categoryOptions"
+      :unit-options="unitMasterOptions"
+      :material-unit-options="materialUnits"
+      :has-movements="materialHasMovements"
+      :global-conversions="globalConversions"
       :errors="validationErrors"
       @close="formModal.close()"
       @submit="handleFormSubmit"

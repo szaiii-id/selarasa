@@ -1,4 +1,5 @@
 import type { UserRole } from '@shared/types/auth';
+import type { Unit } from '@/features/inventory/units/types/unit';
 
 /**
  * ==========================================
@@ -58,12 +59,23 @@ export interface RawMaterial {
   sku: string;
   name: string;
   unit: string;
+  /**
+   * Kolom satuan baru dari API. Opsional karena beberapa komponen
+   * membangun potongan RawMaterial ringan hanya untuk preview.
+   */
+  base_unit_id?: number | null;
+  default_purchase_unit_id?: number | null;
+  default_recipe_unit_id?: number | null;
+  yield_percent?: number;
   current_stock: number;
   minimum_stock: number;
   is_active: boolean;
   is_low_stock: boolean;
   
   category?: RawMaterialCategory;
+  base_unit?: Unit | null;
+  default_purchase_unit?: Unit | null;
+  default_recipe_unit?: Unit | null;
   
   created_at: string | null;
   updated_at: string | null;
@@ -77,6 +89,10 @@ export interface RawMaterialPayload {
   sku: string;
   name: string;
   unit: string;
+  base_unit_id?: number | null;
+  default_purchase_unit_id?: number | null;
+  default_recipe_unit_id?: number | null;
+  yield_percent?: number;
   minimum_stock: number | '';
   is_active?: boolean;
 }

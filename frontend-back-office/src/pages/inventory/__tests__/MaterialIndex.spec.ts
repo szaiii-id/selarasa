@@ -40,6 +40,33 @@ vi.mock('@/features/inventory/materials/stores/rawMaterialStore', () => ({
 }));
 
 // ============================================================
+// MOCK UNIT STORE (form bahan memakai satuan & konversi)
+// ============================================================
+const mockUnits = ref<any[]>([]);
+const mockMaterialUnits = ref<any[]>([]);
+const mockMaterialHasMovements = ref(false);
+const mockGlobalConversions = ref<any[]>([]);
+const mockFetchUnits = vi.fn();
+const mockFetchMaterialContext = vi.fn();
+const mockFetchGlobalConversions = vi.fn();
+const mockClearMaterialContext = vi.fn();
+const mockClearUnitErrors = vi.fn();
+
+vi.mock('@/features/inventory/units/stores/unitStore', () => ({
+  useUnitStore: vi.fn(() => ({
+    units: mockUnits,
+    materialUnits: mockMaterialUnits,
+    materialHasMovements: mockMaterialHasMovements,
+    globalConversions: mockGlobalConversions,
+    fetchUnits: mockFetchUnits,
+    fetchMaterialContext: mockFetchMaterialContext,
+    fetchGlobalConversions: mockFetchGlobalConversions,
+    clearMaterialContext: mockClearMaterialContext,
+    clearErrors: mockClearUnitErrors,
+  })),
+}));
+
+// ============================================================
 // MOCK COMPOSABLES
 // ============================================================
 const mockFilters = ref({
@@ -161,6 +188,9 @@ describe('MaterialIndex.vue (Page Integration Testing)', () => {
     mockCreateMaterial.mockResolvedValue(null);
     mockUpdateMaterial.mockResolvedValue(false);
     mockLoadCategoryOptions.mockResolvedValue(undefined);
+    mockFetchUnits.mockResolvedValue(undefined);
+    mockFetchMaterialContext.mockResolvedValue(undefined);
+    mockFetchGlobalConversions.mockResolvedValue(undefined);
   });
 
   // =========================================================================

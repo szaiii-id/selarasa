@@ -677,4 +677,153 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       expect(wrapper.emitted('close')).toBeUndefined();
     });
   });
+
+  // =========================================================================
+  // 11. SATUAN & KONVERSI (Task 1.5)
+  // =========================================================================
+  describe('Unit & Conversion settings', () => {
+    const createUnitOptions = () => [
+      { id: 1, code: 'KG', name: 'Kilogram', dimension: 'mass', is_active: true, created_at: null, updated_at: null },
+      { id: 2, code: 'G', name: 'Gram', dimension: 'mass', is_active: true, created_at: null, updated_at: null },
+      { id: 3, code: 'ML', name: 'Mililiter', dimension: 'volume', is_active: true, created_at: null, updated_at: null },
+      { id: 4, code: 'OLD', name: 'Satuan Lama', dimension: 'count', is_active: false, created_at: null, updated_at: null },
+    ] as any[];
+
+    const createMaterialUnitOptions = () => [
+      {
+        id: 3,
+        code: 'ML',
+        name: 'Mililiter',
+        dimension: 'volume',
+        is_active: true,
+        is_base_unit: true,
+        is_default_purchase_unit: false,
+        is_default_recipe_unit: false,
+        factor_to_base: '1',
+      },
+      {
+        id: 2,
+        code: 'G',
+        name: 'Gram',
+        dimension: 'mass',
+        is_active: true,
+        is_base_unit: false,
+        is_default_purchase_unit: false,
+        is_default_recipe_unit: false,
+        factor_to_base: '0.001',
+      },
+    ] as any[];
+
+    const baseUnitSelect = (wrapper: ReturnType<typeof createWrapper>) =>
+      wrapper.findAll('select')[2]!;
+    const purchaseUnitSelect = (wrapper: ReturnType<typeof createWrapper>) =>
+      wrapper.findAll('select')[3]!;
+    const recipeUnitSelect = (wrapper: ReturnType<typeof createWrapper>) =>
+      wrapper.findAll('select')[4]!;
+
+    it('[Happy Path] menampilkan section Satuan & Konversi dengan Yield default 100', () => {
+      const wrapper = createWrapper();
+
+      expect(wrapper.text()).toContain('Satuan & Konversi');
+      expect(wrapper.text()).toContain('Yield (%)');
+
+      const yieldInput = wrapper.findAll('input[type="number"]')[1]!;
+      expect((yieldInput.element as HTMLInputElement).value).toBe('100');
+    });
+
+    it('[Happy Path] helper text Yield menjelaskan arti persentase', () => {
+      const wrapper = createWrapper();
+
+      expect(wrapper.text()).toContain('Bagian yang bisa dipakai setelah proses. 100% berarti tanpa susut.');
+    });
+
+    it('[Happy Path] Base Unit terkunci saat bahan punya movement', () => {
+      const wrapper = createWrapper({
+        unitOptions: createUnitOptions(),
+        hasMovements: true,
+      });
+
+      expect(baseUnitSelect(wrapper).attributes('disabled')).toBeDefined();
+      expect(baseUnitSelect(wrapper).attributes('title')).toContain('terkunci');
+      expect(wrapper.text()).toContain('Terkunci: bahan sudah memiliki pergerakan stok.');
+    });
+
+    it('[Happy Path] Base Unit bisa diubah saat belum ada movement', () => {
+      const wrapper = createWrapper({
+        unitOptions: createUnitOptions(),
+        hasMovements: false,
+      });
+
+      expect(baseUnitSelect(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
+    it('[Happy Path] Base Unit hanya menampilkan satuan aktif', () => {
+      const wrapper = createWrapper({ unitOptions: createUnitOptions() });
+
+      const optionValues = baseUnitSelect(wrapper)
+        .findAll('option')
+        .map((option) => option.element.value);
+
+      expect(optionValues).toEqual(['', '1', '2', '3']);
+      expect(optionValues).not.toContain('4');
+    });
+
+    it('[Happy Path] Default Recipe Unit disaring ke unit yang punya jalur ke Base Unit', () => {
+      const wrapper = createWrapper({
+        unitOptions: createUnitOptions(),
+        materialUnitOptions: createMaterialUnitOptions(),
+      });
+
+      const optionValues = recipeUnitSelect(wrapper)
+        .findAll('option')
+        .map((option) => option.element.value);
+
+      expect(optionValues).toEqual(['', '3', '2']);
+    });
+
+    it('[Happy Path] Default Recipe Unit disabled sebelum Base Unit dipilih', () => {
+      const wrapper = createWrapper({ unitOptions: createUnitOptions() });
+
+      expect(recipeUnitSelect(wrapper).attributes('disabled')).toBeDefined();
+      expect(wrapper.text()).toContain('Pilih Base Unit terlebih dahulu.');
+    });
+
+    it('[BVA - yield > 100] tombol submit disabled', async () => {
+      const wrapper = createWrapper();
+
+      await wrapper.find('input[placeholder="RM-0012-APF"]').setValue('RM-001');
+      await wrapper.find('input[placeholder="e.g., Fresh Milk UHT"]').setValue('Milk');
+      await wrapper.findAll('input[type="number"]')[0]!.setValue('5');
+      await wrapper.findAll('select')[0]!.setValue('1');
+      await wrapper.findAll('input[type="number"]')[1]!.setValue('150');
+
+      const buttons = wrapper.findAll('button');
+      expect(buttons[buttons.length - 1]!.attributes('disabled')).toBeDefined();
+    });
+
+    it('[Happy Path] payload submit menyertakan satuan dan yield', async () => {
+      const wrapper = createWrapper({
+        unitOptions: createUnitOptions(),
+        materialUnitOptions: createMaterialUnitOptions(),
+      });
+
+      await wrapper.find('input[placeholder="RM-0012-APF"]').setValue('RM-001');
+      await wrapper.find('input[placeholder="e.g., Fresh Milk UHT"]').setValue('Milk');
+      await wrapper.findAll('input[type="number"]')[0]!.setValue('5');
+      await wrapper.findAll('select')[0]!.setValue('1');
+      await baseUnitSelect(wrapper).setValue('3');
+      await purchaseUnitSelect(wrapper).setValue('1');
+      await recipeUnitSelect(wrapper).setValue('2');
+      await wrapper.findAll('input[type="number"]')[1]!.setValue('95');
+
+      const buttons = wrapper.findAll('button');
+      await buttons[buttons.length - 1]!.trigger('click');
+
+      const payload = wrapper.emitted('submit')![0]![0] as Record<string, unknown>;
+      expect(payload.base_unit_id).toBe(3);
+      expect(payload.default_purchase_unit_id).toBe(1);
+      expect(payload.default_recipe_unit_id).toBe(2);
+      expect(payload.yield_percent).toBe(95);
+    });
+  });
 });
