@@ -3,7 +3,8 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+
+use App\Enums\Role;use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -30,7 +31,7 @@ it('returns correct JSON schema for an authenticated user', function () {
     $user = User::factory()->create([
         'username'  => 'admin_selarasa',
         'password'  => Hash::make('secret123'),
-        'role'      => 'admin',
+        'role'      => Role::Admin->value,
         'is_active' => true,
     ]);
 
@@ -56,7 +57,7 @@ it('returns correct JSON schema for an authenticated user', function () {
                 'user' => [
                     'id'        => $user->id,
                     'username'  => 'admin_selarasa',
-                    'role'      => 'admin',
+                    'role'      => Role::Admin->value,
                     'is_active' => true,
                 ],
             ],
@@ -67,7 +68,7 @@ it('does not leak sensitive data in profile response', function () {
     $user = User::factory()->create([
         'username'  => 'admin_selarasa',
         'password'  => Hash::make('secret123'),
-        'role'      => 'admin',
+        'role'      => Role::Admin->value,
         'is_active' => true,
     ]);
 
@@ -83,7 +84,7 @@ it('does not leak sensitive data in profile response', function () {
 });
 
 it('returns consistent data for all user roles', function () {
-    $roles = ['admin', 'manager', 'inventory', 'cashier'];
+    $roles = [Role::Admin->value, Role::Manager->value, Role::Inventory->value, Role::Cashier->value];
     
     foreach ($roles as $role) {
         $user = User::factory()->create([
@@ -133,7 +134,7 @@ it('rejects requests with invalid token', function () {
 it('rejects authenticated users whose account was deactivated with 403 Forbidden', function () {
     $inactiveUser = User::factory()->create([
         'username'  => 'cashier_blocked',
-        'role'      => 'cashier',
+        'role'      => Role::Cashier->value,
         'is_active' => false,
     ]);
 
@@ -259,7 +260,7 @@ it('successfully logs out and clears session', function () {
     $user = User::factory()->create([
         'username' => 'logout_test_user',
         'password' => Hash::make('secret123'),
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
     ]);
 

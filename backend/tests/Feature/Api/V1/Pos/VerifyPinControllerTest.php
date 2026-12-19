@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\User;
-use App\Services\AuthService;
+
+use App\Enums\Role;use App\Services\AuthService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -15,7 +16,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     // Create test users with different roles
     $this->admin = User::factory()->create([
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
         'username' => 'admin_test',
         'password' => Hash::make('password123'),
@@ -23,7 +24,7 @@ beforeEach(function () {
     ]);
     
     $this->manager = User::factory()->create([
-        'role' => 'manager',
+        'role' => Role::Manager->value,
         'is_active' => true,
         'username' => 'manager_test',
         'password' => Hash::make('password123'),
@@ -31,7 +32,7 @@ beforeEach(function () {
     ]);
     
     $this->cashier = User::factory()->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_test',
         'password' => Hash::make('password123'),
@@ -39,7 +40,7 @@ beforeEach(function () {
     ]);
     
     $this->inventory = User::factory()->create([
-        'role' => 'inventory',
+        'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_test',
         'password' => Hash::make('password123'),

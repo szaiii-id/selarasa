@@ -3,6 +3,7 @@
 namespace App\Repositories;
 
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,23 +13,19 @@ class UserRepository implements UserRepositoryInterface
 {
     /**
      * Get paginated users with optional filters.
-     *
-     * @param int $perPage
-     * @param array $filters
-     * @return LengthAwarePaginator
      */
     public function paginate(int $perPage = 15, array $filters = []): LengthAwarePaginator
     {
         $query = User::query();
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $query->where(function (Builder $q) use ($filters) {
-                $q->where('name', 'ilike', '%' . $filters['search'] . '%')
-                  ->orWhere('username', 'ilike', '%' . $filters['search'] . '%');
+                $q->where('name', 'ilike', '%'.$filters['search'].'%')
+                    ->orWhere('username', 'ilike', '%'.$filters['search'].'%');
             });
         }
 
-        if (!empty($filters['role'])) {
+        if (! empty($filters['role'])) {
             if (is_array($filters['role'])) {
                 $query->whereIn('role', $filters['role']);
             } else {
@@ -46,9 +43,6 @@ class UserRepository implements UserRepositoryInterface
 
     /**
      * Find a user by their UUID.
-     *
-     * @param string $id
-     * @return User|null
      */
     public function findById(string $id): ?User
     {
@@ -57,20 +51,14 @@ class UserRepository implements UserRepositoryInterface
 
     /**
      * Find a user by their username.
-     *
-     * @param string $username
-     * @return User|null
      */
     public function findByUsername(string $username): ?User
     {
-        return User::where('username', $username)->first();    
+        return User::where('username', $username)->first();
     }
 
     /**
      * Get user details with aggregated statistics (Ready for future relations).
-     *
-     * @param string $id
-     * @return User|null
      */
     public function findWithDetails(string $id): ?User
     {
@@ -81,9 +69,6 @@ class UserRepository implements UserRepositoryInterface
 
     /**
      * Create a new user.
-     *
-     * @param array $data
-     * @return User
      */
     public function create(array $data): User
     {
@@ -92,10 +77,6 @@ class UserRepository implements UserRepositoryInterface
 
     /**
      * Update an existing user.
-     *
-     * @param User $user
-     * @param array $data
-     * @return bool
      */
     public function update(User $user, array $data): bool
     {
@@ -104,9 +85,6 @@ class UserRepository implements UserRepositoryInterface
 
     /**
      * Safely deactivate a user.
-     *
-     * @param User $user
-     * @return bool
      */
     public function deactivate(User $user): bool
     {
@@ -115,9 +93,6 @@ class UserRepository implements UserRepositoryInterface
 
     /**
      * Activate a deactivated user.
-     *
-     * @param User $user
-     * @return bool
      */
     public function activate(User $user): bool
     {
@@ -126,9 +101,6 @@ class UserRepository implements UserRepositoryInterface
 
     /**
      * Hard delete a user.
-     *
-     * @param User $user
-     * @return bool
      */
     public function delete(User $user): bool
     {
@@ -137,24 +109,21 @@ class UserRepository implements UserRepositoryInterface
 
     /**
      * Count active users by role.
-     *
-     * @param string $role
-     * @return int
      */
-    public function countActiveByRole(string $role): int
+    public function countActiveByRole(string|Role $role): int
     {
-        return User::where('role', $role)->where('is_active', true)->count();
+        $roleValue = $role instanceof Role ? $role->value : $role;
+
+        return User::where('role', $roleValue)->where('is_active', true)->count();
     }
 
     /**
      * Get all active cashiers for POS handover operations.
-     *
-     * @return \Illuminate\Database\Eloquent\Collection
      */
     public function getActiveCashiers(): Collection
     {
         return User::query()
-            ->where('role', 'cashier')
+            ->where('role', Role::Cashier->value)
             ->where('is_active', true)
             ->select(['id', 'name', 'username', 'role', 'is_active', 'created_at'])
             ->orderBy('name', 'asc')

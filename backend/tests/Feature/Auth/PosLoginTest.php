@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+
+use App\Enums\Role;use Illuminate\Support\Facades\Hash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,7 +14,7 @@ beforeEach(function () {
     $this->managerUser = User::factory()->create([
         'username'  => 'manager_pos',
         'password'  => Hash::make('secret123'),
-        'role'      => 'manager',
+        'role'      => Role::Manager->value,
         'is_active' => true,
     ]);
     
@@ -55,7 +56,7 @@ it('returns correct json schema on successful POS Terminal login', function () {
             'data' => [
                 'user' => [
                     'username' => 'manager_pos',
-                    'role' => 'manager',
+                    'role' => Role::Manager->value,
                     'is_active' => true
                 ]
             ]
@@ -104,7 +105,7 @@ it('allows admin role to access POS Terminal successfully', function () {
     User::factory()->create([
         'username' => 'admin_pos',
         'password' => Hash::make('secret123'),
-        'role'     => 'admin',
+        'role'     => Role::Admin->value,
         'is_active'=> true,
     ]);
 
@@ -118,7 +119,7 @@ it('allows admin role to access POS Terminal successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'admin_pos',
-                    'role' => 'admin'
+                    'role' => Role::Admin->value
                 ]
             ]
         ]);
@@ -135,7 +136,7 @@ it('allows manager role to access POS Terminal successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'manager_pos',
-                    'role' => 'manager'
+                    'role' => Role::Manager->value
                 ]
             ]
         ]);
@@ -145,7 +146,7 @@ it('allows cashier role to access POS Terminal successfully', function () {
     User::factory()->create([
         'username' => 'cashier_siti',
         'password' => Hash::make('secret123'),
-        'role'     => 'cashier',
+        'role'     => Role::Cashier->value,
         'is_active'=> true,
     ]);
 
@@ -159,7 +160,7 @@ it('allows cashier role to access POS Terminal successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'cashier_siti',
-                    'role' => 'cashier'
+                    'role' => Role::Cashier->value
                 ]
             ]
         ]);
@@ -169,7 +170,7 @@ it('rejects inventory role from accessing POS Terminal', function () {
     User::factory()->create([
         'username' => 'staff_gudang',
         'password' => Hash::make('secret123'),
-        'role'     => 'inventory',
+        'role'     => Role::Inventory->value,
         'is_active'=> true,
     ]);
 
@@ -190,7 +191,7 @@ it('rejects inactive users from POS Terminal', function () {
     User::factory()->create([
         'username' => 'inactive_cashier',
         'password' => Hash::make('secret123'),
-        'role'     => 'cashier',
+        'role'     => Role::Cashier->value,
         'is_active'=> false,
     ]);
 
@@ -299,7 +300,7 @@ it('shares rate limit between POS and Back Office login from same IP', function 
     User::factory()->create([
         'username' => 'admin_bo',
         'password' => Hash::make('secret123'),
-        'role'     => 'admin',
+        'role'     => Role::Admin->value,
         'is_active'=> true,
     ]);
 
@@ -399,7 +400,7 @@ it('does not create session when role is unauthorized for POS', function () {
     User::factory()->create([
         'username' => 'staff_gudang',
         'password' => Hash::make('secret123'),
-        'role'     => 'inventory',
+        'role'     => Role::Inventory->value,
         'is_active'=> true,
     ]);
 
@@ -452,7 +453,7 @@ it('rejects cashier from Back Office but allows from POS', function () {
     User::factory()->create([
         'username' => 'cashier_dual',
         'password' => Hash::make('secret123'),
-        'role'     => 'cashier',
+        'role'     => Role::Cashier->value,
         'is_active'=> true,
     ]);
 
@@ -477,7 +478,7 @@ it('rejects inventory from POS but allows from Back Office', function () {
     User::factory()->create([
         'username' => 'inventory_dual',
         'password' => Hash::make('secret123'),
-        'role'     => 'inventory',
+        'role'     => Role::Inventory->value,
         'is_active'=> true,
     ]);
 

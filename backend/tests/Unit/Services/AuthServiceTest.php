@@ -1,7 +1,8 @@
 <?php
 
 use App\Services\AuthService;
-use App\Models\User;
+
+use App\Enums\Role;use App\Models\User;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use Illuminate\Auth\AuthenticationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -30,7 +31,7 @@ describe('Happy Path Tests', function () {
         $user = new User([
             'username'  => 'manager_selarasa',
             'password'  => Hash::make('password123'),
-            'role'      => 'manager',
+            'role'      => Role::Manager->value,
             'is_active' => true,
         ]);
         $user->id = 1;
@@ -49,7 +50,7 @@ describe('Happy Path Tests', function () {
         expect($result)
             ->toBeInstanceOf(User::class)
             ->username->toBe('manager_selarasa')
-            ->role->toBe('manager')
+            ->role->toBe(Role::Manager)
             ->is_active->toBeTrue();
     });
 
@@ -57,7 +58,7 @@ describe('Happy Path Tests', function () {
         $user = new User([
             'username'  => 'admin_user',
             'password'  => Hash::make('password123'),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -70,7 +71,7 @@ describe('Happy Path Tests', function () {
         $result = $this->authService->validateCredentials([
             'username' => 'admin_user',
             'password' => 'password123',
-        ], ['admin', 'manager']);
+        ], [Role::Admin, Role::Manager]);
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -143,7 +144,7 @@ describe('Negative Path Tests', function () {
         $user = new User([
             'username'  => 'admin_selarasa',
             'password'  => Hash::make('correct_password'),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -205,7 +206,7 @@ describe('Equivalence Partitioning Tests', function () {
         $user = new User([
             'username'  => 'suspended_user',
             'password'  => Hash::make('password123'),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => false,
         ]);
 
@@ -225,7 +226,7 @@ describe('Equivalence Partitioning Tests', function () {
         $user = new User([
             'username'  => 'cashier_user',
             'password'  => Hash::make('password123'),
-            'role'      => 'cashier',
+            'role'      => Role::Cashier->value,
             'is_active' => true,
         ]);
 
@@ -238,16 +239,18 @@ describe('Equivalence Partitioning Tests', function () {
         $this->authService->validateCredentials([
             'username' => 'cashier_user',
             'password' => 'password123',
-        ], ['admin', 'manager']);
+        ], [Role::Admin, Role::Manager]);
     })->throws(AccessDeniedHttpException::class, 'Invalid credentials or insufficient permissions to access this area.');
 
     it('accepts user when role matches allowed list case-insensitively (Partition: Case Insensitive Role)', function () {
         $user = new User([
             'username'  => 'manager_user',
             'password'  => Hash::make('password123'),
-            'role'      => 'MANAGER',
             'is_active' => true,
         ]);
+        $user->setRawAttributes(array_merge($user->getAttributes(), [
+            'role' => 'MANAGER',
+        ]), true);
 
         $this->userRepository
             ->shouldReceive('findByUsername')
@@ -258,7 +261,7 @@ describe('Equivalence Partitioning Tests', function () {
         $result = $this->authService->validateCredentials([
             'username' => 'manager_user',
             'password' => 'password123',
-        ], ['manager', 'admin']);
+        ], [Role::Manager, Role::Admin]);
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -267,7 +270,7 @@ describe('Equivalence Partitioning Tests', function () {
         $user = new User([
             'username'  => 'admin_user',
             'password'  => Hash::make('password123'),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -365,7 +368,7 @@ describe('Boundary Value Analysis Tests', function () {
         $user = new User([
             'username'  => 'normal_user',
             'password'  => Hash::make('password123'),
-            'role'      => 'cashier',
+            'role'      => Role::Cashier->value,
             'is_active' => true,
         ]);
 
@@ -387,7 +390,7 @@ describe('Boundary Value Analysis Tests', function () {
         $user = new User([
             'username'  => 'admin_user',
             'password'  => Hash::make('password123'),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -400,7 +403,7 @@ describe('Boundary Value Analysis Tests', function () {
         $result = $this->authService->validateCredentials([
             'username' => 'admin_user',
             'password' => 'password123',
-        ], ['admin']);
+        ], [Role::Admin]);
 
         expect($result)->toBeInstanceOf(User::class);
     });
@@ -410,7 +413,7 @@ describe('Boundary Value Analysis Tests', function () {
         $user = new User([
             'username'  => 'user_long_pass',
             'password'  => Hash::make($longPassword),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -440,7 +443,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
         $user = new User([
             'username'  => 'admin_selarasa',
             'password'  => Hash::make($maliciousPassword),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -484,7 +487,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
         $user = new User([
             'username'  => 'valid_user',
             'password'  => Hash::make('correct_password'),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -517,7 +520,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
         $this->authService->validateCredentials([
             'username' => 'no_role_user',
             'password' => 'password123',
-        ], ['admin']);
+        ], [Role::Admin]);
     })->throws(AccessDeniedHttpException::class, 'Invalid credentials or insufficient permissions to access this area.');
 
     it('safely handles logout without session (Edge Case: No Session)', function () {
@@ -559,7 +562,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
         $user = new User([
             'username'  => 'intl_user',
             'password'  => Hash::make($unicodePassword),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -581,9 +584,11 @@ describe('Edge Cases & Corner Cases Tests', function () {
         $user = new User([
             'username'  => 'empty_role_user',
             'password'  => Hash::make('password123'),
-            'role'      => '',
             'is_active' => true,
         ]);
+        $user->setRawAttributes(array_merge($user->getAttributes(), [
+            'role' => '',
+        ]), true);
 
         $this->userRepository
             ->shouldReceive('findByUsername')
@@ -594,7 +599,7 @@ describe('Edge Cases & Corner Cases Tests', function () {
         $this->authService->validateCredentials([
             'username' => 'empty_role_user',
             'password' => 'password123',
-        ], ['admin']);
+        ], [Role::Admin]);
     })->throws(AccessDeniedHttpException::class, 'Invalid credentials or insufficient permissions to access this area.');
 });
 
@@ -619,10 +624,10 @@ describe('Internal Logic Tests', function () {
 
     it('correctly lowercases roles for comparison (Unit: Case Normalization)', function () {
         $testCases = [
-            ['MANAGER', ['manager', 'admin'], true],
-            ['manager', ['MANAGER', 'ADMIN'], true],
+            ['MANAGER', [Role::Manager->value, Role::Admin->value], true],
+            [Role::Manager->value, ['MANAGER', 'ADMIN'], true],
             ['Manager', ['MANAGER', 'ADMIN'], true],
-            ['cashier', ['MANAGER', 'ADMIN'], false],
+            [Role::Cashier->value, ['MANAGER', 'ADMIN'], false],
             ['', ['MANAGER', 'ADMIN'], false],
         ];
         
@@ -646,7 +651,7 @@ describe('Internal Logic Tests', function () {
         $user = new User([
             'username'  => 'test_user',
             'password'  => Hash::make('password123'),
-            'role'      => 'admin',
+            'role'      => Role::Admin->value,
             'is_active' => true,
         ]);
 

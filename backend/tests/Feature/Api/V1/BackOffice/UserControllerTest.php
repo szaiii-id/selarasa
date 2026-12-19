@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\User;
-use App\Services\UserService;
+
+use App\Enums\Role;use App\Services\UserService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -13,7 +14,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     // Create test users with different roles
     $this->admin = User::factory()->create([
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
         'username' => 'admin_test',
         'password' => Hash::make('password123'),
@@ -21,7 +22,7 @@ beforeEach(function () {
     ]);
 
     $this->manager = User::factory()->create([
-        'role' => 'manager',
+        'role' => Role::Manager->value,
         'is_active' => true,
         'username' => 'manager_test',
         'password' => Hash::make('password123'),
@@ -29,7 +30,7 @@ beforeEach(function () {
     ]);
 
     $this->cashier = User::factory()->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_test',
         'password' => Hash::make('password123'),
@@ -37,7 +38,7 @@ beforeEach(function () {
     ]);
 
     $this->inventory = User::factory()->create([
-        'role' => 'inventory',
+        'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_test',
         'password' => Hash::make('password123'),
@@ -46,7 +47,7 @@ beforeEach(function () {
 
     // Create additional users for pagination testing
     User::factory()->count(20)->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => true,
     ]);
 });
@@ -89,7 +90,7 @@ describe('API Contract Testing', function () {
             'name' => 'New User',
             'password' => 'password123',
             'pin_code' => '654321',
-            'role' => 'cashier',
+            'role' => Role::Cashier->value,
             'is_active' => true,
         ];
 
@@ -111,7 +112,7 @@ describe('API Contract Testing', function () {
                 'message' => 'User created successfully.',
                 'data' => [
                     'username' => 'new_user',
-                    'role' => 'cashier',
+                    'role' => Role::Cashier->value,
                     'pin_code' => '654321',
                 ],
             ]);
@@ -139,7 +140,7 @@ describe('API Contract Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $userToDelete = User::factory()->create([
-            'role' => 'cashier',
+            'role' => Role::Cashier->value,
             'is_active' => true,
         ]);
 
@@ -162,7 +163,7 @@ describe('Security & Authorization Testing', function () {
         $this->postJson('/api/v1/backoffice/users', [
             'username' => 'test',
             'password' => 'password',
-            'role' => 'cashier',
+            'role' => Role::Cashier->value,
         ])->assertStatus(Response::HTTP_UNAUTHORIZED);
     });
 
@@ -175,7 +176,7 @@ describe('Security & Authorization Testing', function () {
         $this->postJson('/api/v1/backoffice/users', [
             'username' => 'test',
             'password' => 'password',
-            'role' => 'cashier',
+            'role' => Role::Cashier->value,
         ])->assertStatus(Response::HTTP_FORBIDDEN);
     });
 
@@ -202,7 +203,7 @@ describe('Security & Authorization Testing', function () {
             'username' => 'new_admin',
             'name' => 'New Admin',
             'password' => 'password123',
-            'role' => 'admin',
+            'role' => Role::Admin->value,
             'is_active' => true,
         ]);
 
@@ -215,7 +216,7 @@ describe('Security & Authorization Testing', function () {
 
     it('prevents inactive users from accessing endpoints', function () {
         $inactiveAdmin = User::factory()->create([
-            'role' => 'admin',
+            'role' => Role::Admin->value,
             'is_active' => false,
         ]);
 
@@ -249,7 +250,7 @@ describe('Security & Authorization Testing', function () {
 
         // Try to assign admin role
         $response = $this->putJson("/api/v1/backoffice/users/{$this->cashier->id}", [
-            'role' => 'admin',
+            'role' => Role::Admin->value,
         ]);
 
         // Bisa 403 atau 422
@@ -273,7 +274,7 @@ describe('Data Integrity & State Transition', function () {
             'name' => 'Complete User',
             'password' => 'secure123',
             'pin_code' => '987654',
-            'role' => 'manager',
+            'role' => Role::Manager->value,
             'is_active' => true,
         ];
 
@@ -284,7 +285,7 @@ describe('Data Integrity & State Transition', function () {
         $this->assertDatabaseHas('users', [
             'username' => 'complete_user',
             'name' => 'Complete User',
-            'role' => 'manager',
+            'role' => Role::Manager->value,
             'is_active' => true,
         ]);
 
@@ -339,7 +340,7 @@ describe('Data Integrity & State Transition', function () {
             'username' => 'admin_test', // Already exists
             'name' => 'Duplicate',
             'password' => 'password123',
-            'role' => 'cashier',
+            'role' => Role::Cashier->value,
         ]);
 
         $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
@@ -383,7 +384,7 @@ describe('Idempotency Testing', function () {
         Sanctum::actingAs($this->admin);
 
         $userToDelete = User::factory()->create([
-            'role' => 'cashier',
+            'role' => Role::Cashier->value,
             'is_active' => true,
         ]);
 
@@ -438,7 +439,7 @@ describe('Error Handling & Recovery', function () {
             'name' => 'Invalid PIN',
             'password' => 'password123',
             'pin_code' => '123', // Should be 6 digits
-            'role' => 'cashier',
+            'role' => Role::Cashier->value,
         ]);
 
         $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
@@ -495,7 +496,7 @@ describe('Concurrency / Race Condition', function () {
                 'username' => "concurrent_user_{$i}",
                 'name' => "Concurrent User {$i}",
                 'password' => 'password123',
-                'role' => 'cashier',
+                'role' => Role::Cashier->value,
             ]);
         }
 
@@ -604,7 +605,7 @@ describe('PIN single-display', function () {
             'name' => 'New Cashier',
             'username' => 'new_cashier',
             'password' => 'Password123',
-            'role' => 'cashier',
+            'role' => Role::Cashier->value,
         ])->assertCreated()->assertJsonStructure(['data' => ['pin_code']]);
     });
 });

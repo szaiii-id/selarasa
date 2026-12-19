@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Role;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -17,43 +17,43 @@ class UserSeeder extends Seeder
         // Daftar akun yang akan disemai (1 akun per role)
         $users = [
             [
-                'name'     => 'Super Admin SelaRasa',
-                'username' => 'admin',
-                'role'     => 'admin',
+                'name' => 'Super Admin SelaRasa',
+                'username' => Role::Admin->value,
+                'role' => Role::Admin,
             ],
             [
-                'name'     => 'Manager SelaRasa',
-                'username' => 'manager',
-                'role'     => 'manager',
+                'name' => 'Manager SelaRasa',
+                'username' => Role::Manager->value,
+                'role' => Role::Manager,
             ],
             [
-                'name'     => 'Staf Inventory',
-                'username' => 'inventory',
-                'role'     => 'inventory',
+                'name' => 'Staf Inventory',
+                'username' => Role::Inventory->value,
+                'role' => Role::Inventory,
             ],
             [
-                'name'     => 'Cashier SelaRasa',
-                'username' => 'cashier',
-                'role'     => 'cashier',
-            ]
+                'name' => 'Cashier SelaRasa',
+                'username' => Role::Cashier->value,
+                'role' => Role::Cashier,
+            ],
         ];
 
         foreach ($users as $userData) {
             $roleExists = User::where('role', $userData['role'])->exists();
 
-            if (!$roleExists) {
+            if (! $roleExists) {
                 User::create([
-                    'name'      => $userData['name'],
-                    'username'  => $userData['username'],
-                    'password'  => Hash::make('selarasa01'), 
-                    'pin_code'  => Hash::make('123456'),
-                    'role'      => $userData['role'],
+                    'name' => $userData['name'],
+                    'username' => $userData['username'],
+                    'password' => Hash::make('selarasa01'),
+                    'pin_code' => Hash::make('123456'),
+                    'role' => $userData['role'],
                     'is_active' => true,
                 ]);
-                
-                $this->command->info("Account with role '{$userData['role']}' created successfully.");
+
+                $this->command->info("Account with role '{$userData['role']->value}' created successfully.");
             } else {
-                $this->command->warn("Account with role '{$userData['role']}' already exists, skipping creation.");
+                $this->command->warn("Account with role '{$userData['role']->value}' already exists, skipping creation.");
             }
         }
 

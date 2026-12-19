@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\CashierShift;
-use App\Models\Shift;
+
+use App\Enums\Role;use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -13,35 +14,35 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     // Create users with different roles (PIN: 6 characters)
     $this->admin = User::factory()->create([
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
         'username' => 'admin_test',
         'pin_code' => Hash::make('123456'),
     ]);
     
     $this->manager = User::factory()->create([
-        'role' => 'manager',
+        'role' => Role::Manager->value,
         'is_active' => true,
         'username' => 'manager_test',
         'pin_code' => Hash::make('123456'),
     ]);
     
     $this->cashier = User::factory()->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_test',
         'pin_code' => Hash::make('123456'),
     ]);
     
     $this->cashier2 = User::factory()->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier2_test',
         'pin_code' => Hash::make('567890'),
     ]);
     
     $this->inventory = User::factory()->create([
-        'role' => 'inventory',
+        'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_test',
         'pin_code' => Hash::make('123456'),
@@ -274,7 +275,7 @@ it('allows manager to access POS shift endpoints (Authorization)', function () {
 
 it('prevents inactive cashier from accessing POS shift endpoints (Security)', function () {
     $inactiveCashier = User::factory()->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => false,
         'pin_code' => Hash::make('123456'),
     ]);

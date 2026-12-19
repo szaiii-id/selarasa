@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+
+use App\Enums\Role;use Illuminate\Support\Facades\Hash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,7 +14,7 @@ beforeEach(function () {
     $this->adminUser = User::factory()->create([
         'username'  => 'admin_bo',
         'password'  => Hash::make('secret123'),
-        'role'      => 'admin',
+        'role'      => Role::Admin->value,
         'is_active' => true,
     ]);
     
@@ -55,7 +56,7 @@ it('returns correct json schema on successful Back Office login', function () {
             'data' => [
                 'user' => [
                     'username' => 'admin_bo',
-                    'role' => 'admin',
+                    'role' => Role::Admin->value,
                     'is_active' => true
                 ]
             ]
@@ -111,7 +112,7 @@ it('allows admin role to access Back Office successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'admin_bo',
-                    'role' => 'admin'
+                    'role' => Role::Admin->value
                 ]
             ]
         ]);
@@ -121,7 +122,7 @@ it('allows manager role to access Back Office successfully', function () {
     User::factory()->create([
         'username' => 'manager_bo',
         'password' => Hash::make('secret123'),
-        'role'     => 'manager',
+        'role'     => Role::Manager->value,
         'is_active'=> true,
     ]);
 
@@ -135,7 +136,7 @@ it('allows manager role to access Back Office successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'manager_bo',
-                    'role' => 'manager'
+                    'role' => Role::Manager->value
                 ]
             ]
         ]);
@@ -145,7 +146,7 @@ it('allows inventory staff to access Back Office successfully', function () {
     User::factory()->create([
         'username' => 'staff_gudang',
         'password' => Hash::make('secret123'),
-        'role'     => 'inventory',
+        'role'     => Role::Inventory->value,
         'is_active'=> true,
     ]);
 
@@ -159,7 +160,7 @@ it('allows inventory staff to access Back Office successfully', function () {
             'data' => [
                 'user' => [
                     'username' => 'staff_gudang',
-                    'role' => 'inventory'
+                    'role' => Role::Inventory->value
                 ]
             ]
         ]);
@@ -169,7 +170,7 @@ it('rejects cashier role from accessing Back Office', function () {
     User::factory()->create([
         'username' => 'kasir_budi',
         'password' => Hash::make('secret123'),
-        'role'     => 'cashier',
+        'role'     => Role::Cashier->value,
         'is_active'=> true,
     ]);
 
@@ -190,7 +191,7 @@ it('rejects inactive users', function () {
     User::factory()->create([
         'username' => 'inactive_admin',
         'password' => Hash::make('secret123'),
-        'role'     => 'admin',
+        'role'     => Role::Admin->value,
         'is_active'=> false,
     ]);
 
@@ -299,7 +300,7 @@ it('applies rate limits based on IP address across different users', function ()
     User::factory()->create([
         'username' => 'another_user',
         'password' => Hash::make('secret123'),
-        'role'     => 'admin',
+        'role'     => Role::Admin->value,
         'is_active'=> true,
     ]);
 
@@ -394,7 +395,7 @@ it('does not create session when role is unauthorized', function () {
     User::factory()->create([
         'username' => 'kasir_budi',
         'password' => Hash::make('secret123'),
-        'role'     => 'cashier',
+        'role'     => Role::Cashier->value,
         'is_active'=> true,
     ]);
 

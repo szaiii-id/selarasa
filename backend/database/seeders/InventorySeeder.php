@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Role;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
 use App\Models\StockMovement;
@@ -18,18 +19,18 @@ class InventorySeeder extends Seeder
         $this->command->info('Seeding inventory data (categories & materials)...');
 
         // Get an admin/inventory user to record in the stock movement audit trail.
-        $admin = User::where('role', 'admin')->first()
-            ?? User::factory()->create(['role' => 'admin']);
+        $admin = User::where('role', Role::Admin)->first()
+            ?? User::factory()->create(['role' => Role::Admin]);
 
         // ==========================================
         // 1. REALISTIC CATEGORY DATA
         // ==========================================
         $categoriesData = [
-            'Staples'         => 'Category for rice, cooking oil, flour, sugar, etc.',
-            'Protein'         => 'Category for beef, chicken, fish, eggs.',
+            'Staples' => 'Category for rice, cooking oil, flour, sugar, etc.',
+            'Protein' => 'Category for beef, chicken, fish, eggs.',
             'Vegetables & Fruits' => 'Category for fresh vegetables and fruits.',
             'Spices & Seasonings' => 'Category for shallots, salt, pepper, sauces, etc.',
-            'Beverages'       => 'Category for coffee, tea, syrup, milk.',
+            'Beverages' => 'Category for coffee, tea, syrup, milk.',
         ];
 
         $categories = [];
@@ -70,12 +71,12 @@ class InventorySeeder extends Seeder
             $material = RawMaterial::firstOrCreate(
                 ['sku' => $item['sku']],
                 [
-                    'category_id'   => $categories[$item['cat']]->id,
-                    'name'          => $item['name'],
-                    'unit'          => $item['unit'],
+                    'category_id' => $categories[$item['cat']]->id,
+                    'name' => $item['name'],
+                    'unit' => $item['unit'],
                     'minimum_stock' => $item['min_stock'],
                     'current_stock' => 0, // Start at 0 — will be filled via StockMovement
-                    'is_active'     => true,
+                    'is_active' => true,
                 ]
             );
 
@@ -89,13 +90,13 @@ class InventorySeeder extends Seeder
 
                 StockMovement::create([
                     'raw_material_id' => $material->id,
-                    'user_id'         => $admin->id,
-                    'movement_type'   => 'IN',
-                    'quantity'        => $initialQty,
-                    'balance_before'  => 0,
-                    'balance_after'   => $initialQty,
-                    'reason'          => 'Initial stock opname (Seeder)',
-                    'reference_id'    => 'INIT-' . date('Ymd'),
+                    'user_id' => $admin->id,
+                    'movement_type' => 'IN',
+                    'quantity' => $initialQty,
+                    'balance_before' => 0,
+                    'balance_after' => $initialQty,
+                    'reason' => 'Initial stock opname (Seeder)',
+                    'reference_id' => 'INIT-'.date('Ymd'),
                 ]);
 
                 // Sync the final balance in the master data

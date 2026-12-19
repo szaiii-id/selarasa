@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Role;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +17,7 @@ class User extends Authenticatable
     protected $table = 'users';
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     protected $fillable = [
@@ -25,7 +27,7 @@ class User extends Authenticatable
         'pin_code',
         'role',
         'is_active',
-        'last_login_at', 
+        'last_login_at',
         'last_login_ip',
     ];
 
@@ -35,13 +37,12 @@ class User extends Authenticatable
         'remember_token',
     ];
 
-
     protected $casts = [
         'password' => 'hashed',
         'is_active' => 'boolean',
         'last_login_at' => 'datetime',
+        'role' => Role::class,
     ];
-
 
     // ==========================================
     // RELATIONS

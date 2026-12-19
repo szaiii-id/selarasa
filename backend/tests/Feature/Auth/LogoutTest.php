@@ -3,7 +3,8 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+
+use App\Enums\Role;use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -87,7 +88,7 @@ it('invalidates user session and prevents subsequent access to protected routes 
     $user = User::factory()->create([
         'username' => 'logout_test_user',
         'password' => Hash::make('secret123'),
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
     ]);
 
@@ -153,7 +154,7 @@ it('allows logout and re-login with same user (Session Regeneration Test)', func
     $user = User::factory()->create([
         'username' => 'relogin_user',
         'password' => Hash::make('secret123'),
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
     ]);
 
@@ -233,7 +234,7 @@ it('successfully logs out and clears last session data', function () {
     $user = User::factory()->create([
         'username' => 'session_clear_user',
         'password' => Hash::make('secret123'),
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
     ]);
 

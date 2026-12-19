@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\RawMaterialCategory;
-use App\Models\User;
+
+use App\Enums\Role;use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
@@ -12,25 +13,25 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     // Create users with different roles
     $this->admin = User::factory()->create([
-        'role' => 'admin',
+        'role' => Role::Admin->value,
         'is_active' => true,
         'username' => 'admin_test'
     ]);
     
     $this->manager = User::factory()->create([
-        'role' => 'manager',
+        'role' => Role::Manager->value,
         'is_active' => true,
         'username' => 'manager_test'
     ]);
     
     $this->cashier = User::factory()->create([
-        'role' => 'cashier',
+        'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_test'
     ]);
     
     $this->inventory = User::factory()->create([
-        'role' => 'inventory',
+        'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_test'
     ]);
@@ -241,7 +242,7 @@ describe('Security & Authorization Testing', function () {
 
     it('prevents inactive users from accessing category endpoints', function () {
         $inactiveAdmin = User::factory()->create([
-            'role' => 'admin',
+            'role' => Role::Admin->value,
             'is_active' => false,
         ]);
         
