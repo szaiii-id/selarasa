@@ -76,3 +76,16 @@ jobs:
           DB_USERNAME: selarasa_dev
           DB_PASSWORD: selarasa04!
         run: php artisan test
+
+      - name: Verify OpenAPI Specification
+        working-directory: ./backend
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_DATABASE: selarasa_test_db
+          DB_USERNAME: selarasa_dev
+          DB_PASSWORD: selarasa04!
+        run: |
+          php artisan scramble:export --path=openapi.ci.json
+          diff -u openapi.json openapi.ci.json

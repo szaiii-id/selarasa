@@ -10,6 +10,9 @@ use App\Models\User;
 use App\Observers\RawMaterialCategoryObserver;
 use App\Observers\ShiftObserver;
 use App\Observers\UserObserver;
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\Server;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -41,6 +44,21 @@ class AppServiceProvider extends ServiceProvider
          * Configure application rate limiters.
          */
         $this->configureRateLimiting();
+
+        /**
+         * Disable API documentation routes in production.
+         */
+        if ($this->app->isProduction()) {
+            Scramble::configure()->expose(false);
+        }
+
+        /**
+         * Normalize the OpenAPI server URL so the exported spec is deterministic
+         * across environments (no APP_URL dependency).
+         */
+        Scramble::afterOpenApiGenerated(function (OpenApi $openApi): void {
+            $openApi->servers = [Server::make('/api')];
+        });
     }
 
     /**
