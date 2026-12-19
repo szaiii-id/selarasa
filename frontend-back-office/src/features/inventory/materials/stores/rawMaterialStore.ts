@@ -6,6 +6,7 @@ import type {
   RawMaterial,
   RawMaterialPayload,
   RawMaterialFilters,
+  ValuationSummary,
 } from '@/features/inventory/types/inventory';
 
 /**
@@ -27,6 +28,11 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
 
   const errorMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+
+  // Ringkasan valuasi outlet (admin/manager saja).
+  const valuationSummary = ref<ValuationSummary | null>(null);
+  const isLoadingValuation = ref<boolean>(false);
+  const valuationErrorMessage = ref<string | null>(null);
 
   const pagination = ref<PaginationMeta>({
     current_page: 1,
@@ -111,6 +117,28 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
     }
   };
 
+  /**
+   * Total valuasi outlet default. Dipanggil hanya untuk admin/manager:
+   * backend menolak role inventory dan UI tidak menampilkan nilainya.
+   */
+  const fetchValuationSummary = async (): Promise<void> => {
+    isLoadingValuation.value = true;
+    valuationErrorMessage.value = null;
+
+    try {
+      const response = await inventoryApi.getValuationSummary();
+      valuationSummary.value = response.data.data;
+    } catch (error: unknown) {
+      valuationSummary.value = null;
+      valuationErrorMessage.value = getErrorMessage(
+        error,
+        'Failed to fetch inventory valuation.'
+      );
+    } finally {
+      isLoadingValuation.value = false;
+    }
+  };
+
   const updateMaterial = async (
     id: number,
     payload: RawMaterialPayload
@@ -140,10 +168,14 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
     errorMessage,
     validationErrors,
     pagination,
+    valuationSummary,
+    isLoadingValuation,
+    valuationErrorMessage,
     // Actions
     clearErrors,
     fetchMaterials,
     fetchMaterialById,
+    fetchValuationSummary,
     createMaterial,
     updateMaterial,
   };

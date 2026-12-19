@@ -1,17 +1,44 @@
 <script setup lang="ts">
 import type { StockMovement, MovementType } from '@/features/inventory/types/inventory';
 import { MOVEMENT_TYPE_META } from '../utils/movementTypeMeta';
+import {
+  quantityDisplay,
+  toneClass,
+} from '../utils/movementDisplay';
 
-defineProps<{
-  movements: StockMovement[];
-  isLoading: boolean;
-  errorMessage: string | null;
-}>();
+withDefaults(
+  defineProps<{
+    movements: StockMovement[];
+    isLoading: boolean;
+    errorMessage: string | null;
+    /** Peta input_unit_id → kode satuan untuk baris berkonversi. */
+    unitLabels?: Record<number, string>;
+    /** Hanya admin/manager yang boleh membuat koreksi. */
+    canReverse?: boolean;
+    /** Baris yang baru dibuka lewat tautan silang. */
+    highlightedId?: number | null;
+  }>(),
+  { unitLabels: () => ({}), canReverse: false, highlightedId: null },
+);
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'view', movement: StockMovement): void;
+  (e: 'reverse', movement: StockMovement): void;
+  (e: 'focus-movement', payload: { id: number; rawMaterialId: number | null }): void;
   (e: 'retry'): void;
 }>();
+
+/** Movement bisa dikoreksi bila bukan REVERSAL dan belum pernah dibalik. */
+const canReverseMovement = (movement: StockMovement): boolean =>
+  movement.movement_type !== 'REVERSAL' && !movement.reversed_by_movement_id;
+
+const focusLinked = (
+  id: number | null | undefined,
+  rawMaterialId: number | null | undefined,
+): void => {
+  if (!id) return;
+  emit('focus-movement', { id, rawMaterialId: rawMaterialId ?? null });
+};
 
 /**
  * Format ISO date string to short date + time (e.g., "27 Jan 2024" / "09:45").
@@ -62,27 +89,6 @@ const getTypeBadge = (type: MovementType) => {
       return { class: `${meta.bg} ${meta.text}`, label: meta.label, arrow: meta.arrow };
     }
   }
-};
-
-/**
- * Format quantity with explicit sign based on movement type.
- */
-const formatQuantity = (movement: StockMovement): string => {
-  const qty = Number(movement.quantity);
-  if (movement.movement_type === 'IN') return `+${qty.toFixed(2)}`;
-  if (movement.movement_type === 'OUT') return qty < 0 ? qty.toFixed(2) : `-${qty.toFixed(2)}`;
-  // ADJUSTMENT can be positive or negative
-  return qty >= 0 ? `+${qty.toFixed(2)}` : qty.toFixed(2);
-};
-
-/**
- * Get quantity color based on sign.
- */
-const getQuantityClass = (movement: StockMovement): string => {
-  const qty = Number(movement.quantity);
-  if (movement.movement_type === 'IN') return 'text-success';
-  if (movement.movement_type === 'OUT') return 'text-error';
-  return qty >= 0 ? 'text-success' : 'text-error';
 };
 
 /**
@@ -190,6 +196,12 @@ const getAvatarColor = (name: string | null | undefined): string => {
           v-for="movement in movements"
           :key="movement.id"
           class="hover:bg-white/40 transition"
+          :class="
+            highlightedId === movement.id
+              ? 'bg-primary/5 ring-1 ring-inset ring-primary/20'
+              : ''
+          "
+          :data-movement-id="movement.id"
         >
           <!-- When -->
           <td class="px-6 py-4 whitespace-nowrap">
@@ -207,29 +219,60 @@ const getAvatarColor = (name: string | null | undefined): string => {
             </p>
           </td>
 
-          <!-- Type Badge -->
+          <!-- Type Badge + audit links -->
           <td class="px-6 py-4 text-center">
             <span
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold"
               :class="getTypeBadge(movement.movement_type).class"
             >
-              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" :d="getTypeBadge(movement.movement_type).arrow" />
               </svg>
               {{ getTypeBadge(movement.movement_type).label }}
             </span>
+
+            <!-- Baris ini sudah dikoreksi: tautan ke baris REVERSAL -->
+            <button
+              v-if="movement.reversed_by_movement_id"
+              type="button"
+              class="mt-1.5 w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md bg-info/10 text-info text-[9px] font-bold hover:bg-info/20 transition outline-none focus-visible:ring-2 focus-visible:ring-info/40"
+              :aria-label="`Telah dikoreksi oleh REVERSAL #${movement.reversed_by_movement_id}. Buka baris reversal.`"
+              @click="focusLinked(movement.reversed_by_movement_id, movement.raw_material_id ?? movement.raw_material?.id)"
+            >
+              Telah Dikoreksi
+            </button>
+
+            <!-- Baris REVERSAL: tautan balik ke movement asal -->
+            <button
+              v-else-if="movement.movement_type === 'REVERSAL' && movement.reference_movement_id"
+              type="button"
+              class="mt-1.5 w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md bg-text-disabled/10 text-text-secondary text-[9px] font-bold hover:bg-text-disabled/20 transition outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              :aria-label="`Baris reversal dari movement #${movement.reference_movement_id}. Buka movement asal.`"
+              @click="focusLinked(movement.reference_movement_id, movement.raw_material_id ?? movement.raw_material?.id)"
+            >
+              Membalik #{{ movement.reference_movement_id }}
+            </button>
           </td>
 
-          <!-- Quantity -->
+          <!-- Quantity: input unit + converted result -->
           <td class="px-6 py-4 text-right">
             <span
               class="font-mono font-bold text-sm"
-              :class="getQuantityClass(movement)"
+              :class="toneClass(quantityDisplay(movement, unitLabels).tone)"
             >
-              {{ formatQuantity(movement) }}
+              {{ quantityDisplay(movement, unitLabels).primary }}
             </span>
-            <span class="text-text-secondary text-xs ml-1">
-              {{ movement.raw_material?.unit || '' }}
+            <span
+              v-if="quantityDisplay(movement, unitLabels).secondary"
+              class="block font-mono text-[10px] text-text-secondary mt-0.5"
+            >
+              {{ quantityDisplay(movement, unitLabels).secondary }}
+            </span>
+            <span
+              v-if="quantityDisplay(movement, unitLabels).unit"
+              class="text-text-secondary text-xs ml-1"
+            >
+              {{ quantityDisplay(movement, unitLabels).unit }}
             </span>
           </td>
 
@@ -284,17 +327,31 @@ const getAvatarColor = (name: string | null | undefined): string => {
 
           <!-- Actions -->
           <td class="px-6 py-4 text-right">
-            <button
-              @click="$emit('view', movement)"
-              aria-label="View movement details"
-              class="w-8 h-8 rounded-lg hover:bg-info/10 text-text-secondary hover:text-info transition-colors flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              title="View Details"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-            </button>
+            <div class="inline-flex items-center gap-1">
+              <button
+                @click="$emit('view', movement)"
+                aria-label="View movement details"
+                class="w-8 h-8 rounded-lg hover:bg-info/10 text-text-secondary hover:text-info transition-colors flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                title="View Details"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+
+              <button
+                v-if="canReverse && canReverseMovement(movement)"
+                @click="$emit('reverse', movement)"
+                aria-label="Buat koreksi atau reversal untuk movement ini"
+                class="w-8 h-8 rounded-lg hover:bg-warning/10 text-text-secondary hover:text-warning transition-colors flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                title="Buat Koreksi / Reversal"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2m0 0l-3-3m3 3l3-3M3 14h4" />
+                </svg>
+              </button>
+            </div>
           </td>
         </tr>
       </tbody>

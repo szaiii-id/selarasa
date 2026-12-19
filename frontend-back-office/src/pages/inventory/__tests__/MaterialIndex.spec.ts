@@ -24,6 +24,9 @@ const mockFetchMaterials = vi.fn();
 const mockCreateMaterial = vi.fn();
 const mockUpdateMaterial = vi.fn();
 const mockClearErrors = vi.fn();
+const mockValuationSummary = ref<any>(null);
+const mockIsLoadingValuation = ref(false);
+const mockFetchValuationSummary = vi.fn();
 
 vi.mock('@/features/inventory/materials/stores/rawMaterialStore', () => ({
   useRawMaterialStore: vi.fn(() => ({
@@ -31,11 +34,14 @@ vi.mock('@/features/inventory/materials/stores/rawMaterialStore', () => ({
     createMaterial: mockCreateMaterial,
     updateMaterial: mockUpdateMaterial,
     clearErrors: mockClearErrors,
+    fetchValuationSummary: mockFetchValuationSummary,
     materials: mockMaterials,
     isLoading: mockIsLoading,
     errorMessage: mockErrorMessage,
     validationErrors: mockValidationErrors,
     pagination: mockPagination,
+    valuationSummary: mockValuationSummary,
+    isLoadingValuation: mockIsLoadingValuation,
   })),
 }));
 
@@ -188,6 +194,10 @@ describe('MaterialIndex.vue (Page Integration Testing)', () => {
       page: 1,
     };
 
+    mockValuationSummary.value = null;
+    mockIsLoadingValuation.value = false;
+    mockFetchValuationSummary.mockResolvedValue(undefined);
+
     mockFetchMaterials.mockResolvedValue(undefined);
     mockCreateMaterial.mockResolvedValue(null);
     mockUpdateMaterial.mockResolvedValue(false);
@@ -239,6 +249,12 @@ describe('MaterialIndex.vue (Page Integration Testing)', () => {
       createWrapper();
 
       expect(mockLoadCategoryOptions).toHaveBeenCalledTimes(1);
+    });
+
+    it('[Happy Path] fetch ringkasan valuasi outlet saat mount (admin)', () => {
+      createWrapper();
+
+      expect(mockFetchValuationSummary).toHaveBeenCalledTimes(1);
     });
 
     it('[Happy Path] fetch dengan page 1 dan per_page 15', () => {
@@ -295,6 +311,23 @@ describe('MaterialIndex.vue (Page Integration Testing)', () => {
 
       const table = wrapper.findComponent({ name: 'MaterialTable' });
       expect(table.props('canViewValuation')).toBe(true);
+    });
+
+    it('[Happy Path] memakai total dari endpoint valuasi bila tersedia', () => {
+      mockValuationSummary.value = {
+        outlet_id: 1,
+        outlet_code: 'OUTLET-01',
+        total_inventory_value: '900000.0000',
+        materials_count: 12,
+        needs_cost_baseline_count: 2,
+      };
+      const wrapper = createWrapper();
+
+      const summary = wrapper.findComponent({ name: 'MaterialSummaryCards' });
+      expect(summary.props('totalInventoryValue')).toBe(900000);
+      expect(summary.props('valuationSummary')).toMatchObject({
+        outlet_code: 'OUTLET-01',
+      });
     });
 
     it('[Happy Path] hitung active dari materials.is_active', () => {

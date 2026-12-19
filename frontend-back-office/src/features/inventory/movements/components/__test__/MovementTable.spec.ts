@@ -297,6 +297,143 @@ describe('MovementTable.vue (Component Testing)', () => {
   });
 
   // =========================================================================
+  // 6b. KONVERSI SATUAN & AUDIT KOREKSI
+  // =========================================================================
+  describe('Konversi Satuan & Audit Koreksi', () => {
+    const convertMovement = (overrides: Partial<StockMovement> = {}): StockMovement =>
+      createMovement({
+        id: 10,
+        movement_type: 'PURCHASE_IN',
+        quantity: 24000,
+        input_qty: '2.0000',
+        input_unit_id: 2,
+        qty_delta: '24000.0000',
+        raw_material: {
+          id: 1,
+          name: 'Susu UHT',
+          sku: 'RM-001',
+          unit: 'ML',
+          base_unit_id: 3,
+          category: { id: 1, name: 'Dairy' },
+        } as any,
+        ...overrides,
+      });
+
+    it('[Happy Path] menampilkan qty input + hasil konversi', () => {
+      const wrapper = createWrapper({
+        movements: [convertMovement()],
+        unitLabels: { 2: 'KARTON', 3: 'ML' },
+      });
+
+      expect(wrapper.text()).toContain('2 KARTON');
+      expect(wrapper.text()).toContain('(+24.000 ML)');
+    });
+
+    it('[Happy Path] qty dalam satuan dasar tidak menduplikasi satuan', () => {
+      const wrapper = createWrapper({
+        movements: [
+          convertMovement({ input_unit_id: 3, input_qty: '24000.0000' }),
+        ],
+        unitLabels: { 2: 'KARTON', 3: 'ML' },
+      });
+
+      expect(wrapper.text()).toContain('+24.000 ML');
+      expect(wrapper.text()).not.toContain('24.000 ML (+');
+    });
+
+    it('[Happy Path] badge "Telah Dikoreksi" emit tautan ke REVERSAL', async () => {
+      const wrapper = createWrapper({
+        movements: [convertMovement({ reversed_by_movement_id: 88 })],
+        unitLabels: { 2: 'KARTON', 3: 'ML' },
+      });
+
+      const badge = wrapper
+        .findAll('button')
+        .find((button) => button.text().includes('Telah Dikoreksi'));
+
+      expect(badge).toBeTruthy();
+      await badge!.trigger('click');
+
+      expect(wrapper.emitted('focus-movement')![0]).toEqual([
+        { id: 88, rawMaterialId: 1 },
+      ]);
+    });
+
+    it('[Happy Path] baris REVERSAL menampilkan tautan balik ke movement asal', async () => {
+      const wrapper = createWrapper({
+        movements: [
+          convertMovement({
+            id: 90,
+            movement_type: 'REVERSAL',
+            reference_movement_id: 10,
+          }),
+        ],
+        unitLabels: { 2: 'KARTON', 3: 'ML' },
+      });
+
+      expect(wrapper.text()).toContain('Membalik #10');
+
+      const link = wrapper
+        .findAll('button')
+        .find((button) => button.text().includes('Membalik #10'));
+      await link!.trigger('click');
+
+      expect(wrapper.emitted('focus-movement')![0]).toEqual([
+        { id: 10, rawMaterialId: 1 },
+      ]);
+    });
+
+    it('[Happy Path] tombol reversal muncul hanya untuk canReverse', () => {
+      const hidden = createWrapper({ movements: [convertMovement()] });
+      expect(
+        hidden.findAll('button').some((b) => b.attributes('title') === 'Buat Koreksi / Reversal')
+      ).toBe(false);
+
+      const visible = createWrapper({
+        movements: [convertMovement()],
+        canReverse: true,
+      });
+      expect(
+        visible.findAll('button').some((b) => b.attributes('title') === 'Buat Koreksi / Reversal')
+      ).toBe(true);
+    });
+
+    it('[Happy Path] tombol reversal emit movement', async () => {
+      const movement = convertMovement();
+      const wrapper = createWrapper({ movements: [movement], canReverse: true });
+
+      const button = wrapper
+        .findAll('button')
+        .find((b) => b.attributes('title') === 'Buat Koreksi / Reversal');
+      await button!.trigger('click');
+
+      expect(wrapper.emitted('reverse')![0]).toEqual([movement]);
+    });
+
+    it('[Negative Path] movement yang sudah dibalik tidak punya tombol reversal', () => {
+      const wrapper = createWrapper({
+        movements: [convertMovement({ reversed_by_movement_id: 88 })],
+        canReverse: true,
+      });
+
+      expect(
+        wrapper.findAll('button').some((b) => b.attributes('title') === 'Buat Koreksi / Reversal')
+      ).toBe(false);
+    });
+
+    it('[Negative Path] baris REVERSAL tidak bisa dibalik lagi', () => {
+      const wrapper = createWrapper({
+        movements: [convertMovement({ movement_type: 'REVERSAL' })],
+        canReverse: true,
+      });
+
+      expect(
+        wrapper.findAll('button').some((b) => b.attributes('title') === 'Buat Koreksi / Reversal')
+      ).toBe(false);
+    });
+  });
+
+  // =========================================================================
   // 7. QUANTITY FORMATTING
   // =========================================================================
   describe('Quantity Formatting', () => {

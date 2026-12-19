@@ -12,18 +12,32 @@ import type { StockMovement, RawMaterial } from '@/features/inventory/types/inve
 const mockFilters = ref({
   raw_material_id: '' as number | '',
   movement_type: '' as string,
+  cost_source: '' as string,
   start_date: '',
   end_date: '',
   page: 1,
 });
 const mockApplyFilters = vi.fn();
 const mockChangePage = vi.fn();
+const mockSyncToUrl = vi.fn();
 
 vi.mock('@/shared/composables/useTableFilters', () => ({
   useTableFilters: vi.fn(() => ({
     get filters() { return mockFilters.value; },
     applyFilters: mockApplyFilters,
     changePage: mockChangePage,
+    syncToUrl: mockSyncToUrl,
+  })),
+}));
+
+// Unit master dipakai untuk memetakan input_unit_id → kode satuan.
+const mockUnits = ref<any[]>([]);
+const mockFetchUnits = vi.fn();
+
+vi.mock('@/features/inventory/units/stores/unitStore', () => ({
+  useUnitStore: vi.fn(() => ({
+    units: mockUnits,
+    fetchUnits: mockFetchUnits,
   })),
 }));
 
@@ -103,6 +117,7 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
           MovementPagination: true,
           MovementFormModal: true,
           MovementDetailModal: true,
+          MovementReversalModal: true,
           SuccessModal: true,
           Teleport: true,
           Transition: false,
@@ -119,10 +134,13 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
     mockFilters.value = {
       raw_material_id: '',
       movement_type: '',
+      cost_source: '',
       start_date: '',
       end_date: '',
       page: 1,
     };
+    mockUnits.value = [];
+    mockFetchUnits.mockResolvedValue(undefined);
   });
 
   // =========================================================================
@@ -142,17 +160,18 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
       expect(wrapper.findComponent({ name: 'SuccessModal' }).exists()).toBe(true);
     });
 
-    it('[Happy Path] render immutable banner dengan lock icon', () => {
+    it('[Happy Path] render immutable banner dengan lock icon SVG', () => {
       const wrapper = createWrapper();
 
       expect(wrapper.text()).toContain('Immutable Audit Trail');
-      expect(wrapper.text()).toContain('🔒');
+      expect(wrapper.find('.bg-info\\/5 svg').exists()).toBe(true);
+      expect(wrapper.text()).not.toContain('🔒');
     });
 
-    it('[Happy Path] immutable banner mengandung kata ADJUSTMENT', () => {
+    it('[Happy Path] immutable banner mengandung kata REVERSAL', () => {
       const wrapper = createWrapper();
 
-      expect(wrapper.text()).toContain('ADJUSTMENT');
+      expect(wrapper.text()).toContain('REVERSAL');
     });
 
     it('[Happy Path] root punya class flex flex-col gap-6', () => {
@@ -212,6 +231,20 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
           per_page: 15,
         })
       );
+    });
+
+    it('[Happy Path] fetch units saat mount untuk label satuan', () => {
+      createWrapper();
+
+      expect(mockFetchUnits).toHaveBeenCalledWith({ all: 'true' });
+    });
+
+    it('[Happy Path] tidak fetch ulang units bila sudah ada', () => {
+      mockUnits.value = [{ id: 1, code: 'KG' }];
+
+      createWrapper();
+
+      expect(mockFetchUnits).not.toHaveBeenCalled();
     });
   });
 
@@ -377,6 +410,28 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
 
       const table = wrapper.findComponent({ name: 'MovementTable' });
       await table.vm.$emit('view', createMovement({ id: 5 }));
+
+      expect(wrapper.exists()).toBe(true);
+    });
+
+    it('[Happy Path] klik koreksi → bersihkan error reversal', async () => {
+      const movementStore = useStockMovementStore();
+      const clearSpy = vi.spyOn(movementStore, 'clearReverseErrors');
+
+      const wrapper = createWrapper();
+      const table = wrapper.findComponent({ name: 'MovementTable' });
+      await table.vm.$emit('reverse', createMovement({ id: 7 }));
+
+      expect(clearSpy).toHaveBeenCalled();
+    });
+
+    it('[Happy Path] tautan silang ke baris yang ada membuka detail', async () => {
+      const movementStore = useStockMovementStore();
+      movementStore.movements = [createMovement({ id: 9 })];
+
+      const wrapper = createWrapper();
+      const table = wrapper.findComponent({ name: 'MovementTable' });
+      await table.vm.$emit('focus-movement', { id: 9, rawMaterialId: 1 });
 
       expect(wrapper.exists()).toBe(true);
     });
@@ -552,6 +607,32 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
       await filterBar.vm.$emit('update:movement-type', 'IN');
 
       expect(mockFilters.value.movement_type).toBe('IN');
+    });
+
+    it('[Happy Path] update:cost-source mengubah filter tanpa fetch ulang', async () => {
+      const wrapper = createWrapper();
+
+      const filterBar = wrapper.findComponent({ name: 'MovementFilterBar' });
+      await filterBar.vm.$emit('update:cost-source', 'purchase');
+
+      expect(mockFilters.value.cost_source).toBe('purchase');
+      expect(mockApplyFilters).not.toHaveBeenCalled();
+    });
+
+    it('[Happy Path] cost source menyaring baris yang ditampilkan', () => {
+      const movementStore = useStockMovementStore();
+      movementStore.movements = [
+        createMovement({ id: 1, cost_source: 'purchase' }),
+        createMovement({ id: 2, cost_source: 'wac' }),
+      ];
+      mockFilters.value.cost_source = 'purchase';
+
+      const wrapper = createWrapper();
+
+      const table = wrapper.findComponent({ name: 'MovementTable' });
+      const shown = table.props('movements') as StockMovement[];
+      expect(shown).toHaveLength(1);
+      expect(shown[0]!.id).toBe(1);
     });
 
     it('[Happy Path] update:start-date', async () => {

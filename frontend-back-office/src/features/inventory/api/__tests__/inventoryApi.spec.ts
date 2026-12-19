@@ -173,6 +173,22 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
       );
     });
 
+    it('Happy Path: reverseMovement() POST alasan + header Idempotency-Key', () => {
+      inventoryApi.reverseMovement(12, 'Salah input qty', 'key-abc');
+
+      expect(api.post).toHaveBeenCalledWith(
+        '/backoffice/inventory/movements/12/reverse',
+        { reason: 'Salah input qty' },
+        { headers: { 'Idempotency-Key': 'key-abc' } }
+      );
+    });
+
+    it('Happy Path: getValuationSummary() memanggil endpoint valuasi', () => {
+      inventoryApi.getValuationSummary();
+
+      expect(api.get).toHaveBeenCalledWith('/backoffice/inventory/valuation-summary');
+    });
+
     // ---------- NEGATIVE PATH ----------
     it('Negative Path: Error dari axios diteruskan apa adanya (tidak ditelan oleh service)', async () => {
       const mockError = new Error('Network Error');

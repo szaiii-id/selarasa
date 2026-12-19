@@ -814,4 +814,107 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
       expect(wrapper.find('[data-testid="open"]').text()).toBe('false');
     });
   });
+
+  // =========================================================================
+  // LEDGER, KONVERSI & KOREKSI
+  // =========================================================================
+  describe('Ledger, Konversi & Koreksi', () => {
+    const ledgerMovement = (overrides: Partial<StockMovement> = {}): StockMovement =>
+      createMovement({
+        movement_type: 'PURCHASE_IN',
+        input_qty: '2.0000',
+        input_unit_id: 2,
+        qty_delta: '24000.0000',
+        cost_source: 'purchase',
+        wac_before: '1000.0000',
+        wac_after: '1100.0000',
+        value_delta: '24000.0000',
+        value_after: '26400000.0000',
+        net_total_cost: '24000.00',
+        raw_material: {
+          id: 1,
+          name: 'Susu UHT',
+          sku: 'RM-001',
+          unit: 'ML',
+          base_unit_id: 3,
+          category: { id: 1, name: 'Dairy' },
+        } as any,
+        ...overrides,
+      });
+
+    it('[Happy Path] menampilkan qty input dan hasil konversi', () => {
+      const wrapper = createWrapper({
+        movement: ledgerMovement(),
+        unitLabels: { 2: 'KARTON', 3: 'ML' },
+      });
+
+      expect(wrapper.text()).toContain('2 KARTON');
+      expect(wrapper.text()).toContain('+24.000 ML');
+    });
+
+    it('[Happy Path] menampilkan sumber biaya, WAC, dan nilai', () => {
+      const wrapper = createWrapper({
+        movement: ledgerMovement(),
+        unitLabels: { 2: 'KARTON', 3: 'ML' },
+      });
+
+      expect(wrapper.text()).toContain('Pembelian');
+      expect(wrapper.text()).toContain('WAC sebelum');
+      expect(wrapper.text()).toContain('Nilai persediaan sesudah');
+    });
+
+    it('[Happy Path] tautan "Telah Dikoreksi" emit focus-movement', async () => {
+      const wrapper = createWrapper({
+        movement: ledgerMovement({ reversed_by_movement_id: 88 }),
+      });
+
+      const link = wrapper
+        .findAll('button')
+        .find((button) => button.text().includes('Telah Dikoreksi'));
+
+      await link!.trigger('click');
+
+      expect(wrapper.emitted('focus-movement')![0]).toEqual([
+        { id: 88, rawMaterialId: 1 },
+      ]);
+    });
+
+    it('[Happy Path] tombol reversal hanya muncul untuk canReverse', () => {
+      const hidden = createWrapper({ movement: ledgerMovement() });
+      expect(
+        hidden.findAll('button').some((b) => b.text().includes('Buat Koreksi / Reversal'))
+      ).toBe(false);
+
+      const visible = createWrapper({
+        movement: ledgerMovement(),
+        canReverse: true,
+      });
+      expect(
+        visible.findAll('button').some((b) => b.text().includes('Buat Koreksi / Reversal'))
+      ).toBe(true);
+    });
+
+    it('[Happy Path] tombol reversal emit movement', async () => {
+      const movement = ledgerMovement();
+      const wrapper = createWrapper({ movement, canReverse: true });
+
+      const button = wrapper
+        .findAll('button')
+        .find((b) => b.text().includes('Buat Koreksi / Reversal'));
+      await button!.trigger('click');
+
+      expect(wrapper.emitted('reverse')![0]).toEqual([movement]);
+    });
+
+    it('[Negative Path] movement yang sudah dikoreksi tidak menawarkan reversal', () => {
+      const wrapper = createWrapper({
+        movement: ledgerMovement({ reversed_by_movement_id: 88 }),
+        canReverse: true,
+      });
+
+      expect(
+        wrapper.findAll('button').some((b) => b.text().includes('Buat Koreksi / Reversal'))
+      ).toBe(false);
+    });
+  });
 });

@@ -11,6 +11,7 @@ vi.mock('@/features/inventory/api/inventoryApi', () => ({
     getMaterialById: vi.fn(),
     createMaterial: vi.fn(),
     updateMaterial: vi.fn(),
+    getValuationSummary: vi.fn(),
   },
 }));
 
@@ -119,6 +120,41 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       expect(success).toBe(true);
       expect(inventoryApi.updateMaterial).toHaveBeenCalledWith(7, { is_active: false });
+    });
+
+    it('[Happy Path] fetchValuationSummary() mengisi ringkasan outlet', async () => {
+      const store = useRawMaterialStore();
+      const summary = {
+        outlet_id: 1,
+        outlet_code: 'OUTLET-01',
+        total_inventory_value: '1250000.0000',
+        materials_count: 12,
+        needs_cost_baseline_count: 2,
+      };
+
+      vi.mocked(inventoryApi.getValuationSummary).mockResolvedValueOnce({
+        data: { data: summary },
+      } as any);
+
+      await store.fetchValuationSummary();
+
+      expect(store.valuationSummary).toEqual(summary);
+      expect(store.isLoadingValuation).toBe(false);
+      expect(store.valuationErrorMessage).toBeNull();
+    });
+
+    it('[Negative Path] fetchValuationSummary() menyimpan pesan error dan mengosongkan ringkasan', async () => {
+      const store = useRawMaterialStore();
+
+      vi.mocked(inventoryApi.getValuationSummary).mockRejectedValueOnce({
+        response: { status: 403, data: { message: 'Forbidden.' } },
+      });
+
+      await store.fetchValuationSummary();
+
+      expect(store.valuationSummary).toBeNull();
+      expect(store.valuationErrorMessage).toBe('Forbidden.');
+      expect(store.isLoadingValuation).toBe(false);
     });
 
     it('[Negative Path] fetchMaterials() mengisi errorMessage saat API gagal', async () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ValuationSummary } from '@/features/inventory/types/inventory';
 import { formatApiCurrency } from '@/features/inventory/shared/utils/inventoryNumber';
 
 withDefaults(
@@ -10,8 +11,16 @@ withDefaults(
     /** Nilai persediaan hanya untuk admin/manager. */
     canViewValuation?: boolean;
     totalInventoryValue?: number | null;
+    /** Ringkasan outlet dari GET /inventory/valuation-summary. */
+    valuationSummary?: ValuationSummary | null;
+    isLoadingValuation?: boolean;
   }>(),
-  { canViewValuation: false, totalInventoryValue: null },
+  {
+    canViewValuation: false,
+    totalInventoryValue: null,
+    valuationSummary: null,
+    isLoadingValuation: false,
+  },
 );
 </script>
 
@@ -82,9 +91,26 @@ withDefaults(
         </div>
       </div>
       <p class="text-xl sm:text-2xl font-extrabold mt-2 text-primary truncate">
-        {{ formatApiCurrency(totalInventoryValue, 0) }}
+        <span
+          v-if="isLoadingValuation"
+          class="inline-block w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin align-middle"
+          aria-hidden="true"
+        ></span>
+        <span v-else>{{ formatApiCurrency(totalInventoryValue, 0) }}</span>
+        <span v-if="isLoadingValuation" class="sr-only">Memuat total valuasi...</span>
       </p>
-      <p class="text-[10px] text-text-secondary mt-0.5">Dari halaman ini</p>
+      <p class="text-[10px] text-text-secondary mt-0.5">
+        <template v-if="valuationSummary">
+          Seluruh outlet · {{ valuationSummary.outlet_code }}
+        </template>
+        <template v-else>Dari halaman ini</template>
+      </p>
+      <p
+        v-if="valuationSummary && valuationSummary.needs_cost_baseline_count > 0"
+        class="text-[10px] font-semibold text-warning mt-1"
+      >
+        {{ valuationSummary.needs_cost_baseline_count }} bahan perlu baseline biaya
+      </p>
     </div>
 
     <!-- Out of Stock -->

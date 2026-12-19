@@ -130,6 +130,18 @@ export interface RawMaterialFilterState {
 }
 
 /**
+ * Total valuasi outlet default dari GET /inventory/valuation-summary.
+ * Hanya tersedia untuk admin/manager; role inventory tidak boleh menerimanya.
+ */
+export interface ValuationSummary {
+  outlet_id: number;
+  outlet_code: string;
+  total_inventory_value: string;
+  materials_count: number;
+  needs_cost_baseline_count: number;
+}
+
+/**
  * ==========================================
  * STOCK MOVEMENT (AUDIT TRAIL)
  * ==========================================
@@ -148,7 +160,20 @@ export type MovementType =
   | 'BONUS_IN'
   | 'MANUAL_OUT'
   | 'WASTE_OUT'
-  | 'MANUAL_ADJUST';
+  | 'MANUAL_ADJUST'
+  | 'REVERSAL';
+
+/**
+ * Asal biaya yang ditulis backend pada setiap baris ledger.
+ * Nilai ini datang apa adanya dari API (`cost_source`).
+ */
+export type CostSource =
+  | 'purchase'
+  | 'bonus'
+  | 'manual'
+  | 'wac'
+  | 'reversal'
+  | 'legacy_unvalued';
 
 /** Kategori tampilan untuk memilih tipe movement. */
 export type MovementCategory = 'in' | 'out' | 'adjust';
@@ -215,6 +240,7 @@ export interface StockMovement {
   quantity: number;
   balance_before: number;
   balance_after: number;
+  outlet_id?: number | null;
   qty_delta?: string;
   input_unit_id?: number | null;
   input_qty?: string | null;
@@ -229,8 +255,12 @@ export interface StockMovement {
   value_before?: string | null;
   value_delta?: string | null;
   value_after?: string | null;
-  cost_source?: string | null;
+  cost_source?: CostSource | string | null;
   reference_movement_id?: number | null;
+  /** True untuk baris REVERSAL hasil endpoint koreksi. */
+  is_reversal?: boolean;
+  /** ID baris REVERSAL yang mengoreksi movement ini (dimuat pada list). */
+  reversed_by_movement_id?: number | null;
   approved_by?: string | null;
   
   reason: string;
@@ -289,6 +319,11 @@ export interface StockMovementFilters {
 export interface StockMovementFilterState {
   raw_material_id: number | '';
   movement_type: MovementType | '';
+  /**
+   * Filter cost_source diterapkan di sisi klien: endpoint index backend
+   * belum menerima parameter ini, jadi hanya menyaring baris halaman aktif.
+   */
+  cost_source: CostSource | '';
   start_date: string;
   end_date: string;
   page: number;

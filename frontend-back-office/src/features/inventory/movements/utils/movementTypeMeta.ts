@@ -116,7 +116,33 @@ export const MOVEMENT_TYPE_META: Record<MovementType, MovementTypeMeta> = {
     border: 'border-warning/20',
     arrow: ARROW_SWAP,
   },
+  REVERSAL: {
+    type: 'REVERSAL',
+    label: 'REV',
+    title: 'Reversal',
+    description: 'Pembalikan movement sebelumnya; baris asli tidak diubah',
+    category: 'adjust',
+    bg: 'bg-info/10',
+    text: 'text-info',
+    border: 'border-info/20',
+    arrow: ARROW_SWAP,
+  },
 };
+
+/**
+ * Grup opsi filter tipe movement. Berbeda dari `MOVEMENT_CATEGORY_OPTIONS`
+ * (yang hanya berisi tipe yang bisa dicatat): filter juga menampilkan
+ * REVERSAL karena baris koreksi perlu bisa dicari di audit trail.
+ */
+export const MOVEMENT_TYPE_FILTER_GROUPS: ReadonlyArray<{
+  label: string;
+  types: MovementType[];
+}> = [
+  { label: 'Masuk', types: ['IN', 'PURCHASE_IN', 'BONUS_IN'] },
+  { label: 'Keluar', types: ['OUT', 'MANUAL_OUT', 'WASTE_OUT'] },
+  { label: 'Penyesuaian', types: ['ADJUSTMENT', 'MANUAL_ADJUST'] },
+  { label: 'Koreksi', types: ['REVERSAL'] },
+];
 
 export interface MovementCategoryOption {
   key: MovementCategory;

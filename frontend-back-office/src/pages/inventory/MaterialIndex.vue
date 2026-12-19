@@ -30,8 +30,15 @@ const DEFAULT_PER_PAGE = 15;
 // STORES
 // ==========================================
 const materialStore = useRawMaterialStore();
-const { materials, isLoading, errorMessage, validationErrors, pagination } =
-  storeToRefs(materialStore);
+const {
+  materials,
+  isLoading,
+  errorMessage,
+  validationErrors,
+  pagination,
+  valuationSummary,
+  isLoadingValuation,
+} = storeToRefs(materialStore);
 
 const authStore = useAuthStore();
 
@@ -40,11 +47,19 @@ const canViewValuation = computed(
   () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
 );
 
-const totalInventoryValue = computed(() =>
+// Ringkasan outlet dari endpoint valuasi; fallback ke jumlah halaman ini
+// bila endpoint belum termuat / gagal.
+const pageInventoryValue = computed(() =>
   materials.value.reduce(
     (sum, material) => sum + (parseApiDecimal(material.inventory_value) ?? 0),
     0
   )
+);
+
+const totalInventoryValue = computed(
+  () =>
+    parseApiDecimal(valuationSummary.value?.total_inventory_value) ??
+    pageInventoryValue.value
 );
 
 const unitStore = useUnitStore();
@@ -82,7 +97,7 @@ const summary = computed(() => {
 // FETCH CALLBACK
 // ==========================================
 const loadMaterials = () => {
-  const params: Record<string, any> = {
+  const params: Record<string, string | number | boolean> = {
     page: filters.page,
     per_page: DEFAULT_PER_PAGE,
   };
@@ -101,7 +116,7 @@ const loadMaterials = () => {
 // ==========================================
 // FILTERS (URL-synced, restored from URL)
 // ==========================================
-const { filters, applyFilters, changePage, resetFilters } = useTableFilters<RawMaterialFilterState>(
+const { filters, applyFilters, changePage } = useTableFilters<RawMaterialFilterState>(
   {
     search: '',
     category_id: '',
@@ -215,6 +230,7 @@ const handleFormSubmit = async (payload: RawMaterialPayload) => {
     });
 
     loadMaterials();
+    if (canViewValuation.value) materialStore.fetchValuationSummary();
   }
 };
 
@@ -230,6 +246,12 @@ onMounted(() => {
   // Just trigger the initial fetch.
   loadMaterials();
   loadCategoryOptions();
+
+  // Nilai total outlet hanya untuk admin/manager; inventory tidak memanggil
+  // endpoint ini sama sekali.
+  if (canViewValuation.value) {
+    materialStore.fetchValuationSummary();
+  }
 });
 </script>
 
@@ -254,6 +276,8 @@ onMounted(() => {
       :out-of-stock="summary.outOfStock"
       :can-view-valuation="canViewValuation"
       :total-inventory-value="totalInventoryValue"
+      :valuation-summary="valuationSummary"
+      :is-loading-valuation="isLoadingValuation"
     />
 
     <!-- ========================================== -->

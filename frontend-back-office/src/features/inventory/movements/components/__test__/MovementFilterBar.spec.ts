@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import MovementFilterBar from '../MovementFilterBar.vue';
-import type { MovementType } from '@/features/inventory/types/inventory';
+import type { CostSource, MovementType } from '@/features/inventory/types/inventory';
 import type { MaterialOption } from '../MovementFilterBar.vue';
 
 describe('MovementFilterBar.vue (Component Testing)', () => {
@@ -36,6 +36,7 @@ describe('MovementFilterBar.vue (Component Testing)', () => {
       props: {
         rawMaterialId: '' as number | '',
         movementType: '' as MovementType | '',
+        costSource: '' as CostSource | '',
         startDate: '',
         endDate: '',
         materialOptions: [],
@@ -48,10 +49,10 @@ describe('MovementFilterBar.vue (Component Testing)', () => {
   // 1. HAPPY PATH — Rendering
   // =========================================================================
   describe('Happy Path — Rendering', () => {
-    it('[Happy Path] merender 2 select + 2 date input', () => {
+    it('[Happy Path] merender 3 select + 2 date input', () => {
       const wrapper = createWrapper();
 
-      expect(wrapper.findAll('select')).toHaveLength(2);
+      expect(wrapper.findAll('select')).toHaveLength(3);
       expect(wrapper.findAll('input[type="date"]')).toHaveLength(2);
     });
 
@@ -83,6 +84,31 @@ describe('MovementFilterBar.vue (Component Testing)', () => {
       expect(selects[0]!.text()).toContain('IN — Stock In');
       expect(selects[0]!.text()).toContain('OUT — Stock Out');
       expect(selects[0]!.text()).toContain('ADJUSTMENT');
+    });
+
+    it('[Happy Path] merender tipe baru dan REVERSAL di filter', () => {
+      const wrapper = createWrapper();
+
+      const typeSelect = wrapper.findAll('select')[0]!;
+      expect(typeSelect.text()).toContain('PURCHASE_IN');
+      expect(typeSelect.text()).toContain('BONUS_IN');
+      expect(typeSelect.text()).toContain('MANUAL_OUT');
+      expect(typeSelect.text()).toContain('WASTE_OUT');
+      expect(typeSelect.text()).toContain('MANUAL_ADJUST');
+      expect(typeSelect.text()).toContain('REVERSAL');
+      expect(typeSelect.findAll('optgroup')).toHaveLength(4);
+    });
+
+    it('[Happy Path] merender opsi sumber biaya', () => {
+      const wrapper = createWrapper();
+
+      const costSelect = wrapper.findAll('select')[2]!;
+      expect(costSelect.text()).toContain('Semua Sumber Biaya');
+      expect(costSelect.text()).toContain('Pembelian');
+      expect(costSelect.text()).toContain('Bonus');
+      expect(costSelect.text()).toContain('WAC');
+      expect(costSelect.text()).toContain('Reversal');
+      expect(costSelect.text()).toContain('Legacy');
     });
 
     it('[Happy Path] merender opsi "All Materials" di select material', () => {
@@ -193,6 +219,35 @@ describe('MovementFilterBar.vue (Component Testing)', () => {
 
       const emitted = wrapper.emitted('update:rawMaterialId');
       expect(emitted![0]).toEqual(['']);
+    });
+  });
+
+  describe('Event Emission — cost source', () => {
+    it('[Happy Path] emit "update:costSource" saat select sumber biaya berubah', async () => {
+      const wrapper = createWrapper();
+
+      const selects = wrapper.findAll('select');
+      await selects[2]!.setValue('purchase');
+
+      const emitted = wrapper.emitted('update:costSource');
+      expect(emitted).toBeTruthy();
+      expect(emitted![0]).toEqual(['purchase']);
+    });
+
+    it('[Happy Path] emit "update:costSource" kosong saat pilih semua', async () => {
+      const wrapper = createWrapper({ costSource: 'wac' });
+
+      const selects = wrapper.findAll('select');
+      await selects[2]!.setValue('');
+
+      const emitted = wrapper.emitted('update:costSource');
+      expect(emitted![0]).toEqual(['']);
+    });
+
+    it('[Happy Path] hint sumber biaya tampil saat filter aktif', () => {
+      const wrapper = createWrapper({ costSource: 'purchase' });
+
+      expect(wrapper.text()).toContain('Sumber biaya menyaring baris di halaman ini.');
     });
   });
 

@@ -533,5 +533,38 @@ describe('MaterialSummaryCards.vue (Component Testing)', () => {
 
       expect(wrapper.text()).toContain('—');
     });
+
+    it('[Happy Path] ringkasan outlet dan baseline tampil dari valuationSummary', () => {
+      const wrapper = createWrapper({
+        canViewValuation: true,
+        totalInventoryValue: 900000,
+        valuationSummary: {
+          outlet_id: 1,
+          outlet_code: 'OUTLET-01',
+          total_inventory_value: '900000.0000',
+          materials_count: 12,
+          needs_cost_baseline_count: 3,
+        },
+      });
+
+      expect(wrapper.text()).toContain('Seluruh outlet · OUTLET-01');
+      expect(wrapper.text()).toContain('3 bahan perlu baseline biaya');
+    });
+
+    it('[Happy Path] tanpa ringkasan outlet memakai label halaman', () => {
+      const wrapper = createWrapper({ canViewValuation: true, totalInventoryValue: 10 });
+
+      expect(wrapper.text()).toContain('Dari halaman ini');
+    });
+
+    it('[Happy Path] spinner tampil saat valuasi dimuat', () => {
+      const wrapper = createWrapper({
+        canViewValuation: true,
+        isLoadingValuation: true,
+      });
+
+      expect(wrapper.find('.animate-spin').exists()).toBe(true);
+      expect(wrapper.text()).toContain('Memuat total valuasi...');
+    });
   });
 });

@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { MovementType } from '@/features/inventory/types/inventory';
+import type { CostSource, MovementType } from '@/features/inventory/types/inventory';
+import {
+  MOVEMENT_TYPE_FILTER_GROUPS,
+  MOVEMENT_TYPE_META,
+} from '../utils/movementTypeMeta';
+import { COST_SOURCE_OPTIONS } from '../utils/costSourceMeta';
 
 export interface MaterialOption {
   value: number;
@@ -16,6 +21,7 @@ export interface MaterialOption {
 const props = defineProps<{
   rawMaterialId: number | '';
   movementType: MovementType | '';
+  costSource: CostSource | '';
   startDate: string;
   endDate: string;
   materialOptions: MaterialOption[];
@@ -24,6 +30,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:rawMaterialId', value: number | ''): void;
   (e: 'update:movementType', value: MovementType | ''): void;
+  (e: 'update:costSource', value: CostSource | ''): void;
   (e: 'update:startDate', value: string): void;
   (e: 'update:endDate', value: string): void;
   (e: 'preset-today'): void;
@@ -43,6 +50,11 @@ const materialSelectValue = computed({
 const typeSelectValue = computed({
   get: () => props.movementType,
   set: (value) => emit('update:movementType', value),
+});
+
+const costSourceSelectValue = computed({
+  get: () => props.costSource,
+  set: (value) => emit('update:costSource', value),
 });
 
 const startDateValue = computed({
@@ -109,9 +121,15 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
           class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
         >
           <option value="">All Types</option>
-          <option value="IN">IN — Stock In</option>
-          <option value="OUT">OUT — Stock Out</option>
-          <option value="ADJUSTMENT">ADJUSTMENT</option>
+          <optgroup
+            v-for="group in MOVEMENT_TYPE_FILTER_GROUPS"
+            :key="group.label"
+            :label="group.label"
+          >
+            <option v-for="type in group.types" :key="type" :value="type">
+              {{ type }} — {{ MOVEMENT_TYPE_META[type].title }}
+            </option>
+          </optgroup>
         </select>
         <svg
           class="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-disabled pointer-events-none"
@@ -153,7 +171,43 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
         </svg>
       </div>
 
+      <!-- Cost Source -->
+      <div class="relative min-w-[180px]">
+        <select
+          v-model="costSourceSelectValue"
+          aria-label="Filter by cost source"
+          aria-describedby="cost-source-hint"
+          class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-white/60 border border-white/70 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
+        >
+          <option value="">Semua Sumber Biaya</option>
+          <option v-for="source in COST_SOURCE_OPTIONS" :key="source.value" :value="source.value">
+            {{ source.label }}
+          </option>
+        </select>
+        <svg
+          class="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-disabled pointer-events-none"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </div>
+
     </div>
+
+    <!-- Sumber biaya hanya menyaring baris halaman aktif (backend belum
+         menerima parameter cost_source pada endpoint index). -->
+    <p
+      id="cost-source-hint"
+      class="text-[10px] text-text-secondary"
+      :class="costSource ? '' : 'sr-only'"
+      role="status"
+    >
+      Sumber biaya menyaring baris di halaman ini.
+    </p>
 
     <!-- ========================================== -->
     <!-- ROW 2: Date Range + Presets                -->
