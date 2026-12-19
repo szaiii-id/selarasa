@@ -17,10 +17,6 @@ const emit = defineEmits<{
 
 const isAdjustment = computed(() => props.movementType === 'ADJUSTMENT');
 
-const quantityMin = computed<number | undefined>(() =>
-  isAdjustment.value ? undefined : 0
-);
-
 const quantityHint = computed<string>(() => {
   switch (props.movementType) {
     case 'IN':
@@ -47,6 +43,7 @@ const selectMovementType = (type: MovementType) => {
 const quantityInput = ref(props.quantity === '' ? '' : String(props.quantity));
 
 const isPartialNumericInput = (value: string) => value === '-' || value === '.' || value === '-.';
+const isValidQuantityInput = (value: string) => /^-?\d*\.?\d*$/.test(value);
 
 watch(
   () => props.quantity,
@@ -82,6 +79,13 @@ watch(
 const onQuantityInput = (event: Event) => {
   const target = event.target as HTMLInputElement;
   const raw = target.value;
+
+  if (raw !== '' && !isValidQuantityInput(raw)) {
+    // Reject invalid tokens: revert DOM value and keep previous state.
+    target.value = quantityInput.value;
+    return;
+  }
+
   quantityInput.value = raw;
 
   if (raw === '' || isPartialNumericInput(raw)) {
@@ -159,8 +163,6 @@ const onQuantityInput = (event: Event) => {
         @input="onQuantityInput"
         type="text"
         inputmode="decimal"
-        step="0.01"
-        :min="quantityMin"
         placeholder="0.00"
         class="w-full px-4 py-3 pr-16 rounded-xl bg-gray-50 border text-sm font-mono font-bold outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         :class="errors.quantity ? 'border-error' : 'border-gray-200'"

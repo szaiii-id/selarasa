@@ -736,11 +736,13 @@ describe('MovementFormModal.vue (Component Testing)', () => {
       expect(reasonInput.attributes('maxlength')).toBe('255');
     });
 
-    it('[Edge Case] quantity input step 0.01', () => {
+    it('[Edge Case] quantity input uses text decimal input without inert numeric constraints', () => {
       const wrapper = createWrapper();
 
       const qtyInput = wrapper.find('input[inputmode="decimal"]');
-      expect(qtyInput.attributes('step')).toBe('0.01');
+      expect(qtyInput.attributes('type')).toBe('text');
+      expect(qtyInput.attributes('step')).toBeUndefined();
+      expect(qtyInput.attributes('min')).toBeUndefined();
     });
 
     it('[Edge Case] type="button" pada movement type buttons (tidak submit form)', () => {

@@ -316,32 +316,41 @@ describe('SuccessModal Component', () => {
         props: { isOpen: true, title: 'Saved', message: 'Done.', pinCode: '123456', username: 'john' },
         global: { stubs: { Transition: true } },
       });
-      await nextTick();
+      try {
+        await nextTick();
 
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      await nextTick();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await nextTick();
 
-      expect(wrapper.emitted('close')).toBeFalsy();
-      wrapper.unmount();
-      document.body.innerHTML = '';
+        expect(wrapper.emitted('close')).toBeFalsy();
+      } finally {
+        wrapper.unmount();
+        document.body.innerHTML = '';
+      }
     });
 
     it('does not emit close on backdrop click when pinCode is present', async () => {
       const wrapper = createWrapper({ isOpen: true, pinCode: '123456', username: 'john' });
+      try {
+        await wrapper.find('.fixed').trigger('mousedown');
 
-      await wrapper.find('.fixed').trigger('mousedown');
-
-      expect(wrapper.emitted('close')).toBeFalsy();
+        expect(wrapper.emitted('close')).toBeFalsy();
+      } finally {
+        wrapper.unmount();
+      }
     });
 
     it('still emits close via Done button when pinCode is present', async () => {
       const wrapper = createWrapper({ isOpen: true, pinCode: '123456', username: 'john', closeText: 'Done' });
+      try {
+        const doneButton = wrapper.findAll('button').find((b) => b.text().includes('Done'));
+        expect(doneButton).toBeDefined();
+        await doneButton!.trigger('click');
 
-      const doneButton = wrapper.findAll('button').find((b) => b.text().includes('Done'));
-      expect(doneButton).toBeDefined();
-      await doneButton!.trigger('click');
-
-      expect(wrapper.emitted('close')).toHaveLength(1);
+        expect(wrapper.emitted('close')).toHaveLength(1);
+      } finally {
+        wrapper.unmount();
+      }
     });
   });
 

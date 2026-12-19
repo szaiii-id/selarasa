@@ -2,9 +2,10 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import MovementStockPreview from '../MovementStockPreview.vue';
+import type { StockPreview } from '@/features/inventory/movements/composables/useStockPreview';
 
 describe('MovementStockPreview.vue', () => {
-  const createWrapper = (preview: any) =>
+  const createWrapper = (preview: StockPreview | null) =>
     mount(MovementStockPreview, { props: { preview } });
 
   it('hides when preview is null', () => {

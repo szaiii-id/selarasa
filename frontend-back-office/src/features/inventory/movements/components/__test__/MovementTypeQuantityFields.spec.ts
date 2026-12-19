@@ -89,4 +89,30 @@ describe('MovementTypeQuantityFields.vue', () => {
     await input.setValue('-3');
     expect(wrapper.emitted('update:quantity')?.at(-1)).toEqual([-3]);
   });
+
+  it('rejects invalid numeric tokens without emitting or changing the value', async () => {
+    const wrapper = createWrapper({ movementType: 'ADJUSTMENT', quantity: '' });
+    const input = wrapper.find('input[inputmode="decimal"]');
+
+    await input.setValue('1.5');
+    const emittedBefore = (wrapper.emitted('update:quantity') ?? []).length;
+    expect((input.element as HTMLInputElement).value).toBe('1.5');
+
+    for (const invalid of ['abc', '1-2', '0x10', 'Infinity', '--']) {
+      await input.setValue(invalid);
+      expect((input.element as HTMLInputElement).value).toBe('1.5');
+    }
+
+    expect((wrapper.emitted('update:quantity') ?? []).length).toBe(emittedBefore);
+  });
+
+  it('keeps empty input valid when an invalid token is entered from empty state', async () => {
+    const wrapper = createWrapper({ quantity: '' });
+    const input = wrapper.find('input[inputmode="decimal"]');
+
+    await input.setValue('abc');
+
+    expect((input.element as HTMLInputElement).value).toBe('');
+    expect(wrapper.emitted('update:quantity')).toBeUndefined();
+  });
 });
