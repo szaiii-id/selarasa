@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { MovementType } from '@/types/inventory';
 
 const props = defineProps<{
@@ -43,17 +43,39 @@ const selectMovementType = (type: MovementType) => {
   emit('update:movementType', type);
 };
 
+const quantityInput = ref(props.quantity === '' ? '' : String(props.quantity));
+
+watch(
+  () => props.quantity,
+  (value) => {
+    const next = value === '' ? '' : String(value);
+    const currentNumeric = quantityInput.value === '' ? '' : Number(quantityInput.value);
+    const nextNumeric = value === '' ? '' : Number(value);
+
+    // Keep local raw text when it represents the same numeric value (e.g. "0." while prop is 0).
+    if (currentNumeric === nextNumeric && (quantityInput.value !== '' || next === '')) {
+      if (value === '' && quantityInput.value !== '') {
+        quantityInput.value = '';
+      }
+      return;
+    }
+
+    quantityInput.value = next;
+  }
+);
+
 const onQuantityInput = (event: Event) => {
   const target = event.target as HTMLInputElement;
   const raw = target.value;
-  if (raw === '') {
+  quantityInput.value = raw;
+
+  if (raw === '' || raw === '-' || raw === '.' || raw === '-.') {
     emit('update:quantity', '');
     return;
   }
 
-  // Keep the raw input string to preserve partial decimal typing (e.g. "0.").
-  // The value is normalized with Number() at validation/submit time.
-  emit('update:quantity', raw as unknown as number);
+  const numeric = Number(raw);
+  emit('update:quantity', Number.isNaN(numeric) ? '' : numeric);
 };
 </script>
 
@@ -118,7 +140,7 @@ const onQuantityInput = (event: Event) => {
     </label>
     <div class="relative">
       <input
-        :value="quantity"
+        :value="quantityInput"
         @input="onQuantityInput"
         type="number"
         step="0.01"
