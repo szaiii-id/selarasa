@@ -29,7 +29,7 @@ const onChange = (event: Event) => {
 <template>
   <div>
     <label class="block text-[10px] font-bold uppercase tracking-widest text-text-secondary mb-2">
-      Raw Material <span class="text-error">*</span>
+      Bahan Baku <span class="text-error">*</span>
     </label>
     <div class="relative">
       <select
@@ -38,14 +38,14 @@ const onChange = (event: Event) => {
         class="w-full pl-4 pr-10 py-3 rounded-xl bg-gray-50 border text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer"
         :class="errors.raw_material_id ? 'border-error' : 'border-gray-200'"
       >
-        <option value="" disabled>-- Select Material --</option>
+        <option value="" disabled>-- Pilih Bahan --</option>
         <option
           v-for="opt in materialOptions"
           :key="opt.value"
           :value="opt.value"
         >
           {{ opt.label }} — {{ opt.sku }}
-          <template v-if="opt.isLowStock"> (Low Stock)</template>
+          <template v-if="opt.isLowStock"> (Stok Rendah)</template>
         </option>
       </select>
       <svg
@@ -64,7 +64,7 @@ const onChange = (event: Event) => {
 
     <!-- Current stock hint -->
     <p v-if="selectedMaterial" class="mt-1.5 text-[10px] text-text-secondary">
-      Current stock:
+      Stok saat ini:
       <span class="font-mono font-bold text-text-primary">
         {{ Number(selectedMaterial.current_stock).toFixed(2) }} {{ selectedMaterial.unit }}
       </span>

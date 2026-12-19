@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { StockMovement, MovementType } from '@/features/inventory/types/inventory';
+import { MOVEMENT_TYPE_META } from '../utils/movementTypeMeta';
 
 const props = defineProps<{
   isOpen: boolean;
@@ -90,6 +91,18 @@ const getTypeMeta = (type: MovementType) => {
         border: 'border-warning/20',
         arrow: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
       };
+    default: {
+      const meta = MOVEMENT_TYPE_META[type];
+      return {
+        label: meta.title,
+        shortLabel: meta.label,
+        description: meta.description,
+        bg: meta.bg,
+        text: meta.text,
+        border: meta.border,
+        arrow: meta.arrow,
+      };
+    }
   }
 };
 

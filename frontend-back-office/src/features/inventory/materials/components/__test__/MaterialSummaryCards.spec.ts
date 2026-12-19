@@ -505,4 +505,33 @@ describe('MaterialSummaryCards.vue (Component Testing)', () => {
       expect(numbers[3]!.text()).toBe('5');
     });
   });
+
+  // =========================================================================
+  // 3. VALUASI (admin/manager)
+  // =========================================================================
+  describe('Valuasi', () => {
+    it('[Happy Path] card Total Nilai Persediaan hanya untuk admin/manager', () => {
+      const hidden = createWrapper();
+      expect(hidden.text()).not.toContain('Total Nilai Persediaan');
+
+      const visible = createWrapper({
+        canViewValuation: true,
+        totalInventoryValue: 1250000,
+      });
+      expect(visible.text()).toContain('Total Nilai Persediaan');
+      expect(visible.text()).toContain('Rp 1.250.000');
+    });
+
+    it('[Happy Path] grid melebar saat card valuasi tampil', () => {
+      const visible = createWrapper({ canViewValuation: true });
+
+      expect(visible.find('div').classes()).toContain('md:grid-cols-5');
+    });
+
+    it('[Edge Case] total valuasi null ditampilkan sebagai dash', () => {
+      const wrapper = createWrapper({ canViewValuation: true, totalInventoryValue: null });
+
+      expect(wrapper.text()).toContain('—');
+    });
+  });
 });

@@ -44,7 +44,7 @@ describe('MovementMaterialField.vue', () => {
     const select = wrapper.find('select');
 
     expect(select.text()).toContain('Fresh Milk UHT — RM-001');
-    expect(select.text()).toContain('(Low Stock)');
+    expect(select.text()).toContain('(Stok Rendah)');
 
     await select.setValue('2');
 
@@ -79,7 +79,7 @@ describe('MovementMaterialField.vue', () => {
     });
 
     expect(wrapper.text()).toContain('Material is required.');
-    expect(wrapper.text()).toContain('Current stock:');
+    expect(wrapper.text()).toContain('Stok saat ini:');
     expect(wrapper.text()).toContain('100.00 L');
     expect(wrapper.text()).toContain('Minimum:');
     expect(wrapper.text()).toContain('20.00 L');

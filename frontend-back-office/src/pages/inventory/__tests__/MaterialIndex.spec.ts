@@ -112,6 +112,10 @@ vi.mock('@/features/inventory/categories/composables/useCategoryOptions', () => 
   })),
 }));
 
+vi.mock('@/shared/stores/authStore', () => ({
+  useAuthStore: () => ({ user: { role: 'admin' } }),
+}));
+
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => ({ replace: vi.fn() }),
@@ -275,6 +279,22 @@ describe('MaterialIndex.vue (Page Integration Testing)', () => {
 
       const summary = wrapper.findComponent({ name: 'MaterialSummaryCards' });
       expect(summary.props('total')).toBe(50);
+    });
+
+    it('[Happy Path] admin melihat valuasi: total nilai persediaan dijumlah dari materials', () => {
+      mockMaterials.value = [
+        createMaterial({ id: 1, inventory_value: '150000.0000' }),
+        createMaterial({ id: 2, inventory_value: '50000.5000' }),
+        createMaterial({ id: 3 }),
+      ];
+      const wrapper = createWrapper();
+
+      const summary = wrapper.findComponent({ name: 'MaterialSummaryCards' });
+      expect(summary.props('canViewValuation')).toBe(true);
+      expect(summary.props('totalInventoryValue')).toBe(200000.5);
+
+      const table = wrapper.findComponent({ name: 'MaterialTable' });
+      expect(table.props('canViewValuation')).toBe(true);
     });
 
     it('[Happy Path] hitung active dari materials.is_active', () => {

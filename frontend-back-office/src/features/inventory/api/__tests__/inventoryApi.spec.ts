@@ -154,6 +154,25 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
       expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload);
     });
 
+    it('Happy Path: previewMovement() memanggil endpoint POST preview', () => {
+      const payload = {
+        raw_material_id: 3,
+        movement_type: 'PURCHASE_IN' as const,
+        input_qty: '2.0000',
+        input_unit_id: 4,
+        cost_input_mode: 'total' as const,
+        gross_total_cost: '250000.00',
+        reason: 'Supplier Delivery',
+      };
+
+      inventoryApi.previewMovement(payload);
+
+      expect(api.post).toHaveBeenCalledWith(
+        '/backoffice/inventory/movements/preview',
+        payload
+      );
+    });
+
     // ---------- NEGATIVE PATH ----------
     it('Negative Path: Error dari axios diteruskan apa adanya (tidak ditelan oleh service)', async () => {
       const mockError = new Error('Network Error');

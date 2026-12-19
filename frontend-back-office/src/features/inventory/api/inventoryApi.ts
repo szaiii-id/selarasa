@@ -70,6 +70,14 @@ export const inventoryApi = {
   },
 
   /**
+   * Simulates a movement without writing: conversion chain, balance, cost,
+   * WAC, valuation and anomaly flags (POST /inventory/movements/preview).
+   */
+  previewMovement(payload: StockMovementPayload) {
+    return api.post('/backoffice/inventory/movements/preview', payload);
+  },
+
+  /**
    * Records a new stock movement.
    * (Update and Delete are strictly forbidden for audit integrity).
    */

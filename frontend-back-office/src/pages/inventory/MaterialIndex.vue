@@ -6,6 +6,8 @@ import { useUnitStore } from '@/features/inventory/units/stores/unitStore';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
 import { useCategoryOptions } from '@/features/inventory/categories/composables/useCategoryOptions';
+import { useAuthStore } from '@/shared/stores/authStore';
+import { parseApiDecimal } from '@/features/inventory/shared/utils/inventoryNumber';
 import type {
   RawMaterial,
   RawMaterialPayload,
@@ -30,6 +32,20 @@ const DEFAULT_PER_PAGE = 15;
 const materialStore = useRawMaterialStore();
 const { materials, isLoading, errorMessage, validationErrors, pagination } =
   storeToRefs(materialStore);
+
+const authStore = useAuthStore();
+
+// WAC, nilai stok, dan total valuasi hanya untuk admin/manager.
+const canViewValuation = computed(
+  () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
+);
+
+const totalInventoryValue = computed(() =>
+  materials.value.reduce(
+    (sum, material) => sum + (parseApiDecimal(material.inventory_value) ?? 0),
+    0
+  )
+);
 
 const unitStore = useUnitStore();
 const {
@@ -236,6 +252,8 @@ onMounted(() => {
       :active="summary.active"
       :low-stock="summary.lowStock"
       :out-of-stock="summary.outOfStock"
+      :can-view-valuation="canViewValuation"
+      :total-inventory-value="totalInventoryValue"
     />
 
     <!-- ========================================== -->
@@ -263,6 +281,7 @@ onMounted(() => {
         :materials="materials"
         :is-loading="isLoading"
         :error-message="errorMessage"
+        :can-view-valuation="canViewValuation"
         @view="handleViewMaterial"
         @edit="handleEditMaterial"
         @retry="loadMaterials"

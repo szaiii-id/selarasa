@@ -1,14 +1,22 @@
 <script setup lang="ts">
-defineProps<{
-  total: number;
-  active: number;
-  lowStock: number;
-  outOfStock: number;
-}>();
+import { formatApiCurrency } from '@/features/inventory/shared/utils/inventoryNumber';
+
+withDefaults(
+  defineProps<{
+    total: number;
+    active: number;
+    lowStock: number;
+    outOfStock: number;
+    /** Nilai persediaan hanya untuk admin/manager. */
+    canViewValuation?: boolean;
+    totalInventoryValue?: number | null;
+  }>(),
+  { canViewValuation: false, totalInventoryValue: null },
+);
 </script>
 
 <template>
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+  <div class="grid grid-cols-2 gap-3" :class="canViewValuation ? 'md:grid-cols-5' : 'md:grid-cols-4'">
 
     <!-- Total Materials -->
     <div class="glass-soft rounded-2xl p-4 border border-white/60 shadow-sm hover:shadow-md transition-shadow">
@@ -56,6 +64,27 @@ defineProps<{
       </div>
       <p class="text-2xl font-extrabold mt-2 text-warning">{{ lowStock }}</p>
       <p class="text-[10px] text-text-secondary mt-0.5">Needs restocking</p>
+    </div>
+
+    <!-- Total Nilai Persediaan (admin/manager) -->
+    <div
+      v-if="canViewValuation"
+      class="glass-soft rounded-2xl p-4 border border-primary/20 shadow-sm hover:shadow-md transition-shadow col-span-2 md:col-span-1"
+    >
+      <div class="flex items-start justify-between">
+        <p class="text-[10px] font-bold uppercase tracking-widest text-primary">
+          Total Nilai Persediaan
+        </p>
+        <div class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+      <p class="text-xl sm:text-2xl font-extrabold mt-2 text-primary truncate">
+        {{ formatApiCurrency(totalInventoryValue, 0) }}
+      </p>
+      <p class="text-[10px] text-text-secondary mt-0.5">Dari halaman ini</p>
     </div>
 
     <!-- Out of Stock -->

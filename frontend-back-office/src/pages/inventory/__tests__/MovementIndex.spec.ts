@@ -36,6 +36,10 @@ vi.mock('@/shared/composables/useModal', () => ({
   })),
 }));
 
+vi.mock('@/shared/stores/authStore', () => ({
+  useAuthStore: () => ({ user: { role: 'admin' } }),
+}));
+
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {} }),
   useRouter: () => ({ replace: vi.fn() }),

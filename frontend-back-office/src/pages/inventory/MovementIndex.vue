@@ -3,6 +3,8 @@ import { onMounted, watch, computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useStockMovementStore } from '@/features/inventory/movements/stores/stockMovementStore';
 import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMaterialStore';
+import { useAuthStore } from '@/shared/stores/authStore';
+import { getMovementTypeMeta, movementCategory } from '@/features/inventory/movements/utils/movementTypeMeta';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
 import type {
@@ -28,6 +30,9 @@ import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 // ==========================================
 const movementStore = useStockMovementStore();
 const materialStore = useRawMaterialStore();
+const authStore = useAuthStore();
+
+const userRole = computed(() => authStore.user?.role ?? null);
 
 const { movements, isLoading, errorMessage, validationErrors, pagination } =
   storeToRefs(movementStore);
@@ -66,9 +71,10 @@ const summary = computed(() => {
   let totalAdjustments = 0;
 
   movements.value.forEach((m) => {
-    if (m.movement_type === 'IN') totalIn++;
-    else if (m.movement_type === 'OUT') totalOut++;
-    else if (m.movement_type === 'ADJUSTMENT') totalAdjustments++;
+    const category = movementCategory(m.movement_type);
+    if (category === 'in') totalIn++;
+    else if (category === 'out') totalOut++;
+    else totalAdjustments++;
   });
 
   return {
@@ -190,15 +196,14 @@ const handleFormSubmit = async (payload: StockMovementPayload) => {
     formModal.close();
 
     const typeLabel =
-      payload.movement_type === 'IN'
-        ? 'Stock In'
-        : payload.movement_type === 'OUT'
-        ? 'Stock Out'
-        : 'Adjustment';
+      payload.movement_type === ''
+        ? 'Movement'
+        : getMovementTypeMeta(payload.movement_type).title;
+    const quantityText = payload.input_qty ?? payload.quantity ?? '';
 
     successModal.open({
-      title: 'Movement Recorded',
-      message: `${typeLabel} of ${payload.quantity} has been recorded successfully.`,
+      title: 'Movement Tercatat',
+      message: `${typeLabel} sejumlah ${quantityText} berhasil dicatat.`,
     });
 
     loadMovements();
@@ -293,6 +298,7 @@ onMounted(() => {
       :is-loading="isLoading"
       :material-options="materialOptions"
       :errors="validationErrors"
+      :user-role="userRole"
       @close="formModal.close()"
       @submit="handleFormSubmit"
     />

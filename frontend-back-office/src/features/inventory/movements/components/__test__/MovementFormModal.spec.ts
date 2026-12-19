@@ -1,761 +1,613 @@
-import { describe, it, expect } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mount, type VueWrapper } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import MovementFormModal from '../MovementFormModal.vue';
+import { unitApi } from '@/features/inventory/units/api/unitApi';
+import { inventoryApi } from '@/features/inventory/api/inventoryApi';
 import type { MaterialOption } from '@/features/inventory/materials/composables/useMaterialOptions';
+import type {
+  MaterialUnitOption,
+} from '@/features/inventory/units/types/unit';
+import type { MovementPreview } from '@/features/inventory/types/inventory';
 
-describe('MovementFormModal.vue (Component Testing)', () => {
-  // ==========================================================
-  // HELPERS
-  // ==========================================================
-  const createMaterialOptions = (): MaterialOption[] => [
-    {
-      value: 1,
-      label: 'Fresh Milk UHT',
-      sku: 'RM-001',
-      unit: 'L',
-      currentStock: 100,
-      minimumStock: 20,
-      isLowStock: false,
-      isActive: true,
+vi.mock('@/features/inventory/units/api/unitApi', () => ({
+  unitApi: { getMaterialUnits: vi.fn() },
+}));
+
+vi.mock('@/features/inventory/api/inventoryApi', () => ({
+  inventoryApi: { previewMovement: vi.fn() },
+}));
+
+const materialOptions: MaterialOption[] = [
+  {
+    value: 1,
+    label: 'Fresh Milk UHT',
+    sku: 'RM-001',
+    unit: 'L',
+    currentStock: 100,
+    minimumStock: 20,
+    isLowStock: false,
+    isActive: true,
+  },
+];
+
+const unit = (overrides: Partial<MaterialUnitOption> = {}): MaterialUnitOption => ({
+  id: 1,
+  code: 'KG',
+  name: 'Kilogram',
+  dimension: 'mass',
+  is_active: true,
+  is_base_unit: false,
+  is_default_purchase_unit: false,
+  is_default_recipe_unit: false,
+  factor_to_base: '1',
+  ...overrides,
+});
+
+const baseUnit = unit({ id: 1, code: 'KG', is_base_unit: true });
+const purchaseUnit = unit({ id: 2, code: 'KARTON', is_default_purchase_unit: true, factor_to_base: '12' });
+
+const previewPayload = (overrides: Partial<MovementPreview> = {}): MovementPreview => ({
+  raw_material_id: 1,
+  outlet_id: 1,
+  movement_type: 'PURCHASE_IN',
+  input_unit_id: 2,
+  input_unit_code: 'KARTON',
+  input_qty: '2.0000',
+  base_unit_id: 1,
+  base_unit_code: 'KG',
+  conversion_factor: '12.0000',
+  conversion_path: [],
+  qty_delta: '24.0000',
+  stock_before: '10.0000',
+  stock_after: '34.0000',
+  wac_before: '10000.0000',
+  wac_after: '12000.0000',
+  unit_cost: '10416.6667',
+  gross_total_cost: '250000.00',
+  discount_amount: '0.00',
+  allocated_extra_cost: '0.00',
+  net_total_cost: '250000.00',
+  cost_source: 'purchase',
+  value_before: '100000.0000',
+  value_delta: '250000.0000',
+  value_after: '350000.0000',
+  requires_approval: false,
+  variance_percent: '4.17',
+  ...overrides,
+});
+
+/** Bentuk respons axios minimal untuk mock API (status/headers tidak dipakai). */
+const axiosResponse = <T>(data: T) => ({ data } as never);
+
+const createWrapper = (props: Record<string, unknown> = {}) =>
+  mount(MovementFormModal, {
+    props: {
+      isOpen: true,
+      isLoading: false,
+      materialOptions,
+      errors: {},
+      userRole: 'admin',
+      ...props,
     },
-    {
-      value: 2,
-      label: 'Coffee Beans',
-      sku: 'RM-002',
-      unit: 'kg',
-      currentStock: 5,
-      minimumStock: 10,
-      isLowStock: true,
-      isActive: true,
+    global: {
+      stubs: { Teleport: true, Transition: false },
     },
-  ];
+  });
 
-  const createWrapper = (props: Record<string, any> = {}) => {
-    return mount(MovementFormModal, {
-      props: {
-        isOpen: true,
-        isLoading: false,
-        materialOptions: createMaterialOptions(),
-        errors: {},
-        ...props,
-      },
-      global: {
-        stubs: {
-          Teleport: true,
-          Transition: false,
-        },
-      },
-    });
-  };
+/** Jalankan timer palsu + antrean microtask tanpa flushPromises (yang memakai setTimeout). */
+const settle = async (ms = 0) => {
+  await vi.advanceTimersByTimeAsync(ms);
+  await nextTick();
+};
 
-  // =========================================================================
-  // 1. HAPPY PATH — Rendering
-  // =========================================================================
-  describe('Happy Path — Rendering', () => {
-    it('[Happy Path] tidak render saat isOpen=false', () => {
+const findButton = (wrapper: VueWrapper, text: string) =>
+  wrapper.findAll('button').find((button) => button.text().trim() === text);
+
+const submitButton = (wrapper: VueWrapper) =>
+  wrapper.findAll('button').find((button) => button.text().includes('Simpan Movement'))!;
+
+const quantityInput = (wrapper: VueWrapper) =>
+  wrapper.findAll('input[inputmode="decimal"]')[0]!;
+
+const inputByLabel = (wrapper: VueWrapper, labelText: string) => {
+  const label = wrapper.findAll('label').find((item) => item.text().includes(labelText))!;
+  return wrapper.find(`input[id="${label.attributes('for')}"]`);
+};
+
+const reasonInput = (wrapper: VueWrapper) =>
+  wrapper.find('input[placeholder*="Pengiriman supplier"]');
+
+const unitSelect = (wrapper: VueWrapper) => wrapper.findAll('select').at(-1)!;
+
+const fillBaseForm = async (
+  wrapper: VueWrapper,
+  options: { qty?: string; gross?: string; reason?: string; type?: string } = {},
+) => {
+  await wrapper.find('select').setValue('1');
+  await settle();
+
+  const category = options.type ?? 'Masuk';
+  await findButton(wrapper, category)!.trigger('click');
+  await settle();
+
+  await quantityInput(wrapper).setValue(options.qty ?? '2');
+
+  if (category === 'Masuk') {
+    const costInput = wrapper.findAll('input[inputmode="decimal"]')[1]!;
+    await costInput.setValue(options.gross ?? '250000');
+  }
+
+  await reasonInput(wrapper).setValue(options.reason ?? 'Pengiriman supplier');
+};
+
+describe('MovementFormModal', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+
+    vi.mocked(unitApi.getMaterialUnits).mockResolvedValue(
+      axiosResponse({ data: [baseUnit, purchaseUnit] }),
+    );
+    vi.mocked(inventoryApi.previewMovement).mockResolvedValue(
+      axiosResponse({ data: previewPayload() }),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('Rendering', () => {
+    it('tidak render saat isOpen=false', () => {
       const wrapper = createWrapper({ isOpen: false });
-      expect(wrapper.find('.fixed').exists()).toBe(false);
+
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     });
 
-    it('[Happy Path] render modal saat isOpen=true', () => {
+    it('render dialog dengan judul dan deskripsi saat isOpen=true', () => {
       const wrapper = createWrapper();
-      expect(wrapper.find('.fixed').exists()).toBe(true);
-      expect(wrapper.text()).toContain('Record Stock Movement');
+
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain('Catat Stock Movement');
+      expect(wrapper.text()).toContain('Pratinjau dihitung server');
     });
 
-    it('[Happy Path] menampilkan subtitle', () => {
+    it('merender field bahan, tipe, jumlah, satuan, alasan, dan referensi', () => {
       const wrapper = createWrapper();
-      expect(wrapper.text()).toContain('Log material in/out or adjustment in the audit trail');
+
+      const text = wrapper.text();
+      expect(text).toContain('Bahan Baku');
+      expect(text).toContain('Tipe Movement');
+      expect(text).toContain('Jumlah');
+      expect(text).toContain('Satuan');
+      expect(text).toContain('Alasan');
+      expect(text).toContain('ID Referensi');
     });
 
-    it('[Happy Path] render 5 field: Material, Type, Quantity, Reason, Reference', () => {
+    it('menampilkan opsi material dari props', () => {
       const wrapper = createWrapper();
 
-      expect(wrapper.text()).toContain('Raw Material');
-      expect(wrapper.text()).toContain('Movement Type');
-      expect(wrapper.text()).toContain('Quantity');
-      expect(wrapper.text()).toContain('Reason');
-      expect(wrapper.text()).toContain('Reference ID');
+      expect(wrapper.find('select').text()).toContain('Fresh Milk UHT');
     });
 
-    it('[Happy Path] render 3 tombol movement type', () => {
+    it('merender tiga kategori tipe movement', () => {
       const wrapper = createWrapper();
 
-      const buttons = wrapper.findAll('button[type="button"]');
-      const typeButtons = buttons.filter((b) =>
-        ['IN', 'OUT', 'ADJUST'].includes(b.text().trim())
+      expect(findButton(wrapper, 'Masuk')).toBeTruthy();
+      expect(findButton(wrapper, 'Keluar')).toBeTruthy();
+      expect(findButton(wrapper, 'Penyesuaian')).toBeTruthy();
+    });
+
+    it('memakai dialog modal dengan aria-labelledby', () => {
+      const wrapper = createWrapper();
+      const dialog = wrapper.find('[role="dialog"]');
+
+      expect(dialog.attributes('aria-modal')).toBe('true');
+      expect(dialog.attributes('aria-labelledby')).toBeTruthy();
+      expect(dialog.attributes('tabindex')).toBe('-1');
+    });
+  });
+
+  describe('Satuan dan konversi', () => {
+    it('memuat satuan valid saat bahan dipilih', async () => {
+      const wrapper = createWrapper();
+
+      await wrapper.find('select').setValue('1');
+      await settle();
+
+      expect(unitApi.getMaterialUnits).toHaveBeenCalledWith(1);
+      expect(unitSelect(wrapper).text()).toContain('KG');
+      expect(unitSelect(wrapper).text()).toContain('KARTON');
+    });
+
+    it('memakai satuan dasar sebagai default untuk tipe non-pembelian', async () => {
+      const wrapper = createWrapper();
+
+      await wrapper.find('select').setValue('1');
+      await settle();
+
+      expect((unitSelect(wrapper).element as HTMLSelectElement).value).toBe('1');
+    });
+
+    it('berpindah ke default purchase unit saat memilih pembelian', async () => {
+      const wrapper = createWrapper();
+
+      await wrapper.find('select').setValue('1');
+      await settle();
+      await findButton(wrapper, 'Masuk')!.trigger('click');
+      await settle();
+
+      expect((unitSelect(wrapper).element as HTMLSelectElement).value).toBe('2');
+    });
+
+    it('menampilkan hint konversi satuan terpilih', async () => {
+      const wrapper = createWrapper();
+
+      await wrapper.find('select').setValue('1');
+      await settle();
+      await unitSelect(wrapper).setValue('2');
+
+      expect(wrapper.text()).toContain('1 KARTON = 12 KG');
+    });
+  });
+
+  describe('Biaya pembelian', () => {
+    it('field biaya hanya muncul untuk PURCHASE_IN', async () => {
+      const wrapper = createWrapper();
+
+      await wrapper.find('select').setValue('1');
+      await settle();
+      await findButton(wrapper, 'Masuk')!.trigger('click');
+      expect(wrapper.text()).toContain('Biaya Pembelian');
+
+      await findButton(wrapper, 'Keluar')!.trigger('click');
+      expect(wrapper.text()).not.toContain('Biaya Pembelian');
+    });
+
+    it('toggle mode mengubah label nominal', async () => {
+      const wrapper = createWrapper();
+      await wrapper.find('select').setValue('1');
+      await settle();
+      await findButton(wrapper, 'Masuk')!.trigger('click');
+
+      expect(wrapper.text()).toContain('Total nota (Rp)');
+
+      await findButton(wrapper, 'Harga per Satuan')!.trigger('click');
+      expect(wrapper.text()).toContain('Harga per KARTON (Rp)');
+    });
+
+    it('menampilkan peringatan saat total bersih negatif', async () => {
+      const wrapper = createWrapper();
+      await wrapper.find('select').setValue('1');
+      await settle();
+      await findButton(wrapper, 'Masuk')!.trigger('click');
+
+      const costInput = wrapper.findAll('input[inputmode="decimal"]')[1]!;
+      await costInput.setValue('1000');
+
+      const discountToggle = wrapper.findAll('button').find((b) => b.text().includes('Diskon'))!;
+      await discountToggle.trigger('click');
+      await inputByLabel(wrapper, 'Diskon (Rp)').setValue('5000');
+
+      expect(wrapper.text()).toContain('Total bersih tidak boleh negatif');
+    });
+  });
+
+  describe('Pratinjau server', () => {
+    it('memanggil preview setelah debounce 300 ms', async () => {
+      const wrapper = createWrapper();
+      await fillBaseForm(wrapper);
+
+      expect(inventoryApi.previewMovement).not.toHaveBeenCalled();
+
+      await settle(300);
+      await settle();
+
+      expect(inventoryApi.previewMovement).toHaveBeenCalledTimes(1);
+      expect(inventoryApi.previewMovement).toHaveBeenCalledWith(
+        expect.objectContaining({
+          raw_material_id: 1,
+          movement_type: 'PURCHASE_IN',
+          input_qty: '2.0000',
+          input_unit_id: 2,
+          reason: 'Pengiriman supplier',
+        }),
       );
-      expect(typeButtons).toHaveLength(3);
     });
 
-    it('[Happy Path] render opsi material dari props', () => {
+    it('hanya mengirim payload terakhir saat mengetik cepat', async () => {
       const wrapper = createWrapper();
+      await fillBaseForm(wrapper, { qty: '2' });
 
-      const select = wrapper.find('select');
-      expect(select.text()).toContain('Fresh Milk UHT — RM-001');
-      expect(select.text()).toContain('Coffee Beans — RM-002');
+      await settle(150);
+      await quantityInput(wrapper).setValue('3');
+      await settle(300);
+      await settle();
+
+      expect(inventoryApi.previewMovement).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(inventoryApi.previewMovement).mock.calls[0]![0].input_qty).toBe('3.0000');
     });
 
-    it('[Happy Path] menampilkan "(Low Stock)" pada material low stock', () => {
+    it('menampilkan hasil pratinjau dari server', async () => {
       const wrapper = createWrapper();
+      await fillBaseForm(wrapper);
 
-      const select = wrapper.find('select');
-      expect(select.text()).toContain('(Low Stock)');
+      await settle(300);
+      await settle();
+
+      expect(wrapper.text()).toContain('24 KG');
+      expect(wrapper.text()).toContain('Rp 12.000');
     });
 
-    it('[Happy Path] footer menampilkan immutability notice', () => {
+    it('memakai reason placeholder agar pratinjau tetap jalan sebelum alasan diisi', async () => {
       const wrapper = createWrapper();
-      expect(wrapper.text()).toContain('Movements are permanent');
-    });
-
-    it('[Happy Path] tombol submit label "Record Movement"', () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button');
-      const submitBtn = buttons.find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn).toBeTruthy();
-    });
-  });
-
-  // =========================================================================
-  // 2. MOVEMENT TYPE BUTTONS
-  // =========================================================================
-  describe('Movement Type Buttons', () => {
-    it('[Happy Path] klik IN → set movement_type', async () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button[type="button"]');
-      const inBtn = buttons.find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-
-      expect(inBtn.classes()).toContain('bg-success');
-    });
-
-    it('[Happy Path] klik OUT → set movement_type', async () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button[type="button"]');
-      const outBtn = buttons.find((b) => b.text().trim() === 'OUT')!;
-      await outBtn.trigger('click');
-
-      expect(outBtn.classes()).toContain('bg-error');
-    });
-
-    it('[Happy Path] klik ADJUST → set movement_type', async () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button[type="button"]');
-      const adjBtn = buttons.find((b) => b.text().trim() === 'ADJUST')!;
-      await adjBtn.trigger('click');
-
-      expect(adjBtn.classes()).toContain('bg-warning');
-    });
-
-    it('[Happy Path] hanya 1 tombol active pada satu waktu', async () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button[type="button"]');
-      const inBtn = buttons.find((b) => b.text().trim() === 'IN')!;
-      const outBtn = buttons.find((b) => b.text().trim() === 'OUT')!;
-
-      await inBtn.trigger('click');
-
-      expect(inBtn.classes()).toContain('bg-success');
-      expect(outBtn.classes()).not.toContain('bg-error');
-
-      await outBtn.trigger('click');
-
-      expect(outBtn.classes()).toContain('bg-error');
-      expect(inBtn.classes()).not.toContain('bg-success');
-    });
-  });
-
-  // =========================================================================
-  // 3. QUANTITY HINT — Dynamic per type
-  // =========================================================================
-  describe('Quantity Hint', () => {
-    it('[Happy Path] hint default "Select a movement type first"', () => {
-      const wrapper = createWrapper();
-      expect(wrapper.text()).toContain('Select a movement type first.');
-    });
-
-    it('[Happy Path] hint untuk IN', async () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button[type="button"]');
-      const inBtn = buttons.find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-
-      expect(wrapper.text()).toContain('Enter a positive number — this will ADD to the current stock.');
-    });
-
-    it('[Happy Path] hint untuk OUT', async () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button[type="button"]');
-      const outBtn = buttons.find((b) => b.text().trim() === 'OUT')!;
-      await outBtn.trigger('click');
-
-      expect(wrapper.text()).toContain('Enter a positive number — this will SUBTRACT from the current stock.');
-    });
-
-    it('[Happy Path] hint untuk ADJUSTMENT', async () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button[type="button"]');
-      const adjBtn = buttons.find((b) => b.text().trim() === 'ADJUST')!;
-      await adjBtn.trigger('click');
-
-      expect(wrapper.text()).toContain('Enter a signed delta');
-    });
-  });
-
-  // =========================================================================
-  // 4. REASON SUGGESTIONS
-  // =========================================================================
-  describe('Reason Suggestions', () => {
-    it('[Happy Path] render 5 suggestion buttons', () => {
-      const wrapper = createWrapper();
-
-      expect(wrapper.text()).toContain('Supplier Delivery');
-      expect(wrapper.text()).toContain('Expired / Spillage');
-      expect(wrapper.text()).toContain('Stock Opname');
-      expect(wrapper.text()).toContain('Staff Meal');
-      expect(wrapper.text()).toContain('Return to Supplier');
-    });
-
-    it('[Happy Path] klik suggestion → isi reason input', async () => {
-      const wrapper = createWrapper();
-
-      const buttons = wrapper.findAll('button[type="button"]');
-      const suggestion = buttons.find((b) => b.text() === 'Supplier Delivery')!;
-      await suggestion.trigger('click');
-
-      const reasonInput = wrapper.find('input[placeholder*="Supplier Delivery"]');
-      expect((reasonInput.element as HTMLInputElement).value).toBe('Supplier Delivery');
-    });
-
-    it('[Happy Path] suggestion hilang saat reason error muncul', () => {
-      const wrapper = createWrapper({
-        errors: { reason: ['Reason is required'] },
-      });
-
-      expect(wrapper.text()).not.toContain('Supplier Delivery');
-      expect(wrapper.text()).toContain('Reason is required');
-    });
-  });
-
-  // =========================================================================
-  // 5. VALIDATION
-  // =========================================================================
-  describe('Validation — Submit disabled state', () => {
-    it('[Happy Path] submit disabled saat form kosong', () => {
-      const wrapper = createWrapper();
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeDefined();
-    });
-
-    it('[Happy Path] submit disabled saat hanya material terisi', async () => {
-      const wrapper = createWrapper();
-
-      const select = wrapper.find('select');
-      await select.setValue('1');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeDefined();
-    });
-
-    it('[Happy Path] submit enabled saat form lengkap & valid', async () => {
-      const wrapper = createWrapper();
-
       await wrapper.find('select').setValue('1');
+      await settle();
+      await findButton(wrapper, 'Masuk')!.trigger('click');
+      await quantityInput(wrapper).setValue('2');
+      await wrapper.findAll('input[inputmode="decimal"]')[1]!.setValue('250000');
 
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
+      await settle(300);
+      await settle();
 
-      await wrapper.find('input[inputmode="decimal"]').setValue('10');
-
-      const reasonInput = wrapper.find('input[placeholder*="Supplier Delivery"]');
-      await reasonInput.setValue('Test reason');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeUndefined();
-    });
-
-    it('[Happy Path] submit disabled saat reason < 3 karakter', async () => {
-      const wrapper = createWrapper();
-
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('10');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('ab');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeDefined();
-    });
-
-    it('[Happy Path] submit disabled saat quantity=0', async () => {
-      const wrapper = createWrapper();
-
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('0');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test reason');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeDefined();
-    });
-
-    it('[Happy Path] submit disabled saat isLoading=true', () => {
-      const wrapper = createWrapper({ isLoading: true });
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeDefined();
+      expect(vi.mocked(inventoryApi.previewMovement).mock.calls[0]![0].reason).toBe('Pratinjau');
     });
   });
 
-  // =========================================================================
-  // 6. EVENT EMISSION — submit — ✅ FIX non-null assertion (baris 477 di CI)
-  // =========================================================================
-  describe('Event Emission — submit', () => {
-    it('[Happy Path] emit submit dengan payload lengkap (IN)', async () => {
+  describe('Anomali dan approval', () => {
+    const fillAnomaly = async (wrapper: VueWrapper) => {
+      vi.mocked(inventoryApi.previewMovement).mockResolvedValue(
+        axiosResponse({
+          data: previewPayload({ requires_approval: true, variance_percent: '45.00' }),
+        }),
+      );
+
+      await fillBaseForm(wrapper);
+      await settle(300);
+      await settle();
+    };
+
+    it('admin/manager wajib mencentang verifikasi sebelum simpan', async () => {
       const wrapper = createWrapper();
+      await fillAnomaly(wrapper);
 
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('25');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Supplier Delivery');
+      expect(wrapper.text()).toContain('Saya sudah memverifikasi angka nota ini benar');
+      expect(submitButton(wrapper).attributes('disabled')).toBeDefined();
 
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      await submitBtn.trigger('click');
+      await wrapper.find('input[type="checkbox"]').setValue(true);
+      expect(submitButton(wrapper).attributes('disabled')).toBeUndefined();
+    });
 
-      const emitted = wrapper.emitted('submit');
-      expect(emitted).toBeTruthy();
-      expect(emitted![0]![0]).toMatchObject({
+    it('role inventory tidak melihat checkbox tetapi melihat label approval', async () => {
+      const wrapper = createWrapper({ userRole: 'inventory' });
+      await fillAnomaly(wrapper);
+
+      expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+      expect(wrapper.text()).toContain('Kirim untuk Persetujuan Manager');
+      expect(submitButton(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
+    it('verifikasi direset saat tipe movement berganti', async () => {
+      const wrapper = createWrapper();
+      await fillAnomaly(wrapper);
+
+      await wrapper.find('input[type="checkbox"]').setValue(true);
+      await findButton(wrapper, 'Keluar')!.trigger('click');
+      await settle(300);
+
+      const checkbox = wrapper.find('input[type="checkbox"]');
+      expect(checkbox.exists()).toBe(true);
+      expect((checkbox.element as HTMLInputElement).checked).toBe(false);
+    });
+  });
+
+  describe('Submit payload', () => {
+    it('mengirim decimal string bertitik, bukan float', async () => {
+      const wrapper = createWrapper();
+      await fillBaseForm(wrapper, { qty: '2,5' });
+
+      const costInput = wrapper.findAll('input[inputmode="decimal"]')[1]!;
+      await costInput.setValue('250000');
+      await settle(300);
+      await settle();
+
+      await submitButton(wrapper).trigger('click');
+
+      expect(wrapper.emitted('submit')).toHaveLength(1);
+      expect(wrapper.emitted('submit')![0]![0]).toMatchObject({
         raw_material_id: 1,
-        movement_type: 'IN',
-        quantity: 25,
-        reason: 'Supplier Delivery',
+        movement_type: 'PURCHASE_IN',
+        input_qty: '2.5000',
+        input_unit_id: 2,
+        cost_input_mode: 'total',
+        gross_total_cost: '250000.00',
+        reason: 'Pengiriman supplier',
         reference_id: null,
       });
     });
 
-    it('[Happy Path] OUT quantity dikirim POSITIVE (backend convert ke negative)', async () => {
+    it('mode per unit mengirim unit_cost', async () => {
       const wrapper = createWrapper();
+      await fillBaseForm(wrapper);
+      await findButton(wrapper, 'Harga per Satuan')!.trigger('click');
+      const costInput = wrapper.findAll('input[inputmode="decimal"]')[1]!;
+      await costInput.setValue('12500');
 
-      await wrapper.find('select').setValue('1');
-      const outBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'OUT')!;
-      await outBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('25');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test reason');
+      await settle(300);
+      await settle();
 
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      await submitBtn.trigger('click');
+      await submitButton(wrapper).trigger('click');
 
-      const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).quantity).toBe(25);
+      expect(wrapper.emitted('submit')![0]![0]).toMatchObject({
+        cost_input_mode: 'per_unit',
+        unit_cost: '12500.00',
+      });
     });
 
-    it('[Happy Path] ADJUSTMENT signed — positif', async () => {
+    it('mengirim diskon dan biaya tambahan dari accordion', async () => {
       const wrapper = createWrapper();
+      await fillBaseForm(wrapper);
+      const costInput = wrapper.findAll('input[inputmode="decimal"]')[1]!;
+      await costInput.setValue('250000');
 
-      await wrapper.find('select').setValue('1');
-      const adjBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'ADJUST')!;
-      await adjBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('5');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Stock Opname');
+      await wrapper.findAll('button').find((b) => b.text().includes('Diskon'))!.trigger('click');
+      await inputByLabel(wrapper, 'Diskon (Rp)').setValue('5000');
+      await inputByLabel(wrapper, 'Biaya tambahan').setValue('2000');
 
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      await submitBtn.trigger('click');
+      await settle(300);
+      await settle();
 
-      const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).quantity).toBe(5);
+      await submitButton(wrapper).trigger('click');
+
+      expect(wrapper.emitted('submit')![0]![0]).toMatchObject({
+        discount_amount: '5000.00',
+        allocated_extra_cost: '2000.00',
+      });
     });
 
-    it('[Happy Path] ADJUSTMENT signed — negatif', async () => {
+    it('men-trim alasan dan mengubah referensi kosong menjadi null', async () => {
       const wrapper = createWrapper();
+      await fillBaseForm(wrapper, { reason: '  Stock opname  ' });
 
-      await wrapper.find('select').setValue('1');
-      const adjBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'ADJUST')!;
-      await adjBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('-3');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Stock Opname');
+      await settle(300);
+      await settle();
+      await submitButton(wrapper).trigger('click');
 
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      await submitBtn.trigger('click');
-
-      const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).quantity).toBe(-3);
+      expect(wrapper.emitted('submit')![0]![0]).toMatchObject({
+        reason: 'Stock opname',
+        reference_id: null,
+      });
     });
 
-    it('[Happy Path] reference_id empty → null', async () => {
+    it('tidak submit saat alasan kurang dari 3 karakter', async () => {
       const wrapper = createWrapper();
+      await fillBaseForm(wrapper, { reason: 'ab' });
 
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('10');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test reason');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      await submitBtn.trigger('click');
-
-      const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).reference_id).toBeNull();
-    });
-
-    it('[Happy Path] reference_id di-trim', async () => {
-      const wrapper = createWrapper();
-
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('10');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test reason');
-      await wrapper.find('input[placeholder*="PO-2024"]').setValue('  REF-123  ');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      await submitBtn.trigger('click');
-
-      const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).reference_id).toBe('REF-123');
-    });
-
-    it('[Negative Path] tidak emit submit saat form invalid', async () => {
-      const wrapper = createWrapper();
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      await submitBtn.trigger('click');
+      await settle(300);
+      await settle();
+      await submitButton(wrapper).trigger('click');
 
       expect(wrapper.emitted('submit')).toBeUndefined();
     });
-  });
 
-  // =========================================================================
-  // 7. EVENT EMISSION — close
-  // =========================================================================
-  describe('Event Emission — close', () => {
-    it('[Happy Path] emit close saat klik X', async () => {
+    it('tidak submit saat jumlah nol', async () => {
       const wrapper = createWrapper();
+      await fillBaseForm(wrapper, { qty: '0' });
 
-      const buttons = wrapper.findAll('button');
-      await buttons[0]!.trigger('click');
+      await settle(300);
+      await settle();
+      await submitButton(wrapper).trigger('click');
 
-      expect(wrapper.emitted('close')).toHaveLength(1);
+      expect(wrapper.emitted('submit')).toBeUndefined();
     });
 
-    it('[Happy Path] emit close saat klik Cancel', async () => {
+    it('menolak jumlah negatif untuk tipe masuk', async () => {
       const wrapper = createWrapper();
+      await fillBaseForm(wrapper, { qty: '-2' });
 
-      const cancelBtn = wrapper.findAll('button').find((b) => b.text() === 'Cancel')!;
-      await cancelBtn.trigger('click');
+      await settle(300);
+      await settle();
+      await submitButton(wrapper).trigger('click');
 
-      expect(wrapper.emitted('close')).toHaveLength(1);
+      expect(wrapper.emitted('submit')).toBeUndefined();
     });
 
-    it('[Happy Path] emit close saat klik backdrop', async () => {
+    it('penyesuaian menerima delta negatif', async () => {
       const wrapper = createWrapper();
+      await wrapper.find('select').setValue('1');
+      await settle();
+      await findButton(wrapper, 'Penyesuaian')!.trigger('click');
+      await quantityInput(wrapper).setValue('-3');
+      await reasonInput(wrapper).setValue('Stock opname');
 
-      const backdrop = wrapper.find('.fixed');
-      await backdrop.trigger('click');
+      await settle(300);
+      await settle();
+      await submitButton(wrapper).trigger('click');
 
-      expect(wrapper.emitted('close')).toHaveLength(1);
+      expect(wrapper.emitted('submit')![0]![0]).toMatchObject({
+        movement_type: 'ADJUSTMENT',
+        input_qty: '-3.0000',
+      });
     });
 
-    it('[Negative Path] klik Cancel disabled saat isLoading=true', async () => {
+    it('submit disabled saat isLoading=true', async () => {
       const wrapper = createWrapper({ isLoading: true });
 
-      const cancelBtn = wrapper.findAll('button').find((b) => b.text() === 'Cancel')!;
-      expect(cancelBtn.attributes('disabled')).toBeDefined();
+      expect(submitButton(wrapper).attributes('disabled')).toBeDefined();
+    });
+  });
+
+  describe('Error dan penutupan', () => {
+    it('menampilkan error validasi dari props', () => {
+      const wrapper = createWrapper({
+        errors: {
+          reason: ['Alasan wajib diisi'],
+          input_qty: ['Jumlah tidak valid'],
+        },
+      });
+
+      expect(wrapper.text()).toContain('Alasan wajib diisi');
+      expect(wrapper.text()).toContain('Jumlah tidak valid');
     });
 
-    it('[Negative Path] klik di dalam modal tidak emit close', async () => {
+    it('emit close saat tombol X diklik', async () => {
       const wrapper = createWrapper();
 
-      const modalContent = wrapper.find('.max-w-2xl');
-      await modalContent.trigger('click');
+      await wrapper.find('button[aria-label="Tutup dialog"]').trigger('click');
+
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('emit close saat Batal diklik', async () => {
+      const wrapper = createWrapper();
+
+      await findButton(wrapper, 'Batal')!.trigger('click');
+
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('emit close saat backdrop diklik', async () => {
+      const wrapper = createWrapper();
+
+      await wrapper.find('.fixed').trigger('click');
+
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
+    it('tidak emit close saat konten dialog diklik', async () => {
+      const wrapper = createWrapper();
+
+      await wrapper.find('[role="dialog"]').trigger('click');
 
       expect(wrapper.emitted('close')).toBeUndefined();
     });
-  });
 
-  // =========================================================================
-  // 8. ERROR DISPLAY
-  // =========================================================================
-  describe('Error Display', () => {
-    it('[Happy Path] menampilkan error raw_material_id', () => {
-      const wrapper = createWrapper({
-        errors: { raw_material_id: ['Material is required'] },
-      });
+    it('Batal disabled saat isLoading=true', () => {
+      const wrapper = createWrapper({ isLoading: true });
 
-      expect(wrapper.text()).toContain('Material is required');
-    });
-
-    it('[Happy Path] menampilkan error movement_type', () => {
-      const wrapper = createWrapper({
-        errors: { movement_type: ['Type is required'] },
-      });
-
-      expect(wrapper.text()).toContain('Type is required');
-    });
-
-    it('[Happy Path] menampilkan error quantity', () => {
-      const wrapper = createWrapper({
-        errors: { quantity: ['Quantity must be greater than 0'] },
-      });
-
-      expect(wrapper.text()).toContain('Quantity must be greater than 0');
-    });
-
-    it('[Happy Path] menampilkan error reason', () => {
-      const wrapper = createWrapper({
-        errors: { reason: ['Reason is required'] },
-      });
-
-      expect(wrapper.text()).toContain('Reason is required');
-    });
-
-    it('[Happy Path] select material border-error saat errors ada', () => {
-      const wrapper = createWrapper({
-        errors: { raw_material_id: ['Error'] },
-      });
-
-      const select = wrapper.find('select');
-      expect(select.classes()).toContain('border-error');
+      expect(findButton(wrapper, 'Batal')!.attributes('disabled')).toBeDefined();
     });
   });
 
-  // =========================================================================
-  // 9. CURRENT STOCK HINT
-  // =========================================================================
-  describe('Current Stock Hint', () => {
-    it('[Happy Path] hint muncul saat material dipilih', async () => {
+  describe('Props reactivity', () => {
+    it('form reset saat modal dibuka ulang', async () => {
       const wrapper = createWrapper();
 
       await wrapper.find('select').setValue('1');
-
-      expect(wrapper.text()).toContain('Current stock:');
-      expect(wrapper.text()).toContain('100.00');
-      expect(wrapper.text()).toContain('Minimum:');
-      expect(wrapper.text()).toContain('20.00');
-    });
-
-    it('[Happy Path] hint tidak muncul saat material belum dipilih', () => {
-      const wrapper = createWrapper();
-
-      expect(wrapper.text()).not.toContain('Current stock:');
-    });
-
-    it('[Happy Path] hint menampilkan unit', async () => {
-      const wrapper = createWrapper();
-
-      await wrapper.find('select').setValue('1');
-
-      expect(wrapper.text()).toContain('L');
-    });
-  });
-
-  // =========================================================================
-  // 10. PROPS REACTIVITY
-  // =========================================================================
-  describe('Props Reactivity', () => {
-    it('[Happy Path] modal tertutup saat isOpen=false', async () => {
-      const wrapper = createWrapper({ isOpen: true });
-
-      expect(wrapper.find('.fixed').exists()).toBe(true);
-
-      await wrapper.setProps({ isOpen: false });
-
-      expect(wrapper.find('.fixed').exists()).toBe(false);
-    });
-
-    it('[Happy Path] form reset saat isOpen berubah', async () => {
-      const wrapper = createWrapper({ isOpen: true });
-
-      await wrapper.find('select').setValue('1');
+      await settle();
       await wrapper.setProps({ isOpen: false });
       await wrapper.setProps({ isOpen: true });
 
-      const select = wrapper.find('select');
-      expect((select.element as HTMLSelectElement).value).toBe('');
+      expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('');
     });
 
-    it('[Happy Path] loading spinner tampil saat isLoading=true', () => {
-      const wrapper = createWrapper({ isLoading: true });
-
-      expect(wrapper.find('.animate-spin').exists()).toBe(true);
-    });
-
-    it('[Happy Path] loading spinner tidak tampil saat isLoading=false', () => {
-      const wrapper = createWrapper({ isLoading: false });
-
-      expect(wrapper.find('.animate-spin').exists()).toBe(false);
-    });
-  });
-
-  // =========================================================================
-  // 11. BOUNDARY VALUE ANALYSIS (BVA)
-  // =========================================================================
-  describe('Boundary Value Analysis (BVA)', () => {
-    it('[BVA - reason 3 char] valid (boundary bawah)', async () => {
+    it('modal tertutup saat isOpen=false', async () => {
       const wrapper = createWrapper();
 
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('10');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('abc');
+      await wrapper.setProps({ isOpen: false });
 
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeUndefined();
-    });
-
-    it('[BVA - reason 2 char] invalid', async () => {
-      const wrapper = createWrapper();
-
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('10');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('ab');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeDefined();
-    });
-
-    it('[BVA - quantity 0] invalid', async () => {
-      const wrapper = createWrapper();
-
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('0');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeDefined();
-    });
-
-    it('[BVA - quantity negatif di IN] invalid', async () => {
-      const wrapper = createWrapper();
-
-      await wrapper.find('select').setValue('1');
-      const inBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'IN')!;
-      await inBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('-5');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Test');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeDefined();
-    });
-
-    it('[BVA - quantity negatif di ADJUSTMENT] valid', async () => {
-      const wrapper = createWrapper();
-
-      await wrapper.find('select').setValue('1');
-      const adjBtn = wrapper.findAll('button[type="button"]').find((b) => b.text().trim() === 'ADJUST')!;
-      await adjBtn.trigger('click');
-      await wrapper.find('input[inputmode="decimal"]').setValue('-5');
-      await wrapper.find('input[placeholder*="Supplier Delivery"]').setValue('Stock Opname');
-
-      const submitBtn = wrapper
-        .findAll('button')
-        .find((b) => b.text().includes('Record Movement'))!;
-      expect(submitBtn.attributes('disabled')).toBeUndefined();
-    });
-  });
-
-  // =========================================================================
-  // 12. EDGE CASES & CORNER CASES
-  // =========================================================================
-  describe('Edge Cases & Corner Cases', () => {
-    it('[Edge Case] tidak emit apapun saat mount', () => {
-      const wrapper = createWrapper();
-
-      expect(wrapper.emitted('submit')).toBeUndefined();
-      expect(wrapper.emitted('close')).toBeUndefined();
-    });
-
-    it('[Edge Case] reason hint hanya tampil saat tidak ada error', () => {
-      const wrapper = createWrapper({
-        errors: { reason: ['Error'] },
-      });
-
-      expect(wrapper.text()).not.toContain('Supplier Delivery');
-    });
-
-    it('[Corner Case] reference_id maxlength 100', () => {
-      const wrapper = createWrapper();
-
-      const refInput = wrapper.find('input[placeholder*="PO-2024"]');
-      expect(refInput.attributes('maxlength')).toBe('100');
-    });
-
-    it('[Corner Case] reason maxlength 255', () => {
-      const wrapper = createWrapper();
-
-      const reasonInput = wrapper.find('input[placeholder*="Supplier Delivery"]');
-      expect(reasonInput.attributes('maxlength')).toBe('255');
-    });
-
-    it('[Edge Case] quantity input uses text decimal input without inert numeric constraints', () => {
-      const wrapper = createWrapper();
-
-      const qtyInput = wrapper.find('input[inputmode="decimal"]');
-      expect(qtyInput.attributes('type')).toBe('text');
-      expect(qtyInput.attributes('step')).toBeUndefined();
-      expect(qtyInput.attributes('min')).toBeUndefined();
-    });
-
-    it('[Edge Case] type="button" pada movement type buttons (tidak submit form)', () => {
-      const wrapper = createWrapper();
-
-      const typeButtons = wrapper.findAll('button[type="button"]');
-      expect(typeButtons.length).toBeGreaterThan(0);
-    });
-
-    it('[Corner Case] immutability notice punya icon lock', () => {
-      const wrapper = createWrapper();
-
-      expect(wrapper.text()).toContain('cannot be edited or deleted');
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     });
   });
 });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { StockMovement, MovementType } from '@/features/inventory/types/inventory';
+import { MOVEMENT_TYPE_META } from '../utils/movementTypeMeta';
 
 defineProps<{
   movements: StockMovement[];
@@ -56,6 +57,10 @@ const getTypeBadge = (type: MovementType) => {
         label: 'ADJ',
         arrow: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4', // swap
       };
+    default: {
+      const meta = MOVEMENT_TYPE_META[type];
+      return { class: `${meta.bg} ${meta.text}`, label: meta.label, arrow: meta.arrow };
+    }
   }
 };
 
