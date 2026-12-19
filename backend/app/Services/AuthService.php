@@ -50,18 +50,22 @@ class AuthService
 
         if (! empty($allowedRoles)) {
             try {
-                $roleValue = $user->role instanceof Role ? $user->role->value : $user->role;
+                $roleValue = $user->getAttribute('role');
             } catch (\ValueError) {
-                $roleValue = $user->getRawOriginal('role') ?? null;
+                // Enum cast can throw for legacy/malformed raw values (e.g. "MANAGER" or "").
+                $roleValue = $user->getRawOriginal('role');
             }
 
-            $userRole = is_string($roleValue) ? strtolower($roleValue) : $roleValue;
+            $userRole = $roleValue instanceof Role
+                ? strtolower($roleValue->value)
+                : (is_string($roleValue) ? strtolower($roleValue) : null);
+
             $allowed = array_map(
                 static fn (string|Role $role): string => strtolower($role instanceof Role ? $role->value : $role),
                 $allowedRoles,
             );
 
-            if (! in_array($userRole, $allowed, true)) {
+            if ($userRole === null || ! in_array($userRole, $allowed, true)) {
                 throw new AccessDeniedHttpException('Invalid credentials or insufficient permissions to access this area.');
             }
         }

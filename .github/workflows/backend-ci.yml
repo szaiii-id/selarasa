@@ -45,6 +45,10 @@ jobs:
         working-directory: ./backend
         run: composer update -q --no-ansi --no-interaction --no-progress --prefer-dist
 
+      - name: Run PHPStan Analyse
+        working-directory: ./backend
+        run: vendor/bin/phpstan analyse --no-progress
+
       - name: Prepare Environment
         working-directory: ./backend
         run: |

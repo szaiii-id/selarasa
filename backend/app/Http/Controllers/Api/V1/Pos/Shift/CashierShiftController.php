@@ -86,7 +86,6 @@ class CashierShiftController extends Controller
     /**
      * Handover the active shift to another cashier (Emergency Switch).
      *
-     * @param  CloseShiftRequest  $request
      * @param  int  $id  (The Cashier Shift Session ID)
      */
     public function handover(HandoverShiftRequest $request, int $id): JsonResponse

@@ -35,9 +35,9 @@ class StockMovement extends Model
     ];
 
     protected $casts = [
-        'quantity'       => 'decimal:2',
+        'quantity' => 'decimal:2',
         'balance_before' => 'decimal:2',
-        'balance_after'  => 'decimal:2',
+        'balance_after' => 'decimal:2',
     ];
 
     // ==========================================
@@ -59,7 +59,7 @@ class StockMovement extends Model
     public function update(array $attributes = [], array $options = []): bool
     {
         throw new RuntimeException(
-            'Stock movements are immutable and cannot be updated. ' .
+            'Stock movements are immutable and cannot be updated. '.
             'Create a new ADJUSTMENT movement to correct the stock level instead.'
         );
     }
@@ -74,7 +74,7 @@ class StockMovement extends Model
     public function delete(): ?bool
     {
         throw new RuntimeException(
-            'Stock movements are immutable and cannot be deleted. ' .
+            'Stock movements are immutable and cannot be deleted. '.
             'The audit trail must be preserved for accountability.'
         );
     }
@@ -93,6 +93,8 @@ class StockMovement extends Model
 
     /**
      * Get the user who performed the stock movement.
+     *
+     * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
@@ -113,7 +115,7 @@ class StockMovement extends Model
     {
         $type = strtoupper(trim($type));
 
-        if (!in_array($type, self::TYPES, true)) {
+        if (! in_array($type, self::TYPES, true)) {
             // Return empty result for invalid type — fail-safe
             return $query->whereRaw('1 = 0');
         }
