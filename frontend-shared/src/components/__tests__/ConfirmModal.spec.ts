@@ -318,7 +318,7 @@ describe('ConfirmModal Component', () => {
       });
 
       const buttons = wrapper.findAll('button');
-      buttons.forEach((button: any) => {
+      buttons.forEach((button) => {
         expect(button.attributes('disabled')).toBeDefined();
       });
     });
@@ -340,7 +340,7 @@ describe('ConfirmModal Component', () => {
       });
 
       const buttons = wrapper.findAll('button');
-      buttons.forEach((button: any) => {
+      buttons.forEach((button) => {
         expect(button.attributes('disabled')).toBeUndefined();
       });
     });

@@ -68,14 +68,19 @@ describe('MovementTypeQuantityFields.vue', () => {
   });
 
   it('resets displayed quantity when the modal opens', async () => {
-    const wrapper = createWrapper({ isOpen: false, quantity: '' });
+    const wrapper = createWrapper({ isOpen: true, quantity: 0 });
     const input = wrapper.find('input[inputmode="decimal"]');
 
-    // simulate stale local value while closed, then open with a new quantity
-    await input.setValue('9');
-    await wrapper.setProps({ quantity: 5, isOpen: true });
+    // type a raw token that is numerically the same as the prop
+    await input.setValue('0.');
+    await wrapper.setProps({ quantity: 0 });
+    expect((input.element as HTMLInputElement).value).toBe('0.');
 
-    expect((input.element as HTMLInputElement).value).toBe('5');
+    // close then reopen — raw input should normalize to the prop value
+    await wrapper.setProps({ isOpen: false });
+    await wrapper.setProps({ isOpen: true });
+
+    expect((input.element as HTMLInputElement).value).toBe('0');
   });
 
   it('keeps typing minus for adjustment (regression)', async () => {

@@ -80,8 +80,8 @@ const copyToClipboard = async () => {
 
 <template>
   <Transition name="modal">
-    <div 
-      v-if="isOpen" 
+    <div
+      v-if="isOpen"
       class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-text-primary/40 backdrop-blur-sm"
       @mousedown.self="!pinCode && emit('close')"
     >
@@ -93,7 +93,7 @@ const copyToClipboard = async () => {
         tabindex="-1"
         class="bg-surface w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden flex flex-col p-6 items-center text-center outline-none"
       >
-        
+
         <!-- Success Icon -->
         <div class="w-20 h-20 bg-success/10 rounded-full flex items-center justify-center mb-5 border-4 border-success/20">
           <svg class="w-10 h-10 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -116,7 +116,7 @@ const copyToClipboard = async () => {
           </p>
           <p class="text-4xl font-mono font-bold text-text-primary tracking-widest mb-4">{{ pinCode }}</p>
 
-          <button 
+          <button
             type="button"
             @click="copyToClipboard"
             class="w-full py-2.5 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2"
@@ -132,7 +132,7 @@ const copyToClipboard = async () => {
         </div>
 
         <!-- Button -->
-        <button 
+        <button
           @click="emit('close')"
           class="w-full py-3 px-6 text-sm font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl transition-[background-color,box-shadow,opacity] duration-200 shadow-md shadow-primary/20"
         >
