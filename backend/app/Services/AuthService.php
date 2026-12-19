@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\DTOs\LoginCredentials;
 use App\Enums\Role;
+use App\Exceptions\UserDeactivatedException;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ class AuthService
         }
 
         if (! $user->is_active) {
-            throw new AccessDeniedHttpException('Your account has been deactivated. Please contact the manager.');
+            throw new UserDeactivatedException('Your account has been deactivated. Please contact the manager.');
         }
 
         if (! empty($allowedRoles)) {
@@ -84,7 +85,7 @@ class AuthService
     public function verifyPin(User $user, string $pinCode): void
     {
         if (! $user->is_active) {
-            throw new AccessDeniedHttpException('Your account has been deactivated. Please contact the manager.');
+            throw new UserDeactivatedException('Your account has been deactivated. Please contact the manager.');
         }
 
         if (! Hash::check($pinCode, $user->pin_code)) {

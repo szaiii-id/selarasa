@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\DTOs\UserData;
 use App\Enums\Role;
+use App\Exceptions\LastAdminException;
 use App\Models\User;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -228,7 +229,7 @@ class UserService
             $activeAdminCount = $this->userRepository->countActiveByRole(Role::Admin);
 
             if ($activeAdminCount <= 1) {
-                throw new AuthorizationException('Cannot deactivate the last remaining active administrator.');
+                throw LastAdminException::cannotDeactivate();
             }
         }
 
@@ -284,7 +285,7 @@ class UserService
         if ($user->role === Role::Admin) {
             $activeAdminCount = $this->userRepository->countActiveByRole(Role::Admin);
             if ($activeAdminCount <= 1) {
-                throw new AuthorizationException('Cannot delete the last remaining active administrator.');
+                throw LastAdminException::cannotDelete();
             }
         }
 

@@ -10,6 +10,8 @@ use App\DTOs\CloseShiftData;
 use App\DTOs\ForceCloseShiftData;
 use App\DTOs\HandoverShiftData;
 use App\DTOs\StartShiftData;
+use App\Exceptions\ShiftAlreadyOpenException;
+use App\Exceptions\ShiftNotOwnedException;
 use App\Models\CashierShift;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -60,7 +62,7 @@ class CashierShiftService
         // Prevent Double-Opening (Fault Tolerance Rule)
         $activeShift = $this->getActiveShiftForUser($userId);
         if ($activeShift) {
-            throw new ConflictHttpException('You already have an active shift session. Please close it before starting a new one.');
+            throw new ShiftAlreadyOpenException('You already have an active shift session. Please close it before starting a new one.');
         }
 
         $shiftPayload = [
@@ -216,7 +218,7 @@ class CashierShiftService
     /**
      * Retrieve a fresh active shift instance and ensure strict ownership.
      *
-     * @throws ModelNotFoundException|AuthorizationException
+     * @throws ModelNotFoundException|ShiftNotOwnedException
      */
     protected function getFreshActiveShift(int $shiftSessionId, string $userId): CashierShift
     {
@@ -228,7 +230,7 @@ class CashierShiftService
 
         if ($cashierShift->user_id !== $userId) {
             // Can be bypassed later if an Admin/Manager performs a Force Close
-            throw new AuthorizationException('Unauthorized action: You cannot close a shift session that belongs to another cashier.');
+            throw new ShiftNotOwnedException('Unauthorized action: You cannot close a shift session that belongs to another cashier.');
         }
 
         return $cashierShift;

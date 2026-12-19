@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\DomainException;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SecurityHeaders;
@@ -8,6 +9,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -51,4 +53,36 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->is('api-test/*'),
         );
+
+        /**
+         * Render domain exceptions as a stable JSON envelope on API routes.
+         */
+        $exceptions->render(function (DomainException $e, Request $request) {
+            if (! $request->is('api/*') && ! $request->is('api-test/*')) {
+                return null;
+            }
+
+            return response()->json(['message' => $e->getMessage()], $e->statusCode());
+        });
+
+        /**
+         * Laravel converts AuthorizationException into AccessDeniedHttpException
+         * BEFORE render callbacks run. Domain exceptions that extend
+         * AuthorizationException (ShiftNotOwnedException, LastAdminException)
+         * therefore arrive here wrapped, with the original exception as
+         * "previous". Unwrap it so the API keeps the same JSON envelope.
+         */
+        $exceptions->render(function (AccessDeniedHttpException $e, Request $request) {
+            $previous = $e->getPrevious();
+
+            if (! $previous instanceof DomainException) {
+                return null;
+            }
+
+            if (! $request->is('api/*') && ! $request->is('api-test/*')) {
+                return null;
+            }
+
+            return response()->json(['message' => $previous->getMessage()], $previous->statusCode());
+        });
     })->create();
