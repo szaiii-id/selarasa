@@ -20,6 +20,10 @@ class RawMaterial extends Model
         'sku',
         'name',
         'unit',
+        'base_unit_id',
+        'default_purchase_unit_id',
+        'default_recipe_unit_id',
+        'yield_percent',
         'current_stock',
         'minimum_stock',
         'is_active',
@@ -28,6 +32,7 @@ class RawMaterial extends Model
     protected $casts = [
         'current_stock' => 'decimal:2',
         'minimum_stock' => 'decimal:2',
+        'yield_percent' => 'decimal:2',
         'is_active' => 'boolean',
     ];
 
@@ -49,6 +54,42 @@ class RawMaterial extends Model
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    /**
+     * The unit stock is kept in.
+     *
+     * @return BelongsTo<Unit, $this>
+     */
+    public function baseUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'base_unit_id');
+    }
+
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
+    public function defaultPurchaseUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'default_purchase_unit_id');
+    }
+
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
+    public function defaultRecipeUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'default_recipe_unit_id');
+    }
+
+    /**
+     * Conversion rules scoped to this ingredient.
+     *
+     * @return HasMany<UnitConversion, $this>
+     */
+    public function unitConversions(): HasMany
+    {
+        return $this->hasMany(UnitConversion::class, 'ingredient_id');
     }
 
     // ==========================================
