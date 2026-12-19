@@ -22,7 +22,6 @@ return new class extends Migration
                 ALTER COLUMN balance_before TYPE NUMERIC(18,4) USING balance_before::NUMERIC(18,4),
                 ALTER COLUMN balance_after TYPE NUMERIC(18,4) USING balance_after::NUMERIC(18,4)'
         );
-
         Schema::table('stock_movements', function (Blueprint $table) {
             $table->foreignId('outlet_id')->nullable()->constrained('outlets')->restrictOnDelete();
             $table->decimal('qty_delta', 18, 4)->nullable();
@@ -70,6 +69,11 @@ return new class extends Migration
              CHECK (net_total_cost IS NULL OR net_total_cost >= 0)'
         );
 
+        // Re-typing and backfilling the ledger is an explicit maintenance
+        // operation; the immutability trigger (a later migration) allows it
+        // only inside a transaction that opts in like this.
+        DB::statement("SET LOCAL app.stock_movement_maintenance = 'on'");
+
         $outletId = DB::table('outlets')->where('code', 'OUTLET-01')->value('id');
 
         if ($outletId !== null) {
@@ -90,6 +94,8 @@ return new class extends Migration
             ->where('movement_type', 'ADJUSTMENT')
             ->update(['movement_type' => 'MANUAL_ADJUST']);
 
+        DB::statement("SET LOCAL app.stock_movement_maintenance = 'off'");
+
         DB::statement('ALTER TABLE stock_movements ALTER COLUMN outlet_id SET NOT NULL');
         DB::statement('ALTER TABLE stock_movements ALTER COLUMN qty_delta SET NOT NULL');
     }
@@ -98,9 +104,13 @@ return new class extends Migration
     {
         // Collapse the new vocabulary back into the legacy three types so the
         // original model and API contract keep working after a rollback.
+        DB::statement("SET LOCAL app.stock_movement_maintenance = 'on'");
+
         DB::table('stock_movements')->whereIn('movement_type', ['PURCHASE_IN', 'BONUS_IN'])->update(['movement_type' => 'IN']);
         DB::table('stock_movements')->whereIn('movement_type', ['MANUAL_OUT', 'WASTE_OUT'])->update(['movement_type' => 'OUT']);
         DB::table('stock_movements')->whereIn('movement_type', ['MANUAL_ADJUST', 'REVERSAL'])->update(['movement_type' => 'ADJUSTMENT']);
+
+        DB::statement("SET LOCAL app.stock_movement_maintenance = 'off'");
 
         Schema::table('stock_movements', function (Blueprint $table) {
             $table->dropUnique('stock_movements_idempotency_key_unique');
