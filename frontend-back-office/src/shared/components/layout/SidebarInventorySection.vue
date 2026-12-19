@@ -2,10 +2,15 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 
-const props = defineProps<{
-  lowStockCount: number;
-  open: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    lowStockCount: number;
+    pendingApprovalCount?: number;
+    canReviewCostApprovals?: boolean;
+    open: boolean;
+  }>(),
+  { pendingApprovalCount: 0, canReviewCostApprovals: false },
+);
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void;
@@ -202,6 +207,47 @@ const toggleInventory = () => {
               <path d="M3 6l3 1m0 0l-3 9a5 5 0 006 0l-3-9m9 0l-3-9m3 9l3 9a5 5 0 006 0l-3-9m-6-1V4m0 2h4m-4 0H7" />
             </svg>
             <span>Satuan &amp; Konversi</span>
+          </a>
+        </router-link>
+
+        <!-- Cost Approvals (admin/manager) -->
+        <router-link
+          v-if="canReviewCostApprovals"
+          to="/inventory/cost-approvals"
+          custom
+          v-slot="{ isActive, navigate, href }"
+        >
+          <a
+            :href="href"
+            @click="navigate"
+            :class="[
+              'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
+              isActive
+                ? 'bg-primary text-surface shadow-sm'
+                : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
+            ]"
+          >
+            <svg
+              class="w-4 h-4 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+            <span>Persetujuan Biaya</span>
+
+            <!-- Pending approval badge -->
+            <span
+              v-if="pendingApprovalCount > 0"
+              class="ml-auto px-1.5 py-0.5 rounded-full bg-warning/20 text-text-primary border border-warning/40 text-[10px] font-bold shrink-0"
+              :aria-label="`${pendingApprovalCount} pengajuan menunggu`"
+            >
+              {{ pendingApprovalCount > 99 ? '99+' : pendingApprovalCount }}
+            </span>
           </a>
         </router-link>
 

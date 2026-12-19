@@ -705,4 +705,46 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
       expect(wrapper.find('[data-testid="open"]').text()).toBe('false');
     });
   });
+
+  // =========================================================================
+  // VALUASI (admin/manager)
+  // =========================================================================
+  describe('Valuasi', () => {
+    it('[Happy Path] menyembunyikan valuasi secara default (inventory)', () => {
+      const wrapper = createWrapper();
+
+      expect(wrapper.text()).not.toContain('Valuasi Persediaan');
+      expect(wrapper.text()).not.toContain('Nilai Stok');
+    });
+
+    it('[Happy Path] menampilkan WAC dan nilai stok untuk admin/manager', () => {
+      const wrapper = createWrapper({
+        canViewValuation: true,
+        material: createMaterial({
+          wac_unit_cost: '12500.4500',
+          inventory_value: '1250000.0000',
+        }),
+      });
+
+      expect(wrapper.text()).toContain('Valuasi Persediaan');
+      expect(wrapper.text()).toContain('Rp 12.500,45');
+      expect(wrapper.text()).toContain('Rp 1.250.000');
+    });
+
+    it('[Happy Path] badge baseline tampil saat needs_cost_baseline', () => {
+      const wrapper = createWrapper({
+        canViewValuation: true,
+        material: createMaterial({ needs_cost_baseline: true }),
+      });
+
+      expect(wrapper.text()).toContain('Perlu Baseline Biaya');
+    });
+
+    it('[Edge Case] tanpa data valuasi tetap menampilkan dash', () => {
+      const wrapper = createWrapper({ canViewValuation: true });
+
+      expect(wrapper.text()).toContain('Valuasi Persediaan');
+      expect(wrapper.text()).toContain('—');
+    });
+  });
 });

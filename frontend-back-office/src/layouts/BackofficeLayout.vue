@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import { RouterView, useRoute } from 'vue-router';
+import { computed } from 'vue';
+import { RouterView } from 'vue-router';
 import BrandLogo from '@/shared/components/common/BrandLogo.vue';
 import BackofficeSidebar from '@/shared/components/layout/BackofficeSidebar.vue';
 import BackofficeTopbar from '@/shared/components/layout/BackofficeTopbar.vue';
+import { useAuthStore } from '@/shared/stores/authStore';
+import { usePendingCostApprovals } from '@/features/inventory/approvals/composables/usePendingCostApprovals';
 
-const route = useRoute();
+const authStore = useAuthStore();
+
+// Badge antrean Persetujuan Biaya; hanya admin/manager yang bisa meninjau.
+const canReviewCostApprovals = computed(() =>
+  ['admin', 'manager'].includes(authStore.user?.role || ''),
+);
+
+const { pendingCount } = usePendingCostApprovals({
+  immediate: canReviewCostApprovals.value,
+});
 </script>
 
 <template>
@@ -15,7 +27,10 @@ const route = useRoute();
         <BrandLogo />
       </div>
       <div class="flex-1 bg-surface/40 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-3xl overflow-hidden flex flex-col">
-        <BackofficeSidebar />
+        <BackofficeSidebar
+          :pending-approval-count="pendingCount"
+          :can-review-cost-approvals="canReviewCostApprovals"
+        />
       </div>
     </div>
 

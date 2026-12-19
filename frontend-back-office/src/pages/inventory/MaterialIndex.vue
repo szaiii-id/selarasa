@@ -324,6 +324,7 @@ onMounted(() => {
     <MaterialViewDrawer
       :is-open="drawer.isOpen.value"
       :material="drawer.data.value"
+      :can-view-valuation="canViewValuation"
       @close="drawer.close()"
       @edit="(mat) => { drawer.close(); handleEditMaterial(mat); }"
     />
