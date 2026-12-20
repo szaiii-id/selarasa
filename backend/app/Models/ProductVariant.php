@@ -22,6 +22,7 @@ use LogicException;
  * @property bool $is_default
  * @property bool $is_active
  * @property int $sort_order
+ * @property int $recipe_version
  */
 class ProductVariant extends Model
 {
@@ -35,6 +36,7 @@ class ProductVariant extends Model
         'is_default',
         'is_active',
         'sort_order',
+        'recipe_version',
     ];
 
     protected $casts = [
@@ -43,6 +45,7 @@ class ProductVariant extends Model
         'is_default' => 'boolean',
         'is_active' => 'boolean',
         'sort_order' => 'integer',
+        'recipe_version' => 'integer',
     ];
 
     // ==========================================
@@ -55,6 +58,16 @@ class ProductVariant extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * Current recipe lines of this variant.
+     *
+     * @return HasMany<VariantRecipe, $this>
+     */
+    public function recipes(): HasMany
+    {
+        return $this->hasMany(VariantRecipe::class);
     }
 
     /**

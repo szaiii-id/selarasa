@@ -20,6 +20,7 @@ import UnitTable from '@/features/inventory/units/components/UnitTable.vue';
 import UnitFormModal from '@/features/inventory/units/components/UnitFormModal.vue';
 import ConversionTable from '@/features/inventory/units/components/ConversionTable.vue';
 import ConversionFormModal from '@/features/inventory/units/components/ConversionFormModal.vue';
+import AffectedVariantsAlert from '@/shared/components/common/AffectedVariantsAlert.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
 import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 
@@ -35,6 +36,7 @@ const {
   isLoading,
   errorMessage,
   validationErrors,
+  affectedVariants,
 } = storeToRefs(unitStore);
 
 const materialOptionsState = useMaterialOptions();
@@ -342,6 +344,16 @@ const executeDelete = async () => {
     </div>
 
     <!-- ========================================== -->
+    <!-- AFFECTED VARIANTS (409 dari resep aktif)    -->
+    <!-- ========================================== -->
+    <AffectedVariantsAlert
+      v-if="affectedVariants.length > 0"
+      :variants="affectedVariants"
+      title="Satuan atau konversi masih dipakai resep aktif"
+      description="Perubahan ini ditolak. Sesuaikan resep varian berikut terlebih dahulu, lalu coba lagi."
+    />
+
+    <!-- ========================================== -->
     <!-- PANEL: SATUAN GLOBAL                       -->
     <!-- ========================================== -->
     <section
@@ -531,6 +543,7 @@ const executeDelete = async () => {
       :is-loading="isLoading"
       :unit-to-edit="unitFormModal.data.value"
       :errors="validationErrors"
+      :affected-variants="affectedVariants"
       @close="unitFormModal.close()"
       @submit="handleUnitSubmit"
     />
@@ -549,6 +562,7 @@ const executeDelete = async () => {
       :pool="activeTab === 'ingredient' ? ingredientPool : globalConversions"
       :base-unit-id="activeTab === 'ingredient' ? materialBaseUnit?.id ?? null : null"
       :errors="validationErrors"
+      :affected-variants="affectedVariants"
       @close="conversionFormModal.close()"
       @submit="handleConversionSubmit"
     />

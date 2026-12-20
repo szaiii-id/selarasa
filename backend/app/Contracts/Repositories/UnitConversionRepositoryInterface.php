@@ -44,6 +44,16 @@ interface UnitConversionRepositoryInterface
     public function getActiveForIngredient(?int $ingredientId): Collection;
 
     /**
+     * Active edges that can apply to a batch of ingredients (every global
+     * rule plus the specific rules of those ingredients), with units eager
+     * loaded so a list endpoint resolves a whole page from one query set.
+     *
+     * @param  list<int>  $ingredientIds
+     * @return Collection<int, UnitConversion>
+     */
+    public function getActiveForIngredients(array $ingredientIds): Collection;
+
+    /**
      * Every active edge, regardless of scope (used for cycle detection).
      *
      * @return Collection<int, UnitConversion>

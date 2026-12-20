@@ -35,6 +35,7 @@ const {
   isLoading,
   errorMessage,
   validationErrors,
+  affectedVariants,
   pagination,
   valuationSummary,
   isLoadingValuation,
@@ -338,6 +339,7 @@ onMounted(() => {
       :has-movements="materialHasMovements"
       :global-conversions="globalConversions"
       :errors="validationErrors"
+      :affected-variants="affectedVariants"
       @close="formModal.close()"
       @submit="handleFormSubmit"
     />

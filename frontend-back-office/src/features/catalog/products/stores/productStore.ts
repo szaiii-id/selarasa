@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { catalogProductApi } from '@/features/catalog/products/api/catalogProductApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
+import { extractAffectedVariants, type AffectedVariant } from '@/shared/utils/affectedVariants';
 import type {
   Product,
   ProductFilters,
@@ -35,6 +36,8 @@ export const useProductStore = defineStore('product', () => {
   const errorMessage = ref<string | null>(null);
   const errorStatus = ref<number | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+  /** Varian yang memblokir perubahan stock_mode (409 affected_variants). */
+  const affectedVariants = ref<AffectedVariant[]>([]);
 
   const pagination = ref<ProductPagination>({
     current_page: 1,
@@ -50,6 +53,7 @@ export const useProductStore = defineStore('product', () => {
     errorMessage.value = null;
     errorStatus.value = null;
     validationErrors.value = {};
+    affectedVariants.value = [];
   };
 
   /**
@@ -58,6 +62,8 @@ export const useProductStore = defineStore('product', () => {
    * (a 409 conflict keeps the backend message and the status).
    */
   const handleError = (error: unknown, fallback: string): void => {
+    affectedVariants.value = extractAffectedVariants(error);
+
     if (isApiError(error) && error.response?.status === 422) {
       validationErrors.value =
         (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
@@ -182,6 +188,7 @@ export const useProductStore = defineStore('product', () => {
     errorMessage,
     errorStatus,
     validationErrors,
+    affectedVariants,
     pagination,
     // Actions
     clearErrors,

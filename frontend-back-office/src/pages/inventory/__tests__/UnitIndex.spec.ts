@@ -15,6 +15,7 @@ const mockMaterialUnits = ref<any[]>([]);
 const mockIsLoading = ref(false);
 const mockErrorMessage = ref<string | null>(null);
 const mockValidationErrors = ref<Record<string, string[]>>({});
+const mockAffectedVariants = ref<unknown[]>([]);
 
 const mockFetchUnits = vi.fn();
 const mockFetchGlobalConversions = vi.fn();
@@ -39,6 +40,7 @@ vi.mock('@/features/inventory/units/stores/unitStore', () => ({
     isLoading: mockIsLoading,
     errorMessage: mockErrorMessage,
     validationErrors: mockValidationErrors,
+    affectedVariants: mockAffectedVariants,
     baseUnitId: computed(() => null),
     activeUnits: computed(() => mockUnits.value),
     unitById: computed(() => new Map()),

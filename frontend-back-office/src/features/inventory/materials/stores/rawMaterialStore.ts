@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { inventoryApi } from '@/features/inventory/api/inventoryApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
+import { extractAffectedVariants, type AffectedVariant } from '@/shared/utils/affectedVariants';
 import type {
   RawMaterial,
   RawMaterialPayload,
@@ -28,6 +29,8 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
 
   const errorMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+  /** Variants behind a 409 `affected_variants` conflict (recipe still in use). */
+  const affectedVariants = ref<AffectedVariant[]>([]);
 
   // Ringkasan valuasi outlet (admin/manager saja).
   const valuationSummary = ref<ValuationSummary | null>(null);
@@ -47,6 +50,7 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
   const clearErrors = (): void => {
     errorMessage.value = null;
     validationErrors.value = {};
+    affectedVariants.value = [];
   };
 
   // ==========================================
@@ -106,6 +110,7 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
       const response = await inventoryApi.createMaterial(payload);
       return response.data.data;
     } catch (error: unknown) {
+      affectedVariants.value = extractAffectedVariants(error);
       if (isApiError(error) && error.response?.status === 422) {
         validationErrors.value = (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
       } else {
@@ -150,6 +155,7 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
       await inventoryApi.updateMaterial(id, payload);
       return true;
     } catch (error: unknown) {
+      affectedVariants.value = extractAffectedVariants(error);
       if (isApiError(error) && error.response?.status === 422) {
         validationErrors.value = (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
       } else {
@@ -167,6 +173,7 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
     isLoading,
     errorMessage,
     validationErrors,
+    affectedVariants,
     pagination,
     valuationSummary,
     isLoadingValuation,

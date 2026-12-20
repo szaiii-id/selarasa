@@ -8,6 +8,7 @@ use App\Contracts\Repositories\ProductRepositoryInterface;
 use App\Exceptions\ProductVariantConflictException;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\Recipe\RecipeUsageGuard;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -28,7 +29,8 @@ class ProductService
 
     public function __construct(
         protected ProductRepositoryInterface $productRepository,
-        protected OutletProductVariantService $outletProductVariantService
+        protected OutletProductVariantService $outletProductVariantService,
+        protected RecipeUsageGuard $recipeUsageGuard,
     ) {}
 
     public function getPaginatedProducts(int $perPage = 15, array $filters = []): LengthAwarePaginator
@@ -116,6 +118,12 @@ class ProductService
             if (array_key_exists('is_active', $data) && (bool) $data['is_active']
                 && ! $product->variants()->where('is_active', true)->exists()) {
                 throw ProductVariantConflictException::cannotActivateWithoutActiveVariant();
+            }
+
+            // The stock mode decides whether the recipe is the stock source;
+            // switching away from it must not orphan an active recipe.
+            if (array_key_exists('stock_mode', $data)) {
+                $this->recipeUsageGuard->assertStockModeCanChange($product, (string) $data['stock_mode']);
             }
 
             $this->productRepository->update($id, $data);

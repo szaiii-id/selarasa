@@ -8,6 +8,8 @@ import type {
   UnitConversion,
 } from '@/features/inventory/units/types/unit';
 import { getUnitsWithPathToBase } from '@/features/inventory/units/composables/useConversionChain';
+import AffectedVariantsAlert from '@/shared/components/common/AffectedVariantsAlert.vue';
+import type { AffectedVariant } from '@/shared/utils/affectedVariants';
 
 const props = withDefaults(
   defineProps<{
@@ -24,12 +26,15 @@ const props = withDefaults(
     hasMovements?: boolean;
     /** Konversi global, dipakai memfilter Recipe Unit saat bahan baru. */
     globalConversions?: UnitConversion[];
+    /** Varian yang memblokir perubahan ini (409 affected_variants). */
+    affectedVariants?: AffectedVariant[];
   }>(),
   {
     unitOptions: () => [],
     materialUnitOptions: () => [],
     hasMovements: false,
     globalConversions: () => [],
+    affectedVariants: () => [],
   }
 );
 
@@ -294,6 +299,14 @@ const toggleActive = () => {
                 <strong>Stock Movements</strong> page.
               </span>
             </div>
+
+            <!-- 409: the change would break these variants' recipes -->
+            <AffectedVariantsAlert
+              v-if="affectedVariants.length > 0"
+              :variants="affectedVariants"
+              title="Bahan baku masih dipakai resep aktif"
+              description="Perubahan ini ditolak. Sesuaikan resep varian berikut terlebih dahulu, lalu simpan ulang."
+            />
 
             <!-- Row 1: SKU + Category -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

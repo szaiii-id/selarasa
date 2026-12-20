@@ -261,6 +261,39 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
       expect(store.validationErrors).toEqual({});
     });
 
+    it('[Conflict Partition - 409] updateMaterial() menyimpan affected_variants lalu clearErrors() meresetnya', async () => {
+      const store = useRawMaterialStore();
+      const affected = [
+        {
+          product_id: 1,
+          product_name: 'Nasi Goreng',
+          variant_id: 10,
+          variant_sku: 'NASI-01-REG',
+          variant_name: 'Regular',
+        },
+      ];
+
+      vi.mocked(inventoryApi.updateMaterial).mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: {
+            message: 'Bahan baku masih digunakan oleh resep menu aktif.',
+            errors: { affected_variants: affected },
+          },
+        },
+      });
+
+      const success = await store.updateMaterial(7, { is_active: false } as RawMaterialPayload);
+
+      expect(success).toBe(false);
+      expect(store.affectedVariants).toEqual(affected);
+      expect(store.errorMessage).toBe('Bahan baku masih digunakan oleh resep menu aktif.');
+
+      store.clearErrors();
+
+      expect(store.affectedVariants).toEqual([]);
+    });
+
     it('[Server Error Partition - 500] fetchMaterials() menggunakan default message saat body kosong', async () => {
       const store = useRawMaterialStore();
 

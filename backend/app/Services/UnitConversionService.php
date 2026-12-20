@@ -29,6 +29,23 @@ class UnitConversionService
      */
     private array $resolutionCache = [];
 
+    /**
+     * Active edges preloaded by a list endpoint; when set, resolution never
+     * queries per unit pair. Null means "read from the repository".
+     *
+     * @var Collection<int, UnitConversion>|null
+     */
+    private ?Collection $preloadedEdges = null;
+
+    /**
+     * Unit codes already known in this instance, keyed by unit id. Prefilled
+     * from preloaded edges and memoized on lookup so a batch never queries
+     * the units table per line.
+     *
+     * @var array<int, string>
+     */
+    private array $unitCodeCache = [];
+
     public function __construct(
         protected UnitConversionRepositoryInterface $conversionRepository
     ) {}
@@ -62,6 +79,36 @@ class UnitConversionService
         $this->assertConversionAllowed($from, $to, $ingredientId);
 
         return $this->resolve($from, $to, $ingredientId)['path'];
+    }
+
+    /**
+     * Whether a conversion path still exists once one edge is removed.
+     *
+     * Used before deleting or deactivating a conversion: the candidate edge
+     * is dropped from the same merged global/ingredient graph that factor()
+     * walks, so the answer matches what recipes resolve after the write.
+     */
+    public function hasPathWithout(Unit $from, Unit $to, ?int $ingredientId, int $excludedConversionId): bool
+    {
+        if ($from->is($to)) {
+            return true;
+        }
+
+        $edges = $this->conversionRepository->getActiveForIngredient($ingredientId)
+            ->where('id', '!=', $excludedConversionId);
+
+        if ($this->crossesMassAndVolume($from, $to)) {
+            $edges = $edges->filter(
+                fn (UnitConversion $edge): bool => $edge->ingredient_id !== null
+                    || $edge->fromUnit->dimension === $edge->toUnit->dimension
+            );
+        }
+
+        return $this->findShortestPath(
+            $from->id,
+            $to->id,
+            $this->buildAdjacency($this->mergeEdges($edges, $ingredientId))
+        ) !== null;
     }
 
     /**
@@ -130,6 +177,29 @@ class UnitConversionService
     public function flushCache(): void
     {
         $this->resolutionCache = [];
+        $this->unitCodeCache = [];
+    }
+
+    /**
+     * Preload the active edge set for the rest of this instance's lifetime.
+     *
+     * List endpoints that resolve many recipes in one request call this once
+     * with every active edge (all scopes); mergeEdges still filters per
+     * ingredient, so resolution semantics do not change - only the query
+     * count stops growing with the number of lines. Read-only flows only:
+     * the edges are never refreshed after a write.
+     *
+     * @param  Collection<int, UnitConversion>  $edges
+     */
+    public function primeActiveEdges(Collection $edges): void
+    {
+        $this->preloadedEdges = $edges;
+        $this->resolutionCache = [];
+
+        foreach ($edges as $edge) {
+            $this->unitCodeCache[(int) $edge->from_unit_id] = (string) $edge->fromUnit->code;
+            $this->unitCodeCache[(int) $edge->to_unit_id] = (string) $edge->toUnit->code;
+        }
     }
 
     /**
@@ -144,7 +214,7 @@ class UnitConversionService
         }
 
         $edges = $this->mergeEdges(
-            $this->conversionRepository->getActiveForIngredient($ingredientId),
+            $this->preloadedEdges ?? $this->conversionRepository->getActiveForIngredient($ingredientId),
             $ingredientId
         );
 
@@ -386,8 +456,12 @@ class UnitConversionService
 
     private function unitCode(int $unitId): string
     {
+        if (isset($this->unitCodeCache[$unitId])) {
+            return $this->unitCodeCache[$unitId];
+        }
+
         $code = Unit::query()->whereKey($unitId)->value('code');
 
-        return is_string($code) ? $code : '#'.$unitId;
+        return $this->unitCodeCache[$unitId] = is_string($code) ? $code : '#'.$unitId;
     }
 }

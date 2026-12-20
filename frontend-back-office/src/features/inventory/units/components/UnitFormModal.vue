@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
 import { useModalFocus } from '@shared/composables/useModalFocus';
+import AffectedVariantsAlert from '@/shared/components/common/AffectedVariantsAlert.vue';
+import type { AffectedVariant } from '@/shared/utils/affectedVariants';
 import type { Unit, UnitDimension, UnitPayload } from '../types/unit';
 import { UNIT_DIMENSION_OPTIONS } from '../types/unit';
 
@@ -9,6 +11,8 @@ const props = defineProps<{
   isLoading: boolean;
   unitToEdit: Unit | null;
   errors: Record<string, string[]>;
+  /** Varian yang memblokir perubahan ini (409 affected_variants). */
+  affectedVariants?: AffectedVariant[];
 }>();
 
 const emit = defineEmits<{
@@ -49,6 +53,8 @@ const form = ref<UnitFormState>({
 });
 
 const isEditing = computed(() => !!props.unitToEdit);
+
+const conflictVariants = computed(() => props.affectedVariants ?? []);
 
 const isValid = computed(
   () =>
@@ -155,6 +161,13 @@ const toggleActive = () => {
 
           <!-- BODY -->
           <div class="px-6 py-5 space-y-5 max-h-[70vh] overflow-y-auto">
+            <AffectedVariantsAlert
+              v-if="conflictVariants.length > 0"
+              :variants="conflictVariants"
+              title="Satuan masih dipakai resep aktif"
+              description="Perubahan ini ditolak. Sesuaikan resep varian berikut terlebih dahulu, lalu simpan ulang."
+            />
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <!-- Code -->
               <div>

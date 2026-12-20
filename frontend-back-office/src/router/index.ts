@@ -86,6 +86,18 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../pages/catalog/ProductIndex.vue'),
         meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
       },
+      {
+        path: 'catalog/recipes',
+        name: 'CatalogRecipes',
+        component: () => import('../pages/catalog/RecipeIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
+        path: 'catalog/variants/:variantId/recipe',
+        name: 'VariantRecipe',
+        component: () => import('../pages/catalog/VariantRecipe.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
     ]
   },
 
