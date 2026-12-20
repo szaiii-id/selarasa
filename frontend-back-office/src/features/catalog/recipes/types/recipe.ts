@@ -138,3 +138,110 @@ export type RecipeSummaryKey =
  * the count could not be fetched.
  */
 export type RecipeSummaryCounts = Record<RecipeSummaryKey, number | null>;
+
+/**
+ * ==========================================
+ * VARIANT RECIPE BUILDER (detail, preview, save, copy, clear)
+ * ==========================================
+ * The payload shapes mirror the BOM FormRequests: quantities are plain
+ * dot-decimal strings and the version is the optimistic lock.
+ */
+
+/** One recipe line of the builder, as sent by RecipeItemResource. */
+export interface RecipeDetailItem {
+  raw_material_id: number;
+  raw_material_name: string;
+  raw_material_sku: string;
+  input_unit_id: number;
+  input_unit_code: string;
+  net_qty: string;
+  base_unit_code: string;
+  net_qty_base: string;
+  yield_percent: string;
+  gross_qty_base: string;
+  conversion_path: string;
+  /** Absent for the inventory role. */
+  cost_available?: boolean;
+  wac_unit_cost?: string | null;
+  line_hpp?: string | null;
+}
+
+/**
+ * Costing and pricing summary of one variant's resolved recipe.
+ * The inventory resource omits it entirely, together with every money field.
+ */
+export type RecipeDetailSummary = RecipeOverviewSummary;
+
+/**
+ * GET /backoffice/catalog/variants/{variant}/recipe.
+ * `outlet_code`, `summary` and the per-line cost fields are absent for the
+ * inventory role (RecipeInventoryResource).
+ */
+export interface RecipeDetail {
+  product_id: number;
+  product_name: string;
+  variant_id: number;
+  variant_sku: string;
+  variant_name: string;
+  stock_mode: StockMode;
+  recipe_version: number;
+  outlet_code?: string;
+  items: RecipeDetailItem[];
+  summary?: RecipeDetailSummary;
+}
+
+/** One line in a preview or save payload. */
+export interface RecipeItemPayload {
+  raw_material_id: number;
+  unit_id: number;
+  /** Dot decimal, at most 4 decimals: "1.5000" is valid, "1,5" is not. */
+  net_qty: string;
+  sort_order: number;
+}
+
+/** POST .../recipe/preview. */
+export interface RecipePreviewPayload {
+  items: RecipeItemPayload[];
+}
+
+/** PUT .../recipe. `reason` is optional for a save, mandatory for a clear. */
+export interface RecipeSavePayload {
+  items: RecipeItemPayload[];
+  expected_version: number;
+  reason?: string | null;
+}
+
+/** DELETE .../recipe: the reason is mandatory. */
+export interface RecipeClearPayload {
+  expected_version: number;
+  reason: string;
+}
+
+/** POST .../recipe/copy: the source variant must not be the target. */
+export interface RecipeCopyPayload {
+  source_variant_id: number;
+  expected_version: number;
+  reason?: string | null;
+}
+
+/**
+ * A line being edited before it is sent to the API.
+ * `net_qty` keeps the id-ID display form (comma decimal) while typing.
+ */
+export interface RecipeLineDraft {
+  /** Local-only key so reordering keeps the input focus stable. */
+  key: string;
+  raw_material_id: number | '';
+  unit_id: number | '';
+  net_qty: string;
+}
+
+/** Where the debounced preview stands for the current draft. */
+export type RecipePreviewStatus = 'idle' | 'pending' | 'ready' | 'error';
+
+/** Minimal material shape the builder dropdowns need. */
+export interface RecipeMaterialOption {
+  value: number;
+  label: string;
+  sku: string;
+}
