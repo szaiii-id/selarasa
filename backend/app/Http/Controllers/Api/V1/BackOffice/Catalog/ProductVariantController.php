@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\BackOffice\Catalog;
 
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalog\StoreProductVariantRequest;
 use App\Http\Requests\Catalog\UpdateProductVariantRequest;
+use App\Http\Resources\ProductVariantInventoryResource;
 use App\Http\Resources\ProductVariantResource;
 use App\Models\ProductVariant;
 use App\Services\ProductVariantService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,11 +23,17 @@ class ProductVariantController extends Controller
         protected ProductVariantService $variantService
     ) {}
 
-    public function index(int $product): AnonymousResourceCollection
+    public function index(Request $request, int $product): AnonymousResourceCollection
     {
         $this->authorize('viewAny', ProductVariant::class);
 
-        return ProductVariantResource::collection($this->variantService->getVariants($product));
+        $variants = $this->variantService->getVariants($product);
+
+        if ($request->user()?->roleValue() === Role::Inventory->value) {
+            return ProductVariantInventoryResource::collection($variants);
+        }
+
+        return ProductVariantResource::collection($variants);
     }
 
     public function store(StoreProductVariantRequest $request, int $product): JsonResponse

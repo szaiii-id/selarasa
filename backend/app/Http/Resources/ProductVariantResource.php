@@ -8,7 +8,16 @@ use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin ProductVariant */
+/**
+ * Variant with template price and the current outlet's settings.
+ *
+ * `outlet_settings` holds at most the row of the outlet resolved by
+ * OutletContext. An empty list means the variant is unassigned at that
+ * outlet: `effectively_available` is false and there is no fallback to
+ * `default_price`.
+ *
+ * @mixin ProductVariant
+ */
 class ProductVariantResource extends JsonResource
 {
     /**

@@ -1392,25 +1392,14 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "`ProductDetailResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "allOf": [
-                                                {
-                                                    "$ref": "#/components/schemas/ProductDetailResource"
-                                                },
-                                                {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "category",
-                                                        "variants"
-                                                    ]
-                                                }
-                                            ]
+                                            "$ref": "#/components/schemas/ProductDetailResource"
                                         }
                                     },
                                     "required": [
