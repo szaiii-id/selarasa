@@ -291,9 +291,10 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
 
       const balanceRow = modal
         .locator('dl > div')
-        .filter({ has: modal.locator('dt:text-is("Saldo")') })
+        .filter({ hasText: 'Saldo' })
         .first();
-      await expect(balanceRow.locator('dd')).toContainText('→');
+      // Saldo sebelum → sesudah: kedua angka harus tampil, bukan hanya satu nilai.
+      await expect(balanceRow.locator('dd')).toContainText(/[\d.,]+\s*→\s*[\d.,]+/);
 
       await expect(modal.locator('dt:text-is("WAC")')).toBeVisible();
 
