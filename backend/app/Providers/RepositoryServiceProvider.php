@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
+use App\Contracts\Repositories\OutletCatalogSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
 use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\ProductCategoryRepositoryInterface;
@@ -19,6 +20,7 @@ use App\Contracts\Repositories\UnitRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\Contracts\Repositories\VariantRecipeRepositoryInterface;
 use App\Repositories\CashierShiftRepository;
+use App\Repositories\OutletCatalogSettingRepository;
 use App\Repositories\OutletIngredientRepository;
 use App\Repositories\OutletRepository;
 use App\Repositories\ProductCategoryRepository;
@@ -103,6 +105,11 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             OutletIngredientRepositoryInterface::class,
             OutletIngredientRepository::class
+        );
+
+        $this->app->bind(
+            OutletCatalogSettingRepositoryInterface::class,
+            OutletCatalogSettingRepository::class
         );
 
         // ==========================================

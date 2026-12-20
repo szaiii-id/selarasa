@@ -39,8 +39,21 @@ final class RecipeCostService
             ->where('outlet_id', $outletId)
             ->first();
 
-        $targetFoodCostPercent = $setting !== null
-            ? BcMath::round((string) $setting->target_food_cost_percent, BcMath::MONEY_SCALE)
+        return $this->summarise($recipe, $outletVariant, $setting?->target_food_cost_percent);
+    }
+
+    /**
+     * Same summary when the outlet's price row and food cost target are
+     * already loaded: list endpoints resolve one page in batch instead of
+     * querying twice per variant.
+     */
+    public function summarise(
+        ResolvedRecipe $recipe,
+        ?OutletProductVariant $outletVariant,
+        ?string $targetFoodCostPercent = null,
+    ): RecipeCostResult {
+        $targetFoodCostPercent = $targetFoodCostPercent !== null
+            ? BcMath::round($targetFoodCostPercent, BcMath::MONEY_SCALE)
             : OutletCatalogSetting::DEFAULT_TARGET_FOOD_COST_PERCENT;
 
         [$knownHppSubtotal, $uncostedMaterials] = $this->summariseLines($recipe->components);

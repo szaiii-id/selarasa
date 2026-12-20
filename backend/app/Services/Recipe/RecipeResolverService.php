@@ -10,9 +10,11 @@ use App\Models\OutletIngredient;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\Unit;
+use App\Models\UnitConversion;
 use App\Models\VariantRecipe;
 use App\Services\UnitConversionService;
 use App\Support\BcMath;
+use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 
 /**
@@ -41,6 +43,18 @@ final class RecipeResolverService
         ]);
 
         return $this->resolveLines($variant, $variant->recipes);
+    }
+
+    /**
+     * Preload the conversion graph for a batch of recipes. After this call
+     * resolveLines() resolves every factor from memory instead of querying
+     * per unit pair; the same edges are used for every ingredient scope.
+     *
+     * @param  Collection<int, UnitConversion>  $edges
+     */
+    public function primeActiveEdges(Collection $edges): void
+    {
+        $this->unitConversionService->primeActiveEdges($edges);
     }
 
     /**

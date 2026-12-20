@@ -14,9 +14,14 @@ use App\Models\User;
  */
 class VariantRecipePolicy
 {
-    public function view(User $user, ProductVariant $variant): bool
+    public function viewAny(User $user): bool
     {
         return in_array($user->role, [Role::Admin, Role::Manager, Role::Inventory], true);
+    }
+
+    public function view(User $user, ProductVariant $variant): bool
+    {
+        return $this->viewAny($user);
     }
 
     public function preview(User $user, ProductVariant $variant): bool

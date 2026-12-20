@@ -101,4 +101,23 @@ class UnitConversionRepository implements UnitConversionRepositoryInterface
             ->where('is_active', true)
             ->get();
     }
+
+    /**
+     * @param  list<int>  $ingredientIds
+     * @return Collection<int, UnitConversion>
+     */
+    public function getActiveForIngredients(array $ingredientIds): Collection
+    {
+        return $this->model->newQuery()
+            ->with(['fromUnit', 'toUnit'])
+            ->where('is_active', true)
+            ->where(function ($query) use ($ingredientIds): void {
+                $query->whereNull('ingredient_id');
+
+                if ($ingredientIds !== []) {
+                    $query->orWhereIn('ingredient_id', $ingredientIds);
+                }
+            })
+            ->get();
+    }
 }

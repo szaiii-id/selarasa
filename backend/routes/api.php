@@ -3,10 +3,13 @@
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\CatalogSettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductVariantController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\RecipeOverviewController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\RecipeRevisionController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\VariantRecipeController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
@@ -187,6 +190,17 @@ Route::prefix('v1')->group(function () {
             Route::prefix('catalog')->name('api.v1.backoffice.catalog.')->group(function () {
 
                 // ==========================================
+                // CATALOG SETTINGS (food cost target)
+                // ==========================================
+                Route::get('settings', [CatalogSettingController::class, 'show'])->name('settings.show');
+                Route::put('settings', [CatalogSettingController::class, 'update'])->name('settings.update');
+
+                // ==========================================
+                // RECIPE OVERVIEW (HPP and margin per variant)
+                // ==========================================
+                Route::get('recipes', [RecipeOverviewController::class, 'index'])->name('recipes.index');
+
+                // ==========================================
                 // PRODUCT CATEGORIES
                 // ==========================================
                 Route::prefix('product-categories')->name('product-categories.')->group(function () {
@@ -242,6 +256,14 @@ Route::prefix('v1')->group(function () {
                         Route::put('/', [VariantRecipeController::class, 'update'])->name('update');
                         Route::delete('/', [VariantRecipeController::class, 'destroy'])->name('destroy');
                         Route::post('/copy', [VariantRecipeController::class, 'copy'])->name('copy');
+
+                        // Append-only revision history (newest first) and one snapshot+diff.
+                        Route::prefix('revisions')->name('revisions.')->group(function () {
+                            Route::get('/', [RecipeRevisionController::class, 'index'])->name('index');
+                            Route::get('/{revision}', [RecipeRevisionController::class, 'show'])
+                                ->whereNumber('revision')
+                                ->name('show');
+                        });
                     });
 
             });

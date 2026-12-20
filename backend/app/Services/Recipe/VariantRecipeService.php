@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Services\Recipe;
 
 use App\Contracts\Repositories\VariantRecipeRepositoryInterface;
+use App\DTOs\Recipe\RecipeCostResult;
 use App\DTOs\Recipe\RecipeDetailResult;
 use App\DTOs\Recipe\RecipeItemResult;
 use App\DTOs\Recipe\ResolvedRecipe;
 use App\DTOs\Recipe\ResolvedRecipeComponent;
+use App\Models\OutletProductVariant;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
 use App\Models\Unit;
+use App\Models\UnitConversion;
 use App\Models\User;
 use App\Models\VariantRecipe;
 use App\Services\UnitConversionService;
@@ -55,6 +58,40 @@ final class VariantRecipeService
     public function getRecipe(ProductVariant $variant): RecipeDetailResult
     {
         return $this->detailForVariant($variant);
+    }
+
+    /**
+     * Detail of a variant whose page relations are already eager loaded.
+     *
+     * The outlet price row and food cost target come from the caller so a
+     * list endpoint never queries per variant; the conversion graph must be
+     * primed first with primeConversionGraph().
+     */
+    public function detailFromLoaded(
+        ProductVariant $variant,
+        ?OutletProductVariant $outletVariant,
+        ?string $targetFoodCostPercent,
+    ): RecipeDetailResult {
+        $resolved = $this->resolver->resolveLines($variant, $variant->recipes);
+
+        return $this->toDetail(
+            $variant,
+            $resolved,
+            $variant->recipes,
+            $this->costService->summarise($resolved, $outletVariant, $targetFoodCostPercent),
+        );
+    }
+
+    /**
+     * Prime both conversion graphs used while resolving a batch: the one of
+     * the resolver (factors) and the one of this service (display paths).
+     *
+     * @param  EloquentCollection<int, UnitConversion>  $edges
+     */
+    public function primeConversionGraph(EloquentCollection $edges): void
+    {
+        $this->unitConversionService->primeActiveEdges($edges);
+        $this->resolver->primeActiveEdges($edges);
     }
 
     /**
@@ -391,6 +428,7 @@ final class VariantRecipeService
         ProductVariant $variant,
         ResolvedRecipe $resolved,
         iterable $lines,
+        ?RecipeCostResult $summary = null,
     ): RecipeDetailResult {
         $components = $this->componentsByMaterial($resolved);
 
@@ -414,7 +452,7 @@ final class VariantRecipeService
             recipeVersion: (int) $variant->recipe_version,
             outletCode: $this->outletContext->outlet()->code,
             items: $items,
-            summary: $this->costService->calculate($resolved),
+            summary: $summary ?? $this->costService->calculate($resolved),
         );
     }
 
