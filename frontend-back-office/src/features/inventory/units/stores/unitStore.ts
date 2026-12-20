@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { inventoryApi } from '@/features/inventory/api/inventoryApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
+import { extractAffectedVariants, type AffectedVariant } from '@/shared/utils/affectedVariants';
 import { unitApi } from '../api/unitApi';
 import type {
   MaterialUnitOption,
@@ -34,6 +35,8 @@ export const useUnitStore = defineStore('unit', () => {
   const isLoading = ref<boolean>(false);
   const errorMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+  /** Varian yang memblokir perubahan satuan/konversi (409 affected_variants). */
+  const affectedVariants = ref<AffectedVariant[]>([]);
 
   // ==========================================
   // COMPUTED
@@ -54,9 +57,12 @@ export const useUnitStore = defineStore('unit', () => {
   const clearErrors = (): void => {
     errorMessage.value = null;
     validationErrors.value = {};
+    affectedVariants.value = [];
   };
 
   const captureError = (error: unknown, fallback: string): void => {
+    affectedVariants.value = extractAffectedVariants(error);
+
     if (isApiError(error) && error.response?.status === 422) {
       validationErrors.value =
         (error.response.data as { errors?: Record<string, string[]> })?.errors ?? {};
@@ -120,10 +126,7 @@ export const useUnitStore = defineStore('unit', () => {
       await unitApi.deleteUnit(id);
       return true;
     } catch (error: unknown) {
-      errorMessage.value = getErrorMessage(
-        error,
-        'Failed to delete unit. It might still be in use.'
-      );
+      captureError(error, 'Failed to delete unit. It might still be in use.');
       return false;
     } finally {
       isLoading.value = false;
@@ -209,7 +212,7 @@ export const useUnitStore = defineStore('unit', () => {
       await unitApi.deleteConversion(id);
       return true;
     } catch (error: unknown) {
-      errorMessage.value = getErrorMessage(error, 'Failed to delete conversion.');
+      captureError(error, 'Failed to delete conversion.');
       return false;
     } finally {
       isLoading.value = false;
@@ -266,6 +269,7 @@ export const useUnitStore = defineStore('unit', () => {
     isLoading,
     errorMessage,
     validationErrors,
+    affectedVariants,
     // Computed
     activeUnits,
     unitById,

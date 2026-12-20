@@ -53,6 +53,21 @@ export const recipeApi = {
   },
 
   // ==========================================
+  // RECIPE REVISION HISTORY (append-only log)
+  // ==========================================
+  /** Paginated history, newest first. Readable by admin, manager and inventory. */
+  getVariantRevisions(variantId: number, params: { page?: number; per_page?: number } = {}) {
+    return api.get(`/backoffice/catalog/variants/${variantId}/recipe/revisions`, { params });
+  },
+
+  /** One revision with its rupiah-free snapshot and the diff to the previous version. */
+  getVariantRevision(variantId: number, revisionId: number) {
+    return api.get(
+      `/backoffice/catalog/variants/${variantId}/recipe/revisions/${revisionId}`,
+    );
+  },
+
+  // ==========================================
   // CATALOG SETTINGS (food cost target)
   // ==========================================
   /** Admin and manager only; inventory is not offered this endpoint. */

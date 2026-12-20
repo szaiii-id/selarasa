@@ -10,6 +10,10 @@ const props = defineProps<{
   canManage: boolean;
 }>();
 
+const emit = defineEmits<{
+  (e: 'open-history'): void;
+}>();
+
 const stockModeLabel = computed(() => STOCK_MODE_LABELS[props.detail.stock_mode]);
 
 const versionLabel = computed(() =>
@@ -36,6 +40,16 @@ const versionLabel = computed(() =>
       <div class="flex flex-wrap items-center gap-2">
         <StatusBadge :label="stockModeLabel" tone="neutral" />
         <StatusBadge :label="versionLabel" :tone="detail.recipe_version > 0 ? 'info' : 'neutral'" />
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-custom-border bg-white/50 text-[11px] font-bold hover:bg-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          @click="emit('open-history')"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Riwayat Revisi
+        </button>
       </div>
     </div>
 

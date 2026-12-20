@@ -142,6 +142,34 @@ describe('useUnitStore', () => {
       expect(store.errorMessage).toBe('The unit cannot be deleted because it is in use.');
     });
 
+    it('[409 Partition] updateUnit() menyimpan varian terdampak dan clearErrors() meresetnya', async () => {
+      const store = useUnitStore();
+      const affected = [
+        {
+          product_id: 1,
+          product_name: 'Nasi Goreng',
+          variant_id: 10,
+          variant_sku: 'NASI-01-REG',
+          variant_name: 'Regular',
+        },
+      ];
+
+      vi.mocked(unitApi.updateUnit).mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: { message: 'Satuan masih digunakan.', errors: { affected_variants: affected } },
+        },
+      });
+
+      await store.updateUnit(1, { code: 'KG', name: 'Kilogram', dimension: 'mass' });
+
+      expect(store.affectedVariants).toEqual(affected);
+
+      store.clearErrors();
+
+      expect(store.affectedVariants).toEqual([]);
+    });
+
     it('[409 Partition] deleteUnit() gagal saat satuan masih dipakai', async () => {
       const store = useUnitStore();
       vi.mocked(unitApi.deleteUnit).mockRejectedValueOnce({

@@ -1,5 +1,9 @@
 import type { StockMode } from '@/features/catalog/products/types/product';
-import type { CostStatus, MarginStatus } from '../types/recipe';
+import type {
+  CostStatus,
+  MarginStatus,
+  RecipeRevisionChangeType,
+} from '../types/recipe';
 
 /**
  * Shared labels and tones for the recipe overview.
@@ -32,6 +36,21 @@ export const MARGIN_STATUS_LABELS: Record<MarginStatus, string> = {
 };
 
 export type BadgeTone = 'success' | 'warning' | 'error' | 'info' | 'neutral';
+
+/** Audit log entries: the label is always shown next to the version. */
+export const REVISION_CHANGE_LABELS: Record<RecipeRevisionChangeType, string> = {
+  create: 'Dibuat',
+  update: 'Diperbarui',
+  copy: 'Disalin',
+  clear: 'Dikosongkan',
+};
+
+export const REVISION_CHANGE_TONES: Record<RecipeRevisionChangeType, BadgeTone> = {
+  create: 'success',
+  update: 'info',
+  copy: 'warning',
+  clear: 'error',
+};
 
 export const COST_STATUS_TONES: Record<CostStatus, BadgeTone> = {
   not_applicable: 'neutral',

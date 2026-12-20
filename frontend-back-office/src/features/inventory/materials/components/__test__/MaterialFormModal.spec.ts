@@ -111,6 +111,25 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       const wrapper = createWrapper();
       expect(wrapper.text()).toContain('Active Status');
     });
+
+    it('[Happy Path] menampilkan varian terdampak dari 409 affected_variants', () => {
+      const wrapper = createWrapper({
+        affectedVariants: [
+          {
+            product_id: 1,
+            product_name: 'Nasi Goreng',
+            variant_id: 10,
+            variant_sku: 'NASI-01-REG',
+            variant_name: 'Regular',
+          },
+        ],
+      });
+
+      expect(wrapper.text()).toContain('Bahan baku masih dipakai resep aktif');
+      expect(wrapper.text()).toContain('Nasi Goreng');
+      expect(wrapper.text()).toContain('Regular');
+      expect(wrapper.text()).toContain('NASI-01-REG');
+    });
   });
 
   // =========================================================================

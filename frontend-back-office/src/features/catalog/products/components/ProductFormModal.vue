@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useModalFocus } from '@shared/composables/useModalFocus';
 import { normalizeMoneyInput } from '@/features/catalog/products/utils/money';
+import AffectedVariantsAlert from '@/shared/components/common/AffectedVariantsAlert.vue';
+import type { AffectedVariant } from '@/shared/utils/affectedVariants';
 import type { ProductCategory } from '@/features/catalog/categories/types/productCategory';
 import type {
   Product,
@@ -20,6 +22,8 @@ const props = defineProps<{
   errors: Record<string, string[]>;
   /** Non-field failure, e.g. a 409 conflict from the backend. */
   generalError: string | null;
+  /** Variants blocking a stock_mode change (409 affected_variants). */
+  affectedVariants?: AffectedVariant[];
 }>();
 
 const emit = defineEmits<{
@@ -77,6 +81,7 @@ const emptyForm = (): ProductForm => ({
 const form = ref<ProductForm>(emptyForm());
 
 const isEditing = computed(() => props.productToEdit !== null);
+const conflictVariants = computed(() => props.affectedVariants ?? []);
 
 /**
  * The API only accepts live, active categories on create/update. The current
@@ -318,6 +323,14 @@ const handleClose = () => {
               </svg>
               <span>{{ generalError }}</span>
             </div>
+
+            <!-- 409: the stock_mode change would break these variants' recipes -->
+            <AffectedVariantsAlert
+              v-if="conflictVariants.length > 0"
+              :variants="conflictVariants"
+              title="Mode stok tidak dapat diubah"
+              description="Masih ada varian dengan resep aktif yang memakai mode stok ini. Sesuaikan atau kosongkan resepnya terlebih dahulu."
+            />
 
             <!-- Name + SKU -->
             <div class="grid gap-4 sm:grid-cols-2">

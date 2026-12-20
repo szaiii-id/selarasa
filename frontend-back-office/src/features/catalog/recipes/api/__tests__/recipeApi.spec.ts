@@ -113,4 +113,31 @@ describe('recipeApi', () => {
       reason: null,
     });
   });
+
+  // ==========================================
+  // REVISION HISTORY
+  // ==========================================
+  it('lists the revisions of a variant with pagination params', () => {
+    recipeApi.getVariantRevisions(10, { page: 2, per_page: 15 });
+
+    expect(api.get).toHaveBeenCalledWith('/backoffice/catalog/variants/10/recipe/revisions', {
+      params: { page: 2, per_page: 15 },
+    });
+  });
+
+  it('lists the revisions without params by default', () => {
+    recipeApi.getVariantRevisions(10);
+
+    expect(api.get).toHaveBeenCalledWith('/backoffice/catalog/variants/10/recipe/revisions', {
+      params: {},
+    });
+  });
+
+  it('reads one revision by id', () => {
+    recipeApi.getVariantRevision(10, 42);
+
+    expect(api.get).toHaveBeenCalledWith(
+      '/backoffice/catalog/variants/10/recipe/revisions/42',
+    );
+  });
 });

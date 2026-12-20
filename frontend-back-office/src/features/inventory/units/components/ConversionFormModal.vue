@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
 import { useModalFocus } from '@shared/composables/useModalFocus';
+import AffectedVariantsAlert from '@/shared/components/common/AffectedVariantsAlert.vue';
+import type { AffectedVariant } from '@/shared/utils/affectedVariants';
 import type {
   ConversionSummary,
   Unit,
@@ -22,6 +24,8 @@ const props = defineProps<{
   pool: UnitConversion[];
   baseUnitId: number | null;
   errors: Record<string, string[]>;
+  /** Varian yang memblokir perubahan ini (409 affected_variants). */
+  affectedVariants?: AffectedVariant[];
 }>();
 
 const emit = defineEmits<{
@@ -62,6 +66,7 @@ const form = ref<ConversionFormState>({
 });
 
 const isEditing = computed(() => !!props.conversionToEdit);
+const conflictVariants = computed(() => props.affectedVariants ?? []);
 
 const unitOptions = computed(() => {
   const referenced = new Set<number>();
@@ -227,6 +232,13 @@ const toggleActive = () => {
 
           <!-- BODY -->
           <div class="px-6 py-5 space-y-5 max-h-[70vh] overflow-y-auto">
+            <AffectedVariantsAlert
+              v-if="conflictVariants.length > 0"
+              :variants="conflictVariants"
+              title="Konversi masih dibutuhkan resep aktif"
+              description="Perubahan ini ditolak. Sesuaikan resep varian berikut terlebih dahulu, lalu simpan ulang."
+            />
+
             <!-- Scope indicator -->
             <div
               class="p-3 rounded-xl border text-xs flex gap-2"

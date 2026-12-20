@@ -245,3 +245,71 @@ export interface RecipeMaterialOption {
   label: string;
   sku: string;
 }
+
+/**
+ * ==========================================
+ * RECIPE REVISION HISTORY
+ * ==========================================
+ * Append-only audit log of a variant's recipe. The list endpoint sends the
+ * metadata only; one revision's snapshot and diff are loaded on demand.
+ * The snapshot never contains rupiah, so it is safe for the inventory role.
+ */
+
+export type RecipeRevisionChangeType = 'create' | 'update' | 'copy' | 'clear';
+
+/** One entry of GET .../recipe/revisions. */
+export interface RecipeRevisionListItem {
+  id: number;
+  version: number;
+  change_type: RecipeRevisionChangeType;
+  reason: string | null;
+  changed_by: number | null;
+  changed_by_name: string | null;
+  /** Source version, only for a copy. */
+  source_version: number | null;
+  created_at: string;
+}
+
+/** One stored line of a revision snapshot. */
+export interface RecipeRevisionSnapshotItem {
+  raw_material_id: number;
+  unit_id: number;
+  net_qty: string;
+  yield_percent: string | null;
+  net_qty_base: string | null;
+  gross_qty_base: string | null;
+}
+
+/** A line that was added to or removed from the recipe. */
+export interface RecipeRevisionDiffLine {
+  raw_material_id: number;
+  unit_id: number;
+  net_qty: string;
+}
+
+/** A line whose quantity or unit changed, with the previous values. */
+export interface RecipeRevisionChangedLine extends RecipeRevisionDiffLine {
+  previous_unit_id: number;
+  previous_net_qty: string;
+}
+
+export interface RecipeRevisionDiff {
+  added: RecipeRevisionDiffLine[];
+  removed: RecipeRevisionDiffLine[];
+  changed: RecipeRevisionChangedLine[];
+}
+
+/** GET .../recipe/revisions/{revision}. */
+export interface RecipeRevisionDetail extends RecipeRevisionListItem {
+  source_variant_id: number | null;
+  items_snapshot: RecipeRevisionSnapshotItem[];
+  diff: RecipeRevisionDiff;
+}
+
+/** Pagination metadata of the revision history. */
+export interface RecipeRevisionPagination {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}

@@ -107,6 +107,27 @@ describe('ProductFormModal.vue', () => {
     expect(wrapper.find<HTMLInputElement>('#product-sort').element.value).toBe('3');
   });
 
+  it('shows the variants blocking a stock_mode change', () => {
+    const wrapper = mountModal({
+      productToEdit: product(),
+      generalError: 'Mode stok tidak dapat diubah.',
+      affectedVariants: [
+        {
+          product_id: 7,
+          product_name: 'Nasi Goreng',
+          variant_id: 10,
+          variant_sku: 'NASI-01-REG',
+          variant_name: 'Regular',
+        },
+      ],
+    });
+
+    expect(wrapper.text()).toContain('Mode stok tidak dapat diubah');
+    expect(wrapper.text()).toContain('Nasi Goreng');
+    expect(wrapper.text()).toContain('Regular');
+    expect(wrapper.text()).toContain('NASI-01-REG');
+  });
+
   // =========================================================================
   // PAYLOAD
   // =========================================================================

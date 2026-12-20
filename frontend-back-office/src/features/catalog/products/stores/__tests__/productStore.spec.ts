@@ -185,6 +185,38 @@ describe('useProductStore', () => {
     expect(store.errorMessage).toBe(message);
   });
 
+  it('saveProduct() captures the affected variants of a stock_mode 409', async () => {
+    const store = useProductStore();
+    const affected = [
+      {
+        product_id: 1,
+        product_name: 'Nasi Goreng',
+        variant_id: 10,
+        variant_sku: 'NASI-01-REG',
+        variant_name: 'Regular',
+      },
+    ];
+
+    vi.mocked(catalogProductApi.updateProduct).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          message: 'Mode stok tidak dapat diubah menjadi none karena masih ada resep menu aktif.',
+          errors: { affected_variants: affected },
+        },
+      },
+    });
+
+    const result = await store.saveProduct(1, { ...payload, stock_mode: 'none' });
+
+    expect(result.ok).toBe(false);
+    expect(store.affectedVariants).toEqual(affected);
+
+    store.clearErrors();
+
+    expect(store.affectedVariants).toEqual([]);
+  });
+
   // =========================================================================
   // DELETE + 409 CONFLICT
   // =========================================================================

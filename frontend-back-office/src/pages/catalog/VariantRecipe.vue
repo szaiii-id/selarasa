@@ -16,6 +16,7 @@ import RecipeCostPanel from '@/features/catalog/recipes/components/RecipeCostPan
 import RecipeReadonlyLines from '@/features/catalog/recipes/components/RecipeReadonlyLines.vue';
 import RecipeCopyDialog from '@/features/catalog/recipes/components/RecipeCopyDialog.vue';
 import RecipeClearDialog from '@/features/catalog/recipes/components/RecipeClearDialog.vue';
+import RecipeRevisionDrawer from '@/features/catalog/recipes/components/RecipeRevisionDrawer.vue';
 
 const route = useRoute();
 const authStore = useAuthStore();
@@ -94,6 +95,7 @@ watch(
 // ==========================================
 const copyModal = useModal();
 const clearModal = useModal();
+const revisionModal = useModal();
 
 const openCopy = (): void => {
   store.copyError = null;
@@ -234,7 +236,11 @@ onBeforeUnmount(cancelPreview);
 
     <!-- Loaded -->
     <template v-else-if="store.detail">
-      <RecipeBuilderHeader :detail="store.detail" :can-manage="canManage" />
+      <RecipeBuilderHeader
+        :detail="store.detail"
+        :can-manage="canManage"
+        @open-history="revisionModal.open()"
+      />
 
       <!-- 409 conflict from any write -->
       <div
@@ -363,5 +369,13 @@ onBeforeUnmount(cancelPreview);
         />
       </template>
     </template>
+
+    <!-- Revision history: read-only for every role, rupiah-free snapshot -->
+    <RecipeRevisionDrawer
+      :is-open="revisionModal.isOpen.value"
+      :variant-id="isValidVariantId ? variantId : 0"
+      :variant-label="store.variantLabel"
+      @close="revisionModal.close()"
+    />
   </div>
 </template>

@@ -3,6 +3,7 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import VariantRecipe from '../VariantRecipe.vue';
 import { recipeApi } from '@/features/catalog/recipes/api/recipeApi';
+import { unitApi } from '@/features/inventory/units/api/unitApi';
 import type { RecipeDetail } from '@/features/catalog/recipes/types/recipe';
 
 // ============================================================
@@ -37,11 +38,13 @@ vi.mock('@/features/catalog/recipes/api/recipeApi', () => ({
     saveVariantRecipe: vi.fn(),
     clearVariantRecipe: vi.fn(),
     copyVariantRecipe: vi.fn(),
+    getVariantRevisions: vi.fn(),
+    getVariantRevision: vi.fn(),
   },
 }));
 
 vi.mock('@/features/inventory/units/api/unitApi', () => ({
-  unitApi: { getMaterialUnits: vi.fn() },
+  unitApi: { getMaterialUnits: vi.fn(), getUnits: vi.fn() },
 }));
 
 // ============================================================
@@ -95,7 +98,7 @@ const mountPage = () => {
   return mount(VariantRecipe, {
     global: {
       plugins: [pinia],
-      stubs: { RouterLink: RouterLinkStub },
+      stubs: { RouterLink: RouterLinkStub, Teleport: true },
     },
   });
 };
@@ -112,6 +115,9 @@ describe('VariantRecipe.vue', () => {
     vi.mocked(recipeApi.previewVariantRecipe).mockResolvedValue({ data: { data: detail() } } as never);
     vi.mocked(recipeApi.saveVariantRecipe).mockResolvedValue({
       data: { changed: true, data: detail({ recipe_version: 4 }) },
+    } as never);
+    vi.mocked(unitApi.getUnits).mockResolvedValue({
+      data: { data: [{ id: 5, code: 'KG', name: 'Kilogram' }] },
     } as never);
   });
 
@@ -198,6 +204,56 @@ describe('VariantRecipe.vue', () => {
     await flushPromises();
 
     expect(recipeApi.previewVariantRecipe).not.toHaveBeenCalled();
+  });
+
+  // =========================================================================
+  // REVISION HISTORY
+  // =========================================================================
+  it('opens the revision history from the builder header', async () => {
+    vi.mocked(recipeApi.getVariantRevisions).mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 21,
+            version: 3,
+            change_type: 'update',
+            reason: 'Koreksi porsi',
+            changed_by: 2,
+            changed_by_name: 'Manajer',
+            source_version: null,
+            created_at: '2026-12-20T10:00:00+00:00',
+          },
+        ],
+        meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
+      },
+    } as never);
+    vi.mocked(recipeApi.getVariantRevision).mockResolvedValue({
+      data: {
+        data: {
+          id: 21,
+          version: 3,
+          change_type: 'update',
+          reason: 'Koreksi porsi',
+          changed_by: 2,
+          changed_by_name: 'Manajer',
+          source_version: null,
+          created_at: '2026-12-20T10:00:00+00:00',
+          source_variant_id: null,
+          items_snapshot: [],
+          diff: { added: [], removed: [], changed: [] },
+        },
+      },
+    } as never);
+
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await buttonByText(wrapper, 'Riwayat Revisi')!.trigger('click');
+    await flushPromises();
+
+    expect(recipeApi.getVariantRevisions).toHaveBeenCalledWith(10, { page: 1 });
+    expect(wrapper.text()).toContain('Koreksi porsi');
+    expect(wrapper.text()).toContain('Manajer');
   });
 
   // =========================================================================

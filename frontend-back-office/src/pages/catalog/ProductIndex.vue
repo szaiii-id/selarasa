@@ -7,6 +7,7 @@ import { useProductCategoryStore } from '@/features/catalog/categories/stores/pr
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
+import type { AffectedVariant } from '@/shared/utils/affectedVariants';
 import type {
   OutletSettingsPayload,
   Product,
@@ -118,6 +119,8 @@ const conflictMessage = ref<string | null>(null);
 const variantConflictMessage = ref<string | null>(null);
 /** General (non-field) failures shown inside the form modals. */
 const formError = ref<string | null>(null);
+/** Variants behind a 409 stock_mode conflict, shown inside the product form. */
+const formAffectedVariants = ref<AffectedVariant[]>([]);
 const variantFormError = ref<string | null>(null);
 const outletSettingsError = ref<string | null>(null);
 
@@ -165,17 +168,20 @@ const nextPage = () => {
 const openCreate = () => {
   productStore.clearErrors();
   formError.value = null;
+  formAffectedVariants.value = [];
   formModal.open(null);
 };
 
 const openEdit = (product: Product) => {
   productStore.clearErrors();
   formError.value = null;
+  formAffectedVariants.value = [];
   formModal.open(product);
 };
 
 const handleProductSubmit = async (submission: ProductFormSubmission) => {
   formError.value = null;
+  formAffectedVariants.value = [];
   const editing = formModal.data.value;
 
   const result = await productStore.saveProduct(
@@ -188,6 +194,8 @@ const handleProductSubmit = async (submission: ProductFormSubmission) => {
     // 422 stays on the field errors; anything else (409, network) is general.
     if (productStore.errorStatus !== null && productStore.errorStatus !== 422) {
       formError.value = productStore.errorMessage;
+      // Keep the affected variants visible before the store is cleared.
+      formAffectedVariants.value = productStore.affectedVariants;
       // Keep the list free of a form-level failure.
       productStore.clearErrors();
     }
@@ -525,6 +533,7 @@ onMounted(() => {
       :category-options="allCategories"
       :errors="productValidationErrors"
       :general-error="formError"
+      :affected-variants="formAffectedVariants"
       @close="formModal.close()"
       @submit="handleProductSubmit"
     />
