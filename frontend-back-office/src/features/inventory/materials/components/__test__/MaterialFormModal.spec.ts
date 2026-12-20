@@ -757,6 +757,18 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       expect(baseUnitSelect(wrapper).attributes('disabled')).toBeUndefined();
     });
 
+    it('[Happy Path] submit tetap aktif saat Base Unit terkunci tanpa nilai', () => {
+      const wrapper = createWrapper({
+        materialToEdit: createMaterial({ base_unit_id: null }),
+        unitOptions: createUnitOptions(),
+        hasMovements: true,
+      });
+
+      // Base Unit tidak bisa diisi, jadi tidak boleh diwajibkan.
+      const buttons = wrapper.findAll('button');
+      expect(buttons[buttons.length - 1]!.attributes('disabled')).toBeUndefined();
+    });
+
     it('[Happy Path] Base Unit hanya menampilkan satuan aktif', () => {
       const wrapper = createWrapper({ unitOptions: createUnitOptions() });
 

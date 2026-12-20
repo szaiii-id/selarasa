@@ -135,7 +135,9 @@ const yieldValid = computed(() => {
   return form.value.yield_percent !== '' && Number.isFinite(value) && value > 0 && value <= 100;
 });
 
-const baseUnitRequired = computed(() => props.unitOptions.length > 0);
+// Base Unit yang terkunci tidak boleh diwajibkan: nilainya tidak bisa diisi
+// pengguna (mis. data lama tanpa base unit yang sudah punya movement).
+const baseUnitRequired = computed(() => props.unitOptions.length > 0 && !baseUnitLocked.value);
 
 const isValid = computed(() => {
   return (

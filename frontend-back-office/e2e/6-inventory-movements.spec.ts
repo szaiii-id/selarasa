@@ -36,57 +36,77 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
   // ==========================================================
   // HELPER: Pilih material di modal (bukan filter bar)
   // ==========================================================
-  const selectMaterialInModal = async (page: any): Promise<string> => {
+  const selectMaterialInModal = async (page: any, preferredSku = 'RM-ST-001'): Promise<string> => {
     const modal = page.locator('.fixed.inset-0.z-50').first();
     await expect(modal).toBeVisible({ timeout: 5000 });
 
     const materialSelect = modal
       .locator('select')
-      .filter({ has: page.locator('option:has-text("-- Select Material --")') })
+      .filter({ has: page.locator('option:has-text("-- Pilih Bahan --")') })
       .first();
 
     await expect(async () => {
       const count = await materialSelect.locator('option').count();
       expect(count).toBeGreaterThan(1);
-    }).toPass({ timeout: 5000 });
+    }).toPass({ timeout: 10000 });
 
-    const validValue = await materialSelect.evaluate((el: any) => {
+    // Utamakan bahan seeder yang stoknya cukup untuk IN/OUT/ADJUSTMENT,
+    // supaya test tidak bergantung pada bahan 0 stok hasil test lain.
+    const validValue = await materialSelect.evaluate((el: any, sku: string) => {
       const options = Array.from(el.options) as any[];
-      const valid = options.find(
+      const valid = options.filter(
         (o: any) => o.value && o.value !== '' && !o.disabled
       );
-      return valid ? valid.value : null;
-    });
+      const preferred = valid.find((o: any) => (o.textContent ?? '').includes(sku));
+      return (preferred ?? valid[0])?.value ?? null;
+    }, preferredSku);
 
     if (!validValue) throw new Error('No valid material option');
 
-    await materialSelect.evaluate((el: any, val: string) => {
-      el.value = val;
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    }, validValue);
-
-    const actual = await materialSelect.inputValue();
-    expect(actual).toBe(validValue);
+    await materialSelect.selectOption(validValue);
+    await expect(materialSelect).toHaveValue(validValue);
 
     return validValue;
   };
 
   // ==========================================================
-  // HELPER: Klik movement type DI DALAM modal
+  // HELPER: Pilih kategori movement + jenis spesifik DI DALAM modal
   // ==========================================================
-  const clickMovementType = async (page: any, type: 'IN' | 'OUT' | 'ADJUST') => {
+  const chooseMovementType = async (
+    page: any,
+    category: 'Masuk' | 'Keluar' | 'Penyesuaian',
+    type?: 'IN' | 'OUT' | 'ADJUSTMENT'
+  ) => {
     const modal = page.locator('.fixed.inset-0.z-50').first();
     await expect(modal).toBeVisible({ timeout: 5000 });
 
-    const typeButton = modal
+    const categoryButton = modal
       .locator('button[type="button"]')
-      .filter({ hasText: new RegExp(`^\\s*${type}\\s*$`) })
+      .filter({ hasText: new RegExp(`^\\s*${category}\\s*$`) })
       .first();
 
-    await expect(typeButton).toBeVisible({ timeout: 5000 });
-    await typeButton.click();
+    await expect(categoryButton).toBeVisible({ timeout: 5000 });
+    await categoryButton.click();
+
+    if (!type) return;
+
+    // Kategori dengan >1 jenis menampilkan select "Jenis".
+    const typeSelect = modal
+      .locator('select')
+      .filter({ has: page.locator(`option[value="${type}"]`) })
+      .first();
+
+    await expect(typeSelect).toBeVisible({ timeout: 5000 });
+    await typeSelect.selectOption(type);
   };
+
+  // ==========================================================
+  // HELPER: Field & tombol form movement
+  // ==========================================================
+  const quantityInput = (modal: any) => modal.locator('input[inputmode="decimal"]').first();
+  const reasonInput = (modal: any) => modal.locator('input[maxlength="255"]');
+  const submitMovement = (modal: any) => modal.locator('button:has-text("Simpan Movement")');
+  const cancelMovement = (modal: any) => modal.locator('button:has-text("Batal")');
 
   test.describe('A. ADMIN ROLE JOURNEY (Full Access)', () => {
 
@@ -103,8 +123,8 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
     test('Menampilkan halaman Stock Movements dengan immutable banner, summary, filter, table', async ({ page }) => {
       await expect(page.locator('h1')).toContainText('Stock Movements');
       await expect(page.locator('strong:text-is("Immutable Audit Trail")')).toBeVisible();
-      await expect(page.locator('text=🔒')).toBeVisible();
-      await expect(page.locator('strong:text-is("ADJUSTMENT")')).toBeVisible();
+      await expect(page.locator('text=Data mutasi tidak dapat diedit atau dihapus')).toBeVisible();
+      await expect(page.locator('strong:text-is("REVERSAL")')).toBeVisible();
 
       await expect(page.locator('p:text-is("Total Movements")')).toBeVisible();
       await expect(page.locator('p:text-is("IN")')).toBeVisible();
@@ -126,25 +146,27 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
     // ==========================================
     test('Admin berhasil mencatat movement IN', async ({ page }) => {
       await page.click('button:has-text("Record Movement")');
-      await expect(page.locator('h3:has-text("Record Stock Movement")')).toBeVisible();
+      const modal = page.locator('.fixed.inset-0.z-50').first();
+      await expect(modal.locator('h2:has-text("Catat Stock Movement")')).toBeVisible();
 
       await selectMaterialInModal(page);
-      await clickMovementType(page, 'IN');
+      await chooseMovementType(page, 'Masuk', 'IN');
 
-      const modal = page.locator('.fixed.inset-0.z-50').first();
-      await modal.locator('input[inputmode="decimal"]').fill('50');
-      await expect(modal.locator('text=Preview Balance')).toBeVisible({ timeout: 3000 });
+      await quantityInput(modal).fill('50');
+      await expect(modal.locator('dt:text-is("Saldo")')).toBeVisible({ timeout: 5000 });
 
-      await modal.locator('input[placeholder*="Supplier Delivery"]').fill('E2E Test Restock');
+      await reasonInput(modal).fill('E2E Test Restock');
 
-      const submitBtn = modal.locator('button:has-text("Record Movement")');
+      const submitBtn = submitMovement(modal);
       await expect(submitBtn).toBeEnabled({ timeout: 5000 });
       await submitBtn.click();
 
-      await expect(page.locator('h3:has-text("Movement Recorded")')).toBeVisible();
-      await expect(page.locator('text=Stock In of 50 has been recorded')).toBeVisible();
+      await expect(page.locator('h3:has-text("Movement Tercatat")')).toBeVisible();
+      await expect(
+        page.locator('p').filter({ hasText: /Stock In sejumlah 50(\.0+)? berhasil dicatat/ })
+      ).toBeVisible();
 
-      await page.click('button:has-text("Close"), button:has-text("Got it")');
+      await page.click('button:has-text("Got it")');
       await expect(page.locator('tbody')).toContainText('E2E Test Restock');
     });
 
@@ -157,17 +179,19 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       await expect(modal).toBeVisible();
 
       await selectMaterialInModal(page);
-      await clickMovementType(page, 'OUT');
+      await chooseMovementType(page, 'Keluar', 'OUT');
 
-      await modal.locator('input[inputmode="decimal"]').fill('10');
-      await modal.locator('input[placeholder*="Supplier Delivery"]').fill('E2E Test Usage');
+      await quantityInput(modal).fill('10');
+      await reasonInput(modal).fill('E2E Test Usage');
 
-      const submitBtn = modal.locator('button:has-text("Record Movement")');
+      const submitBtn = submitMovement(modal);
       await expect(submitBtn).toBeEnabled({ timeout: 5000 });
       await submitBtn.click();
 
-      await expect(page.locator('h3:has-text("Movement Recorded")')).toBeVisible();
-      await expect(page.locator('text=Stock Out of 10 has been recorded')).toBeVisible();
+      await expect(page.locator('h3:has-text("Movement Tercatat")')).toBeVisible();
+      await expect(
+        page.locator('p').filter({ hasText: /Stock Out sejumlah 10(\.0+)? berhasil dicatat/ })
+      ).toBeVisible();
     });
 
     // ==========================================
@@ -179,20 +203,24 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       await expect(modal).toBeVisible();
 
       await selectMaterialInModal(page);
-      await clickMovementType(page, 'ADJUST');
+      await chooseMovementType(page, 'Penyesuaian', 'ADJUSTMENT');
 
-      await expect(modal.locator('span:text-is("(signed delta)")')).toBeVisible();
-      await expect(modal.locator('text=Enter a signed delta')).toBeVisible();
+      await expect(modal.locator('span:text-is("(delta bertanda)")')).toBeVisible();
 
-      await modal.locator('input[inputmode="decimal"]').fill('-3');
-      await modal.locator('input[placeholder*="Supplier Delivery"]').fill('Stock Opname E2E');
+      const qty = quantityInput(modal);
+      await qty.fill('-3');
+      await expect(qty).toHaveValue('-3');
 
-      const submitBtn = modal.locator('button:has-text("Record Movement")');
+      await reasonInput(modal).fill('Stock Opname E2E');
+
+      const submitBtn = submitMovement(modal);
       await expect(submitBtn).toBeEnabled({ timeout: 5000 });
       await submitBtn.click();
 
-      await expect(page.locator('h3:has-text("Movement Recorded")')).toBeVisible();
-      await expect(page.locator('text=Adjustment of -3 has been recorded')).toBeVisible();
+      await expect(page.locator('h3:has-text("Movement Tercatat")')).toBeVisible();
+      await expect(
+        page.locator('p').filter({ hasText: /Adjustment sejumlah -3(\.0+)? berhasil dicatat/ })
+      ).toBeVisible();
     });
 
     // ==========================================
@@ -203,10 +231,9 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       const modal = page.locator('.fixed.inset-0.z-50').first();
       await expect(modal).toBeVisible();
 
-      const submitBtn = modal.locator('button:has-text("Record Movement")');
-      await expect(submitBtn).toBeDisabled();
+      await expect(submitMovement(modal)).toBeDisabled();
 
-      await modal.locator('button:has-text("Cancel")').click();
+      await cancelMovement(modal).click();
     });
 
     // ==========================================
@@ -218,15 +245,18 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       await expect(modal).toBeVisible();
 
       await selectMaterialInModal(page);
-      await clickMovementType(page, 'IN');
+      await chooseMovementType(page, 'Masuk', 'IN');
 
-      await modal.locator('input[inputmode="decimal"]').fill('-5');
-      await modal.locator('input[placeholder*="Supplier Delivery"]').fill('Test');
+      const qty = quantityInput(modal);
+      await qty.fill('-5');
+      // Input menolak nilai negatif untuk IN/OUT.
+      await expect(qty).toHaveValue('');
 
-      const submitBtn = modal.locator('button:has-text("Record Movement")');
-      await expect(submitBtn).toBeDisabled();
+      await reasonInput(modal).fill('Test');
 
-      await modal.locator('button:has-text("Cancel")').click();
+      await expect(submitMovement(modal)).toBeDisabled();
+
+      await cancelMovement(modal).click();
     });
 
     // ==========================================
@@ -239,10 +269,9 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
 
       await modal.locator('button:has-text("Supplier Delivery")').click();
 
-      const reasonInput = modal.locator('input[placeholder*="Supplier Delivery"]');
-      await expect(reasonInput).toHaveValue('Supplier Delivery');
+      await expect(reasonInput(modal)).toHaveValue('Supplier Delivery');
 
-      await modal.locator('button:has-text("Cancel")').click();
+      await cancelMovement(modal).click();
     });
 
     // ==========================================
@@ -254,16 +283,21 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
       await expect(modal).toBeVisible();
 
       await selectMaterialInModal(page);
-      await clickMovementType(page, 'IN');
-      await modal.locator('input[inputmode="decimal"]').fill('100');
+      await chooseMovementType(page, 'Masuk', 'IN');
+      await quantityInput(modal).fill('100');
 
-      await expect(modal.locator('text=Preview Balance')).toBeVisible({ timeout: 3000 });
+      // Pratinjau dihitung server: baris Saldo & WAC muncul setelah respons.
+      await expect(modal.locator('dt:text-is("Saldo")')).toBeVisible({ timeout: 5000 });
 
-      await expect(
-        modal.locator('p').filter({ hasText: /Stock level will remain healthy|below minimum stock level|would become negative|No change from current stock/ })
-      ).toBeVisible();
+      const balanceRow = modal
+        .locator('dl > div')
+        .filter({ has: modal.locator('dt:text-is("Saldo")') })
+        .first();
+      await expect(balanceRow.locator('dd')).toContainText('→');
 
-      await modal.locator('button:has-text("Cancel")').click();
+      await expect(modal.locator('dt:text-is("WAC")')).toBeVisible();
+
+      await cancelMovement(modal).click();
     });
 
     // ==========================================
@@ -426,8 +460,9 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
     test('Manager dapat membuka form movement', async ({ page }) => {
       await page.goto('/inventory/stock-movements', { waitUntil: 'networkidle' });
       await page.click('button:has-text("Record Movement")');
-      await expect(page.locator('h3:has-text("Record Stock Movement")')).toBeVisible();
-      await page.locator('.fixed.inset-0.z-50').locator('button:has-text("Cancel")').click();
+      const modal = page.locator('.fixed.inset-0.z-50').first();
+      await expect(modal.locator('h2:has-text("Catat Stock Movement")')).toBeVisible();
+      await cancelMovement(modal).click();
     });
   });
 
@@ -445,8 +480,9 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
     test('Inventory role dapat membuka form movement', async ({ page }) => {
       await page.goto('/inventory/stock-movements', { waitUntil: 'networkidle' });
       await page.click('button:has-text("Record Movement")');
-      await expect(page.locator('h3:has-text("Record Stock Movement")')).toBeVisible();
-      await page.locator('.fixed.inset-0.z-50').locator('button:has-text("Cancel")').click();
+      const modal = page.locator('.fixed.inset-0.z-50').first();
+      await expect(modal.locator('h2:has-text("Catat Stock Movement")')).toBeVisible();
+      await cancelMovement(modal).click();
     });
   });
 

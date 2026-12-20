@@ -59,6 +59,9 @@ const conversionHint = computed<string>(() => {
   if (props.unitsError) return props.unitsError;
   if (props.unitsLoading) return 'Memuat satuan bahan...';
   if (props.units.length === 0) return 'Pilih bahan dulu untuk memuat satuan.';
+  if (!props.baseUnit) {
+    return 'Bahan belum punya satuan dasar; jumlah dicatat dalam satuan lama bahan.';
+  }
 
   const unit = selectedUnit.value;
   if (!unit) return 'Pilih satuan input.';
@@ -117,7 +120,7 @@ const unitError = computed(() => props.errors.input_unit_id?.[0]);
           :id="unitSelectId"
           :value="unitId"
           @change="onUnitChange"
-          :disabled="unitsLoading || units.length === 0"
+          :disabled="unitsLoading || units.length === 0 || !baseUnit"
           class="w-full pl-4 pr-9 py-3 rounded-xl bg-gray-50 border text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-primary/30 appearance-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
           :class="unitError ? 'border-error' : 'border-gray-200'"
         >

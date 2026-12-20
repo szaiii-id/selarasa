@@ -142,6 +142,13 @@ watch(
   () => {
     if (units.value.length === 0) return;
 
+    // Tanpa satuan dasar, satuan input tidak bisa dipakai: backend
+    // menafsirkan jumlah dalam satuan lama bahan.
+    if (baseUnit.value === null) {
+      form.value.input_unit_id = '';
+      return;
+    }
+
     const stillValid = findUnit(form.value.input_unit_id) !== null;
     if (unitTouched.value && stillValid) return;
 
@@ -229,7 +236,8 @@ const buildPayload = (forPreview: boolean, acknowledge = false): StockMovementPa
     payload.anomaly_acknowledged = true;
   }
 
-  if (form.value.input_unit_id !== '') {
+  // Satuan input hanya valid bila bahan punya satuan dasar.
+  if (form.value.input_unit_id !== '' && baseUnit.value !== null) {
     payload.input_qty = toApiDecimal(quantity, 4);
     payload.input_unit_id = form.value.input_unit_id;
   } else {

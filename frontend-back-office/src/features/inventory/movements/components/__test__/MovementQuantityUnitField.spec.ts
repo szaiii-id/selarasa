@@ -62,6 +62,13 @@ describe('MovementQuantityUnitField', () => {
     expect(wrapper.text()).toContain('Pilih bahan dulu untuk memuat satuan.');
   });
 
+  it('menonaktifkan select satuan saat bahan belum punya satuan dasar', () => {
+    const wrapper = createWrapper({ baseUnit: null });
+
+    expect(wrapper.find('select').attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).toContain('Bahan belum punya satuan dasar');
+  });
+
   it('menampilkan error satuan dari props unitsError', () => {
     const wrapper = createWrapper({ unitsError: 'Gagal memuat satuan.' });
 

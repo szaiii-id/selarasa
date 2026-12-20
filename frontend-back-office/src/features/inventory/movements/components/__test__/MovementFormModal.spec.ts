@@ -230,6 +230,32 @@ describe('MovementFormModal', () => {
       expect((unitSelect(wrapper).element as HTMLSelectElement).value).toBe('1');
     });
 
+    it('mengirim quantity dasar saat bahan belum punya satuan dasar', async () => {
+      // Bahan lama (mis. hasil seeder) bisa belum punya base unit.
+      vi.mocked(unitApi.getMaterialUnits).mockResolvedValue(
+        axiosResponse({ data: [purchaseUnit] }),
+      );
+
+      const wrapper = createWrapper();
+      await wrapper.find('select').setValue('1');
+      await settle();
+
+      await findButton(wrapper, 'Keluar')!.trigger('click');
+      await settle();
+      await quantityInput(wrapper).setValue('5');
+      await reasonInput(wrapper).setValue('Stock opname');
+
+      await settle(300);
+      await settle();
+      await submitButton(wrapper).trigger('click');
+
+      expect(wrapper.emitted('submit')![0]![0]).toMatchObject({
+        movement_type: 'OUT',
+        quantity: '5.0000',
+      });
+      expect(wrapper.emitted('submit')![0]![0]).not.toHaveProperty('input_qty');
+    });
+
     it('berpindah ke default purchase unit saat memilih pembelian', async () => {
       const wrapper = createWrapper();
 
