@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
 import { useModalFocus } from '@shared/composables/useModalFocus';
-import { normalizeMoneyInput } from '@/features/catalog/products/utils/money';
+import { formatMoneyInput, normalizeMoneyInput } from '@/features/catalog/products/utils/money';
 import type {
   ProductVariant,
   VariantPayload,
@@ -90,7 +90,7 @@ watch(
       ? {
           name: editing.name,
           sku: editing.sku,
-          default_price: editing.default_price ?? '',
+          default_price: formatMoneyInput(editing.default_price),
           is_active: editing.is_active,
           sort_order: editing.sort_order,
         }

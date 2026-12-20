@@ -281,6 +281,34 @@ describe('ProductIndex.vue', () => {
     );
   });
 
+  it('refreshes the open variant panel product after an edit', async () => {
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await wrapper.findComponent({ name: 'ProductTable' }).vm.$emit('variants', product());
+    await flushPromises();
+
+    vi.mocked(catalogProductApi.getProducts).mockResolvedValue({
+      data: {
+        data: [product({ name: 'Nasi Goreng Spesial', is_active: false })],
+        meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
+      },
+    } as never);
+
+    await wrapper.findComponent({ name: 'ProductTable' }).vm.$emit('edit', product());
+    await wrapper.findComponent({ name: 'ProductFormModal' }).vm.$emit('submit', {
+      ...submission,
+      payload: { ...submission.payload, name: 'Nasi Goreng Spesial', is_active: false },
+    });
+    await flushPromises();
+
+    expect(wrapper.findComponent({ name: 'VariantPanel' }).props('product')).toMatchObject({
+      id: 1,
+      name: 'Nasi Goreng Spesial',
+      is_active: false,
+    });
+  });
+
   // =========================================================================
   // VARIANTS
   // =========================================================================

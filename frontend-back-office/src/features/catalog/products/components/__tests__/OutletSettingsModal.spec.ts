@@ -3,6 +3,9 @@ import { mount } from '@vue/test-utils';
 import OutletSettingsModal from '../OutletSettingsModal.vue';
 import type { Product, ProductVariant } from '@/features/catalog/products/types/product';
 
+/** Inert mocked response payload; never used to resolve an outlet. */
+const OUTLET_ID = 1;
+
 const product = (overrides: Partial<Product> = {}): Product => ({
   id: 1,
   category_id: 3,
@@ -33,7 +36,7 @@ const variant = (overrides: Partial<ProductVariant> = {}): ProductVariant => ({
   outlet_settings: [
     {
       id: 3,
-      outlet_id: 1,
+      outlet_id: OUTLET_ID,
       product_variant_id: 10,
       price: '28000.00',
       is_available: false,

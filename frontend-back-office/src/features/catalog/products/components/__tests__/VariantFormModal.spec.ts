@@ -48,7 +48,7 @@ describe('VariantFormModal.vue', () => {
 
     expect(wrapper.find<HTMLInputElement>('#variant-name').element.value).toBe('Large');
     expect(wrapper.find<HTMLInputElement>('#variant-sku').element.value).toBe('NASI-LARGE');
-    expect(wrapper.find<HTMLInputElement>('#variant-price').element.value).toBe('30000.00');
+    expect(wrapper.find<HTMLInputElement>('#variant-price').element.value).toBe('30.000');
     expect(wrapper.find<HTMLInputElement>('#variant-sort').element.value).toBe('2');
   });
 

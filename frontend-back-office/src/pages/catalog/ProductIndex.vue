@@ -124,6 +124,16 @@ const outletSettingsError = ref<string | null>(null);
 /** Product whose variant panel is open below the table. */
 const selectedProduct = ref<Product | null>(null);
 
+// Any list reload also refreshes the open variant panel's product, so its
+// flags and effective availability never stay stale after an edit.
+watch(products, (rows) => {
+  const selected = selectedProduct.value;
+  if (!selected) return;
+
+  const fresh = rows.find((product) => product.id === selected.id);
+  if (fresh) selectedProduct.value = fresh;
+});
+
 const confirmMessage = computed(() => {
   const name = confirmModal.data.value?.name ?? 'this product';
   return `Delete "${name}"? Its variants are kept but hidden, and this cannot be undone from the catalog.`;
@@ -195,7 +205,6 @@ const handleProductSubmit = async (submission: ProductFormSubmission) => {
   loadProducts();
 
   if (editing && selectedProduct.value?.id === editing.id) {
-    selectedProduct.value = { ...selectedProduct.value, name: submission.payload.name };
     variantStore.fetchVariants(editing.id);
   }
 };
