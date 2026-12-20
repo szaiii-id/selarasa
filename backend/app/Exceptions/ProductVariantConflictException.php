@@ -35,6 +35,21 @@ class ProductVariantConflictException extends ConflictHttpException implements D
         return new self('An active product must keep at least one active variant.');
     }
 
+    public static function cannotPromoteInactiveVariant(): self
+    {
+        return new self('Only an active variant can become the default variant. Activate it first.');
+    }
+
+    public static function cannotActivateWithoutActiveVariant(): self
+    {
+        return new self('An active product must have at least one active variant. Activate a variant first.');
+    }
+
+    public static function concurrentOutletSettingChange(): self
+    {
+        return new self('Another request assigned this outlet setting at the same time. Please retry.');
+    }
+
     public static function concurrentDefaultChange(): self
     {
         return new self('Another request changed the default variant at the same time. Please retry.');

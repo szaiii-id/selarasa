@@ -297,7 +297,7 @@ const outletDotClass = (variant: ProductVariant): string => {
             <td v-if="canWrite" class="px-6 py-3">
               <div class="flex items-center justify-end gap-1">
                 <button
-                  v-if="!variant.is_default"
+                  v-if="!variant.is_default && variant.is_active"
                   type="button"
                   @click="$emit('move-default', variant)"
                   :aria-label="`Make ${variant.name} the default variant`"

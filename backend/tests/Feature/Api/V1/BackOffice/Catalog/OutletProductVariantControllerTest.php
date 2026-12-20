@@ -382,6 +382,45 @@ describe('outlet-settings endpoint', function () {
         ]);
     });
 
+    it('returns 409 instead of 500 when a concurrent first assignment wins the race', function () {
+        Sanctum::actingAs($this->admin);
+        $injected = false;
+
+        // Simulates a concurrent request that commits the missing row between
+        // the service's lock-and-read and its insert: the unique index must
+        // surface as a tidy 409, never a 500.
+        OutletProductVariant::creating(function (OutletProductVariant $setting) use (&$injected): void {
+            if ($injected) {
+                return;
+            }
+
+            $injected = true;
+
+            DB::table('outlet_product_variants')->insert([
+                'outlet_id' => $setting->outlet_id,
+                'product_variant_id' => $setting->product_variant_id,
+                'price' => '30000.00',
+                'is_available' => true,
+                'unavailable_reason' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        try {
+            $this->putJson($this->settingsUrl, ['price' => '35000.00'])
+                ->assertStatus(409)
+                ->assertJsonStructure(['message']);
+        } finally {
+            OutletProductVariant::flushEventListeners();
+        }
+
+        expect(OutletProductVariant::query()
+            ->where('outlet_id', $this->outlet->id)
+            ->where('product_variant_id', $this->variant->id)
+            ->exists())->toBeFalse();
+    });
+
     it('rejects money values with more than two decimals or invalid formats', function (string $price) {
         Sanctum::actingAs($this->admin);
 

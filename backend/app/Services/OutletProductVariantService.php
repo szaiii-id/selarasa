@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exceptions\ProductVariantConflictException;
 use App\Models\OutletProductVariant;
 use App\Models\ProductVariant;
 use App\Support\OutletContext;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -48,6 +50,24 @@ class OutletProductVariantService
      * @param  array<string, mixed>  $data
      */
     public function updateForVariant(ProductVariant $variant, array $data): OutletProductVariant
+    {
+        try {
+            return $this->assignForVariant($variant, $data);
+        } catch (QueryException $exception) {
+            // Two concurrent first assignments both miss the row and insert;
+            // the loser hits the (outlet_id, product_variant_id) unique index.
+            if ((string) ($exception->errorInfo[0] ?? '') === '23505') {
+                throw ProductVariantConflictException::concurrentOutletSettingChange();
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function assignForVariant(ProductVariant $variant, array $data): OutletProductVariant
     {
         return DB::transaction(function () use ($variant, $data): OutletProductVariant {
             $outletId = $this->outletContext->id();

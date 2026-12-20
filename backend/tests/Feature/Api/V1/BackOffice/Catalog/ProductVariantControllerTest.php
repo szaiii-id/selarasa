@@ -198,6 +198,19 @@ describe('store', function () {
             ->assertJsonPath('data.is_default', true);
     });
 
+    it('rejects creating an inactive first variant as the default', function () {
+        Sanctum::actingAs($this->admin);
+        $bare = Product::factory()->create();
+
+        $this->postJson("{$this->productsUrl}/{$bare->id}/variants", catalogVariantPayload([
+            'is_active' => false,
+        ]))
+            ->assertStatus(409)
+            ->assertJsonStructure(['message']);
+
+        expect($bare->variants()->count())->toBe(0);
+    });
+
     it('returns 404 when the product does not exist', function () {
         Sanctum::actingAs($this->admin);
 
@@ -277,6 +290,37 @@ describe('update', function () {
         $this->putJson("{$this->variantsUrl}/{$variant->id}", ['is_active' => false])
             ->assertOk()
             ->assertJsonPath('data.is_active', false);
+    });
+
+    it('rejects promoting an inactive variant to default', function () {
+        Sanctum::actingAs($this->admin);
+        $inactive = ProductVariant::factory()->nonDefault()->create([
+            'product_id' => $this->product->id,
+            'is_active' => false,
+        ]);
+
+        $this->putJson("{$this->variantsUrl}/{$inactive->id}", ['is_default' => true])
+            ->assertStatus(409)
+            ->assertJsonStructure(['message']);
+
+        expect($inactive->fresh()->is_default)->toBeFalse()
+            ->and($this->defaultVariant->fresh()->is_default)->toBeTrue();
+    });
+
+    it('promotes an inactive variant when the same request activates it', function () {
+        Sanctum::actingAs($this->admin);
+        $inactive = ProductVariant::factory()->nonDefault()->create([
+            'product_id' => $this->product->id,
+            'is_active' => false,
+        ]);
+
+        $this->putJson("{$this->variantsUrl}/{$inactive->id}", [
+            'is_default' => true,
+            'is_active' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.is_default', true)
+            ->assertJsonPath('data.is_active', true);
     });
 
     it('rejects a duplicate SKU including soft-deleted variants and ignores its own SKU', function () {
@@ -379,6 +423,21 @@ describe('delete', function () {
 
         $this->deleteJson("{$this->variantsUrl}/{$this->defaultVariant->id}")
             ->assertStatus(409);
+    });
+
+    it('rejects deleting the last active variant when an inactive default exists', function () {
+        Sanctum::actingAs($this->admin);
+        $this->defaultVariant->update(['is_active' => false]);
+        $onlyActive = ProductVariant::factory()->nonDefault()->create([
+            'product_id' => $this->product->id,
+            'is_active' => true,
+        ]);
+
+        $this->deleteJson("{$this->variantsUrl}/{$onlyActive->id}")
+            ->assertStatus(409)
+            ->assertJsonStructure(['message']);
+
+        $this->assertNotSoftDeleted('product_variants', ['id' => $onlyActive->id]);
     });
 
     it('returns 404 for a variant of another product', function () {

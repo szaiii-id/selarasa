@@ -3,6 +3,9 @@ import { mount } from '@vue/test-utils';
 import VariantPanel from '../VariantPanel.vue';
 import type { Product, ProductVariant } from '@/features/catalog/products/types/product';
 
+/** Inert mocked response payload; never used to resolve an outlet. */
+const OUTLET_ID = 1;
+
 const product: Product = {
   id: 4,
   category_id: 1,
@@ -32,7 +35,7 @@ const variant = (overrides: Partial<ProductVariant> = {}): ProductVariant => ({
   outlet_settings: [
     {
       id: 10,
-      outlet_id: 1,
+      outlet_id: OUTLET_ID,
       product_variant_id: 1,
       price: '28000.00',
       is_available: true,
@@ -115,7 +118,7 @@ describe('VariantPanel.vue', () => {
           outlet_settings: [
             {
               id: 11,
-              outlet_id: 1,
+              outlet_id: OUTLET_ID,
               product_variant_id: 2,
               is_available: false,
               unavailable_reason: 'Out of stock',
@@ -143,7 +146,7 @@ describe('VariantPanel.vue', () => {
           outlet_settings: [
             {
               id: 12,
-              outlet_id: 1,
+              outlet_id: OUTLET_ID,
               product_variant_id: 2,
               price: '31500.00',
               is_available: true,
@@ -191,6 +194,14 @@ describe('VariantPanel.vue', () => {
     await button.trigger('click');
 
     expect(wrapper.emitted('move-default')).toEqual([[variant({ id: 2, name: 'Large', is_default: false })]]);
+  });
+
+  it('does not offer Set default for an inactive variant', () => {
+    const wrapper = mountPanel({
+      variants: [variant({ id: 2, name: 'Large', is_default: false, is_active: false })],
+    });
+
+    expect(wrapper.findAll('tbody button').some((b) => b.text() === 'Set default')).toBe(false);
   });
 
   it('emits edit, toggle-active and delete with the row', async () => {

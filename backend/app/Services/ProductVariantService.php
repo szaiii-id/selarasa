@@ -81,6 +81,13 @@ class ProductVariantService
             // A product always keeps exactly one default variant, so the
             // first live variant becomes the default even if not requested.
             $data['is_default'] = $wantsDefault || ! $hasDefault;
+            $data['is_active'] = (bool) ($data['is_active'] ?? true);
+
+            // An inactive variant can never be the default: it would leave the
+            // product with a default that cannot be sold.
+            if ($data['is_default'] && ! $data['is_active']) {
+                throw ProductVariantConflictException::cannotPromoteInactiveVariant();
+            }
 
             $variant = $product->variants()->create($data)->refresh();
 
@@ -108,6 +115,10 @@ class ProductVariantService
                 ? (bool) $data['is_default']
                 : (bool) $variant->is_default;
 
+            $resultingActive = array_key_exists('is_active', $data)
+                ? (bool) $data['is_active']
+                : $variant->is_active;
+
             $deactivates = array_key_exists('is_active', $data)
                 && $variant->is_active
                 && ! (bool) $data['is_active'];
@@ -118,6 +129,13 @@ class ProductVariantService
 
             if ($deactivates && $wantsDefault) {
                 throw ProductVariantConflictException::cannotRemoveDefault();
+            }
+
+            // Transferring the default flag to an inactive variant would make
+            // the product's default unsellable; activate it in the same request
+            // or first.
+            if ($wantsDefault && ! $variant->is_default && ! $resultingActive) {
+                throw ProductVariantConflictException::cannotPromoteInactiveVariant();
             }
 
             if ($deactivates && $product->is_active
@@ -150,6 +168,13 @@ class ProductVariantService
 
             if ($product->is_active && $product->variants()->count() <= 1) {
                 throw ProductVariantConflictException::cannotRemoveLastVariant();
+            }
+
+            // An active product must keep an active variant, even when an
+            // inactive default exists.
+            if ($product->is_active && $variant->is_active
+                && $product->variants()->where('is_active', true)->count() <= 1) {
+                throw ProductVariantConflictException::cannotDeactivateLastVariant();
             }
 
             if ($variant->is_default) {
