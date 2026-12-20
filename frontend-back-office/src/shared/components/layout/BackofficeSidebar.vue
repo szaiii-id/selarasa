@@ -34,6 +34,10 @@ const canAccessInventory = computed(() =>
   ['admin', 'manager', 'inventory'].includes(authStore.user?.role || '')
 );
 
+const canAccessCatalog = computed(() =>
+  ['admin', 'manager', 'inventory'].includes(authStore.user?.role || '')
+);
+
 // ==========================================
 // INVENTORY SECTION STATE
 // ==========================================
@@ -135,6 +139,52 @@ const { count: lowStockCount } = useLowStockAlert();
       :pending-approval-count="pendingApprovalCount"
       :can-review-cost-approvals="canReviewCostApprovals"
     />
+
+    <!-- ========================================== -->
+    <!-- MENU CATALOG                               -->
+    <!-- ========================================== -->
+    <SidebarNavLink
+      v-if="canAccessCatalog"
+      to="/catalog/categories"
+      label="Menu Categories"
+    >
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M7 7h.01M7 3h5a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm10 4l-3 3 3 3" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
+    <SidebarNavLink
+      v-if="canAccessCatalog"
+      to="/catalog/products"
+      label="Menu Products"
+    >
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 6h16M4 12h16M4 18h10" />
+          <circle cx="19" cy="18" r="2" />
+        </svg>
+      </template>
+    </SidebarNavLink>
 
   </nav>
 </template>

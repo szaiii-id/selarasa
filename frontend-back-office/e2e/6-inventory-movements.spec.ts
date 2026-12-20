@@ -495,9 +495,14 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
     test('Inventory group auto-expand saat navigasi ke halaman inventory', async ({ page }) => {
       await page.goto('/inventory/materials', { waitUntil: 'networkidle' });
 
-      await expect(page.locator('a:has-text("Categories")')).toBeVisible();
-      await expect(page.locator('a:has-text("Raw Materials")')).toBeVisible();
-      await expect(page.locator('a:has-text("Stock Movements")')).toBeVisible();
+      const sidebar = page.locator('nav');
+
+      // Sub-menu Inventory hanya dirender saat group terbuka, jadi link ini
+      // membuktikan group auto-expand. Exact match menghindari tabrakan dengan
+      // entri katalog "Menu Categories".
+      await expect(sidebar.getByRole('link', { name: 'Categories', exact: true })).toBeVisible();
+      await expect(sidebar.getByRole('link', { name: /^Raw Materials/ })).toBeVisible();
+      await expect(sidebar.getByRole('link', { name: 'Stock Movements', exact: true })).toBeVisible();
     });
 
     test('Klik Inventory header toggle collapse/expand', async ({ page }) => {

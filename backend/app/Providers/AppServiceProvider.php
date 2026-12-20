@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Observers\RawMaterialCategoryObserver;
 use App\Observers\ShiftObserver;
 use App\Observers\UserObserver;
+use App\Support\OutletContext;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Server;
@@ -27,6 +28,12 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->register(RepositoryServiceProvider::class);
+
+        /**
+         * Request-scoped outlet context: one resolution per request/scope,
+         * never shared across requests like a singleton would be.
+         */
+        $this->app->scoped(OutletContext::class);
     }
 
     /**
