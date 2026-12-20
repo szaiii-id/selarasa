@@ -23,9 +23,14 @@ class OutletCatalogSettingRepository implements OutletCatalogSettingRepositoryIn
 
     public function upsertForOutlet(int $outletId, array $attributes): OutletCatalogSetting
     {
-        return $this->model->newQuery()->updateOrCreate(
-            ['outlet_id' => $outletId],
-            $attributes,
+        // A single INSERT ... ON CONFLICT DO UPDATE: two concurrent saves
+        // cannot both miss and one of them fail on the outlet unique index.
+        $this->model->newQuery()->upsert(
+            [['outlet_id' => $outletId, ...$attributes]],
+            ['outlet_id'],
+            array_keys($attributes),
         );
+
+        return $this->model->newQuery()->where('outlet_id', $outletId)->firstOrFail();
     }
 }
