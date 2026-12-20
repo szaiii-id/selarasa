@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\ProductRepositoryInterface;
 use App\Models\Product;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -35,7 +36,10 @@ class ProductRepository implements ProductRepositoryInterface
             $search = (string) $filters['search'];
             $query->where(function ($q) use ($search): void {
                 $q->where('name', 'ilike', "%{$search}%")
-                    ->orWhere('sku', 'ilike', "%{$search}%");
+                    ->orWhere('sku', 'ilike', "%{$search}%")
+                    ->orWhereHas('variants', function (Builder $variants) use ($search): void {
+                        $variants->where('sku', 'ilike', "%{$search}%");
+                    });
             });
         }
 

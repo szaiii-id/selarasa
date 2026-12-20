@@ -156,6 +156,30 @@ describe('index', function () {
             ->assertJsonPath('data.0.id', $teh->id);
     });
 
+    it('finds products by variant SKU', function () {
+        Sanctum::actingAs($this->admin);
+
+        $kopi = Product::factory()->create([
+            'category_id' => $this->category->id,
+            'name' => 'Kopi Susu',
+            'sku' => 'KOPI-01',
+        ]);
+        ProductVariant::factory()->nonDefault()->create([
+            'product_id' => $kopi->id,
+            'sku' => 'KOPI-LARGE',
+        ]);
+        Product::factory()->create([
+            'category_id' => $this->category->id,
+            'name' => 'Teh Manis',
+            'sku' => 'TEH-01',
+        ]);
+
+        $this->getJson($this->url.'?search=KOPI-LARGE')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $kopi->id);
+    });
+
     it('does not expose soft-deleted products', function () {
         Sanctum::actingAs($this->admin);
         $product = Product::factory()->create(['category_id' => $this->category->id]);

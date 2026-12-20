@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
@@ -171,6 +172,19 @@ Route::prefix('v1')->group(function () {
                     Route::post('/{id}/image', [ProductController::class, 'storeImage'])->whereNumber('id')->name('image.store');
                     Route::delete('/{id}/image', [ProductController::class, 'destroyImage'])->whereNumber('id')->name('image.destroy');
                 });
+
+                // ==========================================
+                // PRODUCT VARIANTS
+                // ==========================================
+                Route::prefix('products/{product}/variants')
+                    ->name('products.variants.')
+                    ->where(['product' => '[0-9]+'])
+                    ->group(function () {
+                        Route::get('/', [ProductVariantController::class, 'index'])->name('index');
+                        Route::post('/', [ProductVariantController::class, 'store'])->name('store');
+                        Route::put('/{variant}', [ProductVariantController::class, 'update'])->whereNumber('variant')->name('update');
+                        Route::delete('/{variant}', [ProductVariantController::class, 'destroy'])->whereNumber('variant')->name('destroy');
+                    });
 
             });
 

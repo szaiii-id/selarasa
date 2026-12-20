@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Exceptions\ProductVariantConflictException;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use Closure;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Variant mutations run under a row lock on the parent product so the
+ * "exactly one default variant" invariant cannot be observed half-applied.
+ * PostgreSQL's partial unique index is not deferrable, so a default transfer
+ * always clears the old flag before setting the new one, and any unique
+ * violation that still slips through a race is mapped to a 409.
+ */
+class ProductVariantService
+{
+    /**
+     * @return Collection<int, ProductVariant>
+     */
+    public function getVariants(int $productId): Collection
+    {
+        $product = $this->findProduct($productId);
+
+        return $product->variants()->ordered()->get();
+    }
+
+    public function getVariant(int $productId, int $variantId): ProductVariant
+    {
+        $product = $this->findProduct($productId);
+
+        return $this->findVariant($product, $variantId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function createVariant(int $productId, array $data): ProductVariant
+    {
+        return $this->runLocked(function () use ($productId, $data): ProductVariant {
+            $product = $this->lockProduct($productId);
+
+            $hasDefault = $product->variants()->where('is_default', true)->exists();
+            $wantsDefault = (bool) ($data['is_default'] ?? false);
+
+            if ($wantsDefault && $hasDefault) {
+                throw ProductVariantConflictException::defaultAlreadyExists();
+            }
+
+            // A product always keeps exactly one default variant, so the
+            // first live variant becomes the default even if not requested.
+            $data['is_default'] = $wantsDefault || ! $hasDefault;
+
+            return $product->variants()->create($data)->refresh();
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function updateVariant(int $productId, int $variantId, array $data): ProductVariant
+    {
+        return $this->runLocked(function () use ($productId, $variantId, $data): ProductVariant {
+            $product = $this->lockProduct($productId);
+            $variant = $this->findVariant($product, $variantId);
+
+            $wantsDefault = array_key_exists('is_default', $data)
+                ? (bool) $data['is_default']
+                : (bool) $variant->is_default;
+
+            $deactivates = array_key_exists('is_active', $data)
+                && $variant->is_active
+                && ! (bool) $data['is_active'];
+
+            if (! $wantsDefault && $variant->is_default) {
+                throw ProductVariantConflictException::cannotRemoveDefault();
+            }
+
+            if ($deactivates && $wantsDefault) {
+                throw ProductVariantConflictException::cannotRemoveDefault();
+            }
+
+            if ($deactivates && $product->is_active
+                && ! $product->variants()->where('id', '!=', $variant->id)->where('is_active', true)->exists()) {
+                throw ProductVariantConflictException::cannotDeactivateLastVariant();
+            }
+
+            if ($wantsDefault && ! $variant->is_default) {
+                // Clear the old default first: the partial unique index is
+                // checked per statement and cannot be deferred.
+                $product->variants()->where('is_default', true)->update(['is_default' => false]);
+            }
+
+            $data['is_default'] = $wantsDefault;
+            $variant->update($data);
+
+            return $variant->refresh();
+        });
+    }
+
+    public function deleteVariant(int $productId, int $variantId): bool
+    {
+        return $this->runLocked(function () use ($productId, $variantId): bool {
+            $product = $this->lockProduct($productId);
+            $variant = $this->findVariant($product, $variantId);
+
+            if ($product->is_active && $product->variants()->count() <= 1) {
+                throw ProductVariantConflictException::cannotRemoveLastVariant();
+            }
+
+            if ($variant->is_default) {
+                throw ProductVariantConflictException::cannotRemoveDefault();
+            }
+
+            return (bool) $variant->delete();
+        });
+    }
+
+    private function findProduct(int $productId): Product
+    {
+        $product = Product::query()->find($productId);
+
+        if (! $product) {
+            throw new ModelNotFoundException("Product with ID {$productId} not found.");
+        }
+
+        return $product;
+    }
+
+    private function lockProduct(int $productId): Product
+    {
+        $product = Product::query()->lockForUpdate()->find($productId);
+
+        if (! $product) {
+            throw new ModelNotFoundException("Product with ID {$productId} not found.");
+        }
+
+        return $product;
+    }
+
+    private function findVariant(Product $product, int $variantId): ProductVariant
+    {
+        $variant = $product->variants()->whereKey($variantId)->first();
+
+        if (! $variant) {
+            throw new ModelNotFoundException("Variant with ID {$variantId} not found for product {$product->id}.");
+        }
+
+        return $variant;
+    }
+
+    /**
+     * Run the callback inside a transaction and translate unique-index races
+     * into tidy 409 domain conflicts.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    private function runLocked(Closure $callback): mixed
+    {
+        try {
+            return DB::transaction($callback);
+        } catch (QueryException $exception) {
+            throw $this->mapQueryException($exception);
+        }
+    }
+
+    private function mapQueryException(QueryException $exception): Throwable
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? '');
+        $detail = (string) ($exception->errorInfo[2] ?? $exception->getMessage());
+
+        if ($sqlState !== '23505') {
+            return $exception;
+        }
+
+        if (str_contains($detail, 'product_variants_default_unique')) {
+            return ProductVariantConflictException::concurrentDefaultChange();
+        }
+
+        return ProductVariantConflictException::concurrentSkuChange();
+    }
+}
