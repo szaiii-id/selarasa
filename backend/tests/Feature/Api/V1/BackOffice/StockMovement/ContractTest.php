@@ -72,6 +72,11 @@ beforeEach(function () {
         'minimum_stock' => 10.00,
         'is_active' => true,
     ]);
+
+    // Stock operations read the per-outlet balance, not the legacy columns.
+    foreach ([$this->beras, $this->gula, $this->garam] as $material) {
+        seedOutletBalance($material);
+    }
 });
 
 describe('API Contract Testing', function () {

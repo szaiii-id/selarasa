@@ -32,8 +32,9 @@ class StockMovementRepository implements StockMovementRepositoryInterface
      */
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
-        // Load relations to avoid N+1 issues
-        $query = $this->model->with(['rawMaterial', 'user', 'reversal:id,reference_movement_id,movement_type']);
+        // Load relations to avoid N+1 issues. The nested material balance is
+        // needed for its stock fields (the legacy columns are deprecated).
+        $query = $this->model->with(['rawMaterial.currentOutletIngredient', 'user', 'reversal:id,reference_movement_id,movement_type']);
 
         if (! empty($filters['raw_material_id'])) {
             $query->where('raw_material_id', $filters['raw_material_id']);
@@ -92,7 +93,7 @@ class StockMovementRepository implements StockMovementRepositoryInterface
      */
     public function findById(int $id): ?StockMovement
     {
-        return $this->model->with(['rawMaterial', 'user', 'reversal:id,reference_movement_id,movement_type'])->find($id);
+        return $this->model->with(['rawMaterial.currentOutletIngredient', 'user', 'reversal:id,reference_movement_id,movement_type'])->find($id);
     }
 
     /**
@@ -138,7 +139,7 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     public function findByIdempotencyKey(string $key): ?StockMovement
     {
         return $this->model->newQuery()
-            ->with(['rawMaterial.category', 'user'])
+            ->with(['rawMaterial.category', 'rawMaterial.currentOutletIngredient', 'user'])
             ->where('idempotency_key', $key)
             ->first();
     }

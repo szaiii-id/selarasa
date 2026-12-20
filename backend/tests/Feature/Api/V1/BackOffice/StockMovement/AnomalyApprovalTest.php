@@ -90,8 +90,8 @@ describe('anomaly routing for purchases', function () {
             ->assertJsonPath('data.movement_type', 'PURCHASE_IN')
             ->assertJsonPath('data.requested_by.id', $this->inventory->id)
             ->assertJsonPath('data.variance_percent', '100.00')
-            ->assertJsonPath('data.unit_cost_snapshot', '30000.0000')
-            ->assertJsonPath('data.wac_before', '15000.0000')
+            ->assertJsonMissingPath('data.unit_cost_snapshot')
+            ->assertJsonMissingPath('data.wac_before')
             ->assertJsonPath('data.resulting_movement_id', null);
 
         expect(StockMovement::query()->count())->toBe(0)

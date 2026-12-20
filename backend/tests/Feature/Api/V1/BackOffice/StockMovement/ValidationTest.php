@@ -72,6 +72,10 @@ beforeEach(function () {
         'minimum_stock' => 10.00,
         'is_active' => true,
     ]);
+
+    foreach ([$this->beras, $this->gula, $this->garam] as $material) {
+        seedOutletBalance($material);
+    }
 });
 
 describe('Error Handling & Validation', function () {

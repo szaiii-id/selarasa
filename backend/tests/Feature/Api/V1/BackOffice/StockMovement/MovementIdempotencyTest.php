@@ -24,6 +24,8 @@ beforeEach(function () {
         'current_stock' => '10',
     ]);
 
+    seedOutletBalance($this->material, '10', '0');
+
     Sanctum::actingAs($this->admin);
 
     $this->payload = [

@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
 use App\Models\User;
+use App\Support\OutletContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
@@ -99,8 +100,12 @@ describe('Performance Testing', function () {
         expect($responseTime)->toBeLessThan(500);
     });
 
-    it('avoids N+1 query problem by eager loading category', function () {
+    it('avoids N+1 query problem by eager loading category and outlet balance', function () {
         Sanctum::actingAs($this->admin);
+
+        // Resolve the request-scoped outlet once so both measurements see the
+        // same baseline (the second request reuses it).
+        app(OutletContext::class)->id();
 
         RawMaterial::factory()->count(10)->create([
             'category_id' => $this->bahanPokok->id,
@@ -110,10 +115,20 @@ describe('Performance Testing', function () {
 
         $this->getJson('/api/v1/backoffice/inventory/materials');
 
-        $queries = DB::getQueryLog();
+        $queriesForTen = count(DB::getQueryLog());
 
-        // Should only have a few queries (not 1 + N)
-        expect(count($queries))->toBeLessThan(5);
+        RawMaterial::factory()->count(10)->create([
+            'category_id' => $this->bahanPokok->id,
+        ]);
+
+        DB::flushQueryLog();
+
+        $this->getJson('/api/v1/backoffice/inventory/materials');
+
+        $queriesForTwenty = count(DB::getQueryLog());
+
+        // Constant number of queries regardless of N: not 1 + N.
+        expect($queriesForTwenty)->toBe($queriesForTen);
     });
 });
 

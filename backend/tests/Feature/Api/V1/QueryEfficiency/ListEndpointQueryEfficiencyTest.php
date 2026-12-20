@@ -8,6 +8,7 @@ use App\Models\RawMaterialCategory;
 use App\Models\Shift;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\OutletContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -97,6 +98,10 @@ describe('List endpoint query efficiency', function () {
     });
 
     it('does not grow the query count with the number of raw materials', function () {
+        // Resolve the request-scoped outlet once so both measurements share
+        // the same baseline (it is cached for the rest of the scope).
+        app(OutletContext::class)->id();
+
         $category = RawMaterialCategory::factory()->create();
 
         RawMaterial::factory()->count(1)->create(['category_id' => $category->id]);
@@ -115,6 +120,10 @@ describe('List endpoint query efficiency', function () {
     });
 
     it('does not grow the query count with the number of stock movements', function () {
+        // Resolve the request-scoped outlet once so both measurements share
+        // the same baseline (it is cached for the rest of the scope).
+        app(OutletContext::class)->id();
+
         $material = RawMaterial::factory()->create();
 
         StockMovement::factory()->count(1)->create([

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\OutletContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class RawMaterial extends Model
@@ -24,7 +26,10 @@ class RawMaterial extends Model
         'default_purchase_unit_id',
         'default_recipe_unit_id',
         'yield_percent',
+        // Deprecated transition mirror of outlet_ingredients.stock_qty.
+        // Never read back; use currentOutletIngredient().
         'current_stock',
+        // Deprecated transition mirror of outlet_ingredients.minimum_stock.
         'minimum_stock',
         'is_active',
     ];
@@ -102,6 +107,21 @@ class RawMaterial extends Model
         return $this->hasMany(OutletIngredient::class);
     }
 
+    /**
+     * Balance of this material at the outlet the current request operates on.
+     *
+     * Single source of truth for stock, minimum stock and low-stock state:
+     * the legacy raw_materials.current_stock / minimum_stock columns are a
+     * deprecated transition mirror and are never read back.
+     *
+     * @return HasOne<OutletIngredient, $this>
+     */
+    public function currentOutletIngredient(): HasOne
+    {
+        return $this->hasOne(OutletIngredient::class)
+            ->where('outlet_id', app(OutletContext::class)->id());
+    }
+
     // ==========================================
     // LOCAL SCOPES
     // ==========================================
@@ -115,11 +135,14 @@ class RawMaterial extends Model
     }
 
     /**
-     * Scope a query to only include raw materials that need restocking.
-     * (Current stock is less than or equal to minimum stock).
+     * Scope a query to only include raw materials that need restocking,
+     * judged from the balance of the outlet the request operates on.
      */
     public function scopeLowStock(Builder $query): Builder
     {
-        return $query->whereColumn('current_stock', '<=', 'minimum_stock');
+        return $query->whereHas(
+            'currentOutletIngredient',
+            fn (Builder $balance) => $balance->whereColumn('stock_qty', '<=', 'minimum_stock')
+        );
     }
 }

@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\CashierShift;
+use App\Models\Outlet;
+use App\Models\OutletIngredient;
+use App\Models\RawMaterial;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -34,6 +37,30 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Seed the per-outlet balance for a material created directly through its
+ * factory. API stock reads only use outlet_ingredients; the legacy
+ * raw_materials columns are a deprecated mirror and must not drive tests.
+ */
+function seedOutletBalance(
+    RawMaterial $material,
+    ?string $stock = null,
+    ?string $minimum = null,
+    ?int $outletId = null
+): OutletIngredient {
+    $outletId ??= (int) Outlet::query()->where('code', Outlet::DEFAULT_CODE)->value('id');
+
+    return OutletIngredient::query()->create([
+        'outlet_id' => $outletId,
+        'raw_material_id' => $material->id,
+        'stock_qty' => $stock ?? (string) $material->getRawOriginal('current_stock'),
+        'minimum_stock' => $minimum ?? (string) $material->getRawOriginal('minimum_stock'),
+        'wac_unit_cost' => '0',
+        'inventory_value' => '0',
+        'needs_cost_baseline' => false,
+    ]);
 }
 
 // ==========================================

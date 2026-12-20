@@ -535,6 +535,8 @@ describe('movement costing', function () {
             'current_stock' => '3',
         ]);
 
+        seedOutletBalance($second, '3', '0');
+
         $this->postJson('/api/v1/backoffice/inventory/movements', [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',

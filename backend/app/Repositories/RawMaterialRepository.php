@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Models\RawMaterial;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -31,8 +32,10 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
      */
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
-        // Always load category relation to prevent N+1 query problem
-        $query = $this->model->with(['category', 'outletIngredients']);
+        // Always load category relation to prevent N+1 query problem. The
+        // balance is eager-loaded for the outlet this request operates on, so
+        // stock fields never fall back to the legacy material columns.
+        $query = $this->model->with(['category', 'currentOutletIngredient']);
 
         // Search filter — matches name or SKU
         if (! empty($filters['search'])) {
@@ -52,14 +55,20 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
             $query->where('is_active', filter_var($filters['is_active'], FILTER_VALIDATE_BOOLEAN));
         }
 
-        // Low stock filter — current_stock <= minimum_stock
+        // Low stock filter — stock <= minimum stock at the current outlet
         if (! empty($filters['is_low_stock'])) {
-            $query->whereColumn('current_stock', '<=', 'minimum_stock');
+            $query->whereHas(
+                'currentOutletIngredient',
+                fn (Builder $balance) => $balance->whereColumn('stock_qty', '<=', 'minimum_stock')
+            );
         }
 
-        // Out of stock (stok = 0)
+        // Out of stock (stok = 0) at the current outlet
         if (! empty($filters['is_out_of_stock'])) {
-            $query->where('current_stock', '=', 0);
+            $query->whereHas(
+                'currentOutletIngredient',
+                fn (Builder $balance) => $balance->where('stock_qty', '=', 0)
+            );
         }
 
         $query->latest();
@@ -76,7 +85,7 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
      */
     public function findById(int $id): ?RawMaterial
     {
-        return $this->model->with('category')->find($id);
+        return $this->model->with(['category', 'currentOutletIngredient'])->find($id);
     }
 
     /**
@@ -84,7 +93,7 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
      */
     public function findBySku(string $sku): ?RawMaterial
     {
-        return $this->model->with('category')->where('sku', $sku)->first();
+        return $this->model->with(['category', 'currentOutletIngredient'])->where('sku', $sku)->first();
     }
 
     /**
@@ -128,7 +137,7 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
      */
     public function getLowStockMaterials(): Collection
     {
-        return $this->model->with('category')
+        return $this->model->with(['category', 'currentOutletIngredient'])
             ->active()
             ->lowStock()
             ->latest()
