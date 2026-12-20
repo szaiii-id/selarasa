@@ -2,6 +2,7 @@
 import { onMounted, watch, computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useStockMovementStore } from '@/features/inventory/movements/stores/stockMovementStore';
+import { useCostApprovalStore } from '@/features/inventory/approvals/stores/costApprovalStore';
 import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMaterialStore';
 import { useUnitStore } from '@/features/inventory/units/stores/unitStore';
 import { useAuthStore } from '@/shared/stores/authStore';
@@ -32,6 +33,7 @@ import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 // STORES
 // ==========================================
 const movementStore = useStockMovementStore();
+const approvalStore = useCostApprovalStore();
 const materialStore = useRawMaterialStore();
 const unitStore = useUnitStore();
 const authStore = useAuthStore();
@@ -328,22 +330,38 @@ watch(movements, (list) => {
 const handleFormSubmit = async (payload: StockMovementPayload) => {
   const success = await movementStore.createMovement(payload);
 
-  if (success) {
-    formModal.close();
+  if (!success) return;
 
-    const typeLabel =
-      payload.movement_type === ''
-        ? 'Movement'
-        : getMovementTypeMeta(payload.movement_type).title;
-    const quantityText = payload.input_qty ?? payload.quantity ?? '';
+  formModal.close();
 
-    successModal.open({
-      title: 'Movement Tercatat',
-      message: `${typeLabel} sejumlah ${quantityText} berhasil dicatat.`,
-    });
+  // 202: pengajuan tersimpan tetapi stok belum berubah (menunggu approval).
+  if (movementStore.lastCreateOutcome?.status === 202) {
+    const requestId = movementStore.lastCreateOutcome.pendingRequestId;
 
-    loadMovements();
+    notice.value = {
+      tone: 'info',
+      message: requestId
+        ? `Menunggu persetujuan admin/manager (pengajuan #${requestId}). Stok belum berubah.`
+        : 'Menunggu persetujuan admin/manager. Stok belum berubah.',
+    };
+
+    // Segarkan badge/antrean approval tanpa mengganggu halaman.
+    void approvalStore.refreshPendingCount();
+    return;
   }
+
+  const typeLabel =
+    payload.movement_type === ''
+      ? 'Movement'
+      : getMovementTypeMeta(payload.movement_type).title;
+  const quantityText = payload.input_qty ?? payload.quantity ?? '';
+
+  successModal.open({
+    title: 'Movement Tercatat',
+    message: `${typeLabel} sejumlah ${quantityText} berhasil dicatat.`,
+  });
+
+  loadMovements();
 };
 
 const handleSuccessModalClose = () => {

@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import MovementIndex from '../MovementIndex.vue';
 import { useStockMovementStore } from '@/features/inventory/movements/stores/stockMovementStore';
+import { useCostApprovalStore } from '@/features/inventory/approvals/stores/costApprovalStore';
 import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMaterialStore';
 import type { StockMovement, RawMaterial } from '@/features/inventory/types/inventory';
 
@@ -701,6 +702,39 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
       await new Promise((r) => setTimeout(r, 0));
 
       expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('[Pending Path] submit 202 → notice menunggu persetujuan tanpa reload movement', async () => {
+      const movementStore = useStockMovementStore();
+      vi.spyOn(movementStore, 'createMovement').mockImplementation(async () => {
+        movementStore.lastCreateOutcome = { status: 202, pendingRequestId: 42 };
+        return true;
+      });
+      const fetchSpy = vi.spyOn(movementStore, 'fetchMovements').mockResolvedValue(undefined);
+
+      const approvalStore = useCostApprovalStore();
+      const refreshSpy = vi
+        .spyOn(approvalStore, 'refreshPendingCount')
+        .mockResolvedValue(undefined);
+
+      const wrapper = createWrapper();
+      fetchSpy.mockClear();
+
+      const formModal = wrapper.findComponent({ name: 'MovementFormModal' });
+      await formModal.vm.$emit('submit', {
+        raw_material_id: 1,
+        movement_type: 'PURCHASE_IN',
+        input_qty: '10',
+        reason: 'Harga supplier melonjak',
+        reference_id: null,
+      });
+
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(refreshSpy).toHaveBeenCalled();
+      expect(wrapper.text()).toContain('Menunggu persetujuan');
+      expect(wrapper.text()).toContain('#42');
     });
   });
 

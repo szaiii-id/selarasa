@@ -93,6 +93,42 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
       expect(store.isLoading).toBe(false);
     });
 
+    it('[Happy Path] createMovement() mencatat outcome 201 untuk movement yang tercatat', async () => {
+      const store = useStockMovementStore();
+
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
+        status: 201,
+        data: { data: { id: 7 } },
+      } as any);
+
+      await store.createMovement({
+        raw_material_id: 1,
+        movement_type: 'IN',
+        quantity: 5,
+        reason: 'Restock',
+      });
+
+      expect(store.lastCreateOutcome).toEqual({ status: 201, pendingRequestId: null });
+    });
+
+    it('[Pending Path] createMovement() mencatat outcome 202 beserta id pengajuan', async () => {
+      const store = useStockMovementStore();
+
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
+        status: 202,
+        data: { data: { id: 42 } },
+      } as any);
+
+      await store.createMovement({
+        raw_material_id: 1,
+        movement_type: 'PURCHASE_IN',
+        input_qty: '5',
+        reason: 'Harga supplier melonjak',
+      });
+
+      expect(store.lastCreateOutcome).toEqual({ status: 202, pendingRequestId: 42 });
+    });
+
     it('[Happy Path] createMovement() dengan tipe "out" tetap berhasil', async () => {
       const store = useStockMovementStore();
       const payload: StockMovementPayload = {
