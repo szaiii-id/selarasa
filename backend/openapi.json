@@ -6799,6 +6799,409 @@
                 }
             }
         },
+        "/v1/backoffice/catalog/variants/{variant}/recipe": {
+            "get": {
+                "operationId": "v1.backoffice.catalog.variants.recipe.show",
+                "summary": "Detail of one variant's recipe with the active outlet's HPP summary.\nInventory gets the composition through a cost-free resource",
+                "tags": [
+                    "VariantRecipe"
+                ],
+                "parameters": [
+                    {
+                        "name": "variant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/RecipeResource"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/RecipeInventoryResource"
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "v1.backoffice.catalog.variants.recipe.update",
+                "summary": "Atomically replace the recipe (optimistic lock via expected_version)",
+                "tags": [
+                    "VariantRecipe"
+                ],
+                "parameters": [
+                    {
+                        "name": "variant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveVariantRecipeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "changed": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/RecipeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "changed",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "v1.backoffice.catalog.variants.recipe.destroy",
+                "summary": "Explicitly empty the recipe with a mandatory reason",
+                "tags": [
+                    "VariantRecipe"
+                ],
+                "parameters": [
+                    {
+                        "name": "variant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "expected_version",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
+                    },
+                    {
+                        "name": "reason",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 500
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "changed": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/RecipeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "changed",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/variants/{variant}/recipe/preview": {
+            "post": {
+                "operationId": "v1.backoffice.catalog.variants.recipe.preview",
+                "summary": "Compute the HPP of a draft without saving it",
+                "tags": [
+                    "VariantRecipe"
+                ],
+                "parameters": [
+                    {
+                        "name": "variant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PreviewVariantRecipeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RecipeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/variants/{variant}/recipe/copy": {
+            "post": {
+                "operationId": "v1.backoffice.catalog.variants.recipe.copy",
+                "summary": "Copy another variant's recipe onto this one",
+                "tags": [
+                    "VariantRecipe"
+                ],
+                "parameters": [
+                    {
+                        "name": "variant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CopyVariantRecipeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "changed": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/RecipeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "changed",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/pos/auth/verify-pin": {
             "post": {
                 "operationId": "v1.pos.auth.verify-pin",
@@ -7124,6 +7527,30 @@
                 ],
                 "title": "CloseShiftRequest"
             },
+            "CopyVariantRecipeRequest": {
+                "type": "object",
+                "properties": {
+                    "source_variant_id": {
+                        "type": "integer"
+                    },
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "source_variant_id",
+                    "expected_version"
+                ],
+                "title": "CopyVariantRecipeRequest"
+            },
             "ForceCloseShiftRequest": {
                 "type": "object",
                 "properties": {
@@ -7297,6 +7724,44 @@
                     "updated_at"
                 ],
                 "title": "OutletProductVariantResource"
+            },
+            "PreviewVariantRecipeRequest": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "raw_material_id": {
+                                    "type": "integer"
+                                },
+                                "unit_id": {
+                                    "type": "integer"
+                                },
+                                "net_qty": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,14}(\\.\\d{1,4})?$"
+                                },
+                                "sort_order": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                }
+                            },
+                            "required": [
+                                "raw_material_id",
+                                "unit_id",
+                                "net_qty"
+                            ]
+                        },
+                        "maxItems": 100,
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "items"
+                ],
+                "title": "PreviewVariantRecipeRequest"
             },
             "ProductCategoryResource": {
                 "type": "object",
@@ -7824,6 +8289,225 @@
                 ],
                 "title": "RawMaterialResource"
             },
+            "RecipeInventoryResource": {
+                "type": "object",
+                "properties": {
+                    "product_id": {
+                        "type": "integer"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "variant_id": {
+                        "type": "integer"
+                    },
+                    "variant_sku": {
+                        "type": "string"
+                    },
+                    "variant_name": {
+                        "type": "string"
+                    },
+                    "stock_mode": {
+                        "type": "string"
+                    },
+                    "recipe_version": {
+                        "type": "integer"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecipeItemResource"
+                        }
+                    }
+                },
+                "required": [
+                    "product_id",
+                    "product_name",
+                    "variant_id",
+                    "variant_sku",
+                    "variant_name",
+                    "stock_mode",
+                    "recipe_version",
+                    "items"
+                ],
+                "title": "RecipeInventoryResource"
+            },
+            "RecipeItemResource": {
+                "type": "object",
+                "properties": {
+                    "raw_material_id": {
+                        "type": "integer"
+                    },
+                    "raw_material_name": {
+                        "type": "string"
+                    },
+                    "raw_material_sku": {
+                        "type": "string"
+                    },
+                    "input_unit_id": {
+                        "type": "integer"
+                    },
+                    "input_unit_code": {
+                        "type": "string"
+                    },
+                    "net_qty": {
+                        "type": "string"
+                    },
+                    "base_unit_code": {
+                        "type": "string"
+                    },
+                    "net_qty_base": {
+                        "type": "string"
+                    },
+                    "yield_percent": {
+                        "type": "string"
+                    },
+                    "gross_qty_base": {
+                        "type": "string"
+                    },
+                    "conversion_path": {
+                        "type": "string"
+                    },
+                    "cost_available": {
+                        "type": "boolean"
+                    },
+                    "wac_unit_cost": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "line_hpp": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "raw_material_id",
+                    "raw_material_name",
+                    "raw_material_sku",
+                    "input_unit_id",
+                    "input_unit_code",
+                    "net_qty",
+                    "base_unit_code",
+                    "net_qty_base",
+                    "yield_percent",
+                    "gross_qty_base",
+                    "conversion_path",
+                    "cost_available",
+                    "wac_unit_cost",
+                    "line_hpp"
+                ],
+                "title": "RecipeItemResource"
+            },
+            "RecipeResource": {
+                "type": "object",
+                "properties": {
+                    "product_id": {
+                        "type": "integer"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "variant_id": {
+                        "type": "integer"
+                    },
+                    "variant_sku": {
+                        "type": "string"
+                    },
+                    "variant_name": {
+                        "type": "string"
+                    },
+                    "stock_mode": {
+                        "type": "string"
+                    },
+                    "recipe_version": {
+                        "type": "integer"
+                    },
+                    "outlet_code": {
+                        "type": "string"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecipeItemResource"
+                        }
+                    },
+                    "summary": {
+                        "type": "object",
+                        "properties": {
+                            "cost_status": {
+                                "type": "string"
+                            },
+                            "margin_status": {
+                                "type": "string"
+                            },
+                            "target_food_cost_percent": {
+                                "type": "string"
+                            },
+                            "total_hpp": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "known_hpp_subtotal": {
+                                "type": "string"
+                            },
+                            "uncosted_materials": {
+                                "type": "array",
+                                "items": {
+                                    "type": "integer"
+                                }
+                            },
+                            "outlet_price": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "gross_margin": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "food_cost_percent": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "cost_status",
+                            "margin_status",
+                            "target_food_cost_percent",
+                            "total_hpp",
+                            "known_hpp_subtotal",
+                            "uncosted_materials",
+                            "outlet_price",
+                            "gross_margin",
+                            "food_cost_percent"
+                        ]
+                    }
+                },
+                "required": [
+                    "product_id",
+                    "product_name",
+                    "variant_id",
+                    "variant_sku",
+                    "variant_name",
+                    "stock_mode",
+                    "recipe_version",
+                    "outlet_code",
+                    "items",
+                    "summary"
+                ],
+                "title": "RecipeResource"
+            },
             "ReverseStockMovementRequest": {
                 "type": "object",
                 "properties": {
@@ -7847,6 +8531,56 @@
                     "cashier"
                 ],
                 "title": "Role"
+            },
+            "SaveVariantRecipeRequest": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "raw_material_id": {
+                                    "type": "integer"
+                                },
+                                "unit_id": {
+                                    "type": "integer"
+                                },
+                                "net_qty": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,14}(\\.\\d{1,4})?$"
+                                },
+                                "sort_order": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                }
+                            },
+                            "required": [
+                                "raw_material_id",
+                                "unit_id",
+                                "net_qty"
+                            ]
+                        },
+                        "maxItems": 100,
+                        "uniqueItems": true
+                    },
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "required": [
+                    "items",
+                    "expected_version"
+                ],
+                "title": "SaveVariantRecipeRequest"
             },
             "ShiftResource": {
                 "type": "object",

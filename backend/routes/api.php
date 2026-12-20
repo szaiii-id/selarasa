@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletProductVariantControlle
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductVariantController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\VariantRecipeController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
@@ -228,6 +229,20 @@ Route::prefix('v1')->group(function () {
                 Route::put('variants/{variant}/outlet-settings', [OutletProductVariantController::class, 'update'])
                     ->whereNumber('variant')
                     ->name('variants.outlet-settings.update');
+
+                // ==========================================
+                // VARIANT RECIPE / BOM
+                // ==========================================
+                Route::prefix('variants/{variant}/recipe')
+                    ->name('variants.recipe.')
+                    ->whereNumber('variant')
+                    ->group(function () {
+                        Route::get('/', [VariantRecipeController::class, 'show'])->name('show');
+                        Route::post('/preview', [VariantRecipeController::class, 'preview'])->name('preview');
+                        Route::put('/', [VariantRecipeController::class, 'update'])->name('update');
+                        Route::delete('/', [VariantRecipeController::class, 'destroy'])->name('destroy');
+                        Route::post('/copy', [VariantRecipeController::class, 'copy'])->name('copy');
+                    });
 
             });
 

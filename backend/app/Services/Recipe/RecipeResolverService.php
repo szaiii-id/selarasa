@@ -40,12 +40,32 @@ final class RecipeResolverService
             'recipes.rawMaterial.currentOutletIngredient',
         ]);
 
+        return $this->resolveLines($variant, $variant->recipes);
+    }
+
+    /**
+     * Resolve an explicit set of lines, e.g. an unsaved preview payload.
+     *
+     * The variant must have its `product` relation loaded, and every line its
+     * `unit` and `rawMaterial` relations (with `baseUnit` and the outlet-scoped
+     * `currentOutletIngredient`) so the walk stays batch-loaded, exactly like
+     * resolve().
+     *
+     * @param  iterable<int, VariantRecipe>  $lines
+     */
+    public function resolveLines(ProductVariant $variant, iterable $lines): ResolvedRecipe
+    {
         /** @var list<ResolvedRecipeComponent> $components */
         $components = [];
 
-        foreach ($variant->recipes->sortBy('raw_material_id')->values() as $line) {
+        foreach ($lines as $line) {
             $components[] = $this->resolveLine($line);
         }
+
+        usort(
+            $components,
+            fn (ResolvedRecipeComponent $a, ResolvedRecipeComponent $b): int => $a->rawMaterialId <=> $b->rawMaterialId
+        );
 
         return new ResolvedRecipe(
             productVariantId: (int) $variant->id,

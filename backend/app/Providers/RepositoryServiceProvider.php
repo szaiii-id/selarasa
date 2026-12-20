@@ -17,6 +17,7 @@ use App\Contracts\Repositories\StockMovementRequestRepositoryInterface;
 use App\Contracts\Repositories\UnitConversionRepositoryInterface;
 use App\Contracts\Repositories\UnitRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
+use App\Contracts\Repositories\VariantRecipeRepositoryInterface;
 use App\Repositories\CashierShiftRepository;
 use App\Repositories\OutletIngredientRepository;
 use App\Repositories\OutletRepository;
@@ -30,6 +31,7 @@ use App\Repositories\StockMovementRequestRepository;
 use App\Repositories\UnitConversionRepository;
 use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
+use App\Repositories\VariantRecipeRepository;
 use Illuminate\Support\ServiceProvider;
 
 class RepositoryServiceProvider extends ServiceProvider
@@ -114,6 +116,11 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             ProductRepositoryInterface::class,
             ProductRepository::class
+        );
+
+        $this->app->bind(
+            VariantRecipeRepositoryInterface::class,
+            VariantRecipeRepository::class
         );
     }
 
