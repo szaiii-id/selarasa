@@ -2665,15 +2665,6 @@
                                                         "wac"
                                                     ]
                                                 },
-                                                "value_before": {
-                                                    "type": "string"
-                                                },
-                                                "value_delta": {
-                                                    "type": "string"
-                                                },
-                                                "value_after": {
-                                                    "type": "string"
-                                                },
                                                 "requires_approval": {
                                                     "type": "boolean"
                                                 },
@@ -2706,9 +2697,6 @@
                                                 "allocated_extra_cost",
                                                 "net_total_cost",
                                                 "cost_source",
-                                                "value_before",
-                                                "value_delta",
-                                                "value_after",
                                                 "requires_approval",
                                                 "variance_percent"
                                             ]
