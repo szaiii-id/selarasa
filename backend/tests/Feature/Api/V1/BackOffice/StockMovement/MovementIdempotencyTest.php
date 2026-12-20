@@ -69,16 +69,12 @@ describe('movement idempotency', function () {
             ->and($this->material->fresh()->current_stock)->toBe('15.0000');
     });
 
-    it('creates a new movement for every request when no key is sent', function () {
+    it('requires an Idempotency-Key header', function () {
         $this->postJson('/api/v1/backoffice/inventory/movements', $this->payload)
-            ->assertStatus(Response::HTTP_CREATED)
-            ->assertHeaderMissing('Idempotent-Replay');
+            ->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
+            ->assertJsonValidationErrors(['idempotency_key']);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', $this->payload)
-            ->assertStatus(Response::HTTP_CREATED);
-
-        expect(StockMovement::query()->count())->toBe(2)
-            ->and($this->material->fresh()->current_stock)->toBe('20.0000');
+        expect(StockMovement::query()->count())->toBe(0);
     });
 
     it('rejects an overlong idempotency key', function () {

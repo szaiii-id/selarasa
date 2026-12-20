@@ -79,21 +79,21 @@ describe('Filter & Search Testing', function () {
     beforeEach(function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
             'reason' => 'Pembelian beras',
         ]);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->gula->id,
             'movement_type' => 'IN',
             'quantity' => 30,
             'reason' => 'Pembelian gula',
         ]);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'OUT',
             'quantity' => 10,
@@ -147,7 +147,7 @@ describe('Filter & Search Testing', function () {
 
     it('returns paginated results with correct meta', function () {
         for ($i = 0; $i < 20; $i++) {
-            $this->postJson('/api/v1/backoffice/inventory/movements', [
+            postMovement($this, [
                 'raw_material_id' => $this->beras->id,
                 'movement_type' => 'IN',
                 'quantity' => 1,

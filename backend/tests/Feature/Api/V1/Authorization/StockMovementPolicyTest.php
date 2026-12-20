@@ -48,7 +48,7 @@ it('forbids stock movement viewAny for cashier', function (callable $actor) {
 
 it('allows stock movement create for allowed roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
-    $this->postJson('/api/v1/backoffice/inventory/movements', [
+    postMovement($this, [
         'raw_material_id' => $this->material->id,
         'movement_type' => 'IN',
         'quantity' => 5,
@@ -58,7 +58,7 @@ it('allows stock movement create for allowed roles', function (callable $actor) 
 
 it('forbids stock movement create for cashier', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
-    $this->postJson('/api/v1/backoffice/inventory/movements', [
+    postMovement($this, [
         'raw_material_id' => $this->material->id,
         'movement_type' => 'IN',
         'quantity' => 5,

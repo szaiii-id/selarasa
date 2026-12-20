@@ -86,11 +86,28 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       const success = await store.createMovement(payload);
 
-      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload);
+      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload, expect.any(String));
       expect(success).toBe(true);
       expect(store.validationErrors).toEqual({});
       expect(store.errorMessage).toBeNull();
       expect(store.isLoading).toBe(false);
+    });
+
+    it('[Idempotency] createMovement() meneruskan key yang diberikan apa adanya', async () => {
+      const store = useStockMovementStore();
+      const payload: StockMovementPayload = {
+        material_id: 1,
+        type: 'in',
+        quantity: 5,
+      };
+
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
+        data: { data: { id: 2 } },
+      } as any);
+
+      await store.createMovement(payload, 'stable-key');
+
+      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload, 'stable-key');
     });
 
     it('[Happy Path] createMovement() mencatat outcome 201 untuk movement yang tercatat', async () => {
@@ -142,7 +159,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
       const success = await store.createMovement(payload);
 
       expect(success).toBe(true);
-      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload);
+      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload, expect.any(String));
     });
 
     it('[Negative Path] fetchMovements() mengisi errorMessage saat API gagal', async () => {
@@ -304,7 +321,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       await store.createMovement(payload);
 
-      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload);
+      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload, expect.any(String));
     });
 
     it('[BVA - material_id = 0] createMovement() tetap memanggil API dengan ID 0', async () => {
@@ -318,7 +335,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         material_id: 0,
         type: 'in',
         quantity: 10,
-      });
+      }, expect.any(String));
     });
 
     it('[BVA - quantity besar] createMovement() menerima quantity besar', async () => {
@@ -333,7 +350,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       await store.createMovement(payload);
 
-      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload);
+      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload, expect.any(String));
     });
 
     it('[BVA - Payload minimal] createMovement() menerima payload hanya field wajib (notes opsional)', async () => {
@@ -348,7 +365,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       await store.createMovement(minimalPayload);
 
-      expect(inventoryApi.createMovement).toHaveBeenCalledWith(minimalPayload);
+      expect(inventoryApi.createMovement).toHaveBeenCalledWith(minimalPayload, expect.any(String));
     });
   });
 
@@ -530,7 +547,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         material_id: 1,
         type: 'in',
         quantity: 10,
-      });
+      }, expect.any(String));
     });
 
     it('[Edge Case - notes string kosong] createMovement() meneruskan notes kosong apa adanya', async () => {
@@ -546,7 +563,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       await store.createMovement(payload);
 
-      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload);
+      expect(inventoryApi.createMovement).toHaveBeenCalledWith(payload, expect.any(String));
     });
 
     it('[Edge Case - Error propagation] API error asli diteruskan ke errorMessage (tanpa ditelan)', async () => {

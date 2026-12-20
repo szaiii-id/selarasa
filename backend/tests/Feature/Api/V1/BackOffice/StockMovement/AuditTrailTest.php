@@ -91,10 +91,10 @@ describe('Non-Idempotent By Design (Audit Trail)', function () {
             'reason' => 'Repeated request',
         ];
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', $payload)
+        postMovement($this, $payload)
             ->assertStatus(Response::HTTP_CREATED);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', $payload)
+        postMovement($this, $payload)
             ->assertStatus(Response::HTTP_CREATED);
 
         $movements = StockMovement::where('raw_material_id', $this->beras->id)
@@ -113,7 +113,7 @@ describe('Non-Idempotent By Design (Audit Trail)', function () {
     it('returns 422 when creating movement with non-existent material', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => 99999,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -135,7 +135,7 @@ describe('Non-Idempotent By Design (Audit Trail)', function () {
 
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $inactiveMaterial->id,
             'movement_type' => 'IN',
             'quantity' => 10,
@@ -159,7 +159,7 @@ describe('Non-Idempotent By Design (Audit Trail)', function () {
 
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $softDeleted->id,
             'movement_type' => 'IN',
             'quantity' => 10,

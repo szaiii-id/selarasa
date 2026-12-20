@@ -79,6 +79,14 @@ function getXsrfToken(cookies) {
     return '';
 }
 
+// POST /movements requires an Idempotency-Key. Each request needs its own,
+// otherwise concurrent requests would replay instead of writing.
+function movementHeaders(baseHeaders) {
+    return {
+        ...baseHeaders,
+        'Idempotency-Key': `k6-${__VU}-${__ITER}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    };
+}
 function getBaseHeaders() {
     return {
         'Accept': 'application/json',
@@ -165,7 +173,7 @@ export default function () {
                 reason: `K6 soak IN iter ${__ITER}`,
                 reference_id: `SOAK-IN-${__VU}-${__ITER}`,
             }),
-            { headers: authHeaders, jar: jar, tags: { type: 'stock_in' } }
+            { headers: movementHeaders(authHeaders), jar: jar, tags: { type: 'stock_in' } }
         );
         stockInDuration.add(Date.now() - inStart);
         const inSuccess = inRes.status === 201;
@@ -182,7 +190,7 @@ export default function () {
                 reason: `K6 soak OUT iter ${__ITER}`,
                 reference_id: `SOAK-OUT-${__VU}-${__ITER}`,
             }),
-            { headers: authHeaders, jar: jar, tags: { type: 'stock_out' } }
+            { headers: movementHeaders(authHeaders), jar: jar, tags: { type: 'stock_out' } }
         );
         stockOutDuration.add(Date.now() - outStart);
         const outSuccess = outRes.status === 201;

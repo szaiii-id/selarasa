@@ -6,6 +6,7 @@ use App\Models\OutletIngredient;
 use App\Models\RawMaterial;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -66,6 +67,23 @@ function seedOutletBalance(
 // ==========================================
 // CUSTOM HELPER FUNCTIONS
 // ==========================================
+
+/**
+ * Post a stock movement with a fresh Idempotency-Key (now mandatory).
+ * Tests that exercise replay/conflict pass their own header instead.
+ */
+function postMovement($test, array $payload, array $headers = [])
+{
+    $response = $test
+        ->withHeaders(['Idempotency-Key' => 'test-'.Str::uuid()->toString(), ...$headers])
+        ->postJson('/api/v1/backoffice/inventory/movements', $payload);
+
+    // Headers persist on the test instance; do not leak this key into the next
+    // request of the same test (some tests assert a missing header).
+    $test->flushHeaders();
+
+    return $response;
+}
 
 function callProtectedMethod($object, string $methodName, array $parameters = [])
 {

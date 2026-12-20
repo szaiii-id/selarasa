@@ -175,6 +175,12 @@ const reversalModal = useModal<StockMovement | null>(null);
  */
 const reversalKey = ref<string | null>(null);
 
+/**
+ * Idempotency key yang sama dipakai ulang saat submit movement gagal
+ * (mis. timeout) lalu dicoba lagi, supaya backend tidak mencatat dua baris.
+ */
+const movementKey = ref<string | null>(null);
+
 const notice = ref<{ tone: 'success' | 'info'; message: string } | null>(null);
 const highlightedId = ref<number | null>(null);
 const pendingFocusId = ref<number | null>(null);
@@ -231,6 +237,7 @@ const clearDateFilter = () => {
 // ==========================================
 const handleAddMovement = async () => {
   movementStore.clearErrors();
+  movementKey.value = createIdempotencyKey();
   await loadMaterialOptions();
   formModal.open(null);
 };
@@ -328,10 +335,13 @@ watch(movements, (list) => {
 });
 
 const handleFormSubmit = async (payload: StockMovementPayload) => {
-  const success = await movementStore.createMovement(payload);
+  const idempotencyKey = movementKey.value ?? (movementKey.value = createIdempotencyKey());
+  const success = await movementStore.createMovement(payload, idempotencyKey);
 
   if (!success) return;
 
+  // Tersimpan (201) atau menunggu approval (202): kunci ini sudah terpakai.
+  movementKey.value = null;
   formModal.close();
 
   // 202: pengajuan tersimpan tetapi stok belum berubah (menunggu approval).

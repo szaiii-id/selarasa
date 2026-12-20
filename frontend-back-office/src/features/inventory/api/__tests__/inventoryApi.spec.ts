@@ -149,9 +149,9 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
         notes: 'Restock dari supplier',
       };
 
-      inventoryApi.createMovement(payload);
+      inventoryApi.createMovement(payload, 'test-key');
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload, { headers: { 'Idempotency-Key': 'test-key' } });
     });
 
     it('Happy Path: previewMovement() memanggil endpoint POST preview', () => {
@@ -208,7 +208,7 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
         notes: 'Overdraft',
       };
 
-      await expect(inventoryApi.createMovement(payload)).rejects.toThrow('Insufficient stock');
+      await expect(inventoryApi.createMovement(payload, 'test-key')).rejects.toThrow('Insufficient stock');
     });
 
     it('Negative Path: getMaterialById() meneruskan error 404 dari axios', async () => {
@@ -276,11 +276,11 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
       const movementIn: StockMovementPayload = { material_id: 1, type: 'in', quantity: 50 };
       const movementOut: StockMovementPayload = { material_id: 1, type: 'out', quantity: 30 };
 
-      inventoryApi.createMovement(movementIn);
-      inventoryApi.createMovement(movementOut);
+      inventoryApi.createMovement(movementIn, 'key-in');
+      inventoryApi.createMovement(movementOut, 'key-out');
 
-      expect(api.post).toHaveBeenNthCalledWith(1, '/backoffice/inventory/movements', movementIn);
-      expect(api.post).toHaveBeenNthCalledWith(2, '/backoffice/inventory/movements', movementOut);
+      expect(api.post).toHaveBeenNthCalledWith(1, '/backoffice/inventory/movements', movementIn, { headers: { 'Idempotency-Key': 'key-in' } });
+      expect(api.post).toHaveBeenNthCalledWith(2, '/backoffice/inventory/movements', movementOut, { headers: { 'Idempotency-Key': 'key-out' } });
     });
   });
 
@@ -320,9 +320,9 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
         notes: 'Zero quantity test',
       };
 
-      inventoryApi.createMovement(payload);
+      inventoryApi.createMovement(payload, 'test-key');
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload, { headers: { 'Idempotency-Key': 'test-key' } });
     });
 
     it('Batas Atas ID (Number.MAX_SAFE_INTEGER): updateCategory() dengan ID besar', () => {
@@ -353,9 +353,9 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
         notes: 'Bulk import',
       };
 
-      inventoryApi.createMovement(payload);
+      inventoryApi.createMovement(payload, 'test-key');
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload, { headers: { 'Idempotency-Key': 'test-key' } });
     });
   });
 
@@ -391,9 +391,9 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
         quantity: 100,
       };
 
-      inventoryApi.createMovement(minimalPayload);
+      inventoryApi.createMovement(minimalPayload, 'test-key');
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', minimalPayload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', minimalPayload, { headers: { 'Idempotency-Key': 'test-key' } });
     });
 
     it('Corner Case: createMovement() menerima payload dengan notes berisi string kosong', () => {
@@ -404,9 +404,9 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
         notes: '',
       };
 
-      inventoryApi.createMovement(payload);
+      inventoryApi.createMovement(payload, 'test-key');
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload, { headers: { 'Idempotency-Key': 'test-key' } });
     });
 
     it('Corner Case: updateMaterial() dengan payload yang mengandung null', () => {

@@ -704,6 +704,39 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
+    it('[Idempotency] retry submit memakai key yang sama', async () => {
+      const movementStore = useStockMovementStore();
+      const createSpy = vi
+        .spyOn(movementStore, 'createMovement')
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true);
+      vi.spyOn(movementStore, 'fetchMovements').mockResolvedValue(undefined);
+      vi.spyOn(useRawMaterialStore(), 'fetchMaterials').mockResolvedValue(undefined);
+
+      const wrapper = createWrapper();
+      const header = wrapper.findComponent({ name: 'MovementPageHeader' });
+      await header.vm.$emit('add');
+
+      const formModal = wrapper.findComponent({ name: 'MovementFormModal' });
+      const payload = {
+        raw_material_id: 1,
+        movement_type: 'IN',
+        quantity: 50,
+        reason: 'Test',
+        reference_id: null,
+      };
+
+      // First attempt fails (e.g. timeout), the user retries from the modal.
+      await formModal.vm.$emit('submit', payload);
+      await new Promise((r) => setTimeout(r, 0));
+      await formModal.vm.$emit('submit', payload);
+      await new Promise((r) => setTimeout(r, 0));
+
+      expect(createSpy).toHaveBeenCalledTimes(2);
+      expect(createSpy.mock.calls[0][1]).toBeTruthy();
+      expect(createSpy.mock.calls[0][1]).toBe(createSpy.mock.calls[1][1]);
+    });
+
     it('[Pending Path] submit 202 → notice menunggu persetujuan tanpa reload movement', async () => {
       const movementStore = useStockMovementStore();
       vi.spyOn(movementStore, 'createMovement').mockImplementation(async () => {

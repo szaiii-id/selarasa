@@ -37,7 +37,7 @@ beforeEach(function () {
 describe('movement audit fields', function () {
 
     it('cross-links a movement with its reversal', function () {
-        $purchase = $this->postJson('/api/v1/backoffice/inventory/movements', [
+        $purchase = postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '5',

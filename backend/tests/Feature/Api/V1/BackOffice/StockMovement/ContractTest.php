@@ -84,7 +84,7 @@ describe('API Contract Testing', function () {
     it('returns correct JSON schema structure for movement list', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -118,7 +118,7 @@ describe('API Contract Testing', function () {
     it('returns correct JSON format when creating a stock IN movement', function () {
         Sanctum::actingAs($this->admin);
 
-        $response = $this->postJson('/api/v1/backoffice/inventory/movements', [
+        $response = postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -159,7 +159,7 @@ describe('API Contract Testing', function () {
     it('returns correct JSON format when creating a stock OUT movement', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'OUT',
             'quantity' => 30,
@@ -179,7 +179,7 @@ describe('API Contract Testing', function () {
     it('returns correct JSON format when creating an ADJUSTMENT movement', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'ADJUSTMENT',
             'quantity' => -15,

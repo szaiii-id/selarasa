@@ -95,6 +95,14 @@ function getXsrfToken(cookies) {
     return '';
 }
 
+// POST /movements requires an Idempotency-Key. Each request needs its own,
+// otherwise concurrent requests would replay instead of writing.
+function movementHeaders(baseHeaders) {
+    return {
+        ...baseHeaders,
+        'Idempotency-Key': `k6-${__VU}-${__ITER}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    };
+}
 function getBaseHeaders() {
     return {
         'Accept': 'application/json',
@@ -242,7 +250,7 @@ export default function () {
 
         const start = Date.now();
         const res = http.post(`${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, {
-            headers: mutationHeaders, jar: jar, tags: { type: 'stock_in' },
+            headers: movementHeaders(mutationHeaders), jar: jar, tags: { type: 'stock_in' },
         });
         stockInDuration.add(Date.now() - start);
 
@@ -274,7 +282,7 @@ export default function () {
 
         const start = Date.now();
         const res = http.post(`${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, {
-            headers: mutationHeaders, jar: jar, tags: { type: 'stock_out' },
+            headers: movementHeaders(mutationHeaders), jar: jar, tags: { type: 'stock_out' },
         });
         stockOutDuration.add(Date.now() - start);
 
@@ -307,7 +315,7 @@ export default function () {
 
         const start = Date.now();
         const res = http.post(`${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, {
-            headers: mutationHeaders, jar: jar, tags: { type: 'adjustment' },
+            headers: movementHeaders(mutationHeaders), jar: jar, tags: { type: 'adjustment' },
         });
         adjustmentDuration.add(Date.now() - start);
 
