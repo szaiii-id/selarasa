@@ -920,11 +920,23 @@ class InventoryService
             $this->movementAttributes($preview, $data, $userId, $idempotencyKey, $fingerprint, $approvedBy)
         );
 
-        $this->outletIngredientRepository->update($balance, [
+        $balanceAttributes = [
             'stock_qty' => $preview->stockAfter,
             'wac_unit_cost' => $preview->wacAfter,
             'inventory_value' => $preview->valueAfter,
-        ]);
+        ];
+
+        // The first costed inbound replaces the legacy, cost-less stock with a
+        // real valuation, so the "needs baseline" flag can be cleared.
+        if (
+            $balance->needs_cost_baseline
+            && $preview->netTotalCost !== null
+            && bccomp($preview->qtyDelta, '0', BcMath::SCALE) > 0
+        ) {
+            $balanceAttributes['needs_cost_baseline'] = false;
+        }
+
+        $this->outletIngredientRepository->update($balance, $balanceAttributes);
 
         // Dual-write for the transition: the legacy master column must
         // keep matching the outlet balance until it is deprecated.

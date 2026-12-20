@@ -530,3 +530,57 @@ describe('movement costing', function () {
         });
     });
 });
+
+describe('cost baseline flag', function () {
+
+    it('clears needs_cost_baseline on the first costed inbound', function () {
+        $this->balance->update([
+            'wac_unit_cost' => '0',
+            'inventory_value' => '0',
+            'needs_cost_baseline' => true,
+        ]);
+
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/backoffice/inventory/movements', [
+            'raw_material_id' => $this->material->id,
+            'movement_type' => 'PURCHASE_IN',
+            'input_qty' => '10',
+            'cost_input_mode' => 'total',
+            'gross_total_cost' => '150000',
+            'reason' => 'Baseline biaya pertama',
+        ])->assertStatus(Response::HTTP_CREATED);
+
+        expect($this->balance->fresh()->needs_cost_baseline)->toBeFalse();
+    });
+
+    it('keeps needs_cost_baseline for an uncosted outbound', function () {
+        $this->balance->update(['needs_cost_baseline' => true]);
+
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/backoffice/inventory/movements', [
+            'raw_material_id' => $this->material->id,
+            'movement_type' => 'OUT',
+            'quantity' => '1',
+            'reason' => 'Pemakaian tanpa biaya',
+        ])->assertStatus(Response::HTTP_CREATED);
+
+        expect($this->balance->fresh()->needs_cost_baseline)->toBeTrue();
+    });
+
+    it('keeps needs_cost_baseline for a legacy inbound without cost', function () {
+        $this->balance->update(['needs_cost_baseline' => true]);
+
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson('/api/v1/backoffice/inventory/movements', [
+            'raw_material_id' => $this->material->id,
+            'movement_type' => 'IN',
+            'quantity' => '5',
+            'reason' => 'Legacy masuk tanpa biaya',
+        ])->assertStatus(Response::HTTP_CREATED);
+
+        expect($this->balance->fresh()->needs_cost_baseline)->toBeTrue();
+    });
+});
