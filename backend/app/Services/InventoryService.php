@@ -755,11 +755,14 @@ class InventoryService
         );
 
         if (bccomp($wacResult->stockQty, '0', 4) < 0) {
+            // Amounts are in base units, so label them with the base unit.
+            $unitLabel = $baseUnit === null ? $material->unit : $baseUnit->code;
+
             throw new InsufficientStockException(
                 "Insufficient stock for '{$material->name}'. ".
-                "Available: {$balance->stock_qty} {$material->unit}, ".
-                "Requested change: {$qtyDelta} {$material->unit}, ".
-                "Result would be: {$wacResult->stockQty} {$material->unit}."
+                "Available: {$balance->stock_qty} {$unitLabel}, ".
+                "Requested change: {$qtyDelta} {$unitLabel}, ".
+                "Result would be: {$wacResult->stockQty} {$unitLabel}."
             );
         }
 
