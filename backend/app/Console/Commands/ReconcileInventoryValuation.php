@@ -9,8 +9,13 @@ use App\Support\BcMath;
 use Illuminate\Console\Command;
 
 /**
- * Detects rounding drift between the stored valuation and the Moving WAC:
- * inventory_value should equal round(stock_qty x wac_unit_cost, 4).
+ * Detects drift between the stored valuation and the Moving WAC:
+ * inventory_value should equal stock_qty x wac_unit_cost.
+ *
+ * The WAC is persisted rounded to 4 decimals while the value keeps the exact
+ * accumulated amount, so the product can differ by up to half a unit of the
+ * last WAC decimal per base unit. A mismatch is only reported outside that
+ * rounding tolerance.
  *
  * A zero balance is skipped: its WAC is not meaningful because the value is
  * forced to 0 when stock drains.
@@ -20,7 +25,7 @@ class ReconcileInventoryValuation extends Command
     protected $signature = 'inventory:reconcile-valuation
                             {--outlet= : Limit the check to one outlet (ID or code)}';
 
-    protected $description = 'Check that inventory_value matches round(stock_qty x wac_unit_cost, 4) for every outlet balance';
+    protected $description = 'Check that inventory_value matches stock_qty x wac_unit_cost within rounding tolerance for every outlet balance';
 
     public function handle(): int
     {
@@ -51,8 +56,17 @@ class ReconcileInventoryValuation extends Command
                 bcmul($stock, (string) $balance->wac_unit_cost, BcMath::SCALE)
             );
             $stored = BcMath::round((string) $balance->inventory_value);
+            $diff = BcMath::round(bcsub($stored, $expected, BcMath::SCALE));
 
-            if (bccomp($expected, $stored, BcMath::STORAGE_SCALE) === 0) {
+            // wac_unit_cost is stored at 4dp, so the product may legitimately
+            // be off by 0.00005 per base unit (at least one unit of slack).
+            $tolerance = bcmul(
+                '0.00005',
+                bccomp($stock, '1', BcMath::STORAGE_SCALE) > 0 ? $stock : '1',
+                BcMath::SCALE
+            );
+
+            if (bccomp(BcMath::abs($diff), $tolerance, BcMath::SCALE) <= 0) {
                 continue;
             }
 
@@ -65,7 +79,7 @@ class ReconcileInventoryValuation extends Command
                 (string) $balance->wac_unit_cost,
                 $stored,
                 $expected,
-                BcMath::round(bcsub($stored, $expected, BcMath::SCALE)),
+                $diff,
             ];
         }
 

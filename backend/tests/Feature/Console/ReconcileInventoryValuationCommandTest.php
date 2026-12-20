@@ -37,12 +37,35 @@ describe('inventory:reconcile-valuation', function () {
         $drifted = createOutletBalanceForReconcileTest($this->outlet, [
             'stock_qty' => '10',
             'wac_unit_cost' => '15000',
-            'inventory_value' => '149999.9999',
+            'inventory_value' => '149990',
         ]);
 
         $this->artisan('inventory:reconcile-valuation')
             ->expectsOutputToContain($drifted->rawMaterial->sku)
             ->assertFailed();
+    });
+
+    it('accepts the rounding drift of a non-terminating WAC', function () {
+        // 150 x 10.6667 = 1.600.005, while the value keeps the exact 1.600.000.
+        createOutletBalanceForReconcileTest($this->outlet, [
+            'stock_qty' => '150',
+            'wac_unit_cost' => '10666.6667',
+            'inventory_value' => '1600000',
+        ]);
+
+        $this->artisan('inventory:reconcile-valuation')
+            ->expectsOutputToContain('Inventory valuation is consistent')
+            ->assertSuccessful();
+    });
+
+    it('still fails just outside the rounding tolerance', function () {
+        createOutletBalanceForReconcileTest($this->outlet, [
+            'stock_qty' => '10',
+            'wac_unit_cost' => '15000',
+            'inventory_value' => '149999.4',
+        ]);
+
+        $this->artisan('inventory:reconcile-valuation')->assertFailed();
     });
 
     it('skips zero-stock balances', function () {
