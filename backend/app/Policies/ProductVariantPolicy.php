@@ -36,6 +36,14 @@ class ProductVariantPolicy
     }
 
     /**
+     * Outlet price/availability is a write: inventory and cashier are denied.
+     */
+    public function updateOutletSettings(User $user, ProductVariant $productVariant): bool
+    {
+        return $this->canManageCatalog($user);
+    }
+
+    /**
      * Inventory staff may read the catalog but never write to it.
      */
     private function canReadCatalog(User $user): bool

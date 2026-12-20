@@ -26,6 +26,8 @@ class ProductVariantResource extends JsonResource
             'default_price' => $this->default_price,
             'is_default' => $this->is_default,
             'is_active' => $this->is_active,
+            'effectively_available' => $this->effectivelyAvailable(),
+            'outlet_settings' => OutletProductVariantResource::collection($this->whenLoaded('outletSettings')),
             'sort_order' => $this->sort_order,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductVariantController;
@@ -185,6 +186,13 @@ Route::prefix('v1')->group(function () {
                         Route::put('/{variant}', [ProductVariantController::class, 'update'])->whereNumber('variant')->name('update');
                         Route::delete('/{variant}', [ProductVariantController::class, 'destroy'])->whereNumber('variant')->name('destroy');
                     });
+
+                // ==========================================
+                // OUTLET VARIANT SETTINGS (price & availability)
+                // ==========================================
+                Route::put('variants/{variant}/outlet-settings', [OutletProductVariantController::class, 'update'])
+                    ->whereNumber('variant')
+                    ->name('variants.outlet-settings.update');
 
             });
 

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\OutletContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use LogicException;
 
 /**
  * @property int $id
@@ -52,6 +55,49 @@ class ProductVariant extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * Outlet rows for the outlet of the current request only.
+     *
+     * The constraint lives on the relation so every eager load is scoped:
+     * another outlet's prices can never end up in memory. For the same
+     * reason this is a collection of at most one row.
+     *
+     * @return HasMany<OutletProductVariant, $this>
+     */
+    public function outletSettings(): HasMany
+    {
+        return $this->hasMany(OutletProductVariant::class)
+            ->where('outlet_id', app(OutletContext::class)->id());
+    }
+
+    // ==========================================
+    // AVAILABILITY
+    // ==========================================
+
+    /**
+     * Whether this variant can be sold right now: the product and variant are
+     * active and the current outlet marks it available. A missing outlet row
+     * means unassigned, which is not available - never the default price.
+     *
+     * Requires `product` and `outletSettings` to be loaded, so callers cannot
+     * accidentally turn this into an N+1.
+     */
+    public function effectivelyAvailable(): bool
+    {
+        if (! $this->is_active) {
+            return false;
+        }
+
+        if (! $this->relationLoaded('product') || ! $this->relationLoaded('outletSettings')) {
+            throw new LogicException(
+                'effectivelyAvailable() requires the product and outletSettings relations to be loaded.'
+            );
+        }
+
+        return (bool) $this->product?->is_active
+            && (bool) $this->outletSettings->first()?->is_available;
     }
 
     // ==========================================

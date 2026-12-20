@@ -19,6 +19,12 @@ class ProductResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        // Wire nested variants back to their parent so availability needs no
+        // extra query per variant.
+        if ($this->relationLoaded('variants')) {
+            $this->variants->each->setRelation('product', $this->resource);
+        }
+
         return [
             'id' => $this->id,
             'category_id' => $this->category_id,
@@ -29,6 +35,7 @@ class ProductResource extends JsonResource
             'is_taxable' => $this->is_taxable,
             'is_service_chargeable' => $this->is_service_chargeable,
             'is_active' => $this->is_active,
+            'effectively_available' => $this->effectivelyAvailable(),
             'sort_order' => $this->sort_order,
             'description' => $this->description,
             'image_url' => $this->imageUrl(),

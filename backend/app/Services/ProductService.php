@@ -19,7 +19,8 @@ use Throwable;
 class ProductService
 {
     public function __construct(
-        protected ProductRepositoryInterface $productRepository
+        protected ProductRepositoryInterface $productRepository,
+        protected OutletProductVariantService $outletProductVariantService
     ) {}
 
     public function getPaginatedProducts(int $perPage = 15, array $filters = []): LengthAwarePaginator
@@ -71,7 +72,11 @@ class ProductService
             unset($data['default_variant_name'], $data['default_variant_sku'], $data['default_price']);
 
             $product = $this->productRepository->create($data);
-            $product->variants()->create($variant);
+            $defaultVariant = $product->variants()->create($variant);
+
+            // The default variant is assigned to the current outlet in the
+            // same transaction, with an explicit price from its template.
+            $this->outletProductVariantService->seedForVariant($defaultVariant);
 
             return $product;
         });

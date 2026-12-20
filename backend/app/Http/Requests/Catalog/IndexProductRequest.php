@@ -47,6 +47,7 @@ class IndexProductRequest extends FormRequest
             ],
             'stock_mode' => ['sometimes', 'nullable', Rule::in(Product::STOCK_MODES)],
             'is_active' => ['sometimes', 'nullable', Rule::in(['true', 'false', '1', '0'])],
+            'is_available' => ['sometimes', 'nullable', Rule::in(['true', 'false', '1', '0'])],
         ];
     }
 }

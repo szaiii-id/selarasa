@@ -941,6 +941,88 @@
                 }
             }
         },
+        "/v1/backoffice/catalog/variants/{variant}/outlet-settings": {
+            "put": {
+                "operationId": "v1.backoffice.catalog.variants.outlet-settings.update",
+                "summary": "Update the current outlet's price and availability for a variant",
+                "tags": [
+                    "OutletProductVariant"
+                ],
+                "parameters": [
+                    {
+                        "name": "variant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateOutletProductVariantRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Outlet variant settings updated successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/OutletProductVariantResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/catalog/products": {
             "get": {
                 "operationId": "v1.backoffice.catalog.products.index",
@@ -1008,6 +1090,23 @@
                     },
                     {
                         "name": "is_active",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "true",
+                                "false",
+                                "1",
+                                "0",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "is_available",
                         "in": "query",
                         "schema": {
                             "type": [
@@ -2222,7 +2321,17 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/ProductVariantResource"
+                                                "allOf": [
+                                                    {
+                                                        "$ref": "#/components/schemas/ProductVariantResource"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "outlet_settings"
+                                                        ]
+                                                    }
+                                                ]
                                             }
                                         }
                                     },
@@ -7159,6 +7268,55 @@
                 ],
                 "title": "LoginRequest"
             },
+            "OutletProductVariantResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "product_variant_id": {
+                        "type": "integer"
+                    },
+                    "price": {
+                        "type": "string"
+                    },
+                    "is_available": {
+                        "type": "boolean"
+                    },
+                    "unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "outlet_id",
+                    "product_variant_id",
+                    "price",
+                    "is_available",
+                    "unavailable_reason",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "OutletProductVariantResource"
+            },
             "ProductCategoryResource": {
                 "type": "object",
                 "properties": {
@@ -7238,6 +7396,9 @@
                     "is_active": {
                         "type": "boolean"
                     },
+                    "effectively_available": {
+                        "type": "boolean"
+                    },
                     "sort_order": {
                         "type": "integer"
                     },
@@ -7265,7 +7426,17 @@
                     "variants": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/ProductVariantResource"
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/ProductVariantResource"
+                                },
+                                {
+                                    "type": "object",
+                                    "required": [
+                                        "outlet_settings"
+                                    ]
+                                }
+                            ]
                         }
                     }
                 },
@@ -7278,6 +7449,7 @@
                     "is_taxable",
                     "is_service_chargeable",
                     "is_active",
+                    "effectively_available",
                     "sort_order",
                     "description",
                     "image_url",
@@ -7316,6 +7488,9 @@
                     "is_active": {
                         "type": "boolean"
                     },
+                    "effectively_available": {
+                        "type": "boolean"
+                    },
                     "sort_order": {
                         "type": "integer"
                     },
@@ -7350,6 +7525,7 @@
                     "is_taxable",
                     "is_service_chargeable",
                     "is_active",
+                    "effectively_available",
                     "sort_order",
                     "description",
                     "image_url",
@@ -7382,6 +7558,15 @@
                     "is_active": {
                         "type": "boolean"
                     },
+                    "effectively_available": {
+                        "type": "boolean"
+                    },
+                    "outlet_settings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OutletProductVariantResource"
+                        }
+                    },
                     "sort_order": {
                         "type": "integer"
                     },
@@ -7406,6 +7591,7 @@
                     "default_price",
                     "is_default",
                     "is_active",
+                    "effectively_available",
                     "sort_order",
                     "created_at",
                     "updated_at"
@@ -8663,6 +8849,29 @@
                     "cost_variance_threshold_percent"
                 ],
                 "title": "UpdateInventorySettingRequest"
+            },
+            "UpdateOutletProductVariantRequest": {
+                "type": "object",
+                "properties": {
+                    "price": {
+                        "type": "string",
+                        "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                    },
+                    "is_available": {
+                        "type": "boolean"
+                    },
+                    "unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "price"
+                ],
+                "title": "UpdateOutletProductVariantRequest"
             },
             "UpdateProductCategoryRequest": {
                 "type": "object",

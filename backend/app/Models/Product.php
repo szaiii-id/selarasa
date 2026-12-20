@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use LogicException;
 
 /**
  * @property int $id
@@ -69,6 +70,30 @@ class Product extends Model
     public function variants(): HasMany
     {
         return $this->hasMany(ProductVariant::class);
+    }
+
+    // ==========================================
+    // AVAILABILITY
+    // ==========================================
+
+    /**
+     * Whether at least one variant is sellable right now at the current
+     * outlet. Requires the `variants.outletSettings` relations to be loaded
+     * (and each variant wired to this product).
+     */
+    public function effectivelyAvailable(): bool
+    {
+        if (! $this->is_active) {
+            return false;
+        }
+
+        if (! $this->relationLoaded('variants')) {
+            throw new LogicException('effectivelyAvailable() requires the variants relation to be loaded.');
+        }
+
+        return $this->variants->contains(
+            fn (ProductVariant $variant): bool => $variant->effectivelyAvailable()
+        );
     }
 
     // ==========================================

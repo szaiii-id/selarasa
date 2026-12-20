@@ -23,6 +23,10 @@ use Throwable;
  */
 class ProductVariantService
 {
+    public function __construct(
+        protected OutletProductVariantService $outletProductVariantService
+    ) {}
+
     /**
      * @return Collection<int, ProductVariant>
      */
@@ -30,7 +34,11 @@ class ProductVariantService
     {
         $product = $this->findProduct($productId);
 
-        return $product->variants()->ordered()->get();
+        $variants = $product->variants()->with('outletSettings')->ordered()->get();
+
+        $variants->each(fn (ProductVariant $variant) => $variant->setRelation('product', $product));
+
+        return $variants;
     }
 
     public function getVariant(int $productId, int $variantId): ProductVariant
@@ -38,6 +46,21 @@ class ProductVariantService
         $product = $this->findProduct($productId);
 
         return $this->findVariant($product, $variantId);
+    }
+
+    /**
+     * Find a variant by its own id, regardless of product. Used by endpoints
+     * that address the variant directly (e.g. outlet settings).
+     */
+    public function getVariantById(int $variantId): ProductVariant
+    {
+        $variant = ProductVariant::query()->find($variantId);
+
+        if (! $variant) {
+            throw new ModelNotFoundException("Variant with ID {$variantId} not found.");
+        }
+
+        return $variant;
     }
 
     /**
@@ -59,7 +82,16 @@ class ProductVariantService
             // first live variant becomes the default even if not requested.
             $data['is_default'] = $wantsDefault || ! $hasDefault;
 
-            return $product->variants()->create($data)->refresh();
+            $variant = $product->variants()->create($data)->refresh();
+
+            // Every variant starts with an explicit outlet price copied from
+            // its template; later template edits never touch that row.
+            $this->outletProductVariantService->seedForVariant($variant);
+
+            $variant->setRelation('product', $product);
+            $variant->load('outletSettings');
+
+            return $variant;
         });
     }
 
@@ -101,8 +133,12 @@ class ProductVariantService
 
             $data['is_default'] = $wantsDefault;
             $variant->update($data);
+            $variant->refresh();
 
-            return $variant->refresh();
+            $variant->setRelation('product', $product);
+            $variant->load('outletSettings');
+
+            return $variant;
         });
     }
 

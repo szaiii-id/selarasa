@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\ProductRepositoryInterface;
 use App\Models\Product;
+use App\Support\OutletContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -18,19 +19,22 @@ use Illuminate\Pagination\LengthAwarePaginator;
 class ProductRepository implements ProductRepositoryInterface
 {
     public function __construct(
-        protected Product $model
+        protected Product $model,
+        protected OutletContext $outletContext
     ) {}
 
     /**
      * Get all products with optional filtering.
      *
-     * @param  array<string, mixed>  $filters  Filters (search, category_id, stock_mode, is_active).
+     * @param  array<string, mixed>  $filters  Filters (search, category_id, stock_mode, is_active, is_available).
      * @param  int|null  $perPage  Number of items per page for pagination.
      * @return Collection<int, Product>|LengthAwarePaginator
      */
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
-        $query = $this->model->newQuery()->with('category');
+        // Variant outlet rows are always eager loaded for the current outlet
+        // only; the relation itself carries the outlet constraint.
+        $query = $this->model->newQuery()->with(['category', 'variants.outletSettings']);
 
         if (! empty($filters['search'])) {
             $search = (string) $filters['search'];
@@ -56,6 +60,13 @@ class ProductRepository implements ProductRepositoryInterface
             $query->where('is_active', filter_var($filters['is_active'], FILTER_VALIDATE_BOOLEAN));
         }
 
+        if (isset($filters['is_available']) && $filters['is_available'] !== '') {
+            $this->applyAvailabilityFilter(
+                $query,
+                filter_var($filters['is_available'], FILTER_VALIDATE_BOOLEAN)
+            );
+        }
+
         $query->ordered();
 
         return $perPage ? $query->paginate($perPage) : $query->get();
@@ -63,7 +74,9 @@ class ProductRepository implements ProductRepositoryInterface
 
     public function findById(int $id): ?Product
     {
-        return $this->model->newQuery()->find($id);
+        return $this->model->newQuery()
+            ->with(['variants.outletSettings'])
+            ->find($id);
     }
 
     public function create(array $data): Product
@@ -83,5 +96,35 @@ class ProductRepository implements ProductRepositoryInterface
         $product = $this->findById($id);
 
         return $product?->delete() ?? false;
+    }
+
+    /**
+     * Filter by effective availability at the current outlet:
+     * product active AND a variant active AND that variant available there.
+     * `false` means "not effectively available", including unassigned rows.
+     */
+    private function applyAvailabilityFilter(Builder $query, bool $available): void
+    {
+        if ($available) {
+            $query->where('is_active', true)
+                ->whereHas('variants', function (Builder $variants): void {
+                    $variants->where('is_active', true)
+                        ->whereHas('outletSettings', function (Builder $settings): void {
+                            $settings->where('is_available', true);
+                        });
+                });
+
+            return;
+        }
+
+        $query->where(function (Builder $q): void {
+            $q->where('is_active', false)
+                ->orWhereDoesntHave('variants', function (Builder $variants): void {
+                    $variants->where('is_active', true)
+                        ->whereHas('outletSettings', function (Builder $settings): void {
+                            $settings->where('is_available', true);
+                        });
+                });
+        });
     }
 }

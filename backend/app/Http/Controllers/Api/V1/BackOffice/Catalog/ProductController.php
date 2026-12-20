@@ -28,7 +28,7 @@ class ProductController extends Controller
         $validated = $request->validated();
 
         $filters = collect($validated)
-            ->only(['search', 'category_id', 'stock_mode', 'is_active'])
+            ->only(['search', 'category_id', 'stock_mode', 'is_active', 'is_available'])
             ->reject(fn ($value) => $value === null || $value === '')
             ->all();
 
@@ -42,7 +42,7 @@ class ProductController extends Controller
         $this->authorize('create', Product::class);
 
         $product = $this->productService->createProduct($request->validated());
-        $product->load(['category', 'variants']);
+        $product->load(['category', 'variants.outletSettings']);
 
         return response()->json([
             'message' => 'Product created successfully.',
@@ -55,7 +55,7 @@ class ProductController extends Controller
         $product = $this->productService->getProductById($id);
         $this->authorize('view', $product);
 
-        $product->load(['category', 'variants']);
+        $product->load(['category', 'variants.outletSettings']);
 
         return response()->json([
             'data' => new ProductDetailResource($product),
@@ -68,7 +68,7 @@ class ProductController extends Controller
         $this->authorize('update', $product);
 
         $product = $this->productService->updateProduct($id, $request->validated());
-        $product->load(['category', 'variants']);
+        $product->load(['category', 'variants.outletSettings']);
 
         return response()->json([
             'message' => 'Product updated successfully.',
