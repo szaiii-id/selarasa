@@ -154,6 +154,41 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
       expect(api.post).toHaveBeenCalledWith('/backoffice/inventory/movements', payload);
     });
 
+    it('Happy Path: previewMovement() memanggil endpoint POST preview', () => {
+      const payload = {
+        raw_material_id: 3,
+        movement_type: 'PURCHASE_IN' as const,
+        input_qty: '2.0000',
+        input_unit_id: 4,
+        cost_input_mode: 'total' as const,
+        gross_total_cost: '250000.00',
+        reason: 'Supplier Delivery',
+      };
+
+      inventoryApi.previewMovement(payload);
+
+      expect(api.post).toHaveBeenCalledWith(
+        '/backoffice/inventory/movements/preview',
+        payload
+      );
+    });
+
+    it('Happy Path: reverseMovement() POST alasan + header Idempotency-Key', () => {
+      inventoryApi.reverseMovement(12, 'Salah input qty', 'key-abc');
+
+      expect(api.post).toHaveBeenCalledWith(
+        '/backoffice/inventory/movements/12/reverse',
+        { reason: 'Salah input qty' },
+        { headers: { 'Idempotency-Key': 'key-abc' } }
+      );
+    });
+
+    it('Happy Path: getValuationSummary() memanggil endpoint valuasi', () => {
+      inventoryApi.getValuationSummary();
+
+      expect(api.get).toHaveBeenCalledWith('/backoffice/inventory/valuation-summary');
+    });
+
     // ---------- NEGATIVE PATH ----------
     it('Negative Path: Error dari axios diteruskan apa adanya (tidak ditelan oleh service)', async () => {
       const mockError = new Error('Network Error');

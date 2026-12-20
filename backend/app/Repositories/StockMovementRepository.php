@@ -33,7 +33,7 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
         // Load relations to avoid N+1 issues
-        $query = $this->model->with(['rawMaterial', 'user']);
+        $query = $this->model->with(['rawMaterial', 'user', 'reversal:id,reference_movement_id,movement_type']);
 
         if (! empty($filters['raw_material_id'])) {
             $query->where('raw_material_id', $filters['raw_material_id']);
@@ -92,7 +92,37 @@ class StockMovementRepository implements StockMovementRepositoryInterface
      */
     public function findById(int $id): ?StockMovement
     {
-        return $this->model->with(['rawMaterial', 'user'])->find($id);
+        return $this->model->with(['rawMaterial', 'user', 'reversal:id,reference_movement_id,movement_type'])->find($id);
+    }
+
+    /**
+     * Find a movement by ID with a row lock (reversal serialization).
+     */
+    public function lockById(int $id): ?StockMovement
+    {
+        return $this->model->newQuery()->lockForUpdate()->find($id);
+    }
+
+    /**
+     * Cost trail of one material, newest first, with optional date filters.
+     */
+    public function getCostHistory(int $rawMaterialId, array $filters = [], ?int $perPage = null): LengthAwarePaginator
+    {
+        $query = $this->model->newQuery()
+            ->with(['user', 'inputUnit', 'reversal:id,reference_movement_id,movement_type'])
+            ->where('raw_material_id', $rawMaterialId);
+
+        if (! empty($filters['start_date'])) {
+            $query->where('created_at', '>=', Carbon::parse($filters['start_date'])->startOfDay());
+        }
+
+        if (! empty($filters['end_date'])) {
+            $query->where('created_at', '<', Carbon::parse($filters['end_date'])->addDay()->startOfDay());
+        }
+
+        $query->orderByDesc('created_at')->orderByDesc('id');
+
+        return $query->paginate($perPage ?? 15);
     }
 
     /**
@@ -103,5 +133,27 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     public function create(array $data): StockMovement
     {
         return $this->model->create($data);
+    }
+
+    public function findByIdempotencyKey(string $key): ?StockMovement
+    {
+        return $this->model->newQuery()
+            ->with(['rawMaterial.category', 'user'])
+            ->where('idempotency_key', $key)
+            ->first();
+    }
+
+    public function lastPurchaseUnitCost(int $rawMaterialId, int $outletId): ?string
+    {
+        $cost = $this->model->newQuery()
+            ->where('raw_material_id', $rawMaterialId)
+            ->where('outlet_id', $outletId)
+            ->where('movement_type', 'PURCHASE_IN')
+            ->where('qty_delta', '>', 0)
+            ->whereNotNull('unit_cost_snapshot')
+            ->orderByDesc('id')
+            ->value('unit_cost_snapshot');
+
+        return $cost !== null ? (string) $cost : null;
     }
 }

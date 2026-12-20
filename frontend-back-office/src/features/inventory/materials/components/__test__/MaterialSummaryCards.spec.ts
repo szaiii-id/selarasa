@@ -505,4 +505,66 @@ describe('MaterialSummaryCards.vue (Component Testing)', () => {
       expect(numbers[3]!.text()).toBe('5');
     });
   });
+
+  // =========================================================================
+  // 3. VALUASI (admin/manager)
+  // =========================================================================
+  describe('Valuasi', () => {
+    it('[Happy Path] card Total Nilai Persediaan hanya untuk admin/manager', () => {
+      const hidden = createWrapper();
+      expect(hidden.text()).not.toContain('Total Nilai Persediaan');
+
+      const visible = createWrapper({
+        canViewValuation: true,
+        totalInventoryValue: 1250000,
+      });
+      expect(visible.text()).toContain('Total Nilai Persediaan');
+      expect(visible.text()).toContain('Rp 1.250.000');
+    });
+
+    it('[Happy Path] grid melebar saat card valuasi tampil', () => {
+      const visible = createWrapper({ canViewValuation: true });
+
+      expect(visible.find('div').classes()).toContain('md:grid-cols-5');
+    });
+
+    it('[Edge Case] total valuasi null ditampilkan sebagai dash', () => {
+      const wrapper = createWrapper({ canViewValuation: true, totalInventoryValue: null });
+
+      expect(wrapper.text()).toContain('—');
+    });
+
+    it('[Happy Path] ringkasan outlet dan baseline tampil dari valuationSummary', () => {
+      const wrapper = createWrapper({
+        canViewValuation: true,
+        totalInventoryValue: 900000,
+        valuationSummary: {
+          outlet_id: 1,
+          outlet_code: 'OUTLET-01',
+          total_inventory_value: '900000.0000',
+          materials_count: 12,
+          needs_cost_baseline_count: 3,
+        },
+      });
+
+      expect(wrapper.text()).toContain('Seluruh outlet · OUTLET-01');
+      expect(wrapper.text()).toContain('3 bahan perlu baseline biaya');
+    });
+
+    it('[Happy Path] tanpa ringkasan outlet memakai label halaman', () => {
+      const wrapper = createWrapper({ canViewValuation: true, totalInventoryValue: 10 });
+
+      expect(wrapper.text()).toContain('Dari halaman ini');
+    });
+
+    it('[Happy Path] spinner tampil saat valuasi dimuat', () => {
+      const wrapper = createWrapper({
+        canViewValuation: true,
+        isLoadingValuation: true,
+      });
+
+      expect(wrapper.find('.animate-spin').exists()).toBe(true);
+      expect(wrapper.text()).toContain('Memuat total valuasi...');
+    });
+  });
 });

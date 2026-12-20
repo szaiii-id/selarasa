@@ -263,8 +263,9 @@ describe('MaterialTable.vue (Component Testing)', () => {
         materials: [createMaterial()],
       });
 
+      // Satu badge di tabel desktop + satu di card mobile.
       const badges = wrapper.findAllComponents({ name: 'StockStatusBadge' });
-      expect(badges).toHaveLength(1);
+      expect(badges).toHaveLength(2);
     });
 
     it('[Happy Path] StockStatusBadge menerima props yang benar', () => {
@@ -289,8 +290,9 @@ describe('MaterialTable.vue (Component Testing)', () => {
         materials: [createMaterial()],
       });
 
+      // Satu UnitDisplay di tabel desktop + satu di card mobile.
       const displays = wrapper.findAllComponents({ name: 'UnitDisplay' });
-      expect(displays).toHaveLength(1);
+      expect(displays).toHaveLength(2);
     });
 
     it('[Happy Path] UnitDisplay menerima props value & unit', () => {
@@ -721,6 +723,71 @@ describe('MaterialTable.vue (Component Testing)', () => {
 
       expect(wrapper.emitted('view')).toBeUndefined();
       expect(wrapper.emitted('edit')).toBeUndefined();
+    });
+  });
+
+  // =========================================================================
+  // 10. VALUASI (admin/manager)
+  // =========================================================================
+  describe('Valuasi', () => {
+    it('[Happy Path] kolom WAC & Nilai Stok hanya tampil untuk admin/manager', () => {
+      const hidden = createWrapper({ materials: [createMaterial()] });
+      const hiddenHeaders = hidden.findAll('thead th').map((header) => header.text());
+      expect(hiddenHeaders).not.toContain('WAC / Unit');
+      expect(hiddenHeaders).not.toContain('Nilai Stok');
+
+      const visible = createWrapper({
+        materials: [createMaterial()],
+        canViewValuation: true,
+      });
+      const visibleHeaders = visible.findAll('thead th').map((header) => header.text());
+      expect(visibleHeaders).toContain('WAC / Unit');
+      expect(visibleHeaders).toContain('Nilai Stok');
+      expect(visibleHeaders).toHaveLength(8);
+    });
+
+    it('[Happy Path] menampilkan WAC dan nilai stok terformat', () => {
+      const wrapper = createWrapper({
+        canViewValuation: true,
+        materials: [
+          createMaterial({
+            wac_unit_cost: '12500.4500',
+            inventory_value: '1250000.0000',
+          }),
+        ],
+      });
+
+      const text = wrapper.text();
+      expect(text).toContain('Rp 12.500,45');
+      expect(text).toContain('Rp 1.250.000');
+    });
+
+    it('[Happy Path] badge "Perlu Baseline Biaya" muncul saat needs_cost_baseline', () => {
+      const wrapper = createWrapper({
+        materials: [createMaterial({ needs_cost_baseline: true })],
+      });
+
+      expect(wrapper.text()).toContain('Perlu Baseline Biaya');
+    });
+
+    it('[Edge Case] tanpa data valuasi menampilkan dash, bukan nol menyesatkan', () => {
+      const wrapper = createWrapper({
+        canViewValuation: true,
+        materials: [createMaterial()],
+      });
+
+      const cells = wrapper.findAll('tbody td');
+      const dashes = cells.filter((cell) => cell.text().startsWith('—'));
+      expect(dashes.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('[Happy Path] card mobile tersedia untuk layar kecil', () => {
+      const wrapper = createWrapper({ materials: [createMaterial()] });
+
+      const mobileList = wrapper
+        .findAll('ul')
+        .find((list) => list.classes().includes('md:hidden'));
+      expect(mobileList).toBeTruthy();
     });
   });
 });

@@ -5,16 +5,26 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
+use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
+use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialCategoryRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\ShiftRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
+use App\Contracts\Repositories\StockMovementRequestRepositoryInterface;
+use App\Contracts\Repositories\UnitConversionRepositoryInterface;
+use App\Contracts\Repositories\UnitRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\Repositories\CashierShiftRepository;
+use App\Repositories\OutletIngredientRepository;
+use App\Repositories\OutletRepository;
 use App\Repositories\RawMaterialCategoryRepository;
 use App\Repositories\RawMaterialRepository;
 use App\Repositories\ShiftRepository;
 use App\Repositories\StockMovementRepository;
+use App\Repositories\StockMovementRequestRepository;
+use App\Repositories\UnitConversionRepository;
+use App\Repositories\UnitRepository;
 use App\Repositories\UserRepository;
 use Illuminate\Support\ServiceProvider;
 
@@ -59,6 +69,34 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             StockMovementRepositoryInterface::class,
             StockMovementRepository::class
+        );
+
+        $this->app->bind(
+            StockMovementRequestRepositoryInterface::class,
+            StockMovementRequestRepository::class
+        );
+
+        $this->app->bind(
+            UnitConversionRepositoryInterface::class,
+            UnitConversionRepository::class
+        );
+
+        $this->app->bind(
+            UnitRepositoryInterface::class,
+            UnitRepository::class
+        );
+
+        // ==========================================
+        // OUTLET / COSTING REPOSITORIES
+        // ==========================================
+        $this->app->bind(
+            OutletRepositoryInterface::class,
+            OutletRepository::class
+        );
+
+        $this->app->bind(
+            OutletIngredientRepositoryInterface::class,
+            OutletIngredientRepository::class
         );
     }
 

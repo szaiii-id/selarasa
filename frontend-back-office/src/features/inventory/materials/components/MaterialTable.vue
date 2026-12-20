@@ -2,12 +2,21 @@
 import type { RawMaterial } from '@/features/inventory/types/inventory';
 import StockStatusBadge from '@/features/inventory/shared/components/StockStatusBadge.vue';
 import UnitDisplay from '@/features/inventory/shared/components/UnitDisplay.vue';
+import {
+  formatApiCurrency,
+  formatNumberID,
+} from '@/features/inventory/shared/utils/inventoryNumber';
 
-defineProps<{
-  materials: RawMaterial[];
-  isLoading: boolean;
-  errorMessage: string | null;
-}>();
+withDefaults(
+  defineProps<{
+    materials: RawMaterial[];
+    isLoading: boolean;
+    errorMessage: string | null;
+    /** WAC & nilai stok hanya untuk admin/manager. */
+    canViewValuation?: boolean;
+  }>(),
+  { canViewValuation: false },
+);
 
 defineEmits<{
   (e: 'view', material: RawMaterial): void;
@@ -27,6 +36,23 @@ const getRowClass = (material: RawMaterial): string => {
   if (stock <= minimum) return 'bg-warning/5 border-l-4 border-warning';
   return '';
 };
+
+/**
+ * WAC per unit dan nilai stok. Field opsional karena resource backend
+ * belum selalu mengirim data valuasi outlet.
+ */
+const formatWac = (material: RawMaterial): string => {
+  if (material.wac_unit_cost === undefined || material.wac_unit_cost === null) return '—';
+  return formatApiCurrency(material.wac_unit_cost, 2);
+};
+
+const formatInventoryValue = (material: RawMaterial): string => {
+  if (material.inventory_value === undefined || material.inventory_value === null) return '—';
+  return formatApiCurrency(material.inventory_value, 0);
+};
+
+const formatStockNumber = (value: number): string =>
+  formatNumberID(value, 4);
 </script>
 
 <template>
@@ -74,7 +100,8 @@ const getRowClass = (material: RawMaterial): string => {
   <!-- ========================================== -->
   <!-- TABLE                                      -->
   <!-- ========================================== -->
-  <div v-else class="overflow-x-auto">
+  <div v-else>
+    <div class="hidden md:block overflow-x-auto">
     <table class="w-full text-sm">
       <thead>
         <tr class="bg-white/40 text-text-secondary text-[10px] uppercase tracking-widest">
@@ -82,6 +109,8 @@ const getRowClass = (material: RawMaterial): string => {
           <th class="text-left px-6 py-4 font-bold">Category</th>
           <th class="text-right px-6 py-4 font-bold">Stock</th>
           <th class="text-right px-6 py-4 font-bold">Min</th>
+          <th v-if="canViewValuation" class="text-right px-6 py-4 font-bold">WAC / Unit</th>
+          <th v-if="canViewValuation" class="text-right px-6 py-4 font-bold">Nilai Stok</th>
           <th class="text-center px-6 py-4 font-bold">Status</th>
           <th class="text-right px-6 py-4 font-bold w-40">Actions</th>
         </tr>
@@ -99,6 +128,15 @@ const getRowClass = (material: RawMaterial): string => {
             <p class="text-[10px] text-disabled font-mono mt-0.5">
               {{ material.sku }}
             </p>
+            <span
+              v-if="material.needs_cost_baseline"
+              class="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-warning/15 text-warning text-[9px] font-bold"
+            >
+              <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              Perlu Baseline Biaya
+            </span>
           </td>
 
           <!-- Category -->
@@ -130,6 +168,21 @@ const getRowClass = (material: RawMaterial): string => {
           <!-- Minimum Stock -->
           <td class="px-6 py-4 text-right font-mono text-xs text-text-secondary whitespace-nowrap">
             {{ Number(material.minimum_stock).toFixed(2) }}
+          </td>
+
+          <!-- WAC per unit (admin/manager) -->
+          <td v-if="canViewValuation" class="px-6 py-4 text-right font-mono text-xs whitespace-nowrap">
+            <span :class="material.needs_cost_baseline ? 'text-warning' : 'text-text-primary'">
+              {{ formatWac(material) }}
+            </span>
+            <span class="text-[9px] text-text-disabled block">
+              / {{ material.base_unit?.code ?? material.unit }}
+            </span>
+          </td>
+
+          <!-- Nilai stok (admin/manager) -->
+          <td v-if="canViewValuation" class="px-6 py-4 text-right font-mono text-xs font-semibold whitespace-nowrap">
+            {{ formatInventoryValue(material) }}
           </td>
 
           <!-- Status Badge -->
@@ -175,5 +228,92 @@ const getRowClass = (material: RawMaterial): string => {
         </tr>
       </tbody>
     </table>
+    </div>
+
+    <!-- MOBILE CARDS -->
+    <ul class="md:hidden divide-y divide-white/60">
+      <li
+        v-for="material in materials"
+        :key="`card-${material.id}`"
+        class="p-4"
+        :class="getRowClass(material)"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-bold text-sm truncate">{{ material.name }}</p>
+            <p class="text-[10px] text-disabled font-mono mt-0.5">{{ material.sku }}</p>
+            <span
+              v-if="material.needs_cost_baseline"
+              class="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-warning/15 text-warning text-[9px] font-bold"
+            >
+              Perlu Baseline Biaya
+            </span>
+          </div>
+          <StockStatusBadge
+            :is-active="material.is_active"
+            :is-low-stock="material.is_low_stock"
+            :current-stock="Number(material.current_stock)"
+          />
+        </div>
+
+        <dl class="grid grid-cols-2 gap-2 mt-3 text-xs">
+          <div>
+            <dt class="text-[9px] uppercase tracking-widest text-text-disabled">Stok</dt>
+            <dd class="mt-0.5">
+              <UnitDisplay
+                :value="Number(material.current_stock)"
+                :unit="material.unit"
+                :state="
+                  Number(material.current_stock) === 0
+                    ? 'danger'
+                    : material.is_low_stock
+                    ? 'warning'
+                    : 'default'
+                "
+              />
+            </dd>
+          </div>
+          <div>
+            <dt class="text-[9px] uppercase tracking-widest text-text-disabled">Minimum</dt>
+            <dd class="mt-0.5 font-mono text-text-secondary">{{ formatStockNumber(material.minimum_stock) }}</dd>
+          </div>
+          <div v-if="canViewValuation">
+            <dt class="text-[9px] uppercase tracking-widest text-text-disabled">WAC / Unit</dt>
+            <dd class="mt-0.5 font-mono" :class="material.needs_cost_baseline ? 'text-warning' : ''">
+              {{ formatWac(material) }}
+            </dd>
+          </div>
+          <div v-if="canViewValuation">
+            <dt class="text-[9px] uppercase tracking-widest text-text-disabled">Nilai Stok</dt>
+            <dd class="mt-0.5 font-mono font-semibold">{{ formatInventoryValue(material) }}</dd>
+          </div>
+        </dl>
+
+        <div class="flex items-center justify-between gap-2 mt-3">
+          <span
+            v-if="material.category"
+            class="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[10px] font-semibold"
+          >
+            {{ material.category.name }}
+          </span>
+          <span v-else class="text-[10px] text-disabled">Tanpa kategori</span>
+
+          <div class="flex items-center gap-1.5">
+            <button
+              @click="$emit('view', material)"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-text-secondary hover:bg-info/10 hover:text-info transition-colors"
+            >
+              View
+            </button>
+            <button
+              @click="$emit('edit', material)"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-text-secondary hover:bg-primary/10 hover:text-primary transition-colors"
+            >
+              Edit
+            </button>
+          </div>
+        </div>
+      </li>
+    </ul>
   </div>
 </template>

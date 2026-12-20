@@ -3,9 +3,13 @@
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\User\UserController;
@@ -115,7 +119,21 @@ Route::prefix('v1')->group(function () {
                 Route::prefix('inventory')->name('test.v1.backoffice.inventory.')->group(function () {
                     Route::apiResource('categories', RawMaterialCategoryController::class)->names('categories');
                     Route::apiResource('materials', RawMaterialController::class)->except(['destroy'])->names('materials');
+                    Route::get('materials/{id}/units', [RawMaterialController::class, 'units'])->name('materials.units');
+                    Route::get('materials/{id}/cost-history', [RawMaterialController::class, 'costHistory'])->name('materials.cost-history');
+                    Route::get('valuation-summary', [RawMaterialController::class, 'valuationSummary'])->name('valuation-summary');
+                    Route::post('movements/preview', [StockMovementController::class, 'preview'])->name('movements.preview');
+                    Route::post('movements/{id}/reverse', [StockMovementController::class, 'reverse'])->name('movements.reverse');
                     Route::apiResource('movements', StockMovementController::class)->only(['index', 'store'])->names('movements');
+                    Route::prefix('movement-requests')->name('movement-requests.')->group(function () {
+                        Route::get('/', [StockMovementRequestController::class, 'index'])->name('index');
+                        Route::post('/{id}/approve', [StockMovementRequestController::class, 'approve'])->name('approve');
+                        Route::post('/{id}/reject', [StockMovementRequestController::class, 'reject'])->name('reject');
+                    });
+                    Route::apiResource('units', UnitController::class)->names('units');
+                    Route::apiResource('unit-conversions', UnitConversionController::class)->names('unit-conversions');
+                    Route::get('settings', [InventorySettingController::class, 'show'])->name('settings.show');
+                    Route::put('settings', [InventorySettingController::class, 'update'])->name('settings.update');
                 });
 
             });

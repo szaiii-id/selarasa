@@ -3,9 +3,13 @@
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\User\UserController;
@@ -124,13 +128,48 @@ Route::prefix('v1')->group(function () {
                     ->except(['destroy'])
                     ->names('materials');
 
+                // Units usable for one material (dropdowns + factor preview).
+                Route::get('materials/{id}/units', [RawMaterialController::class, 'units'])
+                    ->name('materials.units');
+
+                // Cost trail of one material (admin/manager only).
+                Route::get('materials/{id}/cost-history', [RawMaterialController::class, 'costHistory'])
+                    ->name('materials.cost-history');
+
+                // Total valuation of the default outlet (admin/manager only).
+                Route::get('valuation-summary', [RawMaterialController::class, 'valuationSummary'])
+                    ->name('valuation-summary');
+
                 // ==========================================
                 // STOCK MOVEMENTS (AUDIT TRAIL)
                 // ==========================================
                 // Strictly locked to 'index' and 'store' for immutable audit trails.
+                Route::post('movements/preview', [StockMovementController::class, 'preview'])
+                    ->name('movements.preview');
+                Route::post('movements/{id}/reverse', [StockMovementController::class, 'reverse'])
+                    ->name('movements.reverse');
                 Route::apiResource('movements', StockMovementController::class)
                     ->only(['index', 'store'])
                     ->names('movements');
+
+                // Cost approvals: anomalous purchases submitted by inventory.
+                Route::prefix('movement-requests')->name('movement-requests.')->group(function () {
+                    Route::get('/', [StockMovementRequestController::class, 'index'])->name('index');
+                    Route::post('/{id}/approve', [StockMovementRequestController::class, 'approve'])->name('approve');
+                    Route::post('/{id}/reject', [StockMovementRequestController::class, 'reject'])->name('reject');
+                });
+
+                // ==========================================
+                // UNITS & UNIT CONVERSIONS
+                // ==========================================
+                Route::apiResource('units', UnitController::class)->names('units');
+                Route::apiResource('unit-conversions', UnitConversionController::class)->names('unit-conversions');
+
+                // ==========================================
+                // INVENTORY SETTINGS
+                // ==========================================
+                Route::get('settings', [InventorySettingController::class, 'show'])->name('settings.show');
+                Route::put('settings', [InventorySettingController::class, 'update'])->name('settings.update');
 
             });
 

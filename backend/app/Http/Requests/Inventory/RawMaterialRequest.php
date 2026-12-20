@@ -36,6 +36,10 @@ class RawMaterialRequest extends FormRequest
             ],
             'name' => ['required', 'string', 'max:150'],
             'unit' => ['required', 'string', 'max:20'],
+            'base_unit_id' => ['sometimes', 'nullable', 'integer', Rule::exists('units', 'id')],
+            'default_purchase_unit_id' => ['sometimes', 'nullable', 'integer', Rule::exists('units', 'id')],
+            'default_recipe_unit_id' => ['sometimes', 'nullable', 'integer', Rule::exists('units', 'id')],
+            'yield_percent' => ['sometimes', 'numeric', 'gt:0', 'lte:100'],
             'minimum_stock' => ['required', 'numeric', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
         ];

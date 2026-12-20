@@ -2,9 +2,12 @@
 import { onMounted, watch, computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMaterialStore';
+import { useUnitStore } from '@/features/inventory/units/stores/unitStore';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
 import { useCategoryOptions } from '@/features/inventory/categories/composables/useCategoryOptions';
+import { useAuthStore } from '@/shared/stores/authStore';
+import { parseApiDecimal } from '@/features/inventory/shared/utils/inventoryNumber';
 import type {
   RawMaterial,
   RawMaterialPayload,
@@ -27,8 +30,45 @@ const DEFAULT_PER_PAGE = 15;
 // STORES
 // ==========================================
 const materialStore = useRawMaterialStore();
-const { materials, isLoading, errorMessage, validationErrors, pagination } =
-  storeToRefs(materialStore);
+const {
+  materials,
+  isLoading,
+  errorMessage,
+  validationErrors,
+  pagination,
+  valuationSummary,
+  isLoadingValuation,
+} = storeToRefs(materialStore);
+
+const authStore = useAuthStore();
+
+// WAC, nilai stok, dan total valuasi hanya untuk admin/manager.
+const canViewValuation = computed(
+  () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
+);
+
+// Ringkasan outlet dari endpoint valuasi; fallback ke jumlah halaman ini
+// bila endpoint belum termuat / gagal.
+const pageInventoryValue = computed(() =>
+  materials.value.reduce(
+    (sum, material) => sum + (parseApiDecimal(material.inventory_value) ?? 0),
+    0
+  )
+);
+
+const totalInventoryValue = computed(
+  () =>
+    parseApiDecimal(valuationSummary.value?.total_inventory_value) ??
+    pageInventoryValue.value
+);
+
+const unitStore = useUnitStore();
+const {
+  units: unitMasterOptions,
+  materialUnits,
+  materialHasMovements,
+  globalConversions,
+} = storeToRefs(unitStore);
 
 const { options: categoryOptions, load: loadCategoryOptions } = useCategoryOptions();
 
@@ -57,7 +97,7 @@ const summary = computed(() => {
 // FETCH CALLBACK
 // ==========================================
 const loadMaterials = () => {
-  const params: Record<string, any> = {
+  const params: Record<string, string | number | boolean> = {
     page: filters.page,
     per_page: DEFAULT_PER_PAGE,
   };
@@ -76,7 +116,7 @@ const loadMaterials = () => {
 // ==========================================
 // FILTERS (URL-synced, restored from URL)
 // ==========================================
-const { filters, applyFilters, changePage, resetFilters } = useTableFilters<RawMaterialFilterState>(
+const { filters, applyFilters, changePage } = useTableFilters<RawMaterialFilterState>(
   {
     search: '',
     category_id: '',
@@ -142,13 +182,24 @@ const handleStockFilterChange = (value: '' | 'low_stock' | 'out_of_stock') => {
 // ==========================================
 const handleAddMaterial = async () => {
   materialStore.clearErrors();
-  await loadCategoryOptions();
+  unitStore.clearErrors();
+  unitStore.clearMaterialContext();
+  await Promise.all([
+    loadCategoryOptions(),
+    unitStore.fetchUnits({ all: 'true' }),
+    unitStore.fetchGlobalConversions(),
+  ]);
   formModal.open(null);
 };
 
 const handleEditMaterial = async (material: RawMaterial) => {
   materialStore.clearErrors();
-  await loadCategoryOptions();
+  unitStore.clearErrors();
+  await Promise.all([
+    loadCategoryOptions(),
+    unitStore.fetchUnits({ all: 'true' }),
+    unitStore.fetchMaterialContext(material.id),
+  ]);
   formModal.open(material);
 };
 
@@ -179,6 +230,7 @@ const handleFormSubmit = async (payload: RawMaterialPayload) => {
     });
 
     loadMaterials();
+    if (canViewValuation.value) materialStore.fetchValuationSummary();
   }
 };
 
@@ -194,6 +246,12 @@ onMounted(() => {
   // Just trigger the initial fetch.
   loadMaterials();
   loadCategoryOptions();
+
+  // Nilai total outlet hanya untuk admin/manager; inventory tidak memanggil
+  // endpoint ini sama sekali.
+  if (canViewValuation.value) {
+    materialStore.fetchValuationSummary();
+  }
 });
 </script>
 
@@ -216,6 +274,10 @@ onMounted(() => {
       :active="summary.active"
       :low-stock="summary.lowStock"
       :out-of-stock="summary.outOfStock"
+      :can-view-valuation="canViewValuation"
+      :total-inventory-value="totalInventoryValue"
+      :valuation-summary="valuationSummary"
+      :is-loading-valuation="isLoadingValuation"
     />
 
     <!-- ========================================== -->
@@ -243,6 +305,7 @@ onMounted(() => {
         :materials="materials"
         :is-loading="isLoading"
         :error-message="errorMessage"
+        :can-view-valuation="canViewValuation"
         @view="handleViewMaterial"
         @edit="handleEditMaterial"
         @retry="loadMaterials"
@@ -270,6 +333,10 @@ onMounted(() => {
       :is-loading="isLoading"
       :material-to-edit="formModal.data.value"
       :category-options="categoryOptions"
+      :unit-options="unitMasterOptions"
+      :material-unit-options="materialUnits"
+      :has-movements="materialHasMovements"
+      :global-conversions="globalConversions"
       :errors="validationErrors"
       @close="formModal.close()"
       @submit="handleFormSubmit"
@@ -281,6 +348,7 @@ onMounted(() => {
     <MaterialViewDrawer
       :is-open="drawer.isOpen.value"
       :material="drawer.data.value"
+      :can-view-valuation="canViewValuation"
       @close="drawer.close()"
       @edit="(mat) => { drawer.close(); handleEditMaterial(mat); }"
     />

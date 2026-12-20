@@ -61,6 +61,13 @@ export const inventoryApi = {
   },
 
   /**
+   * Total valuasi outlet default. Hanya admin/manager yang boleh memanggil.
+   */
+  getValuationSummary() {
+    return api.get('/backoffice/inventory/valuation-summary');
+  },
+
+  /**
    * ==========================================
    * STOCK MOVEMENTS
    * ==========================================
@@ -70,10 +77,30 @@ export const inventoryApi = {
   },
 
   /**
+   * Simulates a movement without writing: conversion chain, balance, cost,
+   * WAC, valuation and anomaly flags (POST /inventory/movements/preview).
+   */
+  previewMovement(payload: StockMovementPayload) {
+    return api.post('/backoffice/inventory/movements/preview', payload);
+  },
+
+  /**
    * Records a new stock movement.
    * (Update and Delete are strictly forbidden for audit integrity).
    */
   createMovement(payload: StockMovementPayload) {
     return api.post('/backoffice/inventory/movements', payload);
-  }
+  },
+
+  /**
+   * Menulis baris REVERSAL untuk satu movement. Idempotency-Key wajib agar
+   * percobaan ulang tidak membalik dua kali.
+   */
+  reverseMovement(id: number, reason: string, idempotencyKey: string) {
+    return api.post(
+      `/backoffice/inventory/movements/${id}/reverse`,
+      { reason },
+      { headers: { 'Idempotency-Key': idempotencyKey } }
+    );
+  },
 };

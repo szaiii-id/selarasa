@@ -6,6 +6,16 @@ import { useLowStockAlert } from '@/shared/composables/useLowStockAlert';
 import SidebarNavLink from './SidebarNavLink.vue';
 import SidebarInventorySection from './SidebarInventorySection.vue';
 
+withDefaults(
+  defineProps<{
+    /** Jumlah pengajuan biaya yang menunggu review. */
+    pendingApprovalCount?: number;
+    /** Hanya admin/manager yang melihat tautan Persetujuan Biaya. */
+    canReviewCostApprovals?: boolean;
+  }>(),
+  { pendingApprovalCount: 0, canReviewCostApprovals: false },
+);
+
 const authStore = useAuthStore();
 const route = useRoute();
 
@@ -122,6 +132,8 @@ const { count: lowStockCount } = useLowStockAlert();
       v-if="canAccessInventory"
       v-model:open="inventoryOpen"
       :low-stock-count="lowStockCount"
+      :pending-approval-count="pendingApprovalCount"
+      :can-review-cost-approvals="canReviewCostApprovals"
     />
 
   </nav>

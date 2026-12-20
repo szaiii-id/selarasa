@@ -62,6 +62,39 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
     return validValue;
   };
 
+  // ==========================================================
+  // HELPER: Pilih Base Unit valid (wajib sejak bahan punya
+  // satuan & konversi)
+  // ==========================================================
+  const selectBaseUnit = async (page: any): Promise<string> => {
+    const modal = page.locator('.fixed.inset-0.z-50').first();
+    await expect(modal).toBeVisible({ timeout: 5000 });
+
+    const baseUnitSelect = modal.locator('#material-base-unit');
+    await expect(baseUnitSelect).toBeVisible();
+
+    // Tunggu master satuan selesai dimuat.
+    await expect(async () => {
+      const optionsCount = await baseUnitSelect.locator('option').count();
+      expect(optionsCount).toBeGreaterThan(1);
+    }).toPass({ timeout: 5000 });
+
+    const validValue = await baseUnitSelect.evaluate((el: any) => {
+      const options = Array.from(el.options) as any[];
+      const valid = options.find((o: any) => o.value && o.value !== '' && !o.disabled);
+      return valid ? valid.value : null;
+    });
+
+    if (!validValue) {
+      throw new Error('No valid base unit option found');
+    }
+
+    await baseUnitSelect.selectOption(validValue);
+    await expect(baseUnitSelect).toHaveValue(validValue);
+
+    return validValue;
+  };
+
   test.describe('A. ADMIN ROLE JOURNEY (Full Access)', () => {
 
     test.beforeEach(async ({ page }) => {
@@ -136,7 +169,10 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
       await selectValidCategory(page);
 
       await page.fill('input[placeholder="e.g., Fresh Milk UHT"]', uniqueName);
-      await page.fill('input[type="number"]', '10');
+      await page.fill('input[placeholder="5.00"]', '10');
+
+      // Base Unit wajib dipilih sebelum submit bisa aktif.
+      await selectBaseUnit(page);
 
       const submitBtn = page.locator('button:has-text("Create Material")');
       await expect(submitBtn).toBeEnabled({ timeout: 5000 });
@@ -159,9 +195,10 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
 
       // ✅ FIX
       await selectValidCategory(page);
+      await selectBaseUnit(page);
 
       await page.fill('input[placeholder="e.g., Fresh Milk UHT"]', 'Test Duplicate');
-      await page.fill('input[type="number"]', '10');
+      await page.fill('input[placeholder="5.00"]', '10');
 
       const submitBtn = page.locator('button:has-text("Create Material")');
       await expect(submitBtn).toBeEnabled({ timeout: 5000 });
@@ -182,6 +219,12 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
       await expect(page.locator('text=Current Stock')).toBeVisible();
       await expect(page.locator('text=read-only')).toBeVisible();
       await expect(page.locator('input[readonly]')).toBeVisible();
+
+      // Data lama tanpa Base Unit: pilih satuan agar form valid.
+      const baseUnitSelect = page.locator('#material-base-unit');
+      if (await baseUnitSelect.isEnabled() && (await baseUnitSelect.inputValue()) === '') {
+        await selectBaseUnit(page);
+      }
 
       const updatedName = `Updated E2E ${Date.now().toString().slice(-5)}`;
       await page.fill('input[placeholder="e.g., Fresh Milk UHT"]', updatedName);
@@ -322,7 +365,11 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
       await page.setViewportSize({ width: 375, height: 667 });
 
       await expect(page.locator('text=Total Materials')).toBeVisible();
-      await expect(page.locator('table')).toBeVisible();
+
+      // Di mobile tabel desktop disembunyikan dan diganti kartu.
+      await expect(page.locator('table')).toBeHidden();
+      await expect(page.locator('ul.md\\:hidden li').first()).toBeVisible();
+
       await expect(page.locator('button:has-text("Add Material")')).toBeVisible();
     });
 

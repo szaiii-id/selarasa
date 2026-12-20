@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use RuntimeException;
 
 class StockMovement extends Model
@@ -21,9 +22,56 @@ class StockMovement extends Model
     const UPDATED_AT = null;
 
     /**
+     * Types accepted since the pre-costing contract. Still written when the
+     * legacy payload (movement_type IN/OUT/ADJUSTMENT) is used, so the locked
+     * JSON contract does not change.
+     */
+    public const LEGACY_TYPES = ['IN', 'OUT', 'ADJUSTMENT'];
+
+    /**
+     * Costed vocabulary of the Moving WAC ledger.
+     */
+    public const COSTED_TYPES = [
+        'PURCHASE_IN',
+        'BONUS_IN',
+        'MANUAL_OUT',
+        'WASTE_OUT',
+        'MANUAL_ADJUST',
+        'REVERSAL',
+    ];
+
+    /**
      * Whitelist movement types — single source of truth.
      */
-    public const TYPES = ['IN', 'OUT', 'ADJUSTMENT'];
+    public const TYPES = [...self::LEGACY_TYPES, ...self::COSTED_TYPES];
+
+    /**
+     * Types a client may record through the movement endpoint. REVERSAL is
+     * excluded: it is only written by the reversal endpoint.
+     */
+    public const RECORDABLE_TYPES = [
+        ...self::LEGACY_TYPES,
+        'PURCHASE_IN',
+        'BONUS_IN',
+        'MANUAL_OUT',
+        'WASTE_OUT',
+        'MANUAL_ADJUST',
+    ];
+
+    /**
+     * Types that increase the balance.
+     */
+    public const INBOUND_TYPES = ['IN', 'PURCHASE_IN', 'BONUS_IN'];
+
+    /**
+     * Types that decrease the balance.
+     */
+    public const OUTBOUND_TYPES = ['OUT', 'MANUAL_OUT', 'WASTE_OUT'];
+
+    /**
+     * Types whose quantity is a signed delta.
+     */
+    public const ADJUSTMENT_TYPES = ['ADJUSTMENT', 'MANUAL_ADJUST'];
 
     protected $fillable = [
         'raw_material_id',
@@ -34,12 +82,44 @@ class StockMovement extends Model
         'balance_after',
         'reason',
         'reference_id',
+        'outlet_id',
+        'qty_delta',
+        'input_unit_id',
+        'input_qty',
+        'cost_input_mode',
+        'gross_total_cost',
+        'discount_amount',
+        'allocated_extra_cost',
+        'net_total_cost',
+        'unit_cost_snapshot',
+        'wac_before',
+        'wac_after',
+        'value_before',
+        'value_delta',
+        'value_after',
+        'cost_source',
+        'reference_movement_id',
+        'approved_by',
+        'idempotency_key',
+        'request_fingerprint',
     ];
 
     protected $casts = [
-        'quantity' => 'decimal:2',
-        'balance_before' => 'decimal:2',
-        'balance_after' => 'decimal:2',
+        'quantity' => 'decimal:4',
+        'balance_before' => 'decimal:4',
+        'balance_after' => 'decimal:4',
+        'qty_delta' => 'decimal:4',
+        'input_qty' => 'decimal:4',
+        'gross_total_cost' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
+        'allocated_extra_cost' => 'decimal:2',
+        'net_total_cost' => 'decimal:2',
+        'unit_cost_snapshot' => 'decimal:4',
+        'wac_before' => 'decimal:4',
+        'wac_after' => 'decimal:4',
+        'value_before' => 'decimal:4',
+        'value_delta' => 'decimal:4',
+        'value_after' => 'decimal:4',
     ];
 
     // ==========================================
@@ -101,6 +181,51 @@ class StockMovement extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return BelongsTo<Outlet, $this>
+     */
+    public function outlet(): BelongsTo
+    {
+        return $this->belongsTo(Outlet::class);
+    }
+
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
+    public function inputUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'input_unit_id');
+    }
+
+    /**
+     * Original movement this row reverses (or corrects).
+     *
+     * @return BelongsTo<StockMovement, $this>
+     */
+    public function referenceMovement(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reference_movement_id');
+    }
+
+    /**
+     * The REVERSAL row that corrects this movement, if any.
+     *
+     * @return HasOne<StockMovement, $this>
+     */
+    public function reversal(): HasOne
+    {
+        return $this->hasOne(self::class, 'reference_movement_id')
+            ->where('movement_type', 'REVERSAL');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     // ==========================================

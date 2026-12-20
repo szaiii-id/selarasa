@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { RawMaterial } from '@/features/inventory/types/inventory';
 import StockStatusBadge from '@/features/inventory/shared/components/StockStatusBadge.vue';
+import { formatApiCurrency } from '@/features/inventory/shared/utils/inventoryNumber';
 
 defineProps<{
   isOpen: boolean;
   material: RawMaterial | null;
+  /** WAC & nilai stok hanya untuk admin/manager. */
+  canViewValuation?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -142,6 +145,44 @@ const getStockBanner = (material: RawMaterial) => {
                   <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 {{ getStockBanner(material).message }}
+              </p>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- VALUASI (admin/manager)                     -->
+            <!-- ========================================== -->
+            <div v-if="canViewValuation" class="px-6 py-4 border-b border-gray-100">
+              <p class="text-[10px] uppercase tracking-widest text-disabled font-bold">
+                Valuasi Persediaan
+              </p>
+              <dl class="grid grid-cols-2 gap-4 mt-2">
+                <div>
+                  <dt class="text-[10px] text-text-secondary">WAC / Unit</dt>
+                  <dd
+                    class="text-sm font-mono font-bold mt-0.5"
+                    :class="material.needs_cost_baseline ? 'text-warning' : 'text-text-primary'"
+                  >
+                    {{ formatApiCurrency(material.wac_unit_cost, 2) }}
+                    <span class="text-[10px] font-medium text-text-secondary">
+                      / {{ material.unit }}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-[10px] text-text-secondary">Nilai Stok</dt>
+                  <dd class="text-sm font-mono font-bold mt-0.5">
+                    {{ formatApiCurrency(material.inventory_value, 0) }}
+                  </dd>
+                </div>
+              </dl>
+              <p
+                v-if="material.needs_cost_baseline"
+                class="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-warning/15 text-warning text-[10px] font-bold"
+              >
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                Perlu Baseline Biaya: isi harga awal lewat Stock Movement.
               </p>
             </div>
 

@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { useId } from 'vue';
+
+const reasonId = useId();
+const referenceId = useId();
+
 defineProps<{
   reason: string;
   referenceId: string;
@@ -34,14 +39,15 @@ const applyReason = (text: string) => {
 <template>
   <!-- Reason -->
   <div>
-    <label class="block text-[10px] font-bold uppercase tracking-widest text-text-secondary mb-2">
-      Reason <span class="text-error">*</span>
+    <label :for="reasonId" class="block text-[10px] font-bold uppercase tracking-widest text-text-secondary mb-2">
+      Alasan <span class="text-error">*</span>
     </label>
     <input
+      :id="reasonId"
       :value="reason"
       @input="onReasonInput"
       type="text"
-      placeholder="e.g., Supplier Delivery, Expired / Spillage"
+      placeholder="mis. Pengiriman supplier, barang rusak"
       maxlength="255"
       class="w-full px-4 py-3 rounded-xl bg-gray-50 border text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
       :class="errors.reason ? 'border-error' : 'border-gray-200'"
@@ -66,15 +72,16 @@ const applyReason = (text: string) => {
 
   <!-- Reference ID -->
   <div>
-    <label class="block text-[10px] font-bold uppercase tracking-widest text-text-secondary mb-2">
-      Reference ID
-      <span class="text-text-disabled font-normal normal-case">(optional)</span>
+    <label :for="referenceId" class="block text-[10px] font-bold uppercase tracking-widest text-text-secondary mb-2">
+      ID Referensi
+      <span class="text-text-disabled font-normal normal-case">(opsional)</span>
     </label>
     <input
+      :id="referenceId"
       :value="referenceId"
       @input="onReferenceInput"
       type="text"
-      placeholder="PO-2024-001 or invoice number"
+      placeholder="PO-2024-001 atau nomor nota"
       maxlength="100"
       class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm font-mono outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
       :class="errors.reference_id ? 'border-error' : 'border-gray-200'"

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Outlet;
 use App\Models\RawMaterial;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -13,7 +14,7 @@ class StockMovementFactory extends Factory
 
     public function definition(): array
     {
-        $type = $this->faker->randomElement(StockMovement::TYPES);
+        $type = $this->faker->randomElement(StockMovement::LEGACY_TYPES);
 
         $balanceBefore = $this->faker->randomFloat(2, 50, 500);
         $rawQuantity = $this->faker->randomFloat(2, 5, 50);
@@ -39,9 +40,11 @@ class StockMovementFactory extends Factory
             // Auto-create relations if not supplied
             'raw_material_id' => RawMaterial::factory(),
             'user_id' => User::factory(),
+            'outlet_id' => Outlet::factory(),
 
             'movement_type' => $type,
             'quantity' => $quantity,
+            'qty_delta' => fn (array $attributes) => $attributes['quantity'],
             'balance_before' => $balanceBefore,
             'balance_after' => $balanceAfter,
             'reason' => $this->faker->sentence(4),

@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 
 use App\DTOs\StockMovementData;
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\IndexStockMovementRequest;
-use App\Http\Requests\Inventory\StockMovementRequest;
+use App\Http\Requests\Inventory\ReverseStockMovementRequest;
+use App\Http\Requests\Inventory\StockMovementRequest as StoreStockMovementRequest;
+use App\Http\Resources\StockMovementRequestResource;
 use App\Http\Resources\StockMovementResource;
 use App\Models\StockMovement;
+use App\Models\User;
 use App\Services\InventoryService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class StockMovementController extends Controller
@@ -43,24 +49,157 @@ class StockMovementController extends Controller
         return StockMovementResource::collection($movements);
     }
 
-    public function store(StockMovementRequest $request): JsonResponse
+    /**
+     * Simulate a movement without writing: conversion chain, resulting
+     * balance, effective cost, WAC, valuation and anomaly flags.
+     */
+    public function preview(StoreStockMovementRequest $request): JsonResponse
+    {
+        $this->authorize('create', StockMovement::class);
+
+        $preview = $this->inventoryService->previewStockMovement(
+            StockMovementData::fromArray($request->validated())
+        );
+
+        $payload = $preview->toArray();
+
+        // DL-01: valuation numbers are for admin/manager only; WAC and stock
+        // stay visible to the inventory role.
+        $role = $request->user()?->roleValue();
+
+        if (! in_array($role, [Role::Admin->value, Role::Manager->value], true)) {
+            unset($payload['value_before'], $payload['value_delta'], $payload['value_after']);
+        }
+
+        return response()->json([
+            'data' => $payload,
+        ], Response::HTTP_OK);
+    }
+
+    public function store(StoreStockMovementRequest $request): JsonResponse
     {
         $this->authorize('create', StockMovement::class);
 
         $validated = $request->validated();
 
-        $userId = $request->user()->id;
+        /** @var User $actor */
+        $actor = $request->user();
+        $idempotencyKey = $this->idempotencyKey($request);
 
-        $movement = $this->inventoryService->processStockMovement(
+        $result = $this->inventoryService->processStockMovement(
             StockMovementData::fromArray($validated),
-            $userId
+            $actor,
+            $idempotencyKey
         );
 
+        // An anomalous purchase from the inventory role waits for approval:
+        // nothing was written to the ledger or the balance.
+        if ($result->isPending()) {
+            $pending = $result->pendingRequest;
+            $pending->load(['requestedBy', 'rawMaterial.category']);
+
+            $response = response()->json([
+                'message' => 'Stock movement requires approval by an admin or manager.',
+                'data' => new StockMovementRequestResource($pending),
+            ], Response::HTTP_ACCEPTED);
+
+            if ($idempotencyKey !== null && $result->replayed) {
+                $response->header('Idempotent-Replay', 'true');
+            }
+
+            return $response;
+        }
+
+        $movement = $result->movement;
         $movement->load(['rawMaterial.category', 'user']);
 
-        return response()->json([
+        $response = response()->json([
             'message' => 'Stock movement recorded successfully.',
             'data' => new StockMovementResource($movement),
         ], Response::HTTP_CREATED);
+
+        // A replayed request returns the original movement; mark it so
+        // clients can tell a retry from a fresh write.
+        if ($idempotencyKey !== null && ! $movement->wasRecentlyCreated) {
+            $response->header('Idempotent-Replay', 'true');
+        }
+
+        return $response;
+    }
+
+    /**
+     * Reverse a movement: writes an opposite REVERSAL row and restores the
+     * balance. Admin/manager only, and the Idempotency-Key is mandatory so a
+     * retry never reverses twice.
+     */
+    public function reverse(ReverseStockMovementRequest $request, int $id): JsonResponse
+    {
+        $original = $this->inventoryService->getMovementById($id);
+        $this->authorize('reverse', $original);
+
+        /** @var User $actor */
+        $actor = $request->user();
+
+        $result = $this->inventoryService->reverseStockMovement(
+            $id,
+            $actor,
+            (string) $request->validated('reason'),
+            $this->requiredIdempotencyKey($request)
+        );
+
+        $movement = $result->movement->load(['rawMaterial.category', 'user']);
+
+        $response = response()->json([
+            'message' => 'Stock movement reversed successfully.',
+            'data' => new StockMovementResource($movement),
+            'meta' => [
+                'wac_recalculated' => $result->wacRecalculated,
+            ],
+        ], Response::HTTP_CREATED);
+
+        if ($result->replayed) {
+            $response->header('Idempotent-Replay', 'true');
+        }
+
+        return $response;
+    }
+
+    /**
+     * Optional in this slice: when the header is sent it must be usable as a
+     * unique key (1-100 characters).
+     */
+    private function idempotencyKey(Request $request): ?string
+    {
+        $key = $request->header('Idempotency-Key');
+
+        if ($key === null) {
+            return null;
+        }
+
+        $key = trim($key);
+
+        if ($key === '' || mb_strlen($key) > 100) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => ['The Idempotency-Key header must be 1-100 characters.'],
+            ]);
+        }
+
+        return $key;
+    }
+
+    /**
+     * Reversal is a write that must never run twice, so the header is required.
+     */
+    private function requiredIdempotencyKey(Request $request): string
+    {
+        $key = $this->idempotencyKey($request);
+
+        if ($key === null) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => ['The Idempotency-Key header is required for this request.'],
+            ]);
+        }
+
+        return $key;
     }
 }

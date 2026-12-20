@@ -9,6 +9,7 @@ vi.mock('@/features/inventory/api/inventoryApi', () => ({
   inventoryApi: {
     getMovements: vi.fn(),
     createMovement: vi.fn(),
+    reverseMovement: vi.fn(),
   },
 }));
 
@@ -90,6 +91,42 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
       expect(store.validationErrors).toEqual({});
       expect(store.errorMessage).toBeNull();
       expect(store.isLoading).toBe(false);
+    });
+
+    it('[Happy Path] createMovement() mencatat outcome 201 untuk movement yang tercatat', async () => {
+      const store = useStockMovementStore();
+
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
+        status: 201,
+        data: { data: { id: 7 } },
+      } as any);
+
+      await store.createMovement({
+        raw_material_id: 1,
+        movement_type: 'IN',
+        quantity: 5,
+        reason: 'Restock',
+      });
+
+      expect(store.lastCreateOutcome).toEqual({ status: 201, pendingRequestId: null });
+    });
+
+    it('[Pending Path] createMovement() mencatat outcome 202 beserta id pengajuan', async () => {
+      const store = useStockMovementStore();
+
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
+        status: 202,
+        data: { data: { id: 42 } },
+      } as any);
+
+      await store.createMovement({
+        raw_material_id: 1,
+        movement_type: 'PURCHASE_IN',
+        input_qty: '5',
+        reason: 'Harga supplier melonjak',
+      });
+
+      expect(store.lastCreateOutcome).toEqual({ status: 202, pendingRequestId: 42 });
     });
 
     it('[Happy Path] createMovement() dengan tipe "out" tetap berhasil', async () => {
@@ -522,6 +559,84 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
       await store.createMovement({ material_id: 1, type: 'in', quantity: 10 });
 
       expect(store.errorMessage).toBe('Movement locked: audit trail in progress');
+    });
+  });
+
+  // =========================================================================
+  // 5. REVERSAL
+  // =========================================================================
+  describe('Reversal', () => {
+    it('[Happy Path] reverseMovement() mengirim id, alasan, dan idempotency key', async () => {
+      const store = useStockMovementStore();
+      const reversal = { id: 99, movement_type: 'REVERSAL' };
+
+      vi.mocked(inventoryApi.reverseMovement).mockResolvedValueOnce({
+        data: { data: reversal, meta: { wac_recalculated: false } },
+      } as any);
+
+      const result = await store.reverseMovement(7, 'Salah input', 'key-123');
+
+      expect(inventoryApi.reverseMovement).toHaveBeenCalledWith(7, 'Salah input', 'key-123');
+      expect(result).toEqual({ movement: reversal, wacRecalculated: false });
+      expect(store.isReversing).toBe(false);
+      expect(store.reverseErrors).toEqual({});
+      expect(store.reverseErrorMessage).toBeNull();
+    });
+
+    it('[Happy Path] meta wac_recalculated diteruskan ke pemanggil', async () => {
+      const store = useStockMovementStore();
+
+      vi.mocked(inventoryApi.reverseMovement).mockResolvedValueOnce({
+        data: { data: { id: 99 }, meta: { wac_recalculated: true } },
+      } as any);
+
+      const result = await store.reverseMovement(7, 'Koreksi WAC', 'key-1');
+
+      expect(result?.wacRecalculated).toBe(true);
+    });
+
+    it('[422] error validasi alasan masuk ke reverseErrors', async () => {
+      const store = useStockMovementStore();
+      const errors = { reason: ['The reason field is required.'] };
+
+      vi.mocked(inventoryApi.reverseMovement).mockRejectedValueOnce({
+        response: { status: 422, data: { errors } },
+      });
+
+      const result = await store.reverseMovement(7, '', 'key-1');
+
+      expect(result).toBeNull();
+      expect(store.reverseErrors).toEqual(errors);
+      expect(store.reverseErrorMessage).toBeNull();
+      expect(store.isReversing).toBe(false);
+    });
+
+    it('[409] movement sudah dibalik → pesan konflik ditampilkan', async () => {
+      const store = useStockMovementStore();
+
+      vi.mocked(inventoryApi.reverseMovement).mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: { message: 'Stock movement has already been reversed.' },
+        },
+      });
+
+      const result = await store.reverseMovement(7, 'Koreksi', 'key-1');
+
+      expect(result).toBeNull();
+      expect(store.reverseErrorMessage).toBe('Stock movement has already been reversed.');
+      expect(store.reverseErrors).toEqual({});
+    });
+
+    it('[Edge Case] clearReverseErrors() mereset keduanya', () => {
+      const store = useStockMovementStore();
+      store.reverseErrors = { reason: ['Err'] };
+      store.reverseErrorMessage = 'Konflik';
+
+      store.clearReverseErrors();
+
+      expect(store.reverseErrors).toEqual({});
+      expect(store.reverseErrorMessage).toBeNull();
     });
   });
 });

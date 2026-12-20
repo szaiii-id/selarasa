@@ -62,6 +62,18 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../pages/inventory/MovementIndex.vue'),
         meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
       },
+      {
+        path: 'inventory/cost-approvals',
+        name: 'InventoryCostApprovals',
+        component: () => import('../pages/inventory/CostApprovalIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
+        path: 'inventory/units',
+        name: 'InventoryUnits',
+        component: () => import('../pages/inventory/UnitIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
     ]
   },
 

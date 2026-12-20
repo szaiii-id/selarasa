@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             ShiftSeeder::class,
             CashierShiftSeeder::class,
+            UnitSeeder::class,
             InventorySeeder::class,
         ]);
 
