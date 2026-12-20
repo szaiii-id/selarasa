@@ -22,6 +22,7 @@ defineEmits<{
   (e: 'edit', variant: ProductVariant): void;
   (e: 'move-default', variant: ProductVariant): void;
   (e: 'toggle-active', variant: ProductVariant): void;
+  (e: 'outlet-settings', variant: ProductVariant): void;
   (e: 'delete', variant: ProductVariant): void;
   (e: 'retry'): void;
   (e: 'dismiss-conflict'): void;
@@ -29,14 +30,42 @@ defineEmits<{
 
 const { formatCurrency } = useCurrencyFormat();
 
+/** Current outlet row of a variant; null means unassigned (never a fallback). */
+const outletSettings = (variant: ProductVariant) => variant.outlet_settings[0] ?? null;
+
 const outletLabel = (variant: ProductVariant): string => {
-  const settings = variant.outlet_settings[0];
+  const settings = outletSettings(variant);
   if (!settings) return 'Unassigned';
   return settings.is_available ? 'Available' : 'Unavailable';
 };
 
+/**
+ * Outlet price only. Falls back to nothing: the template price is a separate
+ * column and is never shown here when the outlet row is missing.
+ */
+const outletPriceLabel = (variant: ProductVariant): string => {
+  const settings = outletSettings(variant);
+  if (!settings) return 'Unassigned';
+  if (settings.price === undefined) return 'Hidden';
+  return formatCurrency(Number(settings.price));
+};
+
 const outletReason = (variant: ProductVariant): string | undefined =>
-  variant.outlet_settings[0]?.unavailable_reason ?? undefined;
+  outletSettings(variant)?.unavailable_reason ?? undefined;
+
+const outletBadgeClass = (variant: ProductVariant): string => {
+  const settings = outletSettings(variant);
+  if (!settings) return 'bg-text-secondary/10 text-text-secondary border-text-secondary/20';
+  return settings.is_available
+    ? 'bg-success/10 text-success border-success/20'
+    : 'bg-warning/10 text-warning border-warning/20';
+};
+
+const outletDotClass = (variant: ProductVariant): string => {
+  const settings = outletSettings(variant);
+  if (!settings) return 'bg-text-secondary';
+  return settings.is_available ? 'bg-success' : 'bg-warning';
+};
 </script>
 
 <template>
@@ -58,7 +87,7 @@ const outletReason = (variant: ProductVariant): string | undefined =>
         <p class="text-[10px] text-text-secondary mt-0.5">
           {{
             canWrite
-              ? 'Template prices apply to new variants; the outlet price is managed separately.'
+              ? 'Template prices apply to new variants; the outlet price and availability belong to the current outlet.'
               : 'Availability is shown for the current outlet; prices are visible to admins and managers.'
           }}
         </p>
@@ -145,14 +174,15 @@ const outletReason = (variant: ProductVariant): string | undefined =>
     <!-- Table -->
     <div v-else class="overflow-x-auto">
       <table class="w-full text-sm">
-        <caption class="sr-only">Variants of {{ product.name }} with template price, outlet availability and status</caption>
+        <caption class="sr-only">Variants of {{ product.name }} with template price, outlet price, outlet availability and status</caption>
         <thead>
           <tr class="bg-white/40 text-text-secondary text-[10px] uppercase tracking-widest">
             <th scope="col" class="text-left px-6 py-3 font-bold">Variant</th>
-            <th v-if="canWrite" scope="col" class="text-left px-6 py-3 font-bold w-32">Price</th>
-            <th scope="col" class="text-left px-6 py-3 font-bold w-32">Outlet</th>
+            <th v-if="canWrite" scope="col" class="text-left px-6 py-3 font-bold w-28">Template price</th>
+            <th v-if="canWrite" scope="col" class="text-left px-6 py-3 font-bold w-32">Outlet price</th>
+            <th scope="col" class="text-left px-6 py-3 font-bold w-40">Outlet</th>
             <th scope="col" class="text-left px-6 py-3 font-bold w-28">Status</th>
-            <th v-if="canWrite" scope="col" class="text-right px-6 py-3 font-bold w-72">Actions</th>
+            <th v-if="canWrite" scope="col" class="text-right px-6 py-3 font-bold w-64">Actions</th>
           </tr>
         </thead>
 
@@ -179,42 +209,88 @@ const outletReason = (variant: ProductVariant): string | undefined =>
               {{
                 variant.default_price !== undefined
                   ? formatCurrency(Number(variant.default_price))
-                  : '-'
+                  : 'Hidden'
               }}
+            </td>
+
+            <!-- Outlet price (hidden for inventory; never falls back to template) -->
+            <td v-if="canWrite" class="px-6 py-3" data-testid="outlet-price">
+              <p
+                class="text-xs font-semibold tabular-nums"
+                :class="{ 'text-text-secondary italic font-medium': !outletSettings(variant) }"
+              >
+                {{ outletPriceLabel(variant) }}
+              </p>
             </td>
 
             <!-- Outlet availability -->
             <td class="px-6 py-3">
-              <span
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold"
-                :class="
-                  variant.outlet_settings[0]?.is_available
-                    ? 'bg-success/10 text-success border-success/20'
-                    : 'bg-text-secondary/10 text-text-secondary border-text-secondary/20'
-                "
-                :title="outletReason(variant)"
-              >
+              <div class="flex flex-col items-start gap-1">
                 <span
-                  class="w-1.5 h-1.5 rounded-full"
-                  :class="variant.outlet_settings[0]?.is_available ? 'bg-success' : 'bg-text-secondary'"
-                  aria-hidden="true"
-                ></span>
-                {{ outletLabel(variant) }}
-              </span>
+                  data-testid="outlet-status"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold"
+                  :class="outletBadgeClass(variant)"
+                  :title="outletReason(variant) ?? 'Current outlet availability'"
+                >
+                  <span
+                    class="w-1.5 h-1.5 rounded-full"
+                    :class="outletDotClass(variant)"
+                    aria-hidden="true"
+                  ></span>
+                  {{ outletLabel(variant) }}
+                </span>
+
+                <p
+                  v-if="outletReason(variant)"
+                  class="text-[10px] text-text-secondary max-w-[11rem] truncate"
+                  :title="outletReason(variant)"
+                >
+                  {{ outletReason(variant) }}
+                </p>
+
+                <button
+                  v-if="canWrite"
+                  type="button"
+                  @click="$emit('outlet-settings', variant)"
+                  :aria-label="`Outlet settings for ${variant.name}`"
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-info/20 bg-info/5 text-info text-[10px] font-bold hover:bg-info/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40"
+                >
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                  {{ outletSettings(variant) ? 'Edit outlet' : 'Assign outlet' }}
+                </button>
+              </div>
             </td>
 
             <!-- Status -->
             <td class="px-6 py-3">
-              <span
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold"
-                :class="
-                  variant.is_active
-                    ? 'bg-success/10 text-success border-success/20'
-                    : 'bg-text-secondary/10 text-text-secondary border-text-secondary/20'
-                "
-              >
-                {{ variant.is_active ? 'Active' : 'Inactive' }}
-              </span>
+              <div class="flex flex-col items-start gap-1">
+                <span
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold"
+                  :class="
+                    variant.is_active
+                      ? 'bg-success/10 text-success border-success/20'
+                      : 'bg-text-secondary/10 text-text-secondary border-text-secondary/20'
+                  "
+                >
+                  {{ variant.is_active ? 'Active' : 'Inactive' }}
+                </span>
+
+                <!-- Effective availability: product && variant && outlet -->
+                <span
+                  v-if="variant.is_active"
+                  data-testid="variant-effective"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold"
+                  :class="
+                    variant.effectively_available
+                      ? 'bg-info/10 text-info border-info/20'
+                      : 'bg-warning/10 text-warning border-warning/20'
+                  "
+                >
+                  {{ variant.effectively_available ? 'Sellable' : 'Sold out' }}
+                </span>
+              </div>
             </td>
 
             <!-- Actions -->

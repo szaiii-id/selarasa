@@ -35,6 +35,7 @@ vi.mock('@/features/catalog/products/api/catalogProductApi', () => ({
     createVariant: vi.fn(),
     updateVariant: vi.fn(),
     deleteVariant: vi.fn(),
+    updateOutletSettings: vi.fn(),
   },
 }));
 
@@ -115,6 +116,7 @@ const mountPage = () =>
         ProductFormModal: true,
         VariantPanel: true,
         VariantFormModal: true,
+        OutletSettingsModal: true,
         ConfirmModal: true,
         SuccessModal: true,
         Teleport: true,
@@ -179,6 +181,7 @@ describe('ProductIndex.vue', () => {
     vi.mocked(catalogProductApi.createVariant).mockResolvedValue({} as never);
     vi.mocked(catalogProductApi.updateVariant).mockResolvedValue({} as never);
     vi.mocked(catalogProductApi.deleteVariant).mockResolvedValue({} as never);
+    vi.mocked(catalogProductApi.updateOutletSettings).mockResolvedValue({} as never);
 
     vi.mocked(catalogCategoryApi.getCategories).mockResolvedValue({
       data: { data: [] },
@@ -336,6 +339,94 @@ describe('ProductIndex.vue', () => {
     expect(wrapper.findComponent({ name: 'VariantPanel' }).props('conflictMessage')).toBe(
       message,
     );
+  });
+
+  // =========================================================================
+  // OUTLET SETTINGS
+  // =========================================================================
+  it('opens outlet settings from the variant panel and saves through the API', async () => {
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await wrapper.findComponent({ name: 'ProductTable' }).vm.$emit('variants', product());
+    await flushPromises();
+
+    await wrapper
+      .findComponent({ name: 'VariantPanel' })
+      .vm.$emit('outlet-settings', variant({ id: 11, outlet_settings: [] }));
+    await flushPromises();
+
+    const modal = wrapper.findComponent({ name: 'OutletSettingsModal' });
+    expect(modal.props('variant')).toMatchObject({ id: 11 });
+    expect(modal.props('product')).toMatchObject({ id: 1 });
+
+    await modal.vm.$emit('submit', {
+      price: '31000.00',
+      is_available: true,
+      unavailable_reason: null,
+    });
+    await flushPromises();
+
+    expect(catalogProductApi.updateOutletSettings).toHaveBeenCalledWith(11, {
+      price: '31000.00',
+      is_available: true,
+      unavailable_reason: null,
+    });
+    expect(wrapper.findComponent({ name: 'SuccessModal' }).props('title')).toBe(
+      'Outlet settings saved',
+    );
+    expect(catalogProductApi.getVariants).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps outlet settings 422 errors in the modal', async () => {
+    const errors = { price: ['The price must be a positive amount with at most two decimals.'] };
+    vi.mocked(catalogProductApi.updateOutletSettings).mockRejectedValueOnce({
+      response: { status: 422, data: { errors } },
+    });
+
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await wrapper.findComponent({ name: 'ProductTable' }).vm.$emit('variants', product());
+    await flushPromises();
+    await wrapper.findComponent({ name: 'VariantPanel' }).vm.$emit('outlet-settings', variant({ id: 11 }));
+    await flushPromises();
+
+    const modal = wrapper.findComponent({ name: 'OutletSettingsModal' });
+    await modal.vm.$emit('submit', {
+      price: '10.999',
+      is_available: true,
+      unavailable_reason: null,
+    });
+    await flushPromises();
+
+    expect(modal.props('errors')).toEqual(errors);
+    expect(modal.props('generalError')).toBeNull();
+  });
+
+  it('surfaces a 403 from outlet settings as a general error', async () => {
+    const message = 'This action is unauthorized.';
+    vi.mocked(catalogProductApi.updateOutletSettings).mockRejectedValueOnce({
+      response: { status: 403, data: { message } },
+    });
+
+    const wrapper = mountPage();
+    await flushPromises();
+
+    await wrapper.findComponent({ name: 'ProductTable' }).vm.$emit('variants', product());
+    await flushPromises();
+    await wrapper.findComponent({ name: 'VariantPanel' }).vm.$emit('outlet-settings', variant({ id: 11 }));
+    await flushPromises();
+
+    const modal = wrapper.findComponent({ name: 'OutletSettingsModal' });
+    await modal.vm.$emit('submit', {
+      price: '31000.00',
+      is_available: true,
+      unavailable_reason: null,
+    });
+    await flushPromises();
+
+    expect(modal.props('generalError')).toBe(message);
   });
 
   // =========================================================================

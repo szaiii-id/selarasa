@@ -17,6 +17,7 @@ vi.mock('@/features/catalog/products/api/catalogProductApi', () => ({
     createVariant: vi.fn(),
     updateVariant: vi.fn(),
     deleteVariant: vi.fn(),
+    updateOutletSettings: vi.fn(),
   },
 }));
 
@@ -129,6 +130,59 @@ describe('useProductVariantStore', () => {
     const ok = await store.deleteVariant(4, 1);
 
     expect(ok).toBe(false);
+    expect(store.errorMessage).toBe(message);
+  });
+
+  it('updateOutletSettings() sends the payload and returns true', async () => {
+    const store = useProductVariantStore();
+    const payload = {
+      price: '28000.00',
+      is_available: true,
+      unavailable_reason: null,
+    };
+
+    vi.mocked(catalogProductApi.updateOutletSettings).mockResolvedValueOnce({} as never);
+
+    const ok = await store.updateOutletSettings(1, payload);
+
+    expect(ok).toBe(true);
+    expect(catalogProductApi.updateOutletSettings).toHaveBeenCalledWith(1, payload);
+  });
+
+  it('updateOutletSettings() partitions a 422 into validationErrors', async () => {
+    const store = useProductVariantStore();
+    const errors = { price: ['The price must be a positive amount with at most two decimals.'] };
+
+    vi.mocked(catalogProductApi.updateOutletSettings).mockRejectedValueOnce({
+      response: { status: 422, data: { errors } },
+    });
+
+    const ok = await store.updateOutletSettings(1, {
+      price: '10.999',
+      is_available: true,
+      unavailable_reason: null,
+    });
+
+    expect(ok).toBe(false);
+    expect(store.validationErrors).toEqual(errors);
+  });
+
+  it('updateOutletSettings() exposes a 403 as a general error', async () => {
+    const store = useProductVariantStore();
+    const message = 'This action is unauthorized.';
+
+    vi.mocked(catalogProductApi.updateOutletSettings).mockRejectedValueOnce({
+      response: { status: 403, data: { message } },
+    });
+
+    const ok = await store.updateOutletSettings(1, {
+      price: '28000.00',
+      is_available: true,
+      unavailable_reason: null,
+    });
+
+    expect(ok).toBe(false);
+    expect(store.errorStatus).toBe(403);
     expect(store.errorMessage).toBe(message);
   });
 

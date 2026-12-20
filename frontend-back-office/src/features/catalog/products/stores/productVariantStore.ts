@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { catalogProductApi } from '@/features/catalog/products/api/catalogProductApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type {
+  OutletSettingsPayload,
   ProductVariant,
   VariantPayload,
 } from '@/features/catalog/products/types/product';
@@ -136,6 +137,31 @@ export const useProductVariantStore = defineStore('productVariant', () => {
     }
   };
 
+  /**
+   * Save the current outlet's price/availability for a variant.
+   *
+   * The row is scoped to the outlet by the backend (OutletContext), so no
+   * outlet id is sent from the client. The page reloads the variants after a
+   * success, which also refreshes `effectively_available`.
+   */
+  const updateOutletSettings = async (
+    variantId: number,
+    payload: OutletSettingsPayload,
+  ): Promise<boolean> => {
+    beginRequest();
+    clearErrors();
+
+    try {
+      await catalogProductApi.updateOutletSettings(variantId, payload);
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Failed to update the outlet settings.');
+      return false;
+    } finally {
+      endRequest();
+    }
+  };
+
   return {
     // State
     variants,
@@ -150,5 +176,6 @@ export const useProductVariantStore = defineStore('productVariant', () => {
     createVariant,
     updateVariant,
     deleteVariant,
+    updateOutletSettings,
   };
 });

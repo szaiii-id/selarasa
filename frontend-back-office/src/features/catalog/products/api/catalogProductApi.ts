@@ -1,5 +1,6 @@
 import api from '@/shared/api/axios';
 import type {
+  OutletSettingsPayload,
   ProductFilters,
   ProductPayload,
   VariantPayload,
@@ -67,5 +68,12 @@ export const catalogProductApi = {
 
   deleteVariant(productId: number, variantId: number) {
     return api.delete(`/backoffice/catalog/products/${productId}/variants/${variantId}`);
+  },
+
+  // ==========================================
+  // OUTLET SETTINGS (current outlet only)
+  // ==========================================
+  updateOutletSettings(variantId: number, payload: OutletSettingsPayload) {
+    return api.put(`/backoffice/catalog/variants/${variantId}/outlet-settings`, payload);
   },
 };

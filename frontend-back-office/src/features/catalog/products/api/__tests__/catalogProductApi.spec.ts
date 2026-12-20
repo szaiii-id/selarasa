@@ -81,4 +81,18 @@ describe('catalogProductApi', () => {
     });
     expect(api.delete).toHaveBeenCalledWith('/backoffice/catalog/products/4/variants/9');
   });
+
+  it('puts the outlet settings on the variant endpoint', () => {
+    catalogProductApi.updateOutletSettings(9, {
+      price: '28000.00',
+      is_available: false,
+      unavailable_reason: 'Out of stock',
+    });
+
+    expect(api.put).toHaveBeenCalledWith('/backoffice/catalog/variants/9/outlet-settings', {
+      price: '28000.00',
+      is_available: false,
+      unavailable_reason: 'Out of stock',
+    });
+  });
 });

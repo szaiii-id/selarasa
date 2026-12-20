@@ -41,3 +41,22 @@ export function normalizeMoneyInput(raw: string): string | null {
   const [whole, fraction = ''] = value.split('.');
   return `${whole}.${fraction.padEnd(2, '0')}`;
 }
+
+/**
+ * Render a decimal string the id-ID way for a money input: grouping dots and
+ * a comma decimal, without the currency symbol ("28000.50" -> "28.000,5").
+ *
+ * Built from the string itself (not Number) so large amounts keep every
+ * digit. Values that are not valid decimals are returned untouched and left
+ * to validation.
+ */
+export function formatMoneyInput(value: string | null | undefined): string {
+  const normalized = value?.trim() ?? '';
+  if (!DECIMAL_PATTERN.test(normalized)) return normalized;
+
+  const [whole = '', fraction = ''] = normalized.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const trimmedFraction = fraction.replace(/0+$/, '');
+
+  return trimmedFraction ? `${grouped},${trimmedFraction}` : grouped;
+}

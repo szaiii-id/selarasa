@@ -27,6 +27,19 @@ export interface OutletVariantSettings {
 }
 
 /**
+ * Payload for PUT /variants/{variant}/outlet-settings.
+ *
+ * `price` is a plain decimal string ("28000.00"), never a float and never a
+ * pre-formatted Rupiah value. The backend clears the reason when the variant
+ * is available, so the UI sends null explicitly in that case.
+ */
+export interface OutletSettingsPayload {
+  price: string;
+  is_available: boolean;
+  unavailable_reason: string | null;
+}
+
+/**
  * Variant returned by /products/{product}/variants.
  *
  * An empty `outlet_settings` list means the variant is unassigned at the

@@ -8,6 +8,7 @@ import { useAuthStore } from '@/shared/stores/authStore';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
 import type {
+  OutletSettingsPayload,
   Product,
   ProductFilterState,
   ProductFormSubmission,
@@ -26,6 +27,7 @@ import ProductPagination from '@/features/catalog/products/components/ProductPag
 import ProductFormModal from '@/features/catalog/products/components/ProductFormModal.vue';
 import VariantPanel from '@/features/catalog/products/components/VariantPanel.vue';
 import VariantFormModal from '@/features/catalog/products/components/VariantFormModal.vue';
+import OutletSettingsModal from '@/features/catalog/products/components/OutletSettingsModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
 import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 
@@ -109,6 +111,7 @@ const confirmModal = useModal<Product | null>(null);
 const successModal = useModal({ title: '', message: '' });
 const variantFormModal = useModal<ProductVariant | null>(null);
 const variantConfirmModal = useModal<ProductVariant | null>(null);
+const outletSettingsModal = useModal<ProductVariant | null>(null);
 
 /** Last 409 message, kept outside the modal so it survives its close. */
 const conflictMessage = ref<string | null>(null);
@@ -116,6 +119,7 @@ const variantConflictMessage = ref<string | null>(null);
 /** General (non-field) failures shown inside the form modals. */
 const formError = ref<string | null>(null);
 const variantFormError = ref<string | null>(null);
+const outletSettingsError = ref<string | null>(null);
 
 /** Product whose variant panel is open below the table. */
 const selectedProduct = ref<Product | null>(null);
@@ -368,6 +372,40 @@ const executeVariantDelete = async () => {
 };
 
 // ==========================================
+// OUTLET SETTINGS (price & availability)
+// ==========================================
+const openOutletSettings = (variant: ProductVariant) => {
+  variantStore.clearErrors();
+  outletSettingsError.value = null;
+  outletSettingsModal.open(variant);
+};
+
+const handleOutletSettingsSubmit = async (payload: OutletSettingsPayload) => {
+  const variant = outletSettingsModal.data.value;
+  if (!variant) return;
+
+  outletSettingsError.value = null;
+  const success = await variantStore.updateOutletSettings(variant.id, payload);
+
+  if (success) {
+    outletSettingsModal.close();
+    successModal.open({
+      title: 'Outlet settings saved',
+      message: `Price and availability for "${variant.name}" have been updated at this outlet.`,
+    });
+    refreshVariants();
+    loadProducts();
+    return;
+  }
+
+  // 422 stays on the field errors; anything else (403, network) is general.
+  if (variantStore.errorStatus !== null && variantStore.errorStatus !== 422) {
+    outletSettingsError.value = variantStore.errorMessage;
+    variantStore.clearErrors();
+  }
+};
+
+// ==========================================
 // LIFECYCLE
 // ==========================================
 onMounted(() => {
@@ -465,6 +503,7 @@ onMounted(() => {
       @edit="openVariantEdit"
       @move-default="moveVariantDefault"
       @toggle-active="toggleVariantActive"
+      @outlet-settings="openOutletSettings"
       @delete="askVariantDelete"
       @retry="refreshVariants"
       @dismiss-conflict="variantConflictMessage = null"
@@ -490,6 +529,17 @@ onMounted(() => {
       :general-error="variantFormError"
       @close="variantFormModal.close()"
       @submit="handleVariantSubmit"
+    />
+
+    <OutletSettingsModal
+      :is-open="outletSettingsModal.isOpen.value"
+      :is-loading="isVariantLoading"
+      :variant="outletSettingsModal.data.value"
+      :product="selectedProduct"
+      :errors="variantValidationErrors"
+      :general-error="outletSettingsError"
+      @close="outletSettingsModal.close()"
+      @submit="handleOutletSettingsSubmit"
     />
 
     <ConfirmModal

@@ -131,12 +131,53 @@ describe('VariantPanel.vue', () => {
     expect(wrapper.text()).toContain('Unavailable');
   });
 
-  it('hides the price and action columns for inventory', () => {
+  it('shows the outlet price and never falls back to the template price', () => {
+    const wrapper = mountPanel({
+      variants: [
+        variant({ id: 1, default_price: '28000.00', outlet_settings: [] }),
+        variant({
+          id: 2,
+          name: 'Large',
+          is_default: false,
+          default_price: '28000.00',
+          outlet_settings: [
+            {
+              id: 12,
+              outlet_id: 1,
+              product_variant_id: 2,
+              price: '31500.00',
+              is_available: true,
+              unavailable_reason: null,
+              created_at: null,
+              updated_at: null,
+            },
+          ],
+        }),
+      ],
+    });
+
+    const outletPrices = wrapper.findAll('[data-testid="outlet-price"]');
+    expect(outletPrices[0]!.text()).toBe('Unassigned');
+    expect(outletPrices[0]!.text()).not.toContain('28.000');
+    expect(outletPrices[1]!.text()).toContain('31.500');
+  });
+
+  it('marks an unassigned variant as sold out even when the template is active', () => {
+    const wrapper = mountPanel({
+      variants: [variant({ outlet_settings: [], effectively_available: false })],
+    });
+
+    expect(wrapper.find('[data-testid="outlet-status"]').text()).toBe('Unassigned');
+    expect(wrapper.find('[data-testid="variant-effective"]').text()).toBe('Sold out');
+  });
+
+  it('hides the price columns and outlet settings action for inventory', () => {
     const wrapper = mountPanel({ variants: [variant()], canWrite: false });
 
-    const headers = wrapper.findAll('thead th').map((th) => th.text());
-    expect(headers).not.toContain('Price');
-    expect(headers).not.toContain('Actions');
+    const headers = wrapper.findAll('thead th').map((th) => th.text().toLowerCase());
+    expect(headers.some((header) => header.includes('price'))).toBe(false);
+    expect(headers).not.toContain('actions');
+    expect(wrapper.find('[data-testid="outlet-price"]').exists()).toBe(false);
     expect(wrapper.findAll('tbody button')).toHaveLength(0);
   });
 
@@ -164,6 +205,15 @@ describe('VariantPanel.vue', () => {
     expect(wrapper.emitted('edit')).toEqual([[row]]);
     expect(wrapper.emitted('toggle-active')).toEqual([[row]]);
     expect(wrapper.emitted('delete')).toEqual([[row]]);
+  });
+
+  it('emits outlet-settings from the outlet cell', async () => {
+    const row = variant({ id: 6, name: 'Jumbo' });
+    const wrapper = mountPanel({ variants: [row] });
+
+    await wrapper.find('button[aria-label="Outlet settings for Jumbo"]').trigger('click');
+
+    expect(wrapper.emitted('outlet-settings')).toEqual([[row]]);
   });
 
   it('offers Activate for an inactive variant', async () => {
