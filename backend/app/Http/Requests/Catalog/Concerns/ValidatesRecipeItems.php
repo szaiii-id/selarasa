@@ -212,7 +212,7 @@ trait ValidatesRecipeItems
         $variantId = $this->route('variant');
 
         $this->recipeVariant = is_numeric($variantId)
-            ? ProductVariant::query()->with('product')->find((int) $variantId)
+            ? ProductVariant::query()->with('product')->whereHas('product')->find((int) $variantId)
             : null;
 
         return $this->recipeVariant;

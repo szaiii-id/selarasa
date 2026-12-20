@@ -929,6 +929,45 @@ describe('recipe role matrix', function () {
 });
 
 // ==========================================
+// SOFT-DELETED PRODUCT
+// ==========================================
+
+describe('variant whose product is soft deleted', function () {
+
+    it('answers 404 instead of failing on show, preview and save', function () {
+        $variant = ($this->variant)();
+        $material = ($this->material)($this->gram, 'First', 'RM-1');
+        ($this->line)($variant, $material, $this->gram, '10');
+        $variant->product->delete();
+
+        Sanctum::actingAs($this->admin);
+
+        $item = [['raw_material_id' => $material->id, 'unit_id' => $this->gram->id, 'net_qty' => '10']];
+
+        $this->getJson(($this->recipeUrl)($variant))->assertNotFound();
+        $this->postJson(($this->recipeUrl)($variant).'/preview', ['items' => $item])->assertNotFound();
+        $this->putJson(($this->recipeUrl)($variant), ['expected_version' => 0, 'items' => $item])->assertNotFound();
+    });
+
+    it('rejects a copy source whose product is soft deleted', function () {
+        $source = ($this->variant)();
+        $target = ($this->variant)();
+        $material = ($this->material)($this->gram, 'First', 'RM-1');
+        ($this->line)($source, $material, $this->gram, '10');
+        $source->product->delete();
+
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson(($this->recipeUrl)($target).'/copy', [
+            'source_variant_id' => $source->id,
+            'expected_version' => 0,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['source_variant_id']);
+    });
+});
+
+// ==========================================
 // QUERY EFFICIENCY
 // ==========================================
 

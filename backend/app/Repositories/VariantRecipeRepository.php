@@ -21,13 +21,19 @@ class VariantRecipeRepository implements VariantRecipeRepositoryInterface
 {
     public function findVariant(int $variantId): ?ProductVariant
     {
-        return ProductVariant::query()->with('product')->find($variantId);
+        // A variant of a soft-deleted product has no live product row, and the
+        // recipe code reads product.stock_mode / id / name: treat it as gone.
+        return ProductVariant::query()
+            ->with('product')
+            ->whereHas('product')
+            ->find($variantId);
     }
 
     public function lockVariant(int $variantId): ?ProductVariant
     {
         return ProductVariant::query()
             ->with('product')
+            ->whereHas('product')
             ->lockForUpdate()
             ->find($variantId);
     }
@@ -39,6 +45,7 @@ class VariantRecipeRepository implements VariantRecipeRepositoryInterface
 
         return ProductVariant::query()
             ->with('product')
+            ->whereHas('product')
             ->whereIn('id', $ids)
             ->orderBy('id')
             ->lockForUpdate()
