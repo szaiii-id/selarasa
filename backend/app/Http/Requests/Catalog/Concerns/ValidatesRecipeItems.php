@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Catalog\Concerns;
 
+use App\Contracts\Repositories\UnitConversionRepositoryInterface;
 use App\Exceptions\UnitConversionNotAllowedException;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
@@ -111,6 +112,13 @@ trait ValidatesRecipeItems
             ->keyBy('id');
 
         $conversions = app(UnitConversionService::class);
+
+        // One edge set for the whole payload: factor() then resolves every
+        // line from memory instead of querying per raw material.
+        $conversions->primeActiveEdges(
+            app(UnitConversionRepositoryInterface::class)
+                ->getActiveForIngredients(array_values(array_unique($materialIds)))
+        );
 
         foreach ($items as $index => $item) {
             if (! is_array($item)) {

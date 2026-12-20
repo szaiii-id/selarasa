@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Recipe;
 
+use App\Contracts\Repositories\UnitConversionRepositoryInterface;
 use App\Contracts\Repositories\VariantRecipeRepositoryInterface;
 use App\DTOs\Recipe\RecipeCostResult;
 use App\DTOs\Recipe\RecipeDetailResult;
@@ -38,6 +39,7 @@ final class VariantRecipeService
 {
     public function __construct(
         private readonly VariantRecipeRepositoryInterface $repository,
+        private readonly UnitConversionRepositoryInterface $conversionRepository,
         private readonly RecipeResolverService $resolver,
         private readonly RecipeCostService $costService,
         private readonly UnitConversionService $unitConversionService,
@@ -102,6 +104,7 @@ final class VariantRecipeService
     public function preview(ProductVariant $variant, array $items): RecipeDetailResult
     {
         $lines = $this->inMemoryLines($variant, $items);
+        $this->primeConversionGraphFor($lines);
         $resolved = $this->resolver->resolveLines($variant, $lines);
 
         return $this->toDetail($variant, $resolved, $lines);
@@ -416,9 +419,30 @@ final class VariantRecipeService
 
     private function detailForVariant(ProductVariant $variant): RecipeDetailResult
     {
-        $resolved = $this->resolver->resolve($variant);
+        $this->resolver->loadForResolution($variant);
+        $this->primeConversionGraphFor($variant->recipes);
+        $resolved = $this->resolver->resolveLines($variant, $variant->recipes);
 
         return $this->toDetail($variant, $resolved, $variant->recipes);
+    }
+
+    /**
+     * Prime both conversion graphs from the material ids of the lines about
+     * to be resolved, so the query count does not grow with the line count.
+     *
+     * @param  iterable<int, VariantRecipe>  $lines
+     */
+    private function primeConversionGraphFor(iterable $lines): void
+    {
+        $materialIds = [];
+
+        foreach ($lines as $line) {
+            $materialIds[] = (int) $line->raw_material_id;
+        }
+
+        $this->primeConversionGraph(
+            $this->conversionRepository->getActiveForIngredients(array_values(array_unique($materialIds)))
+        );
     }
 
     /**

@@ -13,10 +13,36 @@ use App\Models\UnitConversion;
 use App\Models\User;
 use App\Models\VariantRecipe;
 use App\Models\VariantRecipeRevision;
+use App\Support\OutletContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
+
+/**
+ * Count the SQL queries executed while the callback runs, optionally only
+ * those touching one table.
+ */
+function variantRecipeQueryCount(Closure $callback, ?string $table = null): int
+{
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $callback();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $queries = collect(DB::getQueryLog())->pluck('query');
+
+    if ($table !== null) {
+        $queries = $queries->filter(fn (string $sql): bool => str_contains($sql, "\"{$table}\""));
+    }
+
+    return $queries->count();
+}
 
 beforeEach(function () {
     $this->outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
@@ -899,5 +925,89 @@ describe('recipe role matrix', function () {
         Sanctum::actingAs($this->admin);
 
         $this->getJson('/api/v1/backoffice/catalog/variants/999999/recipe')->assertNotFound();
+    });
+});
+
+// ==========================================
+// QUERY EFFICIENCY
+// ==========================================
+
+describe('recipe query efficiency', function () {
+
+    beforeEach(function () {
+        $this->kilogram = Unit::factory()->create(['code' => 'KG', 'dimension' => 'mass']);
+
+        UnitConversion::factory()->create([
+            'ingredient_id' => null,
+            'from_unit_id' => $this->kilogram->id,
+            'to_unit_id' => $this->gram->id,
+            'multiplier' => '1000',
+        ]);
+    });
+
+    it('keeps the detail query count constant as recipe lines grow', function () {
+        // Resolve the request-scoped outlet once so both measurements share
+        // the same baseline (it is cached for the rest of the scope).
+        app(OutletContext::class)->id();
+
+        $build = function (int $lineCount): ProductVariant {
+            $variant = ($this->variant)();
+
+            foreach (range(1, $lineCount) as $index) {
+                $material = ($this->material)($this->gram, "Material {$lineCount}-{$index}", "RM-Q-{$lineCount}-{$index}");
+                ($this->line)($variant, $material, $this->kilogram, '1', $index);
+            }
+
+            return $variant;
+        };
+
+        Sanctum::actingAs($this->admin);
+
+        $oneLine = $build(1);
+        $oneLineQueries = variantRecipeQueryCount(
+            fn () => $this->getJson(($this->recipeUrl)($oneLine))->assertOk()
+        );
+
+        $tenLines = $build(10);
+        $tenLineQueries = variantRecipeQueryCount(
+            fn () => $this->getJson(($this->recipeUrl)($tenLines))->assertOk()
+        );
+
+        expect($tenLineQueries)->toBe($oneLineQueries);
+    });
+
+    it('keeps the preview query count constant as recipe lines grow', function () {
+        app(OutletContext::class)->id();
+
+        $build = function (int $lineCount): array {
+            $items = [];
+
+            foreach (range(1, $lineCount) as $index) {
+                $material = ($this->material)($this->gram, "Material {$lineCount}-{$index}", "RM-P-{$lineCount}-{$index}");
+                $items[] = ['raw_material_id' => $material->id, 'unit_id' => $this->kilogram->id, 'net_qty' => '1'];
+            }
+
+            return $items;
+        };
+
+        $variant = ($this->variant)();
+        $oneLine = $build(1);
+        $tenLines = $build(10);
+
+        Sanctum::actingAs($this->admin);
+
+        // Full equality is impossible here: the exists validation rules query
+        // once per item. What must not grow is the conversion graph lookups.
+        $oneLineQueries = variantRecipeQueryCount(
+            fn () => $this->postJson(($this->recipeUrl)($variant).'/preview', ['items' => $oneLine])->assertOk(),
+            'unit_conversions',
+        );
+
+        $tenLineQueries = variantRecipeQueryCount(
+            fn () => $this->postJson(($this->recipeUrl)($variant).'/preview', ['items' => $tenLines])->assertOk(),
+            'unit_conversions',
+        );
+
+        expect($tenLineQueries)->toBe($oneLineQueries);
     });
 });

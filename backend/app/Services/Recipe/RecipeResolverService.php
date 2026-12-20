@@ -33,6 +33,20 @@ final class RecipeResolverService
 
     public function resolve(ProductVariant $variant): ResolvedRecipe
     {
+        $this->loadForResolution($variant);
+
+        return $this->resolveLines($variant, $variant->recipes);
+    }
+
+    /**
+     * Eager load every relation resolveLines() reads.
+     *
+     * Callers that need the loaded lines before resolving (for example to
+     * prime the conversion graph from their material ids) call this first,
+     * then resolveLines(), so nothing is loaded twice.
+     */
+    public function loadForResolution(ProductVariant $variant): void
+    {
         // Force a fresh eager load: the outlet-scoped relations must reflect
         // the current OutletContext, never a relation cached under another one.
         $variant->load([
@@ -41,8 +55,6 @@ final class RecipeResolverService
             'recipes.rawMaterial.baseUnit',
             'recipes.rawMaterial.currentOutletIngredient',
         ]);
-
-        return $this->resolveLines($variant, $variant->recipes);
     }
 
     /**
