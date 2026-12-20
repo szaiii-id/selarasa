@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Models\Outlet;
+
 return [
 
     /*
@@ -15,6 +17,6 @@ return [
     |
     */
 
-    'default_code' => env('OUTLET_DEFAULT_CODE', 'OUTLET-01'),
+    'default_code' => env('OUTLET_DEFAULT_CODE', Outlet::DEFAULT_CODE),
 
 ];

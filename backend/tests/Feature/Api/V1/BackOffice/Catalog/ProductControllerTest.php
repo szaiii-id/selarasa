@@ -251,6 +251,26 @@ describe('store', function () {
             ->assertJsonPath('data.variants.0.sku', 'NASI-REG');
     });
 
+    it('keeps the derived default variant SKU inside the column limit', function (string $productSku, string $expectedBase) {
+        Sanctum::actingAs($this->admin);
+
+        $response = $this->postJson($this->url, catalogProductPayload($this->category, [
+            'name' => 'Long SKU Product',
+            'sku' => $productSku,
+        ]))
+            ->assertCreated()
+            ->json('data');
+
+        $variantSku = $response['variants'][0]['sku'];
+
+        expect($variantSku)->toBe($expectedBase.'-DEFAULT')
+            ->and(strlen($variantSku))->toBeLessThanOrEqual(100);
+    })->with([
+        'exactly the base limit' => [str_repeat('A', 92), str_repeat('A', 92)],
+        'one over the base limit' => [str_repeat('A', 93), str_repeat('A', 92)],
+        'product SKU at its own max' => [str_repeat('A', 100), str_repeat('A', 92)],
+    ]);
+
     it('requires a default price', function () {
         Sanctum::actingAs($this->admin);
 
@@ -441,6 +461,20 @@ describe('update', function () {
             ->assertJsonValidationErrors(['sku']);
     });
 
+    it('keeps the current category when it was deactivated', function () {
+        Sanctum::actingAs($this->admin);
+        $inactive = ProductCategory::factory()->inactive()->create();
+        $product = Product::factory()->create(['category_id' => $inactive->id]);
+
+        $this->putJson("{$this->url}/{$product->id}", [
+            'category_id' => $inactive->id,
+            'name' => 'Nama Baru',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.category_id', $inactive->id)
+            ->assertJsonPath('data.name', 'Nama Baru');
+    });
+
     it('rejects moving to an inactive category', function () {
         Sanctum::actingAs($this->admin);
         $inactive = ProductCategory::factory()->inactive()->create();
@@ -449,6 +483,31 @@ describe('update', function () {
         $this->putJson("{$this->url}/{$product->id}", ['category_id' => $inactive->id])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['category_id']);
+    });
+
+    it('rejects activating a product without an active variant', function () {
+        Sanctum::actingAs($this->admin);
+        $product = Product::factory()->inactive()->create(['category_id' => $this->category->id]);
+        ProductVariant::factory()->create([
+            'product_id' => $product->id,
+            'is_active' => false,
+        ]);
+
+        $this->putJson("{$this->url}/{$product->id}", ['is_active' => true])
+            ->assertStatus(409)
+            ->assertJsonStructure(['message']);
+
+        expect($product->fresh()->is_active)->toBeFalse();
+    });
+
+    it('activates a product that has an active variant', function () {
+        Sanctum::actingAs($this->admin);
+        $product = Product::factory()->inactive()->create(['category_id' => $this->category->id]);
+        ProductVariant::factory()->create(['product_id' => $product->id, 'is_active' => true]);
+
+        $this->putJson("{$this->url}/{$product->id}", ['is_active' => true])
+            ->assertOk()
+            ->assertJsonPath('data.is_active', true);
     });
 
     it('returns 404 when updating a missing product', function () {
@@ -536,6 +595,25 @@ describe('image', function () {
         expect($files)->toHaveCount(1)
             ->and($files[0])->not->toBe($first)
             ->and(Storage::disk('public')->exists($first))->toBeFalse();
+    });
+
+    it('deletes the new file when the database update fails', function () {
+        Sanctum::actingAs($this->admin);
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+
+        Product::updating(function (): void {
+            throw new RuntimeException('forced failure');
+        });
+
+        try {
+            $this->postJson("{$this->url}/{$product->id}/image", [
+                'image' => UploadedFile::fake()->image('foto.jpg'),
+            ])->assertStatus(500);
+        } finally {
+            Product::flushEventListeners();
+        }
+
+        expect(Storage::disk('public')->allFiles('products'))->toHaveCount(0);
     });
 
     it('deletes the image idempotently', function () {

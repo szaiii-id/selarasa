@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -112,9 +111,7 @@ class ProductCategoryService
                 throw ProductCategoryInUseException::hasChildren($category->name);
             }
 
-            // The products table arrives in a later task of this slice; the
-            // guard activates as soon as the table exists.
-            if (Schema::hasTable('products') && DB::table('products')
+            if (DB::table('products')
                 ->where('category_id', $id)
                 ->whereNull('deleted_at')
                 ->exists()) {

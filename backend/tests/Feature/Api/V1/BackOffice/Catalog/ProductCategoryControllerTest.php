@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -281,6 +282,18 @@ describe('delete', function () {
             ->assertStatus(Response::HTTP_CONFLICT);
 
         $this->assertNotSoftDeleted('product_categories', ['id' => $parent->id]);
+    });
+
+    it('returns 409 when products still use the category', function () {
+        Sanctum::actingAs($this->admin);
+        $category = ProductCategory::factory()->create();
+        Product::factory()->create(['category_id' => $category->id]);
+
+        $this->deleteJson("{$this->url}/{$category->id}")
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonStructure(['message']);
+
+        $this->assertNotSoftDeleted('product_categories', ['id' => $category->id]);
     });
 
     it('returns 404 when the category does not exist', function () {

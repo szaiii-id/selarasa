@@ -5,19 +5,27 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Contracts\Repositories\ProductRepositoryInterface;
+use App\Exceptions\ProductVariantConflictException;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 class ProductService
 {
+    /** Column length of product_variants.sku. */
+    private const VARIANT_SKU_MAX_LENGTH = 100;
+
+    private const DEFAULT_VARIANT_SKU_SUFFIX = '-DEFAULT';
+
     public function __construct(
         protected ProductRepositoryInterface $productRepository,
         protected OutletProductVariantService $outletProductVariantService
@@ -51,7 +59,16 @@ class ProductService
             $variantSku = $data['default_variant_sku'] ?? null;
 
             if ($variantSku === null || $variantSku === '') {
-                $variantSku = Str::upper((string) $data['sku']).'-DEFAULT';
+                // The derived SKU must fit product_variants.sku (varchar 100):
+                // truncate the base and always keep the suffix.
+                $base = Str::upper((string) $data['sku']);
+                $base = Str::substr(
+                    $base,
+                    0,
+                    self::VARIANT_SKU_MAX_LENGTH - strlen(self::DEFAULT_VARIANT_SKU_SUFFIX)
+                );
+
+                $variantSku = $base.self::DEFAULT_VARIANT_SKU_SUFFIX;
             }
 
             if (ProductVariant::withTrashed()->where('sku', $variantSku)->exists()) {
@@ -87,11 +104,24 @@ class ProductService
      */
     public function updateProduct(int $id, array $data): Product
     {
-        $product = $this->getProductById($id);
+        return DB::transaction(function () use ($id, $data): Product {
+            $product = Product::query()->lockForUpdate()->find($id);
 
-        $this->productRepository->update($id, $data);
+            if (! $product) {
+                throw new ModelNotFoundException("Product with ID {$id} not found.");
+            }
 
-        return $product->refresh();
+            // Reactivating a product without any sellable variant would make
+            // it visible but silently unsellable.
+            if (array_key_exists('is_active', $data) && (bool) $data['is_active']
+                && ! $product->variants()->where('is_active', true)->exists()) {
+                throw ProductVariantConflictException::cannotActivateWithoutActiveVariant();
+            }
+
+            $this->productRepository->update($id, $data);
+
+            return $product->refresh();
+        });
     }
 
     public function deleteProduct(int $id): bool
@@ -119,12 +149,23 @@ class ProductService
             $disk
         );
 
+        if ($newPath === false) {
+            throw new RuntimeException('The product image could not be stored.');
+        }
+
         try {
             DB::transaction(function () use ($product, $newPath, $oldPath, $disk): void {
                 $product->update(['image_path' => $newPath]);
 
                 if ($oldPath !== null) {
-                    DB::afterCommit(fn () => Storage::disk($disk)->delete($oldPath));
+                    DB::afterCommit(function () use ($disk, $oldPath): void {
+                        if (! Storage::disk($disk)->delete($oldPath)) {
+                            Log::warning('Failed to delete the replaced product image.', [
+                                'disk' => $disk,
+                                'path' => $oldPath,
+                            ]);
+                        }
+                    });
                 }
             });
         } catch (Throwable $exception) {
@@ -154,7 +195,14 @@ class ProductService
         DB::transaction(function () use ($product, $oldPath, $disk): void {
             $product->update(['image_path' => null]);
 
-            DB::afterCommit(fn () => Storage::disk($disk)->delete($oldPath));
+            DB::afterCommit(function () use ($disk, $oldPath): void {
+                if (! Storage::disk($disk)->delete($oldPath)) {
+                    Log::warning('Failed to delete the product image.', [
+                        'disk' => $disk,
+                        'path' => $oldPath,
+                    ]);
+                }
+            });
         });
 
         return $product->refresh();

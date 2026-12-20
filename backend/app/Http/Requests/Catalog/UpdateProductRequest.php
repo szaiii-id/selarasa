@@ -39,15 +39,27 @@ class UpdateProductRequest extends FormRequest
     {
         $productId = (int) $this->route('id');
 
+        // Keeping the current category must stay possible even after it was
+        // deactivated, otherwise unrelated edits become unsaveable.
+        $currentCategoryId = $productId > 0
+            ? Product::query()->whereKey($productId)->value('category_id')
+            : null;
+
         return [
             'category_id' => [
                 'sometimes',
                 'integer',
                 'min:1',
-                // The category must be live and active.
+                // The category must be live and either active or unchanged.
                 Rule::exists('product_categories', 'id')
                     ->whereNull('deleted_at')
-                    ->where('is_active', true),
+                    ->where(function ($query) use ($currentCategoryId): void {
+                        $query->where('is_active', true);
+
+                        if ($currentCategoryId !== null) {
+                            $query->orWhere('id', $currentCategoryId);
+                        }
+                    }),
             ],
             'name' => [
                 'sometimes',

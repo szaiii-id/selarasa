@@ -6,7 +6,6 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\ProductRepositoryInterface;
 use App\Models\Product;
-use App\Support\OutletContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -19,8 +18,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 class ProductRepository implements ProductRepositoryInterface
 {
     public function __construct(
-        protected Product $model,
-        protected OutletContext $outletContext
+        protected Product $model
     ) {}
 
     /**
