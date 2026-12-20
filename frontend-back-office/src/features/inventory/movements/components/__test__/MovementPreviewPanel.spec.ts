@@ -184,4 +184,13 @@ describe('MovementPreviewPanel', () => {
 
     expect(wrapper.text()).toContain('masih dalam ambang batas');
   });
+
+  it('menyembunyikan nilai persediaan dari role inventory tetapi tetap menampilkan WAC', () => {
+    const wrapper = createWrapper({ preview: preview(), userRole: 'inventory' });
+
+    const text = wrapper.text();
+    expect(text).toContain('Rp 12.500');
+    expect(text).not.toContain('Nilai persediaan');
+    expect(text).not.toContain('Rp 350.000');
+  });
 });

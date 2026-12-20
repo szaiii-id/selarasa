@@ -31,6 +31,10 @@ const canAcknowledge = computed(
   () => props.userRole === 'admin' || props.userRole === 'manager',
 );
 const isInventoryRole = computed(() => props.userRole === 'inventory');
+// DL-01: valuation recap numbers are for admin/manager only.
+const canViewValuation = computed(
+  () => props.userRole === 'admin' || props.userRole === 'manager',
+);
 
 const wacChange = computed<number | null>(() => {
   if (!props.preview) return null;
@@ -274,7 +278,7 @@ const onAckChange = (event: Event) => {
           </dd>
         </div>
 
-        <div class="flex items-baseline justify-between gap-3">
+        <div v-if="canViewValuation" class="flex items-baseline justify-between gap-3">
           <dt class="text-text-secondary">Nilai persediaan</dt>
           <dd class="font-mono font-bold text-right">
             <span class="text-text-secondary">{{ formatApiCurrency(preview.value_before, 0) }}</span>

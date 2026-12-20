@@ -106,6 +106,37 @@ describe('movement preview', function () {
             ->and($this->material->fresh()->current_stock)->toBe('10.0000');
     });
 
+    it('hides the valuation from the inventory role but keeps WAC and stock', function () {
+        $inventory = User::factory()->create([
+            'role' => Role::Inventory->value,
+            'is_active' => true,
+            'username' => 'inventory_costing',
+        ]);
+
+        Sanctum::actingAs($inventory);
+
+        $response = $this->postJson('/api/v1/backoffice/inventory/movements/preview', [
+            'raw_material_id' => $this->material->id,
+            'movement_type' => 'PURCHASE_IN',
+            'input_unit_id' => $this->gram->id,
+            'input_qty' => '500',
+            'cost_input_mode' => 'total',
+            'gross_total_cost' => '7500',
+            'reason' => 'Preview inventory',
+        ])
+            ->assertStatus(Response::HTTP_OK)
+            ->assertJsonPath('data.stock_before', '10.0000')
+            ->assertJsonPath('data.stock_after', '10.5000')
+            ->assertJsonPath('data.wac_before', '15000.0000')
+            ->assertJsonPath('data.wac_after', '15000.0000');
+
+        $preview = $response->json('data');
+
+        expect($preview)->not->toHaveKey('value_before')
+            ->and($preview)->not->toHaveKey('value_delta')
+            ->and($preview)->not->toHaveKey('value_after');
+    });
+
     it('flags a price far above the current WAC as requiring approval', function () {
         Sanctum::actingAs($this->admin);
 

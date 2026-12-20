@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\BackOffice\Inventory;
 
 use App\DTOs\StockMovementData;
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\IndexStockMovementRequest;
 use App\Http\Requests\Inventory\ReverseStockMovementRequest;
@@ -60,8 +61,18 @@ class StockMovementController extends Controller
             StockMovementData::fromArray($request->validated())
         );
 
+        $payload = $preview->toArray();
+
+        // DL-01: valuation numbers are for admin/manager only; WAC and stock
+        // stay visible to the inventory role.
+        $role = $request->user()?->roleValue();
+
+        if (! in_array($role, [Role::Admin->value, Role::Manager->value], true)) {
+            unset($payload['value_before'], $payload['value_delta'], $payload['value_after']);
+        }
+
         return response()->json([
-            'data' => $preview->toArray(),
+            'data' => $payload,
         ], Response::HTTP_OK);
     }
 
