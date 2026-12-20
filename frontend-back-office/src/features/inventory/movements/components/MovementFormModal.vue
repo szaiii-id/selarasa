@@ -208,7 +208,7 @@ const isNetCostValid = computed(
   () => netCostEstimate.value === null || netCostEstimate.value >= 0,
 );
 
-const buildPayload = (forPreview: boolean): StockMovementPayload | null => {
+const buildPayload = (forPreview: boolean, acknowledge = false): StockMovementPayload | null => {
   if (form.value.raw_material_id === '' || form.value.movement_type === '') return null;
 
   const quantity = parsedQuantity.value;
@@ -222,6 +222,12 @@ const buildPayload = (forPreview: boolean): StockMovementPayload | null => {
     reason: form.value.reason.trim(),
     reference_id: form.value.reference_id.trim() || null,
   };
+
+  // Hanya dikirim saat admin/manager sudah memverifikasi anomali; backend
+  // mengabaikannya untuk movement yang tidak memerlukan persetujuan.
+  if (acknowledge) {
+    payload.anomaly_acknowledged = true;
+  }
 
   if (form.value.input_unit_id !== '') {
     payload.input_qty = toApiDecimal(quantity, 4);
@@ -263,9 +269,6 @@ const { preview, isLoading: previewLoading, error: previewError } = useMovementP
 // ==========================================
 // VALIDASI SUBMIT
 // ==========================================
-const submitPayload = computed(() => buildPayload(false));
-const isReasonValid = computed(() => form.value.reason.trim().length >= 3);
-
 const ackRequired = computed(
   () =>
     preview.value?.requires_approval === true &&
@@ -273,6 +276,13 @@ const ackRequired = computed(
 );
 
 const ackSatisfied = computed(() => !ackRequired.value || form.value.acknowledged);
+
+const submitPayload = computed(
+  () => buildPayload(false, ackRequired.value && form.value.acknowledged)
+);
+const isReasonValid = computed(
+  () => form.value.reason.trim().length >= (ackRequired.value ? 10 : 3)
+);
 
 const isStockValid = computed(() => {
   const after = parseApiDecimal(preview.value?.stock_after ?? null);
@@ -464,8 +474,10 @@ const setAcknowledged = (value: boolean) => {
                       :preview="preview"
                       :is-loading="previewLoading"
                       :error="previewError"
+                      :errors="errors"
                       :user-role="userRole"
                       :acknowledged="form.acknowledged"
+                      :reason-length="form.reason.trim().length"
                       :has-material="form.raw_material_id !== ''"
                       @update:acknowledged="setAcknowledged"
                     />

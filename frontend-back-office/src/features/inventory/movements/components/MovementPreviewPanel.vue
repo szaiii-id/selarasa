@@ -15,8 +15,10 @@ const props = defineProps<{
   preview: MovementPreview | null;
   isLoading: boolean;
   error: string | null;
+  errors: Record<string, string[]>;
   userRole: UserRole | null;
   acknowledged: boolean;
+  reasonLength?: number;
   hasMaterial: boolean;
 }>();
 
@@ -167,6 +169,19 @@ const onAckChange = (event: Event) => {
               </label>
               <p v-if="!acknowledged" class="text-[9px] text-text-disabled mt-1 ml-5">
                 Centang untuk mengaktifkan tombol simpan.
+              </p>
+              <p
+                v-else-if="reasonLength !== undefined && reasonLength < 10"
+                class="text-[9px] text-error font-medium mt-1 ml-5"
+              >
+                Alasan minimal 10 karakter untuk anomali ini ({{ reasonLength }}/10).
+              </p>
+              <p
+                v-if="errors.anomaly_acknowledged"
+                class="text-[10px] text-error font-medium mt-1 ml-5"
+                role="alert"
+              >
+                {{ errors.anomaly_acknowledged[0] }}
               </p>
             </div>
 

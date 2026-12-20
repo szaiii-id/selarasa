@@ -296,6 +296,8 @@ export interface StockMovementPayload {
   unit_cost?: string;
   discount_amount?: string;
   allocated_extra_cost?: string;
+  /** Admin/manager verification of an anomalous purchase price. */
+  anomaly_acknowledged?: boolean;
   reason: string;
   reference_id?: string | null;
 }

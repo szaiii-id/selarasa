@@ -400,6 +400,42 @@ describe('MovementFormModal', () => {
       expect(checkbox.exists()).toBe(true);
       expect((checkbox.element as HTMLInputElement).checked).toBe(false);
     });
+
+    it('mengirim anomaly_acknowledged setelah verifikasi', async () => {
+      const wrapper = createWrapper();
+      await fillAnomaly(wrapper);
+
+      await wrapper.find('input[type="checkbox"]').setValue(true);
+      await submitButton(wrapper).trigger('click');
+
+      expect(wrapper.emitted('submit')).toHaveLength(1);
+      expect(wrapper.emitted('submit')![0]![0]).toMatchObject({
+        anomaly_acknowledged: true,
+      });
+    });
+
+    it('tidak mengirim anomaly_acknowledged tanpa verifikasi', async () => {
+      const wrapper = createWrapper({ userRole: 'inventory' });
+      await fillAnomaly(wrapper);
+
+      await submitButton(wrapper).trigger('click');
+
+      expect(wrapper.emitted('submit')![0]![0]).not.toHaveProperty('anomaly_acknowledged');
+    });
+
+    it('tidak submit anomali dengan alasan kurang dari 10 karakter', async () => {
+      const wrapper = createWrapper();
+      await fillAnomaly(wrapper);
+
+      await wrapper.find('input[type="checkbox"]').setValue(true);
+      await reasonInput(wrapper).setValue('pendek');
+      await settle(300);
+      await settle();
+
+      expect(submitButton(wrapper).attributes('disabled')).toBeDefined();
+      await submitButton(wrapper).trigger('click');
+      expect(wrapper.emitted('submit')).toBeUndefined();
+    });
   });
 
   describe('Submit payload', () => {

@@ -60,6 +60,7 @@ const createWrapper = (props: Record<string, unknown> = {}) =>
       preview: null,
       isLoading: false,
       error: null,
+      errors: {},
       userRole: 'admin',
       acknowledged: false,
       hasMaterial: false,
@@ -192,5 +193,25 @@ describe('MovementPreviewPanel', () => {
     expect(text).toContain('Rp 12.500');
     expect(text).not.toContain('Nilai persediaan');
     expect(text).not.toContain('Rp 350.000');
+  });
+
+  it('menampilkan error anomaly_acknowledged dari server', () => {
+    const wrapper = createWrapper({
+      preview: preview({ requires_approval: true, variance_percent: '45.0000' }),
+      errors: { anomaly_acknowledged: ['Anomali harus diverifikasi dulu.'] },
+    });
+
+    expect(wrapper.text()).toContain('Anomali harus diverifikasi dulu.');
+  });
+
+  it('menampilkan hint minimal 10 karakter saat alasan anomali terlalu pendek', () => {
+    const wrapper = createWrapper({
+      preview: preview({ requires_approval: true, variance_percent: '45.0000' }),
+      acknowledged: true,
+      reasonLength: 5,
+    });
+
+    expect(wrapper.text()).toContain('Alasan minimal 10 karakter');
+    expect(wrapper.text()).toContain('5/10');
   });
 });
