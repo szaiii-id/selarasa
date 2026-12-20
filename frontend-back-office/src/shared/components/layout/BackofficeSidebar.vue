@@ -164,5 +164,27 @@ const { count: lowStockCount } = useLowStockAlert();
       </template>
     </SidebarNavLink>
 
+    <SidebarNavLink
+      v-if="canAccessCatalog"
+      to="/catalog/products"
+      label="Menu Products"
+    >
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 6h16M4 12h16M4 18h10" />
+          <circle cx="19" cy="18" r="2" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
   </nav>
 </template>
