@@ -261,6 +261,16 @@ describe('graph validation', function () {
         ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
     });
 
+    it('allows mass to volume when the rule is ingredient-specific', function () {
+        $this->postJson($this->endpoint, [
+            'from_unit_id' => $this->kilogram->id,
+            'to_unit_id' => $this->milliliter->id,
+            'multiplier' => 1000,
+            'ingredient_id' => $this->ingredient->id,
+        ])->assertStatus(Response::HTTP_CREATED)
+            ->assertJsonPath('data.ingredient_id', $this->ingredient->id);
+    });
+
     it('rejects packaging to mass globally', function () {
         $this->postJson($this->endpoint, [
             'from_unit_id' => $this->kotak->id,

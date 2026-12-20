@@ -148,6 +148,16 @@ class UnitConversionService
             $ingredientId
         );
 
+        // Mass <-> volume needs a density, which only an ingredient-specific
+        // rule can express. Global edges must never bridge those dimensions,
+        // even when the request carries an ingredient context.
+        if ($this->crossesMassAndVolume($from, $to)) {
+            $edges = $edges->filter(
+                fn (UnitConversion $edge): bool => $edge->ingredient_id !== null
+                    || $edge->fromUnit->dimension === $edge->toUnit->dimension
+            );
+        }
+
         $resolution = $this->findShortestPath($from->id, $to->id, $this->buildAdjacency($edges));
 
         if ($resolution === null) {
@@ -155,6 +165,14 @@ class UnitConversionService
         }
 
         return $this->resolutionCache[$key] = $resolution;
+    }
+
+    private function crossesMassAndVolume(Unit $from, Unit $to): bool
+    {
+        $dimensions = [$from->dimension, $to->dimension];
+        sort($dimensions);
+
+        return $dimensions === ['mass', 'volume'];
     }
 
     /**
@@ -334,6 +352,13 @@ class UnitConversionService
             }
 
             throw UnitConversionNotAllowedException::packagingRequiresIngredient($from->code, $to->code);
+        }
+
+        // Mass <-> volume is a density conversion: it is only meaningful with
+        // an ingredient context, and resolution drops global edges bridging
+        // those dimensions so an ingredient-specific rule must exist.
+        if ($dimensions === ['mass', 'volume'] && $ingredientId !== null) {
+            return;
         }
 
         throw UnitConversionNotAllowedException::incompatibleDimensions(
