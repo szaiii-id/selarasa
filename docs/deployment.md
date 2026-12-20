@@ -77,6 +77,9 @@ Runtime configuration comes from the environment (see
 - `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`
 - `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
 - `SESSION_SECURE_COOKIE=true`, `SANCTUM_STATEFUL_DOMAINS`, `FRONTEND_POS_URL`, `FRONTEND_BCK_URL`
+  - `SANCTUM_STATEFUL_DOMAINS` must list every SPA origin that calls the API:
+    `localhost:5173` (POS) and `localhost:5174` (Back Office) in development,
+    plus the production domain (e.g. `app.selarasa.id`).
 - `REDIS_*` / `CACHE_STORE` as provisioned
 
 Container start flow (`backend/docker/entrypoint.sh`):
