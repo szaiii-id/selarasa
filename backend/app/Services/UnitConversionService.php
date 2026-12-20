@@ -65,6 +65,36 @@ class UnitConversionService
     }
 
     /**
+     * Whether a conversion path still exists once one edge is removed.
+     *
+     * Used before deleting or deactivating a conversion: the candidate edge
+     * is dropped from the same merged global/ingredient graph that factor()
+     * walks, so the answer matches what recipes resolve after the write.
+     */
+    public function hasPathWithout(Unit $from, Unit $to, ?int $ingredientId, int $excludedConversionId): bool
+    {
+        if ($from->is($to)) {
+            return true;
+        }
+
+        $edges = $this->conversionRepository->getActiveForIngredient($ingredientId)
+            ->where('id', '!=', $excludedConversionId);
+
+        if ($this->crossesMassAndVolume($from, $to)) {
+            $edges = $edges->filter(
+                fn (UnitConversion $edge): bool => $edge->ingredient_id !== null
+                    || $edge->fromUnit->dimension === $edge->toUnit->dimension
+            );
+        }
+
+        return $this->findShortestPath(
+            $from->id,
+            $to->id,
+            $this->buildAdjacency($this->mergeEdges($edges, $ingredientId))
+        ) !== null;
+    }
+
+    /**
      * @throws UnitConversionNotAllowedException on incompatible dimensions or a missing path
      */
     public function assertConversionAllowed(Unit $from, Unit $to, ?int $ingredientId = null): void

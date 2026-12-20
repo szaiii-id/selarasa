@@ -199,3 +199,47 @@ describe('cycle detection', function () {
         expect(true)->toBeTrue();
     });
 });
+
+describe('path existence without one edge', function () {
+
+    it('is true when another path still connects the units', function () {
+        $direct = ($this->conversion)($this->karton, $this->gram, '1000');
+        ($this->conversion)($this->karton, $this->kotak, '10');
+        ($this->conversion)($this->kotak, $this->gram, '100');
+
+        expect($this->service->hasPathWithout($this->karton, $this->gram, null, $direct->id))->toBeTrue();
+    });
+
+    it('is false when the excluded edge is the only path', function () {
+        $only = ($this->conversion)($this->karton, $this->gram, '1000');
+
+        expect($this->service->hasPathWithout($this->karton, $this->gram, null, $only->id))->toBeFalse();
+    });
+
+    it('is true for the same unit, with or without edges', function () {
+        expect($this->service->hasPathWithout($this->gram, $this->gram, null, 999999))->toBeTrue();
+    });
+
+    it('respects ingredient scoping when excluding an edge', function () {
+        $ingredient = RawMaterial::factory()->create();
+        $other = RawMaterial::factory()->create();
+
+        $scoped = UnitConversion::factory()->forIngredient($ingredient)->create([
+            'from_unit_id' => $this->karton->id,
+            'to_unit_id' => $this->gram->id,
+            'multiplier' => 900,
+        ]);
+
+        // The scoped edge is the only path for its own ingredient...
+        expect($this->service->hasPathWithout($this->karton, $this->gram, $ingredient->id, $scoped->id))->toBeFalse();
+
+        // ...while another ingredient has no path at all yet.
+        expect($this->service->hasPathWithout($this->karton, $this->gram, $other->id, $scoped->id))->toBeFalse();
+
+        // A global edge becomes the fallback once the scoped one is gone.
+        ($this->conversion)($this->karton, $this->gram, '1000');
+
+        expect($this->service->hasPathWithout($this->karton, $this->gram, $ingredient->id, $scoped->id))->toBeTrue()
+            ->and($this->service->hasPathWithout($this->karton, $this->gram, $other->id, $scoped->id))->toBeTrue();
+    });
+});

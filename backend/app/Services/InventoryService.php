@@ -29,6 +29,7 @@ use App\Models\RawMaterial;
 use App\Models\StockMovement;
 use App\Models\StockMovementRequest;
 use App\Models\User;
+use App\Services\Recipe\RecipeUsageGuard;
 use App\Support\BcMath;
 use App\Support\RequestFingerprint;
 use Exception;
@@ -53,6 +54,7 @@ class InventoryService
         protected UnitConversionService $unitConversionService,
         protected WacCalculationService $wacCalculationService,
         protected StockMovementRequestRepositoryInterface $movementRequestRepository,
+        protected RecipeUsageGuard $recipeUsageGuard,
     ) {}
 
     // ==========================================
@@ -120,14 +122,27 @@ class InventoryService
 
         // The base unit defines what the recorded balances mean; once history
         // exists it can no longer change.
-        if (array_key_exists('base_unit_id', $data)
-            && (int) ($data['base_unit_id'] ?? 0) !== (int) $material->base_unit_id
-            && $material->stockMovements()->exists()) {
+        $baseUnitChanging = array_key_exists('base_unit_id', $data)
+            && (int) ($data['base_unit_id'] ?? 0) !== (int) $material->base_unit_id;
+
+        if ($baseUnitChanging && $material->stockMovements()->exists()) {
             throw BaseUnitLockedException::hasMovements();
         }
 
         try {
-            return DB::transaction(function () use ($id, $data) {
+            return DB::transaction(function () use ($id, $data, $material, $baseUnitChanging) {
+                // A live recipe pins the material's identity: its base unit,
+                // and the material itself while it is still active.
+                if ($baseUnitChanging) {
+                    $this->recipeUsageGuard->assertRawMaterialBaseUnitCanChange($material);
+                }
+
+                if (array_key_exists('is_active', $data)
+                    && $material->is_active
+                    && ! (bool) $data['is_active']) {
+                    $this->recipeUsageGuard->assertRawMaterialCanBeDeactivated($material);
+                }
+
                 $this->materialRepository->update($id, $data);
 
                 // The alert level lives on the outlet balance, so a master
@@ -157,10 +172,14 @@ class InventoryService
     public function deleteMaterial(int $id): bool
     {
         // Ensure it exists before deleting
-        $this->getMaterialById($id);
+        $material = $this->getMaterialById($id);
 
         try {
-            return $this->materialRepository->delete($id);
+            return DB::transaction(function () use ($id, $material): bool {
+                $this->recipeUsageGuard->assertRawMaterialCanBeDeleted($material);
+
+                return $this->materialRepository->delete($id);
+            });
         } catch (Exception $e) {
             Log::error("Failed to delete raw material ID {$id}: ".$e->getMessage());
             throw $e;

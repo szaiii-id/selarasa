@@ -11,16 +11,19 @@ use App\Exceptions\UnitInUseException;
 use App\Models\RawMaterial;
 use App\Models\Unit;
 use App\Models\UnitConversion;
+use App\Services\Recipe\RecipeUsageGuard;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class UnitService
 {
     public function __construct(
         protected UnitRepositoryInterface $unitRepository,
         protected UnitConversionRepositoryInterface $conversionRepository,
-        protected UnitConversionService $conversionService
+        protected UnitConversionService $conversionService,
+        protected RecipeUsageGuard $recipeUsageGuard,
     ) {}
 
     // ==========================================
@@ -68,10 +71,17 @@ class UnitService
             throw UnitInUseException::cannotChangeDimension($unit->code);
         }
 
-        $this->unitRepository->update($id, $data);
-        $this->conversionService->flushCache();
+        return DB::transaction(function () use ($id, $data, $unit): Unit {
+            // A live recipe keeps the unit it converts from.
+            if (array_key_exists('is_active', $data) && $unit->is_active && ! (bool) $data['is_active']) {
+                $this->recipeUsageGuard->assertUnitCanBeDeactivated($unit);
+            }
 
-        return $this->getUnitById($id);
+            $this->unitRepository->update($id, $data);
+            $this->conversionService->flushCache();
+
+            return $this->getUnitById($id);
+        });
     }
 
     public function deleteUnit(int $id): bool
@@ -82,10 +92,14 @@ class UnitService
             throw UnitInUseException::cannotDelete($unit->code);
         }
 
-        $deleted = $this->unitRepository->delete($id);
-        $this->conversionService->flushCache();
+        return DB::transaction(function () use ($id, $unit): bool {
+            $this->recipeUsageGuard->assertUnitCanBeDeleted($unit);
 
-        return $deleted;
+            $deleted = $this->unitRepository->delete($id);
+            $this->conversionService->flushCache();
+
+            return $deleted;
+        });
     }
 
     /**
@@ -195,19 +209,31 @@ class UnitService
         $this->conversionService->assertDimensionsCompatible($from, $to, $ingredientId);
         $this->conversionService->assertNoCycle($from->id, $to->id, $ingredientId, $conversion->id);
 
-        $this->conversionRepository->update($id, $data);
-        $this->conversionService->flushCache();
+        return DB::transaction(function () use ($id, $data, $conversion): UnitConversion {
+            // Recipes resolve their line unit through this graph; removing an
+            // edge must not disconnect one of them.
+            if (array_key_exists('is_active', $data) && $conversion->is_active && ! (bool) $data['is_active']) {
+                $this->recipeUsageGuard->assertConversionCanBeRemoved($conversion);
+            }
 
-        return $this->getConversionById($id);
+            $this->conversionRepository->update($id, $data);
+            $this->conversionService->flushCache();
+
+            return $this->getConversionById($id);
+        });
     }
 
     public function deleteConversion(int $id): bool
     {
-        $this->getConversionById($id);
+        $conversion = $this->getConversionById($id);
 
-        $deleted = $this->conversionRepository->delete($id);
-        $this->conversionService->flushCache();
+        return DB::transaction(function () use ($id, $conversion): bool {
+            $this->recipeUsageGuard->assertConversionCanBeRemoved($conversion);
 
-        return $deleted;
+            $deleted = $this->conversionRepository->delete($id);
+            $this->conversionService->flushCache();
+
+            return $deleted;
+        });
     }
 }
