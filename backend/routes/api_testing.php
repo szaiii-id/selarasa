@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
@@ -156,6 +157,19 @@ Route::prefix('v1')->group(function () {
                     Route::get('/{id}', [ProductCategoryController::class, 'show'])->whereNumber('id')->name('show');
                     Route::put('/{id}', [ProductCategoryController::class, 'update'])->whereNumber('id')->name('update');
                     Route::delete('/{id}', [ProductCategoryController::class, 'destroy'])->whereNumber('id')->name('destroy');
+                });
+
+                // ==========================================
+                // PRODUCTS
+                // ==========================================
+                Route::prefix('products')->name('products.')->group(function () {
+                    Route::get('/', [ProductController::class, 'index'])->name('index');
+                    Route::post('/', [ProductController::class, 'store'])->name('store');
+                    Route::get('/{id}', [ProductController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::put('/{id}', [ProductController::class, 'update'])->whereNumber('id')->name('update');
+                    Route::delete('/{id}', [ProductController::class, 'destroy'])->whereNumber('id')->name('destroy');
+                    Route::post('/{id}/image', [ProductController::class, 'storeImage'])->whereNumber('id')->name('image.store');
+                    Route::delete('/{id}/image', [ProductController::class, 'destroyImage'])->whereNumber('id')->name('image.destroy');
                 });
 
             });

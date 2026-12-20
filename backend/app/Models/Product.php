@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * @property int $id
+ * @property int $category_id
+ * @property string $name
+ * @property string $sku
+ * @property string $stock_mode
+ * @property bool $is_taxable
+ * @property bool $is_service_chargeable
+ * @property bool $is_active
+ * @property int $sort_order
+ * @property string|null $description
+ * @property string|null $image_path
+ */
+class Product extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    public const STOCK_MODES = ['recipe', 'direct', 'none'];
+
+    protected $fillable = [
+        'category_id',
+        'name',
+        'sku',
+        'stock_mode',
+        'is_taxable',
+        'is_service_chargeable',
+        'is_active',
+        'sort_order',
+        'description',
+        'image_path',
+    ];
+
+    protected $casts = [
+        'category_id' => 'integer',
+        'is_taxable' => 'boolean',
+        'is_service_chargeable' => 'boolean',
+        'is_active' => 'boolean',
+        'sort_order' => 'integer',
+    ];
+
+    // ==========================================
+    // RELATIONS
+    // ==========================================
+
+    /**
+     * @return BelongsTo<ProductCategory, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ProductCategory::class, 'category_id');
+    }
+
+    /**
+     * @return HasMany<ProductVariant, $this>
+     */
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class);
+    }
+
+    // ==========================================
+    // LOCAL SCOPES
+    // ==========================================
+
+    /**
+     * Stable display order for product listings.
+     */
+    public function scopeOrdered(Builder $query): Builder
+    {
+        return $query->orderBy('sort_order')->orderBy('name');
+    }
+}

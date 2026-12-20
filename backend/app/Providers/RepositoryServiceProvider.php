@@ -8,6 +8,7 @@ use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
 use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\ProductCategoryRepositoryInterface;
+use App\Contracts\Repositories\ProductRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialCategoryRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\ShiftRepositoryInterface;
@@ -20,6 +21,7 @@ use App\Repositories\CashierShiftRepository;
 use App\Repositories\OutletIngredientRepository;
 use App\Repositories\OutletRepository;
 use App\Repositories\ProductCategoryRepository;
+use App\Repositories\ProductRepository;
 use App\Repositories\RawMaterialCategoryRepository;
 use App\Repositories\RawMaterialRepository;
 use App\Repositories\ShiftRepository;
@@ -107,6 +109,11 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             ProductCategoryRepositoryInterface::class,
             ProductCategoryRepository::class
+        );
+
+        $this->app->bind(
+            ProductRepositoryInterface::class,
+            ProductRepository::class
         );
     }
 
