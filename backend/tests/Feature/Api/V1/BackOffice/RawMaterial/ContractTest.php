@@ -81,6 +81,12 @@ beforeEach(function () {
         'minimum_stock' => 10.00,
         'is_active' => true,
     ]);
+
+    // The API reads stock from the per-outlet balance, never from the legacy
+    // material columns.
+    foreach ([$this->beras, $this->gula, $this->garam] as $material) {
+        seedOutletBalance($material);
+    }
 });
 
 describe('API Contract Testing', function () {

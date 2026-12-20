@@ -68,21 +68,20 @@ class OutletIngredientRepository implements OutletIngredientRepositoryInterface
     }
 
     /**
-     * Seed a missing balance from the legacy material columns. Existing stock
-     * has no cost history yet, so it is flagged as needing a baseline.
+     * Create an empty balance row. The legacy raw_materials stock columns are
+     * a deprecated mirror and are never copied into the balance: callers that
+     * own minimum-stock configuration set it explicitly.
      */
     private function createFromMaterial(Outlet $outlet, RawMaterial $material): OutletIngredient
     {
-        $stock = (string) $material->current_stock;
-
         return $this->model->newQuery()->create([
             'outlet_id' => $outlet->id,
             'raw_material_id' => $material->id,
-            'stock_qty' => $stock,
-            'minimum_stock' => (string) $material->minimum_stock,
+            'stock_qty' => '0',
+            'minimum_stock' => '0',
             'wac_unit_cost' => '0',
             'inventory_value' => '0',
-            'needs_cost_baseline' => bccomp($stock, '0', 4) > 0,
+            'needs_cost_baseline' => false,
         ]);
     }
 }

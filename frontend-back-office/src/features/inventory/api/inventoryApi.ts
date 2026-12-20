@@ -85,11 +85,15 @@ export const inventoryApi = {
   },
 
   /**
-   * Records a new stock movement.
+   * Records a new stock movement. The Idempotency-Key is mandatory: a retry
+   * of the same submission must replay the original response instead of
+   * writing a second movement.
    * (Update and Delete are strictly forbidden for audit integrity).
    */
-  createMovement(payload: StockMovementPayload) {
-    return api.post('/backoffice/inventory/movements', payload);
+  createMovement(payload: StockMovementPayload, idempotencyKey: string) {
+    return api.post('/backoffice/inventory/movements', payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   },
 
   /**

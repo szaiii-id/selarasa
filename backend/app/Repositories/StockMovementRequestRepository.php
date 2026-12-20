@@ -19,7 +19,7 @@ class StockMovementRequestRepository implements StockMovementRequestRepositoryIn
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
         $query = $this->model->newQuery()
-            ->with(['rawMaterial.category', 'requestedBy', 'reviewedBy', 'resultingMovement']);
+            ->with(['rawMaterial.category', 'rawMaterial.currentOutletIngredient', 'requestedBy', 'reviewedBy', 'resultingMovement']);
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
@@ -53,7 +53,7 @@ class StockMovementRequestRepository implements StockMovementRequestRepositoryIn
     public function findById(int $id): ?StockMovementRequest
     {
         return $this->model->newQuery()
-            ->with(['rawMaterial.category', 'requestedBy', 'reviewedBy', 'resultingMovement'])
+            ->with(['rawMaterial.category', 'rawMaterial.currentOutletIngredient', 'requestedBy', 'reviewedBy', 'resultingMovement'])
             ->find($id);
     }
 
@@ -67,7 +67,7 @@ class StockMovementRequestRepository implements StockMovementRequestRepositoryIn
     public function findByIdempotencyKey(string $key): ?StockMovementRequest
     {
         return $this->model->newQuery()
-            ->with(['rawMaterial.category', 'requestedBy', 'reviewedBy'])
+            ->with(['rawMaterial.category', 'rawMaterial.currentOutletIngredient', 'requestedBy', 'reviewedBy'])
             ->where('idempotency_key', $key)
             ->first();
     }

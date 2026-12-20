@@ -81,6 +81,12 @@ beforeEach(function () {
         'minimum_stock' => 10.00,
         'is_active' => true,
     ]);
+
+    // The API reads stock from the per-outlet balance, never from the legacy
+    // material columns.
+    foreach ([$this->beras, $this->gula, $this->garam] as $material) {
+        seedOutletBalance($material);
+    }
 });
 
 describe('Filter & Search Testing', function () {
@@ -170,8 +176,8 @@ describe('Filter & Search Testing', function () {
     it('filters materials by is_out_of_stock', function () {
         Sanctum::actingAs($this->admin);
 
-        // Set Garam stock = 0
-        $this->garam->update(['current_stock' => 0]);
+        // Set Garam outlet balance = 0 (the legacy column is ignored).
+        $this->garam->currentOutletIngredient->update(['stock_qty' => 0]);
 
         $response = $this->getJson('/api/v1/backoffice/inventory/materials?is_out_of_stock=1');
 

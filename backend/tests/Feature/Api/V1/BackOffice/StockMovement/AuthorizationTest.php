@@ -80,7 +80,7 @@ describe('Security & Authorization Testing', function () {
         $this->getJson('/api/v1/backoffice/inventory/movements')
             ->assertStatus(Response::HTTP_UNAUTHORIZED);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -94,7 +94,7 @@ describe('Security & Authorization Testing', function () {
         $this->getJson('/api/v1/backoffice/inventory/movements')
             ->assertStatus(Response::HTTP_FORBIDDEN);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -108,7 +108,7 @@ describe('Security & Authorization Testing', function () {
         $this->getJson('/api/v1/backoffice/inventory/movements')
             ->assertStatus(Response::HTTP_OK);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -125,7 +125,7 @@ describe('Security & Authorization Testing', function () {
         $this->getJson('/api/v1/backoffice/inventory/movements')
             ->assertStatus(Response::HTTP_OK);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -139,7 +139,7 @@ describe('Security & Authorization Testing', function () {
         $this->getJson('/api/v1/backoffice/inventory/movements')
             ->assertStatus(Response::HTTP_OK);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -162,7 +162,7 @@ describe('Security & Authorization Testing', function () {
     it('automatically uses authenticated user id for movement', function () {
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -178,7 +178,7 @@ describe('Security & Authorization Testing', function () {
     it('ignores user_id provided in request body (uses authenticated user)', function () {
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,

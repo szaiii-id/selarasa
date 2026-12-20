@@ -78,13 +78,38 @@ describe('factor resolution', function () {
 
 describe('dimension rules', function () {
 
-    it('rejects mass to volume conversions even for an ingredient', function () {
+    it('rejects mass to volume without an ingredient context', function () {
+        ($this->conversion)($this->kilogram, $this->milliliter, '1000');
+
+        expect(fn () => $this->service->factor($this->kilogram, $this->milliliter))
+            ->toThrow(UnitConversionNotAllowedException::class);
+    });
+
+    it('rejects a global mass to volume rule even for an ingredient', function () {
+        $ingredient = RawMaterial::factory()->create();
+
+        ($this->conversion)($this->kilogram, $this->milliliter, '1000');
+
+        expect(fn () => $this->service->factor($this->kilogram, $this->milliliter, $ingredient->id))
+            ->toThrow(UnitConversionNotAllowedException::class);
+    });
+
+    it('allows mass to volume through an ingredient-specific rule', function () {
         $ingredient = RawMaterial::factory()->create();
 
         ($this->conversion)($this->kilogram, $this->milliliter, '1000', $ingredient);
 
-        expect(fn () => $this->service->factor($this->kilogram, $this->milliliter, $ingredient->id))
-            ->toThrow(UnitConversionNotAllowedException::class);
+        expect($this->service->factor($this->kilogram, $this->milliliter, $ingredient->id))->toBe('1000')
+            ->and($this->service->factor($this->milliliter, $this->kilogram, $ingredient->id))->toBe('0.001');
+    });
+
+    it('allows a chain that bridges dimensions with an ingredient rule', function () {
+        $ingredient = RawMaterial::factory()->create();
+
+        ($this->conversion)($this->kilogram, $this->gram, '1000');
+        ($this->conversion)($this->gram, $this->milliliter, '1', $ingredient);
+
+        expect($this->service->factor($this->kilogram, $this->milliliter, $ingredient->id))->toBe('1000');
     });
 
     it('rejects packaging to global units without an ingredient context', function () {

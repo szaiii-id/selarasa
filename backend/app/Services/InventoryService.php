@@ -87,17 +87,21 @@ class InventoryService
 
     public function createMaterial(array $data): RawMaterial
     {
-        // current_stock must always be 0 on creation. Use Stock In for initial balance.
+        // Legacy mirror only: stock starts at 0 until the first Stock In.
         $data['current_stock'] = 0;
 
         try {
             return DB::transaction(function () use ($data) {
                 $material = $this->materialRepository->create($data);
 
-                // Keep the per-outlet balance row in step from day one.
-                $this->outletIngredientRepository->ensure($this->outletRepository->default(), $material);
+                // Keep the per-outlet balance row in step from day one: it is
+                // the single source of truth for stock and minimum stock.
+                $balance = $this->outletIngredientRepository->ensure($this->outletRepository->default(), $material);
+                $this->outletIngredientRepository->update($balance, [
+                    'minimum_stock' => (string) $data['minimum_stock'],
+                ]);
 
-                return $material;
+                return $this->getMaterialById($material->id);
             });
         } catch (Exception $e) {
             Log::error('Failed to create raw material: '.$e->getMessage());
@@ -107,7 +111,8 @@ class InventoryService
 
     public function updateMaterial(int $id, array $data): RawMaterial
     {
-        // Security Guard: Prevent direct modification of current_stock through Master update
+        // Security Guard: Prevent direct modification of current_stock through
+        // Master update. The column is a deprecated mirror of the balance.
         unset($data['current_stock']);
 
         // Ensure material exists before update (throws ModelNotFoundException if not)
@@ -124,6 +129,19 @@ class InventoryService
         try {
             return DB::transaction(function () use ($id, $data) {
                 $this->materialRepository->update($id, $data);
+
+                // The alert level lives on the outlet balance, so a master
+                // update has to reach it too.
+                if (array_key_exists('minimum_stock', $data)) {
+                    $material = $this->getMaterialById($id);
+                    $balance = $this->outletIngredientRepository->ensure(
+                        $this->outletRepository->default(),
+                        $material
+                    );
+                    $this->outletIngredientRepository->update($balance, [
+                        'minimum_stock' => (string) $data['minimum_stock'],
+                    ]);
+                }
 
                 return $this->getMaterialById($id);
             });
@@ -1032,21 +1050,19 @@ class InventoryService
     }
 
     /**
-     * A balance row that does not exist yet, shaped from the legacy columns
-     * without touching the database (used by preview).
+     * A balance row that does not exist yet, shaped with zero stock. The
+     * legacy material columns are a deprecated mirror and are never read.
      */
     private function pendingBalance(Outlet $outlet, RawMaterial $material): OutletIngredient
     {
-        $stock = (string) $material->current_stock;
-
         return new OutletIngredient([
             'outlet_id' => $outlet->id,
             'raw_material_id' => $material->id,
-            'stock_qty' => $stock,
-            'minimum_stock' => (string) $material->minimum_stock,
+            'stock_qty' => '0',
+            'minimum_stock' => '0',
             'wac_unit_cost' => '0',
             'inventory_value' => '0',
-            'needs_cost_baseline' => bccomp($stock, '0', 4) > 0,
+            'needs_cost_baseline' => false,
         ]);
     }
 

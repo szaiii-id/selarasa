@@ -72,6 +72,10 @@ beforeEach(function () {
         'minimum_stock' => 10.00,
         'is_active' => true,
     ]);
+
+    foreach ([$this->beras, $this->gula, $this->garam] as $material) {
+        seedOutletBalance($material);
+    }
 });
 
 describe('Error Handling & Validation', function () {
@@ -79,7 +83,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation errors when creating movement with empty payload', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [])
+        postMovement($this, [])
             ->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonValidationErrors(['raw_material_id', 'movement_type', 'quantity', 'reason']);
     });
@@ -87,7 +91,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when movement_type is invalid', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'INVALID_TYPE',
             'quantity' => 50,
@@ -99,7 +103,7 @@ describe('Error Handling & Validation', function () {
     it('normalizes lowercase movement_type to uppercase before validation', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'in',
             'quantity' => 10,
@@ -111,7 +115,7 @@ describe('Error Handling & Validation', function () {
     it('normalizes movement_type with whitespace before validation', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => '  out  ',
             'quantity' => 10,
@@ -123,7 +127,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when quantity is zero for IN', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 0,
@@ -135,7 +139,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when quantity is zero for ADJUSTMENT', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'ADJUSTMENT',
             'quantity' => 0,
@@ -147,7 +151,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when IN quantity is negative (gt:0 rule)', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => -50,
@@ -159,7 +163,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when reason is missing', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -170,7 +174,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when reason is less than 3 characters', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -182,7 +186,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when reason is whitespace only', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -194,7 +198,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when reason exceeds 255 characters', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,
@@ -206,7 +210,7 @@ describe('Error Handling & Validation', function () {
     it('handles validation error when reference_id exceeds 100 characters', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->beras->id,
             'movement_type' => 'IN',
             'quantity' => 50,

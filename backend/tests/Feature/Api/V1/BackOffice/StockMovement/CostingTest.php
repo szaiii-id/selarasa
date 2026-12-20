@@ -106,7 +106,7 @@ describe('movement preview', function () {
             ->and($this->material->fresh()->current_stock)->toBe('10.0000');
     });
 
-    it('hides the valuation from the inventory role but keeps WAC and stock', function () {
+    it('hides the valuation and WAC trail from the inventory role', function () {
         $inventory = User::factory()->create([
             'role' => Role::Inventory->value,
             'is_active' => true,
@@ -127,12 +127,18 @@ describe('movement preview', function () {
             ->assertStatus(Response::HTTP_OK)
             ->assertJsonPath('data.stock_before', '10.0000')
             ->assertJsonPath('data.stock_after', '10.5000')
-            ->assertJsonPath('data.wac_before', '15000.0000')
-            ->assertJsonPath('data.wac_after', '15000.0000');
+            ->assertJsonPath('data.requires_approval', false)
+            ->assertJsonMissingPath('data.wac_before')
+            ->assertJsonMissingPath('data.wac_after')
+            ->assertJsonMissingPath('data.value_before')
+            ->assertJsonMissingPath('data.value_delta')
+            ->assertJsonMissingPath('data.value_after');
 
         $preview = $response->json('data');
 
-        expect($preview)->not->toHaveKey('value_before')
+        expect($preview)->not->toHaveKey('wac_before')
+            ->and($preview)->not->toHaveKey('wac_after')
+            ->and($preview)->not->toHaveKey('value_before')
             ->and($preview)->not->toHaveKey('value_delta')
             ->and($preview)->not->toHaveKey('value_after');
     });
@@ -241,7 +247,7 @@ describe('movement costing', function () {
     it('records a purchase with WAC snapshots and dual-writes the stock', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '10',
@@ -276,7 +282,7 @@ describe('movement costing', function () {
     it('uses WAC for outgoing movements and keeps it unchanged', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'OUT',
             'quantity' => '4',
@@ -301,7 +307,7 @@ describe('movement costing', function () {
 
         $this->balance->update(['inventory_value' => '100000.0001', 'wac_unit_cost' => '10000']);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'MANUAL_OUT',
             'input_qty' => '10',
@@ -323,7 +329,7 @@ describe('movement costing', function () {
         $this->balance->update(['stock_qty' => '0', 'wac_unit_cost' => '0', 'inventory_value' => '0']);
         $this->material->update(['current_stock' => '0']);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '10',
@@ -348,7 +354,7 @@ describe('movement costing', function () {
     it('computes the gross from a unit price in per-unit mode', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '10',
@@ -364,7 +370,7 @@ describe('movement costing', function () {
     it('rejects a purchase with zero net cost', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '10',
@@ -377,7 +383,7 @@ describe('movement costing', function () {
     it('rejects a negative net cost', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '10',
@@ -391,7 +397,7 @@ describe('movement costing', function () {
     it('rejects cost fields on outgoing movements', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'OUT',
             'quantity' => '1',
@@ -404,7 +410,7 @@ describe('movement costing', function () {
     it('rejects a quantity that rounds to zero', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '0.00004',
@@ -417,7 +423,7 @@ describe('movement costing', function () {
     it('rejects an outgoing movement beyond the balance and leaves it unchanged', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'OUT',
             'quantity' => '11',
@@ -438,7 +444,7 @@ describe('movement costing', function () {
     it('converts the input unit through the unit graph', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_unit_id' => $this->gram->id,
@@ -457,7 +463,7 @@ describe('movement costing', function () {
     it('keeps the legacy contract while filling the costing columns', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'IN',
             'quantity' => '5',
@@ -482,7 +488,7 @@ describe('movement costing', function () {
     it('keeps WAC on a positive adjustment and values the delta at WAC', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'ADJUSTMENT',
             'quantity' => '2',
@@ -502,7 +508,7 @@ describe('movement costing', function () {
     it('values bonus stock at zero cost and dilutes WAC', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'BONUS_IN',
             'input_qty' => '5',
@@ -529,7 +535,9 @@ describe('movement costing', function () {
             'current_stock' => '3',
         ]);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        seedOutletBalance($second, '3', '0');
+
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '10',
@@ -538,14 +546,14 @@ describe('movement costing', function () {
             'reason' => 'Pembelian',
         ])->assertStatus(Response::HTTP_CREATED);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'OUT',
             'quantity' => '4',
             'reason' => 'Pemakaian',
         ])->assertStatus(Response::HTTP_CREATED);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $second->id,
             'movement_type' => 'OUT',
             'quantity' => '1',
@@ -573,7 +581,7 @@ describe('cost baseline flag', function () {
 
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '10',
@@ -590,7 +598,7 @@ describe('cost baseline flag', function () {
 
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'OUT',
             'quantity' => '1',
@@ -605,7 +613,7 @@ describe('cost baseline flag', function () {
 
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'IN',
             'quantity' => '5',

@@ -4274,12 +4274,6 @@
                                                 "stock_after": {
                                                     "type": "string"
                                                 },
-                                                "wac_before": {
-                                                    "type": "string"
-                                                },
-                                                "wac_after": {
-                                                    "type": "string"
-                                                },
                                                 "unit_cost": {
                                                     "type": [
                                                         "string",
@@ -4344,8 +4338,6 @@
                                                 "qty_delta",
                                                 "stock_before",
                                                 "stock_after",
-                                                "wac_before",
-                                                "wac_after",
                                                 "unit_cost",
                                                 "gross_total_cost",
                                                 "discount_amount",
@@ -7785,7 +7777,8 @@
                         "type": [
                             "string",
                             "null"
-                        ]
+                        ],
+                        "description": "DL-01: WAC and inventory value are valuation data, visible to\nadmin/manager only. The inventory role sees quantities instead."
                     },
                     "inventory_value": {
                         "type": [
@@ -8208,8 +8201,6 @@
                     "reason",
                     "reference_id",
                     "variance_percent",
-                    "unit_cost_snapshot",
-                    "wac_before",
                     "request_fingerprint",
                     "resulting_movement_id",
                     "review_note",
@@ -8296,7 +8287,8 @@
                         "type": [
                             "string",
                             "null"
-                        ]
+                        ],
+                        "description": "DL-01: the cost trail (snapshot and WAC before/after) is\nvaluation data, visible to admin/manager only."
                     },
                     "wac_before": {
                         "type": [
@@ -8410,9 +8402,6 @@
                     "discount_amount",
                     "allocated_extra_cost",
                     "net_total_cost",
-                    "unit_cost_snapshot",
-                    "wac_before",
-                    "wac_after",
                     "cost_source",
                     "reference_movement_id",
                     "is_reversal",

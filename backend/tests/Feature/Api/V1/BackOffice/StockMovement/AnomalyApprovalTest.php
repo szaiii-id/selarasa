@@ -84,14 +84,14 @@ describe('anomaly routing for purchases', function () {
     it('stores a pending request instead of a movement for the inventory role', function () {
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material))
+        postMovement($this, anomalousPurchase($this->material))
             ->assertStatus(Response::HTTP_ACCEPTED)
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.movement_type', 'PURCHASE_IN')
             ->assertJsonPath('data.requested_by.id', $this->inventory->id)
             ->assertJsonPath('data.variance_percent', '100.00')
-            ->assertJsonPath('data.unit_cost_snapshot', '30000.0000')
-            ->assertJsonPath('data.wac_before', '15000.0000')
+            ->assertJsonMissingPath('data.unit_cost_snapshot')
+            ->assertJsonMissingPath('data.wac_before')
             ->assertJsonPath('data.resulting_movement_id', null);
 
         expect(StockMovement::query()->count())->toBe(0)
@@ -111,7 +111,7 @@ describe('anomaly routing for purchases', function () {
     it('records a purchase within the threshold immediately', function () {
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'gross_total_cost' => '160000',
         ]))
             ->assertStatus(Response::HTTP_CREATED)
@@ -125,7 +125,7 @@ describe('anomaly routing for purchases', function () {
         Sanctum::actingAs($this->inventory);
 
         // 10.000 -> 13.000 is exactly +30%.
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'gross_total_cost' => '130000',
         ]))
             ->assertStatus(Response::HTTP_CREATED);
@@ -140,7 +140,7 @@ describe('anomaly routing for purchases', function () {
         Sanctum::actingAs($this->inventory);
 
         // 15.000 -> 18.000 is +20%, above 10%.
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'gross_total_cost' => '180000',
         ]))->assertStatus(Response::HTTP_ACCEPTED);
     });
@@ -158,7 +158,7 @@ describe('anomaly routing for purchases', function () {
 
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material))
+        postMovement($this, anomalousPurchase($this->material))
             ->assertStatus(Response::HTTP_ACCEPTED);
     });
 
@@ -166,14 +166,14 @@ describe('anomaly routing for purchases', function () {
         $this->balance->update(['wac_unit_cost' => '0', 'inventory_value' => '0']);
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material))
+        postMovement($this, anomalousPurchase($this->material))
             ->assertStatus(Response::HTTP_CREATED);
     });
 
     it('only flags PURCHASE_IN, never other movement types', function () {
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', [
+        postMovement($this, [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'IN',
             'input_qty' => '10',
@@ -188,7 +188,7 @@ describe('anomaly routing for purchases', function () {
         Sanctum::actingAs($this->inventory);
 
         // 10 units for 20.000 -> 2.000/unit against a WAC of 0.01 = +19.999.900%.
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'gross_total_cost' => '20000',
         ]))
             ->assertStatus(Response::HTTP_ACCEPTED)
@@ -201,7 +201,7 @@ describe('anomaly acknowledgement for admin and manager', function () {
     it('rejects an unacknowledged anomaly', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material))
+        postMovement($this, anomalousPurchase($this->material))
             ->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
             ->assertJsonPath('message', fn ($message) => is_string($message) && str_contains($message, 'anomaly_acknowledged'));
 
@@ -213,7 +213,7 @@ describe('anomaly acknowledgement for admin and manager', function () {
     it('requires a reason of at least 10 characters when acknowledging', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'anomaly_acknowledged' => true,
             'reason' => 'Sembilan9',
         ]))->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -224,7 +224,7 @@ describe('anomaly acknowledgement for admin and manager', function () {
     it('records the purchase for an acknowledging admin and marks who approved it', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'anomaly_acknowledged' => true,
             'reason' => 'Harga supplier naik karena musim',
         ]))
@@ -239,7 +239,7 @@ describe('anomaly acknowledgement for admin and manager', function () {
     it('records the purchase for an acknowledging manager', function () {
         Sanctum::actingAs($this->manager);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'anomaly_acknowledged' => true,
             'reason' => 'Harga supplier naik karena musim',
         ]))
@@ -250,7 +250,7 @@ describe('anomaly acknowledgement for admin and manager', function () {
     it('ignores the acknowledgement flag when there is no anomaly', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'gross_total_cost' => '160000',
             'anomaly_acknowledged' => true,
             'reason' => 'Harga wajar',
@@ -262,7 +262,7 @@ describe('anomaly acknowledgement for admin and manager', function () {
     it('forbids cashiers from submitting movements', function () {
         Sanctum::actingAs($this->cashier);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material))
+        postMovement($this, anomalousPurchase($this->material))
             ->assertStatus(Response::HTTP_FORBIDDEN);
     });
 });
@@ -272,11 +272,11 @@ describe('idempotency of pending requests', function () {
     it('replays the pending request for the same key and payload', function () {
         Sanctum::actingAs($this->inventory);
 
-        $first = $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material), [
+        $first = postMovement($this, anomalousPurchase($this->material), [
             'Idempotency-Key' => 'pending-key-1',
         ])->assertStatus(Response::HTTP_ACCEPTED);
 
-        $second = $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material), [
+        $second = postMovement($this, anomalousPurchase($this->material), [
             'Idempotency-Key' => 'pending-key-1',
         ])
             ->assertStatus(Response::HTTP_ACCEPTED)
@@ -289,11 +289,11 @@ describe('idempotency of pending requests', function () {
     it('conflicts when the same key is reused with a different payload', function () {
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material), [
+        postMovement($this, anomalousPurchase($this->material), [
             'Idempotency-Key' => 'pending-key-2',
         ])->assertStatus(Response::HTTP_ACCEPTED);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'gross_total_cost' => '310000',
         ]), [
             'Idempotency-Key' => 'pending-key-2',
@@ -303,7 +303,7 @@ describe('idempotency of pending requests', function () {
     it('does not replay a pending request for a key already used by a movement', function () {
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material, [
+        postMovement($this, anomalousPurchase($this->material, [
             'gross_total_cost' => '160000',
         ]), [
             'Idempotency-Key' => 'shared-key',
@@ -311,7 +311,7 @@ describe('idempotency of pending requests', function () {
 
         // The same key with a payload that would now be anomalous does not
         // silently create a second pending request.
-        $this->postJson('/api/v1/backoffice/inventory/movements', anomalousPurchase($this->material), [
+        postMovement($this, anomalousPurchase($this->material), [
             'Idempotency-Key' => 'shared-key',
         ])->assertStatus(Response::HTTP_CONFLICT);
     });

@@ -43,9 +43,11 @@ class StockMovementResource extends JsonResource
             'discount_amount' => $this->discount_amount,
             'allocated_extra_cost' => $this->allocated_extra_cost,
             'net_total_cost' => $this->net_total_cost,
-            'unit_cost_snapshot' => $this->unit_cost_snapshot,
-            'wac_before' => $this->wac_before,
-            'wac_after' => $this->wac_after,
+            // DL-01: the cost trail (snapshot and WAC before/after) is
+            // valuation data, visible to admin/manager only.
+            'unit_cost_snapshot' => $this->when($canViewValuation, $this->unit_cost_snapshot),
+            'wac_before' => $this->when($canViewValuation, $this->wac_before),
+            'wac_after' => $this->when($canViewValuation, $this->wac_after),
             'value_before' => $this->when($canViewValuation, $this->value_before),
             'value_delta' => $this->when($canViewValuation, $this->value_delta),
             'value_after' => $this->when($canViewValuation, $this->value_after),

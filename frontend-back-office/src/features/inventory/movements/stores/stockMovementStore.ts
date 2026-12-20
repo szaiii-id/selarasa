@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { inventoryApi } from '@/features/inventory/api/inventoryApi';
+import { createIdempotencyKey } from '@/features/inventory/movements/utils/idempotencyKey';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type {
   StockMovement,
@@ -96,17 +97,22 @@ export const useStockMovementStore = defineStore('stockMovement', () => {
 
   /**
    * Records a new stock movement.
+   *
+   * `idempotencyKey` stays stable across retries of one submission so the
+   * backend can replay instead of writing twice. Callers that do not manage
+   * retries get a fresh key.
    * Note: Update and Delete actions are omitted strictly by design (Audit Trail).
    */
   const createMovement = async (
-    payload: StockMovementPayload
+    payload: StockMovementPayload,
+    idempotencyKey: string = createIdempotencyKey()
   ): Promise<boolean> => {
     isLoading.value = true;
     clearErrors();
     lastCreateOutcome.value = null;
 
     try {
-      const response = await inventoryApi.createMovement(payload);
+      const response = await inventoryApi.createMovement(payload, idempotencyKey);
       const status = response?.status ?? 201;
 
       lastCreateOutcome.value = {

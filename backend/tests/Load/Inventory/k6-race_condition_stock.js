@@ -80,6 +80,14 @@ function getXsrfToken(cookies) {
     return '';
 }
 
+// POST /movements requires an Idempotency-Key. Each request needs its own,
+// otherwise concurrent requests would replay instead of writing.
+function movementHeaders(baseHeaders) {
+    return {
+        ...baseHeaders,
+        'Idempotency-Key': `k6-${__VU}-${__ITER}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    };
+}
 function getBaseHeaders() {
     return {
         'Accept': 'application/json',
@@ -158,11 +166,11 @@ export function raceConditionIn() {
     });
 
     const responses = http.batch([
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
     ]);
 
     let successCount = 0;
@@ -229,11 +237,11 @@ export function raceConditionOut() {
     });
 
     const responses = http.batch([
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
-        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: authHeaders, jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
+        ['POST', `${BASE_URL}/api-test/v1/backoffice/inventory/movements`, payload, { headers: movementHeaders(authHeaders), jar: jar }],
     ]);
 
     let successCount = 0;

@@ -72,7 +72,7 @@ beforeEach(function () {
  */
 function recordReversalMovement($test, array $payload): array
 {
-    return $test->postJson('/api/v1/backoffice/inventory/movements', $payload)
+    return postMovement($test, $payload)
         ->assertStatus(Response::HTTP_CREATED)
         ->json('data');
 }

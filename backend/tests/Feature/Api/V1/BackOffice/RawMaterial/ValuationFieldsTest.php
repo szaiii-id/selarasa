@@ -66,15 +66,17 @@ describe('material valuation fields per role', function () {
             ->assertJsonPath('data.needs_cost_baseline', true);
     });
 
-    it('hides only the inventory value from the inventory role', function () {
+    it('hides the WAC and inventory value from the inventory role', function () {
         Sanctum::actingAs($this->users['inventory']);
 
         $response = $this->getJson('/api/v1/backoffice/inventory/materials')
             ->assertStatus(Response::HTTP_OK)
-            ->assertJsonPath('data.0.wac_unit_cost', '12500.0000')
-            ->assertJsonPath('data.0.needs_cost_baseline', true);
+            ->assertJsonPath('data.0.needs_cost_baseline', true)
+            ->assertJsonMissingPath('data.0.wac_unit_cost')
+            ->assertJsonMissingPath('data.0.inventory_value');
 
-        expect($response->json('data.0'))->not->toHaveKey('inventory_value');
+        expect($response->json('data.0'))->not->toHaveKey('wac_unit_cost')
+            ->and($response->json('data.0'))->not->toHaveKey('inventory_value');
     });
 
     it('forbids cashiers from the material endpoints', function () {

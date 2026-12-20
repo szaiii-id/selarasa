@@ -63,12 +63,18 @@ class StockMovementController extends Controller
 
         $payload = $preview->toArray();
 
-        // DL-01: valuation numbers are for admin/manager only; WAC and stock
-        // stay visible to the inventory role.
+        // DL-01: valuation numbers and the WAC trail are for admin/manager
+        // only; stock, variance and approval flags stay visible to inventory.
         $role = $request->user()?->roleValue();
 
         if (! in_array($role, [Role::Admin->value, Role::Manager->value], true)) {
-            unset($payload['value_before'], $payload['value_delta'], $payload['value_after']);
+            unset(
+                $payload['wac_before'],
+                $payload['wac_after'],
+                $payload['value_before'],
+                $payload['value_delta'],
+                $payload['value_after'],
+            );
         }
 
         return response()->json([
@@ -84,7 +90,7 @@ class StockMovementController extends Controller
 
         /** @var User $actor */
         $actor = $request->user();
-        $idempotencyKey = $this->idempotencyKey($request);
+        $idempotencyKey = $this->requiredIdempotencyKey($request);
 
         $result = $this->inventoryService->processStockMovement(
             StockMovementData::fromArray($validated),
@@ -103,7 +109,7 @@ class StockMovementController extends Controller
                 'data' => new StockMovementRequestResource($pending),
             ], Response::HTTP_ACCEPTED);
 
-            if ($idempotencyKey !== null && $result->replayed) {
+            if ($result->replayed) {
                 $response->header('Idempotent-Replay', 'true');
             }
 
@@ -120,7 +126,7 @@ class StockMovementController extends Controller
 
         // A replayed request returns the original movement; mark it so
         // clients can tell a retry from a fresh write.
-        if ($idempotencyKey !== null && ! $movement->wasRecentlyCreated) {
+        if (! $movement->wasRecentlyCreated) {
             $response->header('Idempotent-Replay', 'true');
         }
 
@@ -165,8 +171,8 @@ class StockMovementController extends Controller
     }
 
     /**
-     * Optional in this slice: when the header is sent it must be usable as a
-     * unique key (1-100 characters).
+     * Validates the header when present (1-100 characters). Callers decide
+     * whether it is mandatory.
      */
     private function idempotencyKey(Request $request): ?string
     {
@@ -188,7 +194,8 @@ class StockMovementController extends Controller
     }
 
     /**
-     * Reversal is a write that must never run twice, so the header is required.
+     * Both movement writes (commit and reversal) must never run twice on a
+     * retry, so the header is required.
      */
     private function requiredIdempotencyKey(Request $request): string
     {

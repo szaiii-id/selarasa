@@ -16,8 +16,8 @@ interface OutletIngredientRepositoryInterface
     public function find(int $outletId, int $rawMaterialId): ?OutletIngredient;
 
     /**
-     * Balance row locked with SELECT ... FOR UPDATE, created from the legacy
-     * material columns when it does not exist yet.
+     * Balance row locked with SELECT ... FOR UPDATE, created empty when it
+     * does not exist yet.
      */
     public function lockOrCreate(Outlet $outlet, RawMaterial $material): OutletIngredient;
 

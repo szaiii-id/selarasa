@@ -10,6 +10,7 @@ use App\Models\StockMovementRequest;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -68,7 +69,7 @@ function submitPendingPurchase($test): StockMovementRequest
 {
     Sanctum::actingAs($test->inventory);
 
-    $test->postJson('/api/v1/backoffice/inventory/movements', [
+    postMovement($test, [
         'raw_material_id' => $test->material->id,
         'movement_type' => 'PURCHASE_IN',
         'input_qty' => '10',
@@ -206,6 +207,25 @@ describe('approving a movement request', function () {
             ->assertStatus(Response::HTTP_CONFLICT);
 
         expect(StockMovement::query()->count())->toBe(1);
+    });
+
+    it('locks the request row before re-checking its status', function () {
+        $request = submitPendingPurchase($this);
+        Sanctum::actingAs($this->admin);
+
+        DB::enableQueryLog();
+
+        $this->postJson("/api/v1/backoffice/inventory/movement-requests/{$request->id}/approve")
+            ->assertStatus(Response::HTTP_OK);
+
+        $queries = collect(DB::getQueryLog())->pluck('query');
+
+        // The second reviewer waits on this lock, then sees status != pending
+        // and gets the 409 above instead of a second ledger row.
+        expect($queries->contains(
+            fn (string $sql): bool => str_contains($sql, 'from "stock_movement_requests"')
+                && str_contains(strtolower($sql), 'for update')
+        ))->toBeTrue();
     });
 
     it('rejects approving a request that was already rejected', function () {
