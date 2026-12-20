@@ -49,7 +49,9 @@ class RawMaterialResource extends JsonResource
 
             'is_low_stock' => $currentStock <= $minimumStock,
 
-            'wac_unit_cost' => $this->when($valuationLoaded, fn () => $balance?->wac_unit_cost),
+            // DL-01: WAC and inventory value are valuation data, visible to
+            // admin/manager only. The inventory role sees quantities instead.
+            'wac_unit_cost' => $this->when($valuationLoaded && $canViewValue, fn () => $balance?->wac_unit_cost),
             'inventory_value' => $this->when($valuationLoaded && $canViewValue, fn () => $balance?->inventory_value),
             'needs_cost_baseline' => $this->when($valuationLoaded, fn () => (bool) $balance?->needs_cost_baseline),
 

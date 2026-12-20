@@ -35,17 +35,24 @@ describe('movement recap sanitization per role', function () {
             ->assertJsonPath('data.0.value_after', '150000.0000');
     });
 
-    it('hides value_before, value_delta and value_after from inventory', function () {
+    it('hides the cost trail from inventory', function () {
         Sanctum::actingAs($this->inventory);
 
         $response = $this->getJson('/api/v1/backoffice/inventory/movements')
             ->assertStatus(Response::HTTP_OK)
-            ->assertJsonPath('data.0.wac_before', '10000.0000')
-            ->assertJsonPath('data.0.wac_after', '15000.0000');
+            ->assertJsonMissingPath('data.0.unit_cost_snapshot')
+            ->assertJsonMissingPath('data.0.wac_before')
+            ->assertJsonMissingPath('data.0.wac_after')
+            ->assertJsonMissingPath('data.0.value_before')
+            ->assertJsonMissingPath('data.0.value_delta')
+            ->assertJsonMissingPath('data.0.value_after');
 
         $row = $response->json('data.0');
 
-        expect($row)->not->toHaveKey('value_before')
+        expect($row)->not->toHaveKey('unit_cost_snapshot')
+            ->and($row)->not->toHaveKey('wac_before')
+            ->and($row)->not->toHaveKey('wac_after')
+            ->and($row)->not->toHaveKey('value_before')
             ->and($row)->not->toHaveKey('value_delta')
             ->and($row)->not->toHaveKey('value_after');
     });

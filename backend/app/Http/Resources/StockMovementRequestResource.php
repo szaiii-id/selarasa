@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Enums\Role;
 use App\Models\StockMovementRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -18,6 +19,10 @@ class StockMovementRequestResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        // DL-01: the cost trail of a submitted request is valuation data.
+        $role = $request->user()?->roleValue();
+        $canViewValuation = in_array($role, [Role::Admin->value, Role::Manager->value], true);
+
         return [
             'id' => $this->id,
             'status' => $this->status,
@@ -40,8 +45,8 @@ class StockMovementRequestResource extends JsonResource
 
             // Review context.
             'variance_percent' => $this->variance_percent,
-            'unit_cost_snapshot' => $this->unit_cost_snapshot,
-            'wac_before' => $this->wac_before,
+            'unit_cost_snapshot' => $this->when($canViewValuation, $this->unit_cost_snapshot),
+            'wac_before' => $this->when($canViewValuation, $this->wac_before),
 
             'request_fingerprint' => $this->request_fingerprint,
             'resulting_movement_id' => $this->resulting_movement_id,

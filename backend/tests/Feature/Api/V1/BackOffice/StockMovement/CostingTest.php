@@ -106,7 +106,7 @@ describe('movement preview', function () {
             ->and($this->material->fresh()->current_stock)->toBe('10.0000');
     });
 
-    it('hides the valuation from the inventory role but keeps WAC and stock', function () {
+    it('hides the valuation and WAC trail from the inventory role', function () {
         $inventory = User::factory()->create([
             'role' => Role::Inventory->value,
             'is_active' => true,
@@ -127,12 +127,18 @@ describe('movement preview', function () {
             ->assertStatus(Response::HTTP_OK)
             ->assertJsonPath('data.stock_before', '10.0000')
             ->assertJsonPath('data.stock_after', '10.5000')
-            ->assertJsonPath('data.wac_before', '15000.0000')
-            ->assertJsonPath('data.wac_after', '15000.0000');
+            ->assertJsonPath('data.requires_approval', false)
+            ->assertJsonMissingPath('data.wac_before')
+            ->assertJsonMissingPath('data.wac_after')
+            ->assertJsonMissingPath('data.value_before')
+            ->assertJsonMissingPath('data.value_delta')
+            ->assertJsonMissingPath('data.value_after');
 
         $preview = $response->json('data');
 
-        expect($preview)->not->toHaveKey('value_before')
+        expect($preview)->not->toHaveKey('wac_before')
+            ->and($preview)->not->toHaveKey('wac_after')
+            ->and($preview)->not->toHaveKey('value_before')
             ->and($preview)->not->toHaveKey('value_delta')
             ->and($preview)->not->toHaveKey('value_after');
     });
