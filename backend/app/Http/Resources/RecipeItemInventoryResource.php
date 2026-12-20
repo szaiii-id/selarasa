@@ -6,16 +6,19 @@ namespace App\Http\Resources;
 
 use App\DTOs\Recipe\RecipeItemResult;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * One recipe line as seen by the inventory role.
  *
  * This is a separate view, not the standard line with keys removed: WAC,
  * line HPP and the cost availability flag are never part of the payload.
+ * It extends JsonResource directly (not RecipeItemResource) so nothing of
+ * the costed payload can leak in through inheritance.
  *
  * @mixin RecipeItemResult
  */
-class RecipeItemInventoryResource extends RecipeItemResource
+class RecipeItemInventoryResource extends JsonResource
 {
     /**
      * @return array<string, mixed>

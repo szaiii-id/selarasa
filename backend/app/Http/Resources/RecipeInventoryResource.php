@@ -6,6 +6,7 @@ namespace App\Http\Resources;
 
 use App\DTOs\Recipe\RecipeDetailResult;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Recipe detail as seen by the inventory role.
@@ -13,11 +14,13 @@ use Illuminate\Http\Request;
  * The composition stays readable, but the payload carries no cost, price or
  * margin: no WAC, line HPP, total HPP, outlet price, gross margin, food cost,
  * cost status or margin status. The nested lines use
- * RecipeItemInventoryResource for the same reason.
+ * RecipeItemInventoryResource for the same reason. It extends JsonResource
+ * directly (not RecipeResource) so nothing of the costed payload can leak in
+ * through inheritance.
  *
  * @mixin RecipeDetailResult
  */
-class RecipeInventoryResource extends RecipeResource
+class RecipeInventoryResource extends JsonResource
 {
     /**
      * @return array<string, mixed>
