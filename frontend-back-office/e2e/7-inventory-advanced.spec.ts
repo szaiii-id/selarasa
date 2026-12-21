@@ -68,6 +68,24 @@ test.describe('Alur Inventory Lanjutan (E2E - Full Journey)', () => {
     return value;
   };
 
+  /**
+   * Value option dengan kode satuan persis di awal teks ("L — Liter" cocok,
+   * "KALENG — Kaleng" tidak). Substring biasa akan salah pilih di data CI.
+   */
+  const optionValueByCode = async (select: Locator, code: string): Promise<string> => {
+    let value = '';
+    await expect(async () => {
+      value = await select.evaluate((el, wanted) => {
+        const options = Array.from((el as HTMLSelectElement).options);
+        return options.find(
+          (o) => o.value !== '' && (o.textContent ?? '').trim().split(/\s+/)[0] === wanted,
+        )?.value ?? '';
+      }, code);
+      expect(value).not.toBe('');
+    }).toPass({ timeout: 10000 });
+    return value;
+  };
+
   const openUnitsPage = async (page: Page, tab?: 'global' | 'ingredient'): Promise<void> => {
     await page.goto('/inventory/units', { waitUntil: 'networkidle' });
     await expect(page.locator('h1')).toContainText('Satuan');
@@ -294,8 +312,8 @@ test.describe('Alur Inventory Lanjutan (E2E - Full Journey)', () => {
       const globalSelects = globalDialog.locator('select');
       const globalFrom = globalSelects.nth(0);
       const globalTo = globalSelects.nth(1);
-      await globalFrom.selectOption(await optionValueByText(globalFrom, 'KG'));
-      await globalTo.selectOption(await optionValueByText(globalTo, 'L'));
+      await globalFrom.selectOption(await optionValueByCode(globalFrom, 'KG'));
+      await globalTo.selectOption(await optionValueByCode(globalTo, 'L'));
       await globalDialog.locator('input[placeholder="12"]').fill('1');
 
       const [rejected] = await Promise.all([
@@ -307,7 +325,9 @@ test.describe('Alur Inventory Lanjutan (E2E - Full Journey)', () => {
         globalDialog.getByRole('button', { name: 'Tambah Konversi' }).click(),
       ]);
       expect(rejected.status()).toBe(422);
-      expect(await rejected.text()).toMatch(/incompatible/i);
+      // Pesan bisa "dimensions are incompatible" atau "requires an
+      // ingredient-specific rule" (packaging), keduanya penolakan yang benar.
+      expect(await rejected.text()).toMatch(/incompatible|ingredient-specific rule/i);
 
       // Dialog tetap terbuka (tidak ada sukses) dan konversi tidak tersimpan.
       await expect(globalDialog).toBeVisible();
@@ -328,8 +348,8 @@ test.describe('Alur Inventory Lanjutan (E2E - Full Journey)', () => {
       const selects = dialog.locator('select');
       const fromSelect = selects.nth(0);
       const toSelect = selects.nth(1);
-      await fromSelect.selectOption(await optionValueByText(fromSelect, 'ML'));
-      await toSelect.selectOption(await optionValueByText(toSelect, 'G'));
+      await fromSelect.selectOption(await optionValueByCode(fromSelect, 'ML'));
+      await toSelect.selectOption(await optionValueByCode(toSelect, 'G'));
       await dialog.locator('input[placeholder="12"]').fill('1.2');
       await dialog.getByRole('button', { name: 'Tambah Konversi' }).click();
 

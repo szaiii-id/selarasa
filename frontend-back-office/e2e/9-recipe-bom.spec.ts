@@ -368,9 +368,17 @@ const recipeRowLink = (page: Page, variantName: string, mode: 'Atur' | 'Lihat' =
 
 const openBuilder = async (page: Page, variantId: number): Promise<void> => {
   await page.goto(`/catalog/variants/${variantId}/recipe`, { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { level: 1, name: PRODUCT_NAME })).toBeVisible({
-    timeout: 15000,
-  });
+  try {
+    await expect(page.getByRole('heading', { level: 1, name: PRODUCT_NAME })).toBeVisible({
+      timeout: 15000,
+    });
+  } catch (error) {
+    // Jejak diagnostik untuk CI (tanpa akses artifact): URL akhir dan isi
+    // halaman yang benar-benar tampil saat h1 tidak muncul.
+    const body = (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600);
+    console.log(`[openBuilder] variantId=${variantId} url=${page.url()} body="${body}"`);
+    throw error;
+  }
 };
 
 const editor = (page: Page): Locator =>
@@ -463,6 +471,14 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.describe('Alur Resep & HPP (E2E - Full Journey)', () => {
+  test.beforeEach(() => {
+    // CI memakai CACHE_STORE=redis sehingga rate limiter (api 60/menit,
+    // preview 120/menit) bertahan antar request. Journey serial ini padat
+    // request, jadi bersihkan cache sebelum setiap test juga, bukan hanya
+    // setelahnya.
+    clearBackendCache();
+  });
+
   test.afterEach(async () => {
     clearBackendCache();
   });
