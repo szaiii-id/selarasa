@@ -79,6 +79,9 @@ class AppServiceProvider extends ServiceProvider
      *                       Different usernames or IPs have independent buckets.
      * Tier 2 (api):         Restricts standard Back Office API requests
      *                       to 60 requests per minute per authenticated user or IP.
+     * Tier 3 (catalog-preview): Restricts live simulator / recipe preview
+     *                       requests to 120 per minute per authenticated user,
+     *                       instead of the generic api bucket.
      */
     protected function configureRateLimiting(): void
     {
@@ -92,7 +95,22 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('api', function (Request $request): Limit {
+            // These endpoints have their own, larger preview bucket. Returning
+            // none here keeps the generic 60/min limit from capping them.
+            if ($request->routeIs(
+                'api.v1.backoffice.catalog.variants.recipe.preview',
+                'api.v1.backoffice.catalog.modifier-simulations.store',
+            )) {
+                return Limit::none();
+            }
+
             return Limit::perMinute(60)->by(
+                $request->user()?->id ?: $request->ip()
+            );
+        });
+
+        RateLimiter::for('catalog-preview', function (Request $request): Limit {
+            return Limit::perMinute(120)->by(
                 $request->user()?->id ?: $request->ip()
             );
         });

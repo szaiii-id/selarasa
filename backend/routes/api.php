@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\CatalogSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierSimulationController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
@@ -201,6 +202,15 @@ Route::prefix('v1')->group(function () {
                 Route::get('recipes', [RecipeOverviewController::class, 'index'])->name('recipes.index');
 
                 // ==========================================
+                // MODIFIER SIMULATION (HPP, price and margin)
+                // ==========================================
+                // Admin/manager only (policy): inventory is denied because
+                // the payload contains cost and margin figures.
+                Route::post('modifier-simulations', [ModifierSimulationController::class, 'store'])
+                    ->middleware('throttle:catalog-preview')
+                    ->name('modifier-simulations.store');
+
+                // ==========================================
                 // PRODUCT CATEGORIES
                 // ==========================================
                 Route::prefix('product-categories')->name('product-categories.')->group(function () {
@@ -252,7 +262,9 @@ Route::prefix('v1')->group(function () {
                     ->whereNumber('variant')
                     ->group(function () {
                         Route::get('/', [VariantRecipeController::class, 'show'])->name('show');
-                        Route::post('/preview', [VariantRecipeController::class, 'preview'])->name('preview');
+                        Route::post('/preview', [VariantRecipeController::class, 'preview'])
+                            ->middleware('throttle:catalog-preview')
+                            ->name('preview');
                         Route::put('/', [VariantRecipeController::class, 'update'])->name('update');
                         Route::delete('/', [VariantRecipeController::class, 'destroy'])->name('destroy');
                         Route::post('/copy', [VariantRecipeController::class, 'copy'])->name('copy');

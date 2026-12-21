@@ -52,6 +52,28 @@ final class RecipeCostService
         ?OutletProductVariant $outletVariant,
         ?string $targetFoodCostPercent = null,
     ): RecipeCostResult {
+        return $this->summariseWithPrice(
+            $recipe,
+            $outletVariant !== null ? (string) $outletVariant->price : null,
+            $targetFoodCostPercent,
+        );
+    }
+
+    /**
+     * Summary against an already-computed selling price.
+     *
+     * The modifier simulator uses this because its price is the outlet's
+     * variant price plus the selected options' deltas, not the bare variant
+     * price. `$treatEmptyCompositionAsCosted` keeps the "recipe exists but the
+     * final composition is empty" case complete at 0.00 instead of reporting
+     * missing_recipe (PRD-SR-MOD-001 simulation semantics).
+     */
+    public function summariseWithPrice(
+        ResolvedRecipe $recipe,
+        ?string $price,
+        ?string $targetFoodCostPercent = null,
+        bool $treatEmptyCompositionAsCosted = false,
+    ): RecipeCostResult {
         $targetFoodCostPercent = $targetFoodCostPercent !== null
             ? BcMath::round($targetFoodCostPercent, BcMath::MONEY_SCALE)
             : OutletCatalogSetting::DEFAULT_TARGET_FOOD_COST_PERCENT;
@@ -60,7 +82,7 @@ final class RecipeCostService
 
         $costStatus = match (true) {
             $recipe->stockMode === 'none' => RecipeCostResult::COST_NOT_APPLICABLE,
-            $recipe->components === [] => RecipeCostResult::COST_MISSING_RECIPE,
+            $recipe->components === [] && ! $treatEmptyCompositionAsCosted => RecipeCostResult::COST_MISSING_RECIPE,
             $uncostedMaterials !== [] => RecipeCostResult::COST_INCOMPLETE,
             default => RecipeCostResult::COST_COMPLETE,
         };
@@ -69,8 +91,8 @@ final class RecipeCostService
             ? $knownHppSubtotal
             : null;
 
-        $price = $outletVariant !== null
-            ? BcMath::round((string) $outletVariant->price, BcMath::MONEY_SCALE)
+        $price = $price !== null
+            ? BcMath::round($price, BcMath::MONEY_SCALE)
             : null;
 
         [$marginStatus, $grossMargin, $foodCostPercent] = $this->summariseMargin(

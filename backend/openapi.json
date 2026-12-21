@@ -1063,6 +1063,73 @@
                 }
             }
         },
+        "/v1/backoffice/catalog/modifier-simulations": {
+            "post": {
+                "operationId": "v1.backoffice.catalog.modifier-simulations.store",
+                "summary": "Simulate HPP, price and margin of a variant with modifier options.\nInventory is denied: the response carries cost and margin figures",
+                "tags": [
+                    "ModifierSimulation"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SimulateModifierRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ModifierSimulationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/catalog/variants/{variant}/outlet-settings": {
             "put": {
                 "operationId": "v1.backoffice.catalog.variants.outlet-settings.update",
@@ -8544,6 +8611,194 @@
                 ],
                 "title": "LoginRequest"
             },
+            "ModifierSimulationComponentResource": {
+                "type": "object",
+                "properties": {
+                    "raw_material_id": {
+                        "type": "integer"
+                    },
+                    "raw_material_name": {
+                        "type": "string"
+                    },
+                    "raw_material_sku": {
+                        "type": "string"
+                    },
+                    "base_unit_id": {
+                        "type": "integer"
+                    },
+                    "base_unit_code": {
+                        "type": "string"
+                    },
+                    "net_qty_base": {
+                        "type": "string"
+                    },
+                    "yield_percent": {
+                        "type": "string"
+                    },
+                    "gross_qty_base": {
+                        "type": "string"
+                    },
+                    "cost_available": {
+                        "type": "boolean"
+                    },
+                    "wac_unit_cost": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "line_hpp": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "raw_material_id",
+                    "raw_material_name",
+                    "raw_material_sku",
+                    "base_unit_id",
+                    "base_unit_code",
+                    "net_qty_base",
+                    "yield_percent",
+                    "gross_qty_base",
+                    "cost_available",
+                    "wac_unit_cost",
+                    "line_hpp"
+                ],
+                "title": "ModifierSimulationComponentResource"
+            },
+            "ModifierSimulationResource": {
+                "type": "object",
+                "properties": {
+                    "product_id": {
+                        "type": "integer"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "variant_id": {
+                        "type": "integer"
+                    },
+                    "variant_sku": {
+                        "type": "string"
+                    },
+                    "variant_name": {
+                        "type": "string"
+                    },
+                    "stock_mode": {
+                        "type": "string"
+                    },
+                    "recipe_version": {
+                        "type": "integer"
+                    },
+                    "outlet_code": {
+                        "type": "string"
+                    },
+                    "selected_options": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "unavailable_options": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "components": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ModifierSimulationComponentResource"
+                        }
+                    },
+                    "summary": {
+                        "type": "object",
+                        "properties": {
+                            "cost_status": {
+                                "type": "string"
+                            },
+                            "margin_status": {
+                                "type": "string"
+                            },
+                            "target_food_cost_percent": {
+                                "type": "string"
+                            },
+                            "total_hpp": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "known_hpp_subtotal": {
+                                "type": "string"
+                            },
+                            "uncosted_materials": {
+                                "type": "array",
+                                "items": {
+                                    "type": "integer"
+                                }
+                            },
+                            "base_price": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "price_delta_total": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "outlet_price": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "gross_margin": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "food_cost_percent": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "cost_status",
+                            "margin_status",
+                            "target_food_cost_percent",
+                            "total_hpp",
+                            "known_hpp_subtotal",
+                            "uncosted_materials",
+                            "base_price",
+                            "price_delta_total",
+                            "outlet_price",
+                            "gross_margin",
+                            "food_cost_percent"
+                        ]
+                    }
+                },
+                "required": [
+                    "product_id",
+                    "product_name",
+                    "variant_id",
+                    "variant_sku",
+                    "variant_name",
+                    "stock_mode",
+                    "recipe_version",
+                    "outlet_code",
+                    "selected_options",
+                    "unavailable_options",
+                    "components",
+                    "summary"
+                ],
+                "title": "ModifierSimulationResource"
+            },
             "OutletProductVariantResource": {
                 "type": "object",
                 "properties": {
@@ -9827,6 +10082,28 @@
                     "updated_at"
                 ],
                 "title": "ShiftResource"
+            },
+            "SimulateModifierRequest": {
+                "type": "object",
+                "properties": {
+                    "variant_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "selected_option_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "maxItems": 50,
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "variant_id"
+                ],
+                "title": "SimulateModifierRequest"
             },
             "StartShiftRequest": {
                 "type": "object",
