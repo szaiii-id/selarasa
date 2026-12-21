@@ -4,6 +4,9 @@ use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\CatalogSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierGroupController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierOptionController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierRuleController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierSimulationController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
@@ -209,6 +212,30 @@ Route::prefix('v1')->group(function () {
                 Route::post('modifier-simulations', [ModifierSimulationController::class, 'store'])
                     ->middleware('throttle:catalog-preview')
                     ->name('modifier-simulations.store');
+
+                // ==========================================
+                // MODIFIER GROUPS & OPTIONS
+                // ==========================================
+                // Inventory may read groups/options/rules; all writes are
+                // admin/manager only through the policies.
+                Route::prefix('modifier-groups')->name('modifier-groups.')->group(function () {
+                    Route::get('/', [ModifierGroupController::class, 'index'])->name('index');
+                    Route::post('/', [ModifierGroupController::class, 'store'])->name('store');
+                    Route::get('/{group}', [ModifierGroupController::class, 'show'])->whereNumber('group')->name('show');
+                    Route::put('/{group}', [ModifierGroupController::class, 'update'])->whereNumber('group')->name('update');
+                    Route::delete('/{group}', [ModifierGroupController::class, 'destroy'])->whereNumber('group')->name('destroy');
+                    Route::post('/{group}/options', [ModifierOptionController::class, 'store'])->whereNumber('group')->name('options.store');
+                });
+
+                Route::prefix('modifier-options/{option}')
+                    ->name('modifier-options.')
+                    ->whereNumber('option')
+                    ->group(function () {
+                        Route::put('/', [ModifierOptionController::class, 'update'])->name('update');
+                        Route::delete('/', [ModifierOptionController::class, 'destroy'])->name('destroy');
+                        Route::get('/rules', [ModifierRuleController::class, 'index'])->name('rules.index');
+                        Route::put('/rules', [ModifierRuleController::class, 'update'])->name('rules.update');
+                    });
 
                 // ==========================================
                 // PRODUCT CATEGORIES
