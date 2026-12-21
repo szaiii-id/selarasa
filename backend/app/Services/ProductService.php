@@ -31,6 +31,7 @@ class ProductService
         protected ProductRepositoryInterface $productRepository,
         protected OutletProductVariantService $outletProductVariantService,
         protected RecipeUsageGuard $recipeUsageGuard,
+        protected ModifierRuleUsageGuard $modifierRuleUsageGuard,
     ) {}
 
     public function getPaginatedProducts(int $perPage = 15, array $filters = []): LengthAwarePaginator
@@ -124,6 +125,7 @@ class ProductService
             // switching away from it must not orphan an active recipe.
             if (array_key_exists('stock_mode', $data)) {
                 $this->recipeUsageGuard->assertStockModeCanChange($product, (string) $data['stock_mode']);
+                $this->modifierRuleUsageGuard->assertStockModeCanChange($product, (string) $data['stock_mode']);
             }
 
             $this->productRepository->update($id, $data);

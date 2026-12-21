@@ -55,6 +55,7 @@ class InventoryService
         protected WacCalculationService $wacCalculationService,
         protected StockMovementRequestRepositoryInterface $movementRequestRepository,
         protected RecipeUsageGuard $recipeUsageGuard,
+        protected ModifierRuleUsageGuard $modifierRuleUsageGuard,
     ) {}
 
     // ==========================================
@@ -135,12 +136,14 @@ class InventoryService
                 // and the material itself while it is still active.
                 if ($baseUnitChanging) {
                     $this->recipeUsageGuard->assertRawMaterialBaseUnitCanChange($material);
+                    $this->modifierRuleUsageGuard->assertRawMaterialBaseUnitCanChange($material);
                 }
 
                 if (array_key_exists('is_active', $data)
                     && $material->is_active
                     && ! (bool) $data['is_active']) {
                     $this->recipeUsageGuard->assertRawMaterialCanBeDeactivated($material);
+                    $this->modifierRuleUsageGuard->assertRawMaterialUnused($material, 'dinonaktifkan');
                 }
 
                 $this->materialRepository->update($id, $data);
@@ -177,6 +180,7 @@ class InventoryService
         try {
             return DB::transaction(function () use ($id, $material): bool {
                 $this->recipeUsageGuard->assertRawMaterialCanBeDeleted($material);
+                $this->modifierRuleUsageGuard->assertRawMaterialUnused($material, 'dihapus');
 
                 return $this->materialRepository->delete($id);
             });
