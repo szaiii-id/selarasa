@@ -207,5 +207,29 @@ const { count: lowStockCount } = useLowStockAlert();
       </template>
     </SidebarNavLink>
 
+    <SidebarNavLink
+      v-if="canAccessCatalog"
+      to="/catalog/modifiers"
+      label="Modifiers"
+    >
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h10M18 18h2" />
+          <circle cx="16" cy="6" r="2" />
+          <circle cx="8" cy="12" r="2" />
+          <circle cx="16" cy="18" r="2" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
   </nav>
 </template>
