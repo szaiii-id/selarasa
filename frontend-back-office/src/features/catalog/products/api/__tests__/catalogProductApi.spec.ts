@@ -47,15 +47,16 @@ describe('catalogProductApi', () => {
     expect(api.delete).toHaveBeenCalledWith('/backoffice/catalog/products/7');
   });
 
-  it('uploads the image as multipart FormData without forcing a Content-Type', () => {
+  it('uploads the image as multipart FormData with an explicit multipart Content-Type', () => {
     const file = new File(['x'], 'foto.png', { type: 'image/png' });
 
     catalogProductApi.uploadProductImage(4, file);
 
-    const [url, body] = vi.mocked(api.post).mock.calls[0]!;
+    const [url, body, config] = vi.mocked(api.post).mock.calls[0]!;
     expect(url).toBe('/backoffice/catalog/products/4/image');
     expect(body).toBeInstanceOf(FormData);
     expect((body as FormData).get('image')).toBe(file);
+    expect(config).toEqual({ headers: { 'Content-Type': 'multipart/form-data' } });
   });
 
   it('deletes the image', () => {
