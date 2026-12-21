@@ -45,4 +45,14 @@ class Outlet extends Model
     {
         return $this->hasOne(InventorySetting::class);
     }
+
+    /**
+     * Per-outlet price and availability rows of modifier options.
+     *
+     * @return HasMany<OutletModifierOption, $this>
+     */
+    public function modifierOptions(): HasMany
+    {
+        return $this->hasMany(OutletModifierOption::class);
+    }
 }

@@ -122,6 +122,26 @@ class RawMaterial extends Model
             ->where('outlet_id', app(OutletContext::class)->id());
     }
 
+    /**
+     * Modifier recipe rules that target this material.
+     *
+     * @return HasMany<ModifierRecipeRule, $this>
+     */
+    public function targetModifierRules(): HasMany
+    {
+        return $this->hasMany(ModifierRecipeRule::class, 'target_raw_material_id');
+    }
+
+    /**
+     * Modifier recipe rules that use this material as a replacement.
+     *
+     * @return HasMany<ModifierRecipeRule, $this>
+     */
+    public function replacementModifierRules(): HasMany
+    {
+        return $this->hasMany(ModifierRecipeRule::class, 'replacement_raw_material_id');
+    }
+
     // ==========================================
     // LOCAL SCOPES
     // ==========================================
