@@ -120,4 +120,24 @@ class UnitConversionRepository implements UnitConversionRepositoryInterface
             })
             ->get();
     }
+
+    /**
+     * @param  list<int>  $conversionIds
+     * @return Collection<int, UnitConversion>
+     */
+    public function lockShared(array $conversionIds): Collection
+    {
+        $ids = array_values(array_unique(array_map('intval', $conversionIds)));
+        sort($ids);
+
+        if ($ids === []) {
+            return new Collection;
+        }
+
+        return $this->model->newQuery()
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->sharedLock()
+            ->get();
+    }
 }

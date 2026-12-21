@@ -92,4 +92,24 @@ class UnitRepository implements UnitRepositoryInterface
             ->orWhere('to_unit_id', $unit->id)
             ->exists();
     }
+
+    /**
+     * @param  list<int>  $unitIds
+     * @return Collection<int, Unit>
+     */
+    public function lockShared(array $unitIds): Collection
+    {
+        $ids = array_values(array_unique(array_map('intval', $unitIds)));
+        sort($ids);
+
+        if ($ids === []) {
+            return new Collection;
+        }
+
+        return $this->model->newQuery()
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->sharedLock()
+            ->get();
+    }
 }

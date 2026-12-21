@@ -25,7 +25,7 @@ class UnitConversionService
     /**
      * Resolution cache keyed by "ingredient|from|to".
      *
-     * @var array<string, array{factor: string, path: list<array<string, mixed>>}>
+     * @var array<string, array{factor: string, path: list<array<string, mixed>>, edge_ids: list<int>}>
      */
     private array $resolutionCache = [];
 
@@ -79,6 +79,24 @@ class UnitConversionService
         $this->assertConversionAllowed($from, $to, $ingredientId);
 
         return $this->resolve($from, $to, $ingredientId)['path'];
+    }
+
+    /**
+     * Ids of the active conversion edges on the shortest path, in hop order.
+     * Used by recipe writes to shared-lock every edge the line depends on
+     * before inserting the recipe line.
+     *
+     * @return list<int>
+     */
+    public function pathConversionIds(Unit $from, Unit $to, ?int $ingredientId = null): array
+    {
+        if ($from->is($to)) {
+            return [];
+        }
+
+        $this->assertConversionAllowed($from, $to, $ingredientId);
+
+        return $this->resolve($from, $to, $ingredientId)['edge_ids'];
     }
 
     /**
@@ -178,6 +196,7 @@ class UnitConversionService
     {
         $this->resolutionCache = [];
         $this->unitCodeCache = [];
+        $this->preloadedEdges = null;
     }
 
     /**
@@ -203,7 +222,7 @@ class UnitConversionService
     }
 
     /**
-     * @return array{factor: string, path: list<array<string, mixed>>}
+     * @return array{factor: string, path: list<array<string, mixed>>, edge_ids: list<int>}
      */
     private function resolve(Unit $from, Unit $to, ?int $ingredientId): array
     {
@@ -311,7 +330,7 @@ class UnitConversionService
      * Breadth-first search over the undirected view of the graph.
      *
      * @param  array<int, list<array{to: int, to_code: string, factor: string, edge: UnitConversion, direction: string}>>  $adjacency
-     * @return array{factor: string, path: list<array<string, mixed>>}|null
+     * @return array{factor: string, path: list<array<string, mixed>>, edge_ids: list<int>}|null
      */
     private function findShortestPath(int $fromId, int $toId, array $adjacency): ?array
     {
@@ -320,8 +339,8 @@ class UnitConversionService
         /** @var array<int, true> $visited */
         $visited = [$fromId => true];
 
-        /** @var list<array{id: int, code: string, factor: string, path: list<array<string, mixed>>}> $queue */
-        $queue = [['id' => $fromId, 'code' => $fromCode, 'factor' => '1', 'path' => []]];
+        /** @var list<array{id: int, code: string, factor: string, path: list<array<string, mixed>>, edge_ids: list<int>}> $queue */
+        $queue = [['id' => $fromId, 'code' => $fromCode, 'factor' => '1', 'path' => [], 'edge_ids' => []]];
 
         while ($queue !== []) {
             $current = array_shift($queue);
@@ -330,6 +349,7 @@ class UnitConversionService
                 return [
                     'factor' => $this->normalize($current['factor']),
                     'path' => $current['path'],
+                    'edge_ids' => $current['edge_ids'],
                 ];
             }
 
@@ -357,6 +377,7 @@ class UnitConversionService
                             'scope' => $hop['edge']->ingredient_id === null ? 'global' : 'ingredient',
                         ],
                     ],
+                    'edge_ids' => [...$current['edge_ids'], (int) $hop['edge']->id],
                 ];
             }
         }

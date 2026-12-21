@@ -44,4 +44,14 @@ interface RawMaterialRepositoryInterface
      * Get raw materials that are at or below their minimum stock level.
      */
     public function getLowStockMaterials(): Collection;
+
+    /**
+     * Shared-lock the given materials in ascending id order. Soft-deleted
+     * rows are included so the recipe write path can re-check state after
+     * the locks are held (closes the FK KEY SHARE vs FOR NO KEY UPDATE gap).
+     *
+     * @param  list<int>  $materialIds
+     * @return Collection<int, RawMaterial>
+     */
+    public function lockShared(array $materialIds): Collection;
 }

@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\Recipe;
 
+use App\Contracts\Repositories\RawMaterialRepositoryInterface;
 use App\Contracts\Repositories\UnitConversionRepositoryInterface;
+use App\Contracts\Repositories\UnitRepositoryInterface;
 use App\Contracts\Repositories\VariantRecipeRepositoryInterface;
 use App\DTOs\Recipe\RecipeCostResult;
 use App\DTOs\Recipe\RecipeDetailResult;
 use App\DTOs\Recipe\RecipeItemResult;
 use App\DTOs\Recipe\ResolvedRecipe;
 use App\DTOs\Recipe\ResolvedRecipeComponent;
+use App\Exceptions\UnitConversionNotAllowedException;
 use App\Models\OutletProductVariant;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
@@ -39,6 +42,8 @@ final class VariantRecipeService
 {
     public function __construct(
         private readonly VariantRecipeRepositoryInterface $repository,
+        private readonly RawMaterialRepositoryInterface $materialRepository,
+        private readonly UnitRepositoryInterface $unitRepository,
         private readonly UnitConversionRepositoryInterface $conversionRepository,
         private readonly RecipeResolverService $resolver,
         private readonly RecipeCostService $costService,
@@ -133,6 +138,11 @@ final class VariantRecipeService
             }
 
             $previousVersion = (int) $locked->recipe_version;
+            $items = array_values($items);
+
+            // Validation ran before this transaction; lock and re-check the
+            // master rows the new lines depend on before replacing them.
+            $this->lockRecipeReferences($items, false);
             $rows = $this->normaliseRows($items);
 
             $this->repository->replaceLines($locked, $rows);
@@ -225,6 +235,9 @@ final class VariantRecipeService
                 ])
                 ->values()
                 ->all();
+
+            // Same master-data lock + post-lock re-check as save().
+            $this->lockRecipeReferences($rows, true);
 
             $this->repository->replaceLines($lockedTarget, $rows);
             $lockedTarget->increment('recipe_version');
@@ -336,6 +349,162 @@ final class VariantRecipeService
     private function signature(int $rawMaterialId, int $unitId, string $netQty): string
     {
         return $rawMaterialId.'|'.$unitId.'|'.BcMath::normalize($netQty);
+    }
+
+    /**
+     * Lock every master row the new recipe lines depend on and re-check it
+     * after the locks are held. Must run inside the write transaction before
+     * replaceLines(); the request validation rules ran before this
+     * transaction and cannot see a concurrent state change.
+     *
+     * Lock order follows the global writer contract (ascending ids within
+     * each table):
+     * modifier_groups -> modifier_options -> products -> product_variants ->
+     * raw_materials -> units -> unit_conversions.
+     * The variant lock is already held here, so a recipe write takes
+     * raw_materials (FOR SHARE, id ASC) -> units (FOR SHARE, id ASC) ->
+     * unit_conversions on each line's BFS path (FOR SHARE, id ASC).
+     *
+     * Locking a raw material FOR SHARE conflicts with the FOR NO KEY UPDATE
+     * of deactivation (and with the guard's FOR UPDATE). That closes the gap
+     * where the insert's FK check only takes FOR KEY SHARE and would allow
+     * an inactive material to be attached to a fresh recipe line.
+     *
+     * @param  array<int, array<string, mixed>>  $references
+     */
+    private function lockRecipeReferences(array $references, bool $forCopy): void
+    {
+        if ($references === []) {
+            return;
+        }
+
+        $materialIds = [];
+
+        foreach ($references as $reference) {
+            $materialIds[] = (int) $reference['raw_material_id'];
+        }
+
+        $materials = $this->materialRepository->lockShared($materialIds)->keyBy('id');
+
+        $errors = [];
+
+        foreach ($references as $index => $reference) {
+            $material = $materials->get((int) $reference['raw_material_id']);
+
+            if (! $material instanceof RawMaterial || $material->trashed() || ! $material->is_active) {
+                $errors[$forCopy ? 'source_variant_id' : "items.{$index}.raw_material_id"] = $forCopy
+                    ? 'The source recipe contains a raw material that is no longer active.'
+                    : 'The raw material must exist, be active and not deleted.';
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $unitIds = [];
+
+        foreach ($references as $index => $reference) {
+            $material = $materials->get((int) $reference['raw_material_id']);
+
+            if (! $material instanceof RawMaterial) {
+                continue;
+            }
+
+            if ($material->base_unit_id === null) {
+                $errors[$forCopy ? 'source_variant_id' : "items.{$index}.unit_id"] = $forCopy
+                    ? 'The source recipe contains a raw material without a base unit.'
+                    : 'The raw material has no base unit, so its quantity cannot be converted.';
+
+                continue;
+            }
+
+            $unitIds[] = (int) $reference['unit_id'];
+            $unitIds[] = (int) $material->base_unit_id;
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $units = $this->unitRepository->lockShared($unitIds)->keyBy('id');
+
+        $this->unitConversionService->flushCache();
+        $this->unitConversionService->primeActiveEdges(
+            $this->conversionRepository->getActiveForIngredients(array_values(array_unique($materialIds)))
+        );
+
+        $paths = [];
+        $conversionIds = [];
+
+        foreach ($references as $index => $reference) {
+            $unit = $units->get((int) $reference['unit_id']);
+            $material = $materials->get((int) $reference['raw_material_id']);
+            $baseUnit = $material instanceof RawMaterial && $material->base_unit_id !== null
+                ? $units->get((int) $material->base_unit_id)
+                : null;
+
+            if (! $unit instanceof Unit) {
+                $errors[$forCopy ? 'source_variant_id' : "items.{$index}.unit_id"] = $forCopy
+                    ? 'The source recipe contains a unit that no longer exists.'
+                    : 'The selected unit does not exist.';
+
+                continue;
+            }
+
+            if (! $baseUnit instanceof Unit) {
+                $errors[$forCopy ? 'source_variant_id' : "items.{$index}.unit_id"] = $forCopy
+                    ? 'The source recipe contains a raw material without a base unit.'
+                    : 'The raw material has no base unit, so its quantity cannot be converted.';
+
+                continue;
+            }
+
+            try {
+                $path = $this->unitConversionService->pathConversionIds(
+                    $unit,
+                    $baseUnit,
+                    (int) $reference['raw_material_id']
+                );
+            } catch (UnitConversionNotAllowedException) {
+                $errors[$forCopy ? 'source_variant_id' : "items.{$index}.unit_id"] = $forCopy
+                    ? 'The source recipe contains a unit with no valid conversion path to the raw material base unit.'
+                    : 'The unit has no valid conversion path to the raw material base unit.';
+
+                continue;
+            }
+
+            $paths[$index] = $path;
+            $conversionIds = [...$conversionIds, ...$path];
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        if ($conversionIds === []) {
+            return;
+        }
+
+        $edges = $this->conversionRepository->lockShared($conversionIds)->keyBy('id');
+
+        foreach ($paths as $index => $path) {
+            foreach ($path as $conversionId) {
+                $edge = $edges->get($conversionId);
+
+                if (! $edge instanceof UnitConversion || ! $edge->is_active) {
+                    $errors[$forCopy ? 'source_variant_id' : "items.{$index}.unit_id"] = $forCopy
+                        ? 'The source recipe contains a unit with no valid conversion path to the raw material base unit.'
+                        : 'The unit has no valid conversion path to the raw material base unit.';
+
+                    break;
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /**
