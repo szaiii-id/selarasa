@@ -182,7 +182,10 @@ class ProductService
             throw $exception;
         }
 
-        return $product->refresh();
+        // Reload through the repository: refresh() reloads `variants` without
+        // its nested outletSettings, and ProductResource needs them to compute
+        // effectively_available.
+        return $this->getProductById($id);
     }
 
     /**
@@ -213,6 +216,7 @@ class ProductService
             });
         });
 
-        return $product->refresh();
+        // Same reason as updateImage: refresh() drops variants.outletSettings.
+        return $this->getProductById($id);
     }
 }

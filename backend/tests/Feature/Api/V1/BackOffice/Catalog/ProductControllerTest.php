@@ -562,6 +562,18 @@ describe('image', function () {
             ->and($response['image_url'])->toContain($files[0]);
     })->with(['jpg', 'png', 'webp']);
 
+    it('returns the product with its variants after uploading or deleting an image', function () {
+        Sanctum::actingAs($this->admin);
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        ProductVariant::factory()->create(['product_id' => $product->id]);
+
+        $this->postJson("{$this->url}/{$product->id}/image", [
+            'image' => UploadedFile::fake()->image('foto.jpg', 100, 100),
+        ])->assertOk();
+
+        $this->deleteJson("{$this->url}/{$product->id}/image")->assertOk();
+    });
+
     it('rejects invalid files', function (UploadedFile $file) {
         Sanctum::actingAs($this->admin);
         $product = Product::factory()->create(['category_id' => $this->category->id]);

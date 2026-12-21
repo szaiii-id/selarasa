@@ -35,13 +35,17 @@ export const catalogProductApi = {
   },
 
   /**
-   * Multipart upload. The browser sets the boundary, so no Content-Type is
-   * passed here on purpose.
+   * Multipart upload. The shared client defaults to `application/json`, and
+   * axios would then serialize the FormData to JSON, so the request must opt
+   * into multipart explicitly. In the browser the adapter drops this header
+   * again and lets the browser set the boundary.
    */
   uploadProductImage(id: number, file: File) {
     const form = new FormData();
     form.append('image', file);
-    return api.post(`/backoffice/catalog/products/${id}/image`, form);
+    return api.post(`/backoffice/catalog/products/${id}/image`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
   },
 
   deleteProductImage(id: number) {
