@@ -44,4 +44,12 @@ interface UnitRepositoryInterface
      * Whether any material or conversion still references the unit.
      */
     public function isInUse(Unit $unit): bool;
+
+    /**
+     * Shared-lock the given units in ascending id order.
+     *
+     * @param  list<int>  $unitIds
+     * @return Collection<int, Unit>
+     */
+    public function lockShared(array $unitIds): Collection;
 }

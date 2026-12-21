@@ -23,8 +23,19 @@ use Illuminate\Support\Facades\DB;
  * It answers with a 409 that lists the affected product variants.
  *
  * Stateless: nothing is cached between calls, so it is safe under Octane.
- * Each check runs in a database transaction and locks its subject rows and
- * the affected variant rows in ascending id order before re-reading them.
+ * Each check runs in a database transaction.
+ *
+ * Global lock order for every writer (ascending ids within each table):
+ * modifier_groups -> modifier_options -> products -> product_variants ->
+ * raw_materials -> units -> unit_conversions.
+ *
+ * Raw material, unit and conversion guards never lock their subject first.
+ * They pre-read the affected variants without any lock, lock those variant
+ * rows in ascending id order, then lock their subject row(s) in global
+ * order and re-check. A variant first seen by the re-check is never locked:
+ * it is reported in the 409 instead, so the guard cannot deadlock by taking
+ * a variant lock after the subject. The stock-mode guard stays product-first
+ * (products -> product_variants), matching ProductVariantService.
  */
 final class RecipeUsageGuard
 {
@@ -49,14 +60,13 @@ final class RecipeUsageGuard
     public function assertRawMaterialBaseUnitCanChange(RawMaterial $material): void
     {
         $this->rejectWhenUsed(
-            function () use ($material): array {
+            fn (): array => $this->variantsMatching(
+                static function (Builder $query) use ($material): void {
+                    $query->where('variant_recipes.raw_material_id', $material->id);
+                }
+            ),
+            static function () use ($material): void {
                 RawMaterial::query()->whereKey($material->id)->lockForUpdate()->first();
-
-                return $this->variantsMatching(
-                    static function (Builder $query) use ($material): void {
-                        $query->where('variant_recipes.raw_material_id', $material->id);
-                    }
-                );
             },
             static fn (array $variants): RecipeInUseException => RecipeInUseException::baseUnitChange($variants),
         );
@@ -91,7 +101,9 @@ final class RecipeUsageGuard
         }
 
         $this->rejectWhenUsed(
-            function () use ($conversion): array {
+            fn (): array => $this->variantsBrokenByConversionRemoval($conversion),
+            function () use ($conversion): void {
+                // Global order: units before unit_conversions.
                 Unit::query()
                     ->whereIn('id', [$conversion->from_unit_id, $conversion->to_unit_id])
                     ->orderBy('id')
@@ -99,8 +111,6 @@ final class RecipeUsageGuard
                     ->get();
 
                 UnitConversion::query()->whereKey($conversion->id)->lockForUpdate()->first();
-
-                return $this->variantsBrokenByConversionRemoval($conversion);
             },
             static fn (array $variants): RecipeInUseException => RecipeInUseException::conversionInUse($variants),
         );
@@ -116,10 +126,11 @@ final class RecipeUsageGuard
             return;
         }
 
-        $this->rejectWhenUsed(
-            function () use ($product, $newMode): array {
-                $locked = Product::query()->whereKey($product->id)->lockForUpdate()->first();
+        /** @var Product|null $locked */
+        $locked = null;
 
+        $this->rejectWhenUsed(
+            function () use (&$locked, $newMode): array {
                 if (! $locked instanceof Product) {
                     return [];
                 }
@@ -130,7 +141,11 @@ final class RecipeUsageGuard
                     $newMode
                 );
             },
+            static function () use (&$locked, $product): void {
+                $locked = Product::query()->whereKey($product->id)->lockForUpdate()->first();
+            },
             static fn (array $variants): RecipeInUseException => RecipeInUseException::stockModeChange($variants, $newMode),
+            subjectFirst: true,
         );
     }
 
@@ -144,14 +159,13 @@ final class RecipeUsageGuard
     private function assertRawMaterialUnused(RawMaterial $material, string $action): void
     {
         $this->rejectWhenUsed(
-            function () use ($material): array {
+            fn (): array => $this->variantsMatching(
+                static function (Builder $query) use ($material): void {
+                    $query->where('variant_recipes.raw_material_id', $material->id);
+                }
+            ),
+            static function () use ($material): void {
                 RawMaterial::query()->whereKey($material->id)->lockForUpdate()->first();
-
-                return $this->variantsMatching(
-                    static function (Builder $query) use ($material): void {
-                        $query->where('variant_recipes.raw_material_id', $material->id);
-                    }
-                );
             },
             static fn (array $variants): RecipeInUseException => RecipeInUseException::rawMaterialInUse($variants, $action),
         );
@@ -163,14 +177,13 @@ final class RecipeUsageGuard
     private function assertUnitUnused(Unit $unit, string $action): void
     {
         $this->rejectWhenUsed(
-            function () use ($unit): array {
+            fn (): array => $this->variantsMatching(
+                static function (Builder $query) use ($unit): void {
+                    $query->where('variant_recipes.unit_id', $unit->id);
+                }
+            ),
+            static function () use ($unit): void {
                 Unit::query()->whereKey($unit->id)->lockForUpdate()->first();
-
-                return $this->variantsMatching(
-                    static function (Builder $query) use ($unit): void {
-                        $query->where('variant_recipes.unit_id', $unit->id);
-                    }
-                );
             },
             static fn (array $variants): RecipeInUseException => RecipeInUseException::unitInUse($variants, $action),
         );
@@ -180,22 +193,39 @@ final class RecipeUsageGuard
      * Run a usage check inside a transaction and fail with the prepared 409
      * when a live recipe is still affected after the variant rows are locked.
      *
-     * The check locks its subject rows before reading. Variants are locked
-     * afterwards, in ascending id order, and the check runs a second time so
-     * a recipe committed in between cannot slip through.
+     * Default order (raw material / unit / conversion guards):
+     *   1. pre-read affected variants without locking;
+     *   2. lock just those variant rows in ascending id order;
+     *   3. lock the subject row(s) in global lock order;
+     *   4. re-check. A variant that appeared after the pre-read is not locked
+     *      again: it is returned in the 409 immediately.
+     *
+     * The stock-mode guard passes subjectFirst=true so the product row is
+     * locked before its variants (products -> product_variants), matching
+     * ProductVariantService.
      *
      * @param  callable(): array<int, array<string, mixed>>  $findAffected
+     * @param  callable(): void  $lockSubject
      * @param  callable(array<int, array<string, mixed>>): RecipeInUseException  $failure
      */
-    private function rejectWhenUsed(callable $findAffected, callable $failure): void
-    {
-        DB::transaction(function () use ($findAffected, $failure): void {
-            $affected = $findAffected();
+    private function rejectWhenUsed(
+        callable $findAffected,
+        callable $lockSubject,
+        callable $failure,
+        bool $subjectFirst = false,
+    ): void {
+        DB::transaction(function () use ($findAffected, $lockSubject, $failure, $subjectFirst): void {
+            if ($subjectFirst) {
+                $lockSubject();
 
-            $this->lockVariants(array_map(
-                static fn (array $variant): int => (int) $variant['variant_id'],
-                $affected
-            ));
+                $affected = $findAffected();
+                $this->lockVariants($this->variantIds($affected));
+            } else {
+                $affected = $findAffected();
+                $this->lockVariants($this->variantIds($affected));
+
+                $lockSubject();
+            }
 
             $affected = $findAffected();
 
@@ -206,8 +236,22 @@ final class RecipeUsageGuard
     }
 
     /**
-     * Lock the affected variants in ascending id order: recipe writes lock
-     * their variant first, so this waits instead of deadlocking with them.
+     * @param  array<int, array<string, mixed>>  $variants
+     * @return list<int>
+     */
+    private function variantIds(array $variants): array
+    {
+        return array_map(
+            static fn (array $variant): int => (int) $variant['variant_id'],
+            $variants
+        );
+    }
+
+    /**
+     * Lock the pre-read affected variants in ascending id order using a
+     * base-table query (no joins, DISTINCT or GROUP BY that could change the
+     * row order). Callers must not pass variants first seen by the re-check:
+     * locking a new variant after the subject would break the global order.
      *
      * @param  array<int, int>  $variantIds
      */

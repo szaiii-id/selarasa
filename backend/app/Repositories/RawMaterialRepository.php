@@ -143,4 +143,24 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
             ->latest()
             ->get();
     }
+
+    /**
+     * @param  list<int>  $materialIds
+     * @return Collection<int, RawMaterial>
+     */
+    public function lockShared(array $materialIds): Collection
+    {
+        $ids = array_values(array_unique(array_map('intval', $materialIds)));
+        sort($ids);
+
+        if ($ids === []) {
+            return new Collection;
+        }
+
+        return $this->model->withTrashed()
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->sharedLock()
+            ->get();
+    }
 }

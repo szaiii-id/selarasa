@@ -59,4 +59,12 @@ interface UnitConversionRepositoryInterface
      * @return Collection<int, UnitConversion>
      */
     public function getAllActive(): Collection;
+
+    /**
+     * Shared-lock the given conversion edges in ascending id order.
+     *
+     * @param  list<int>  $conversionIds
+     * @return Collection<int, UnitConversion>
+     */
+    public function lockShared(array $conversionIds): Collection;
 }
