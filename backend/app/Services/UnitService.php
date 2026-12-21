@@ -24,6 +24,7 @@ class UnitService
         protected UnitConversionRepositoryInterface $conversionRepository,
         protected UnitConversionService $conversionService,
         protected RecipeUsageGuard $recipeUsageGuard,
+        protected ModifierRuleUsageGuard $modifierRuleUsageGuard,
     ) {}
 
     // ==========================================
@@ -71,10 +72,16 @@ class UnitService
             throw UnitInUseException::cannotChangeDimension($unit->code);
         }
 
-        return DB::transaction(function () use ($id, $data, $unit): Unit {
+        return DB::transaction(function () use ($id, $data, $unit, $dimensionChanged): Unit {
+            // A rule's quantity is expressed in this unit's dimension.
+            if ($dimensionChanged) {
+                $this->modifierRuleUsageGuard->assertUnitUnused($unit, 'diubah dimensinya');
+            }
+
             // A live recipe keeps the unit it converts from.
             if (array_key_exists('is_active', $data) && $unit->is_active && ! (bool) $data['is_active']) {
                 $this->recipeUsageGuard->assertUnitCanBeDeactivated($unit);
+                $this->modifierRuleUsageGuard->assertUnitUnused($unit, 'dinonaktifkan');
             }
 
             $this->unitRepository->update($id, $data);
@@ -94,6 +101,7 @@ class UnitService
 
         return DB::transaction(function () use ($id, $unit): bool {
             $this->recipeUsageGuard->assertUnitCanBeDeleted($unit);
+            $this->modifierRuleUsageGuard->assertUnitUnused($unit, 'dihapus');
 
             $deleted = $this->unitRepository->delete($id);
             $this->conversionService->flushCache();
@@ -214,6 +222,7 @@ class UnitService
             // edge must not disconnect one of them.
             if (array_key_exists('is_active', $data) && $conversion->is_active && ! (bool) $data['is_active']) {
                 $this->recipeUsageGuard->assertConversionCanBeRemoved($conversion);
+                $this->modifierRuleUsageGuard->assertConversionCanBeRemoved($conversion);
             }
 
             $this->conversionRepository->update($id, $data);
@@ -229,6 +238,7 @@ class UnitService
 
         return DB::transaction(function () use ($id, $conversion): bool {
             $this->recipeUsageGuard->assertConversionCanBeRemoved($conversion);
+            $this->modifierRuleUsageGuard->assertConversionCanBeRemoved($conversion);
 
             $deleted = $this->conversionRepository->delete($id);
             $this->conversionService->flushCache();

@@ -6,8 +6,12 @@ use App\Models\ModifierOption;
 use App\Models\ModifierRecipeRule;
 use App\Models\Product;
 use App\Models\ProductModifierGroup;
+use App\Models\ProductVariant;
 use App\Models\RawMaterial;
+use App\Models\Unit;
+use App\Models\UnitConversion;
 use App\Models\User;
+use App\Models\VariantRecipe;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
@@ -198,6 +202,49 @@ describe('attach', function () {
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['groups.0.min_select_override']);
+    });
+
+    it('rejects a group whose REPLACE qty NULL cannot convert from the recipe unit', function () {
+        $milliliter = Unit::factory()->create(['code' => 'ML', 'dimension' => 'volume']);
+        $gram = Unit::factory()->create(['code' => 'G', 'dimension' => 'mass']);
+
+        $freshMilk = RawMaterial::factory()->create(['base_unit_id' => $milliliter->id]);
+        $oatSolid = RawMaterial::factory()->create(['base_unit_id' => $gram->id]);
+
+        $variant = ProductVariant::factory()->create(['product_id' => $this->product->id]);
+        VariantRecipe::factory()->create([
+            'product_variant_id' => $variant->id,
+            'raw_material_id' => $freshMilk->id,
+            'unit_id' => $milliliter->id,
+            'net_qty' => '180',
+        ]);
+
+        $group = ($this->group)(['selection_type' => 'multiple', 'min_select' => 0, 'max_select' => 2], 1);
+        $option = $group->options()->first();
+        ModifierRecipeRule::factory()->create([
+            'modifier_option_id' => $option->id,
+            'action' => 'REPLACE',
+            'target_raw_material_id' => $freshMilk->id,
+            'replacement_raw_material_id' => $oatSolid->id,
+            'qty' => null,
+            'unit_id' => null,
+        ]);
+
+        Sanctum::actingAs($this->admin);
+
+        $this->putJson(($this->url)(), ['groups' => [['modifier_group_id' => $group->id]]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['groups.0.modifier_group_id']);
+
+        UnitConversion::factory()->create([
+            'ingredient_id' => $oatSolid->id,
+            'from_unit_id' => $milliliter->id,
+            'to_unit_id' => $gram->id,
+            'multiplier' => 1,
+        ]);
+
+        $this->putJson(($this->url)(), ['groups' => [['modifier_group_id' => $group->id]]])
+            ->assertOk();
     });
 
     it('returns 404 for a missing product', function () {

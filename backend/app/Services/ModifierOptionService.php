@@ -32,6 +32,7 @@ final class ModifierOptionService
         private readonly ModifierGroupRepositoryInterface $groupRepository,
         private readonly OutletModifierOptionService $outletService,
         private readonly ModifierUsageGuard $usageGuard,
+        private readonly ModifierRuleUsageGuard $ruleUsageGuard,
     ) {}
 
     /**
@@ -153,6 +154,7 @@ final class ModifierOptionService
             }
 
             $this->usageGuard->assertRulesCanBeSaved($group, $rules !== []);
+            $this->ruleUsageGuard->lockRuleReferences($group, $rules);
 
             $this->optionRepository->replaceRules($option, $this->normaliseRules($rules));
             $option->increment('version');

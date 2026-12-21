@@ -6,9 +6,14 @@ namespace App\Services;
 
 use App\Contracts\Repositories\ModifierGroupRepositoryInterface;
 use App\Contracts\Repositories\ProductModifierGroupRepositoryInterface;
+use App\Exceptions\UnitConversionNotAllowedException;
 use App\Models\ModifierGroup;
+use App\Models\ModifierRecipeRule;
 use App\Models\Product;
 use App\Models\ProductModifierGroup;
+use App\Models\RawMaterial;
+use App\Models\Unit;
+use App\Models\VariantRecipe;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +33,7 @@ final class ProductModifierGroupService
     public function __construct(
         private readonly ModifierGroupRepositoryInterface $groupRepository,
         private readonly ProductModifierGroupRepositoryInterface $attachmentRepository,
+        private readonly UnitConversionService $conversionService,
     ) {}
 
     /**
@@ -111,6 +117,12 @@ final class ProductModifierGroupService
                     $errors["groups.{$index}.modifier_group_id"] = 'A group with recipe rules cannot be attached to a product that does not track stock.';
                 }
 
+                $inheritanceError = $this->replaceInheritanceError($group, $product);
+
+                if ($inheritanceError !== null) {
+                    $errors["groups.{$index}.modifier_group_id"] = $inheritanceError;
+                }
+
                 $rows[] = [
                     'product_id' => $productId,
                     'modifier_group_id' => (int) $group->id,
@@ -128,5 +140,62 @@ final class ProductModifierGroupService
 
             return $this->attachmentRepository->attachmentsForProduct($productId);
         });
+    }
+
+    /**
+     * A REPLACE qty NULL rule inherits the recipe line's unit, so every line of
+     * the target material in this product must convert to the replacement's
+     * base unit before the group may be attached.
+     */
+    private function replaceInheritanceError(ModifierGroup $group, Product $product): ?string
+    {
+        $optionIds = $group->options()->pluck('id');
+
+        if ($optionIds->isEmpty()) {
+            return null;
+        }
+
+        $rules = ModifierRecipeRule::query()
+            ->whereIn('modifier_option_id', $optionIds)
+            ->where('action', 'REPLACE')
+            ->whereNull('qty')
+            ->with(['replacementRawMaterial.baseUnit'])
+            ->get();
+
+        if ($rules->isEmpty()) {
+            return null;
+        }
+
+        $targetIds = $rules
+            ->pluck('target_raw_material_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $lines = VariantRecipe::query()
+            ->whereIn('raw_material_id', $targetIds)
+            ->whereHas('productVariant', fn ($query) => $query->where('product_id', $product->id))
+            ->with('unit')
+            ->get();
+
+        foreach ($rules as $rule) {
+            $replacement = $rule->replacementRawMaterial;
+            $replacementBaseUnit = $replacement instanceof RawMaterial ? $replacement->baseUnit : null;
+
+            if (! $replacement instanceof RawMaterial || ! $replacementBaseUnit instanceof Unit) {
+                continue;
+            }
+
+            foreach ($lines->where('raw_material_id', $rule->target_raw_material_id) as $line) {
+                try {
+                    $this->conversionService->factor($line->unit, $replacementBaseUnit, (int) $replacement->id);
+                } catch (UnitConversionNotAllowedException) {
+                    return "The replacement material \"{$replacement->name}\" cannot be converted from the recipe unit of the target material.";
+                }
+            }
+        }
+
+        return null;
     }
 }
