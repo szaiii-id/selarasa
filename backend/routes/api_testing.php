@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\CatalogSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierSimulationController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
@@ -164,6 +165,9 @@ Route::prefix('v1')->group(function () {
                 // RECIPE OVERVIEW (HPP and margin per variant)
                 // ==========================================
                 Route::get('recipes', [RecipeOverviewController::class, 'index'])->name('recipes.index');
+
+                Route::post('modifier-simulations', [ModifierSimulationController::class, 'store'])
+                    ->name('modifier-simulations.store');
 
                 // ==========================================
                 // PRODUCT CATEGORIES
