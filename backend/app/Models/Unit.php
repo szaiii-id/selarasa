@@ -69,6 +69,16 @@ class Unit extends Model
         return $this->hasMany(UnitConversion::class, 'to_unit_id');
     }
 
+    /**
+     * Modifier recipe rules expressed in this unit.
+     *
+     * @return HasMany<ModifierRecipeRule, $this>
+     */
+    public function modifierRules(): HasMany
+    {
+        return $this->hasMany(ModifierRecipeRule::class, 'unit_id');
+    }
+
     // ==========================================
     // LOCAL SCOPES
     // ==========================================
