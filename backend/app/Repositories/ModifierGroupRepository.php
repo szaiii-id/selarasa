@@ -6,9 +6,11 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\ModifierGroupRepositoryInterface;
 use App\Models\ModifierGroup;
+use App\Models\ModifierOption;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Persistence of global modifier groups and their outlet-scoped relation
@@ -64,6 +66,55 @@ class ModifierGroupRepository implements ModifierGroupRepositoryInterface
     public function lockById(int $id): ?ModifierGroup
     {
         return $this->model->newQuery()->lockForUpdate()->find($id);
+    }
+
+    public function lockMany(array $ids): Collection
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        sort($ids);
+
+        if ($ids === []) {
+            return new Collection;
+        }
+
+        return $this->model->newQuery()
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+    }
+
+    public function idsWithRecipeRules(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return DB::table('modifier_recipe_rules')
+            ->join('modifier_options', 'modifier_options.id', '=', 'modifier_recipe_rules.modifier_option_id')
+            ->whereIn('modifier_options.modifier_group_id', $ids)
+            ->whereNull('modifier_options.deleted_at')
+            ->distinct()
+            ->orderBy('modifier_options.modifier_group_id')
+            ->pluck('modifier_options.modifier_group_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+    }
+
+    public function activeOptionCounts(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return ModifierOption::query()
+            ->whereIn('modifier_group_id', $ids)
+            ->where('is_active', true)
+            ->groupBy('modifier_group_id')
+            ->selectRaw('modifier_group_id, count(*) as aggregate')
+            ->pluck('aggregate', 'modifier_group_id')
+            ->map(static fn (mixed $count): int => (int) $count)
+            ->all();
     }
 
     public function create(array $data): ModifierGroup

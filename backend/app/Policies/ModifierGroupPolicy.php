@@ -39,6 +39,16 @@ class ModifierGroupPolicy
         return $this->canManageCatalog($user);
     }
 
+    public function viewAttachments(User $user): bool
+    {
+        return $this->canReadCatalog($user);
+    }
+
+    public function attach(User $user): bool
+    {
+        return $this->canManageCatalog($user);
+    }
+
     private function canReadCatalog(User $user): bool
     {
         return in_array($user->role, [Role::Admin, Role::Manager, Role::Inventory], true);

@@ -12,6 +12,7 @@ use App\Contracts\Repositories\OutletCatalogSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
 use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\ProductCategoryRepositoryInterface;
+use App\Contracts\Repositories\ProductModifierGroupRepositoryInterface;
 use App\Contracts\Repositories\ProductRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialCategoryRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
@@ -30,6 +31,7 @@ use App\Repositories\OutletCatalogSettingRepository;
 use App\Repositories\OutletIngredientRepository;
 use App\Repositories\OutletRepository;
 use App\Repositories\ProductCategoryRepository;
+use App\Repositories\ProductModifierGroupRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\RawMaterialCategoryRepository;
 use App\Repositories\RawMaterialRepository;
@@ -149,6 +151,11 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             ModifierOptionRepositoryInterface::class,
             ModifierOptionRepository::class
+        );
+
+        $this->app->bind(
+            ProductModifierGroupRepositoryInterface::class,
+            ProductModifierGroupRepository::class
         );
     }
 

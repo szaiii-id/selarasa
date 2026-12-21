@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierSimulationController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductModifierGroupController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\RecipeOverviewController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\RecipeRevisionController;
@@ -233,8 +234,17 @@ Route::prefix('v1')->group(function () {
                     ->group(function () {
                         Route::put('/', [ModifierOptionController::class, 'update'])->name('update');
                         Route::delete('/', [ModifierOptionController::class, 'destroy'])->name('destroy');
+                        Route::put('/outlet-settings', [ModifierOptionController::class, 'updateOutletSettings'])->name('outlet-settings.update');
                         Route::get('/rules', [ModifierRuleController::class, 'index'])->name('rules.index');
                         Route::put('/rules', [ModifierRuleController::class, 'update'])->name('rules.update');
+                    });
+
+                Route::prefix('products/{product}/modifier-groups')
+                    ->name('products.modifier-groups.')
+                    ->whereNumber('product')
+                    ->group(function () {
+                        Route::get('/', [ProductModifierGroupController::class, 'index'])->name('index');
+                        Route::put('/', [ProductModifierGroupController::class, 'update'])->name('update');
                     });
 
                 // ==========================================

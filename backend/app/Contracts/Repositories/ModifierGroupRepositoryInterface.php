@@ -26,6 +26,30 @@ interface ModifierGroupRepositoryInterface
     public function lockById(int $id): ?ModifierGroup;
 
     /**
+     * Lock groups by id in ascending order.
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, ModifierGroup>
+     */
+    public function lockMany(array $ids): Collection;
+
+    /**
+     * Groups (among the given ids) that have at least one recipe rule.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    public function idsWithRecipeRules(array $ids): array;
+
+    /**
+     * Active (live) option count per group.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, int>
+     */
+    public function activeOptionCounts(array $ids): array;
+
+    /**
      * @param  array<string, mixed>  $data
      */
     public function create(array $data): ModifierGroup;
