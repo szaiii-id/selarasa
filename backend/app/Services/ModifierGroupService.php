@@ -25,7 +25,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 final class ModifierGroupService
 {
     public function __construct(
-        private readonly ModifierGroupRepositoryInterface $repository
+        private readonly ModifierGroupRepositoryInterface $repository,
+        private readonly ModifierUsageGuard $usageGuard,
     ) {}
 
     public function paginate(int $perPage, array $filters = []): LengthAwarePaginator
@@ -108,6 +109,14 @@ final class ModifierGroupService
                 (int) ($data['max_select'] ?? $group->max_select),
             );
 
+            $this->usageGuard->assertGroupUpdateIsValid(
+                $group,
+                (string) ($data['selection_type'] ?? $group->selection_type),
+                (int) ($data['min_select'] ?? $group->min_select),
+                (int) ($data['max_select'] ?? $group->max_select),
+                array_key_exists('is_active', $data) ? (bool) $data['is_active'] : $group->is_active,
+            );
+
             try {
                 $this->repository->update($group, $data);
             } catch (QueryException $exception) {
@@ -126,6 +135,8 @@ final class ModifierGroupService
         return DB::transaction(function () use ($id): bool {
             $group = $this->repository->lockById($id)
                 ?? throw new ModelNotFoundException("Modifier group with ID {$id} not found.");
+
+            $this->usageGuard->assertGroupCanBeDeleted($group);
 
             return $this->repository->delete($group);
         });

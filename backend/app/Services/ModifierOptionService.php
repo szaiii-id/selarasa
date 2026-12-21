@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Contracts\Repositories\ModifierGroupRepositoryInterface;
 use App\Contracts\Repositories\ModifierOptionRepositoryInterface;
+use App\Models\ModifierGroup;
 use App\Models\ModifierOption;
 use App\Support\BcMath;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -30,6 +31,7 @@ final class ModifierOptionService
         private readonly ModifierOptionRepositoryInterface $optionRepository,
         private readonly ModifierGroupRepositoryInterface $groupRepository,
         private readonly OutletModifierOptionService $outletService,
+        private readonly ModifierUsageGuard $usageGuard,
     ) {}
 
     /**
@@ -81,6 +83,10 @@ final class ModifierOptionService
 
             unset($data['expected_version']);
 
+            if (array_key_exists('is_active', $data) && ! (bool) $data['is_active'] && $option->is_active) {
+                $this->usageGuard->assertOptionCanBeRemoved($option);
+            }
+
             if (array_key_exists('name', $data)) {
                 $data['name'] = trim((string) $data['name']);
                 $this->assertNameIsFree((int) $option->modifier_group_id, $data['name'], $id);
@@ -105,6 +111,8 @@ final class ModifierOptionService
     {
         return DB::transaction(function () use ($id): bool {
             $option = $this->lockOption($id);
+
+            $this->usageGuard->assertOptionCanBeRemoved($option);
 
             return $this->optionRepository->delete($option);
         });
@@ -138,6 +146,14 @@ final class ModifierOptionService
                 );
             }
 
+            $group = $option->modifierGroup;
+
+            if (! $group instanceof ModifierGroup) {
+                throw new ModelNotFoundException("Modifier option with ID {$id} not found.");
+            }
+
+            $this->usageGuard->assertRulesCanBeSaved($group, $rules !== []);
+
             $this->optionRepository->replaceRules($option, $this->normaliseRules($rules));
             $option->increment('version');
             $option->refresh();
@@ -169,11 +185,15 @@ final class ModifierOptionService
             throw new ModelNotFoundException("Modifier option with ID {$id} not found.");
         }
 
-        $this->groupRepository->lockById($groupId)
+        $group = $this->groupRepository->lockById($groupId)
             ?? throw new ModelNotFoundException("Modifier option with ID {$id} not found.");
 
-        return $this->optionRepository->lockById($id)
+        $option = $this->optionRepository->lockById($id)
             ?? throw new ModelNotFoundException("Modifier option with ID {$id} not found.");
+
+        $option->setRelation('modifierGroup', $group);
+
+        return $option;
     }
 
     /**

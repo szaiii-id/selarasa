@@ -52,6 +52,11 @@ class ModifierOptionPolicy
         return $this->canManageCatalog($user);
     }
 
+    public function updateOutletSettings(User $user, ModifierOption $option): bool
+    {
+        return $this->canManageCatalog($user);
+    }
+
     public function simulate(User $user): bool
     {
         return $this->canManageCatalog($user);

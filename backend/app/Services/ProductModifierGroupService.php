@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Contracts\Repositories\ModifierGroupRepositoryInterface;
+use App\Contracts\Repositories\ProductModifierGroupRepositoryInterface;
+use App\Models\ModifierGroup;
+use App\Models\Product;
+use App\Models\ProductModifierGroup;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Product <-> modifier group attachments.
+ *
+ * Attaching is a replace-all write. Groups are locked (ascending id) before
+ * the product, following the global writer order, and every override is
+ * validated against the group's selection type and active option count.
+ */
+final class ProductModifierGroupService
+{
+    public const MAX_GROUPS_PER_PRODUCT = 20;
+
+    public function __construct(
+        private readonly ModifierGroupRepositoryInterface $groupRepository,
+        private readonly ProductModifierGroupRepositoryInterface $attachmentRepository,
+    ) {}
+
+    /**
+     * @return Collection<int, ProductModifierGroup>
+     */
+    public function listForProduct(int $productId): Collection
+    {
+        $this->attachmentRepository->findProduct($productId)
+            ?? throw new ModelNotFoundException("Product with ID {$productId} not found.");
+
+        return $this->attachmentRepository->attachmentsForProduct($productId);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $groups
+     * @return Collection<int, ProductModifierGroup>
+     */
+    public function sync(int $productId, array $groups): Collection
+    {
+        return DB::transaction(function () use ($productId, $groups): Collection {
+            $groupIds = array_values(array_unique(array_map(
+                static fn (array $group): int => (int) $group['modifier_group_id'],
+                $groups,
+            )));
+
+            // Global order: modifier_groups before products.
+            $lockedGroups = $this->groupRepository->lockMany($groupIds)->keyBy('id');
+            $product = $this->attachmentRepository->lockProduct($productId)
+                ?? throw new ModelNotFoundException("Product with ID {$productId} not found.");
+
+            $ruleGroupIds = $this->groupRepository->idsWithRecipeRules($groupIds);
+            $activeCounts = $this->groupRepository->activeOptionCounts($groupIds);
+
+            $errors = [];
+            $rows = [];
+
+            if (count($groups) > self::MAX_GROUPS_PER_PRODUCT) {
+                $errors['groups'] = 'A product can have at most 20 modifier groups.';
+            }
+
+            foreach ($groups as $index => $item) {
+                $group = $lockedGroups->get((int) $item['modifier_group_id']);
+
+                if (! $group instanceof ModifierGroup) {
+                    $errors["groups.{$index}.modifier_group_id"] = 'The modifier group does not exist.';
+
+                    continue;
+                }
+
+                if (! $group->is_active) {
+                    $errors["groups.{$index}.modifier_group_id"] = 'The modifier group is inactive.';
+                }
+
+                $minOverride = $item['min_select_override'] ?? null;
+                $maxOverride = $item['max_select_override'] ?? null;
+
+                $minOverride = $minOverride !== null ? (int) $minOverride : null;
+                $maxOverride = $maxOverride !== null ? (int) $maxOverride : null;
+
+                $effectiveMin = $minOverride ?? (int) $group->min_select;
+                $effectiveMax = $maxOverride ?? (int) $group->max_select;
+                $activeOptions = $activeCounts[$group->id] ?? 0;
+
+                if ($minOverride !== null && $maxOverride !== null && $maxOverride < $minOverride) {
+                    $errors["groups.{$index}.max_select_override"] = 'The maximum override must be greater than or equal to the minimum override.';
+                }
+
+                if ($effectiveMin > $effectiveMax) {
+                    $errors["groups.{$index}.min_select_override"] = 'The effective minimum exceeds the effective maximum.';
+                }
+
+                if ($group->selection_type === 'single' && $effectiveMax > 1) {
+                    $errors["groups.{$index}.max_select_override"] = 'A single-select group allows at most one option.';
+                }
+
+                if ($effectiveMin > $activeOptions) {
+                    $errors["groups.{$index}.min_select_override"] = 'The effective minimum exceeds the number of active options in the group.';
+                }
+
+                if ($product->stock_mode === 'none' && in_array((int) $group->id, $ruleGroupIds, true)) {
+                    $errors["groups.{$index}.modifier_group_id"] = 'A group with recipe rules cannot be attached to a product that does not track stock.';
+                }
+
+                $rows[] = [
+                    'product_id' => $productId,
+                    'modifier_group_id' => (int) $group->id,
+                    'min_select_override' => $minOverride,
+                    'max_select_override' => $maxOverride,
+                    'sort_order' => (int) ($item['sort_order'] ?? $index),
+                ];
+            }
+
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            $this->attachmentRepository->replaceForProduct($productId, $rows);
+
+            return $this->attachmentRepository->attachmentsForProduct($productId);
+        });
+    }
+}

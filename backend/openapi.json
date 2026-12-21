@@ -2010,6 +2010,88 @@
                 }
             }
         },
+        "/v1/backoffice/catalog/modifier-options/{option}/outlet-settings": {
+            "put": {
+                "operationId": "v1.backoffice.catalog.modifier-options.outlet-settings.update",
+                "summary": "Update the current outlet's price delta and availability for an option",
+                "tags": [
+                    "ModifierOption"
+                ],
+                "parameters": [
+                    {
+                        "name": "option",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateModifierOutletSettingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Outlet modifier settings updated successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/OutletModifierOptionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/catalog/modifier-options/{option}/rules": {
             "get": {
                 "operationId": "v1.backoffice.catalog.modifier-options.rules.index",
@@ -3557,6 +3639,154 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/products/{product}/modifier-groups": {
+            "get": {
+                "operationId": "v1.backoffice.catalog.products.modifier-groups.index",
+                "tags": [
+                    "ProductModifierGroup"
+                ],
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `ProductModifierGroupResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ProductModifierGroupResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "v1.backoffice.catalog.products.modifier-groups.update",
+                "tags": [
+                    "ProductModifierGroup"
+                ],
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateProductModifierGroupsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Product modifier groups updated successfully."
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ProductModifierGroupResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -10535,6 +10765,68 @@
                 ],
                 "title": "ProductDetailResource"
             },
+            "ProductModifierGroupResource": {
+                "type": "object",
+                "properties": {
+                    "modifier_group_id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "selection_type": {
+                        "type": "string"
+                    },
+                    "min_select": {
+                        "type": "integer"
+                    },
+                    "max_select": {
+                        "type": "integer"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "min_select_override": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "max_select_override": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "effective_min_select": {
+                        "type": "integer"
+                    },
+                    "effective_max_select": {
+                        "type": "integer"
+                    },
+                    "options_count": {
+                        "type": "string"
+                    },
+                    "sort_order": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "modifier_group_id",
+                    "name",
+                    "selection_type",
+                    "min_select",
+                    "max_select",
+                    "is_active",
+                    "min_select_override",
+                    "max_select_override",
+                    "effective_min_select",
+                    "effective_max_select",
+                    "options_count",
+                    "sort_order"
+                ],
+                "title": "ProductModifierGroupResource"
+            },
             "ProductResource": {
                 "type": "object",
                 "properties": {
@@ -12693,6 +12985,29 @@
                 ],
                 "title": "UpdateModifierOptionRequest"
             },
+            "UpdateModifierOutletSettingRequest": {
+                "type": "object",
+                "properties": {
+                    "price_delta": {
+                        "type": "string",
+                        "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                    },
+                    "is_available": {
+                        "type": "boolean"
+                    },
+                    "unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "price_delta"
+                ],
+                "title": "UpdateModifierOutletSettingRequest"
+            },
             "UpdateModifierRulesRequest": {
                 "type": "object",
                 "properties": {
@@ -12801,6 +13116,49 @@
                     "name"
                 ],
                 "title": "UpdateProductCategoryRequest"
+            },
+            "UpdateProductModifierGroupsRequest": {
+                "type": "object",
+                "properties": {
+                    "groups": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "modifier_group_id": {
+                                    "type": "integer"
+                                },
+                                "min_select_override": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "minimum": 0
+                                },
+                                "max_select_override": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "minimum": 0
+                                },
+                                "sort_order": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                }
+                            },
+                            "required": [
+                                "modifier_group_id"
+                            ]
+                        },
+                        "maxItems": 20,
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "groups"
+                ],
+                "title": "UpdateProductModifierGroupsRequest"
             },
             "UpdateProductRequest": {
                 "type": "object",
