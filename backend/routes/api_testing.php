@@ -9,12 +9,14 @@ use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierOptionController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierRuleController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierSimulationController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletProductVariantController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\OutletSalesChannelController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductModifierGroupController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ProductVariantController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\RecipeOverviewController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\RecipeRevisionController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\SalesChannelController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\VariantRecipeController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
@@ -244,6 +246,26 @@ Route::prefix('v1')->group(function () {
                 Route::put('variants/{variant}/outlet-settings', [OutletProductVariantController::class, 'update'])
                     ->whereNumber('variant')
                     ->name('variants.outlet-settings.update');
+
+                // ==========================================
+                // SALES CHANNELS & OUTLET CONFIGURATION
+                // ==========================================
+                Route::middleware('role:admin,manager')->group(function () {
+                    Route::prefix('sales-channels')->name('sales-channels.')->group(function () {
+                        Route::get('/', [SalesChannelController::class, 'index'])->name('index');
+                        Route::post('/', [SalesChannelController::class, 'store'])->name('store');
+                        Route::get('/{channel}', [SalesChannelController::class, 'show'])->whereNumber('channel')->name('show');
+                        Route::put('/{channel}', [SalesChannelController::class, 'update'])->whereNumber('channel')->name('update');
+                        Route::delete('/{channel}', [SalesChannelController::class, 'destroy'])->whereNumber('channel')->name('destroy');
+
+                        Route::get('/{channel}/outlet-settings', [OutletSalesChannelController::class, 'show'])
+                            ->whereNumber('channel')
+                            ->name('outlet-settings.show');
+                        Route::put('/{channel}/outlet-settings', [OutletSalesChannelController::class, 'update'])
+                            ->whereNumber('channel')
+                            ->name('outlet-settings.update');
+                    });
+                });
 
                 // ==========================================
                 // VARIANT RECIPE / BOM
