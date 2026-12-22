@@ -148,6 +148,9 @@ const submit = (): void => {
               min="0"
               class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-sm"
             />
+            <p v-if="validationErrors.sort_order" class="text-[11px] text-error mt-1">
+              {{ validationErrors.sort_order[0] }}
+            </p>
           </div>
         </div>
 
@@ -155,6 +158,9 @@ const submit = (): void => {
           <input v-model="form.is_active" type="checkbox" class="rounded border-custom-border" />
           Master channel active
         </label>
+        <p v-if="validationErrors.is_active" class="text-[11px] text-error">
+          {{ validationErrors.is_active[0] }}
+        </p>
 
         <div class="flex justify-end gap-2 pt-2">
           <button

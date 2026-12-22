@@ -26,6 +26,8 @@ export const useSalesChannelStore = defineStore('salesChannel', () => {
   // ==========================================
   const channels = ref<SalesChannel[]>([]);
   const outletSetting = ref<OutletSalesChannel | null>(null);
+  /** Channel the outlet setting belongs to, so a late response cannot leak. */
+  const outletSettingChannelId = ref<number | null>(null);
 
   const isLoading = ref<boolean>(false);
   const pendingRequests = ref<number>(0);
@@ -162,11 +164,18 @@ export const useSalesChannelStore = defineStore('salesChannel', () => {
     beginRequest();
     clearErrors();
     outletSetting.value = null;
+    outletSettingChannelId.value = channelId;
 
     try {
       const response = await salesChannelApi.getOutletSetting(channelId);
-      outletSetting.value = response.data.data as OutletSalesChannel;
+
+      // A faster second click may have requested another channel meanwhile.
+      if (outletSettingChannelId.value === channelId) {
+        outletSetting.value = response.data.data as OutletSalesChannel;
+      }
     } catch (error: unknown) {
+      if (outletSettingChannelId.value !== channelId) return;
+
       if (isApiError(error) && error.response?.status === 404) {
         // No row yet: the form starts from version 0 and creates it on save.
         errorStatus.value = 404;
@@ -201,6 +210,7 @@ export const useSalesChannelStore = defineStore('salesChannel', () => {
   return {
     channels,
     outletSetting,
+    outletSettingChannelId,
     pagination,
     isLoading,
     errorMessage,

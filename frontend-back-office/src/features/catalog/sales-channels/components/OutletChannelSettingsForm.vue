@@ -13,6 +13,7 @@ const props = defineProps<{
   saving: boolean;
   notFound: boolean;
   validationErrors: Record<string, string[]>;
+  errorMessage: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -74,6 +75,14 @@ const submit = (): void => {
 
     <p v-if="notFound" class="mt-3 rounded-xl bg-warning/10 p-3 text-[11px] text-warning">
       This outlet has no configuration yet. Saving creates it from version 0.
+    </p>
+
+    <p
+      v-if="errorMessage"
+      role="alert"
+      class="mt-3 rounded-xl border border-error/30 bg-error/5 p-3 text-[11px] text-error"
+    >
+      {{ errorMessage }}
     </p>
 
     <form class="mt-4 space-y-3" @submit.prevent="submit">

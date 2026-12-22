@@ -21,17 +21,22 @@ const modalOpen = ref(false);
 const editing = ref<SalesChannel | null>(null);
 const selected = ref<SalesChannel | null>(null);
 const saving = ref(false);
+// Kept outside the store because the recovery refetch clears store errors.
+const modalConflict = ref<string | null>(null);
+const outletConflict = ref<string | null>(null);
 
 onMounted(() => store.fetchChannels());
 
 const openCreate = (): void => {
   store.clearErrors();
+  modalConflict.value = null;
   editing.value = null;
   modalOpen.value = true;
 };
 
 const openEdit = (channel: SalesChannel): void => {
   store.clearErrors();
+  modalConflict.value = null;
   editing.value = channel;
   modalOpen.value = true;
 };
@@ -47,6 +52,17 @@ const submit = async (payload: SalesChannelPayload | SalesChannelUpdatePayload):
     if (ok) {
       modalOpen.value = false;
       await store.fetchChannels();
+      return;
+    }
+
+    // A stale version would conflict on every retry: keep the message,
+    // reload the freshest version and re-seed the form.
+    if (store.errorStatus === 409) {
+      modalConflict.value = store.errorMessage;
+      await store.fetchChannels();
+      editing.value = editing.value
+        ? store.channels.find((channel) => channel.id === editing.value?.id) ?? null
+        : null;
     }
   } finally {
     saving.value = false;
@@ -63,6 +79,7 @@ const remove = async (channel: SalesChannel): Promise<void> => {
 
 const select = async (channel: SalesChannel): Promise<void> => {
   store.clearErrors();
+  outletConflict.value = null;
   selected.value = channel;
   await store.fetchOutletSetting(channel.id);
 };
@@ -77,6 +94,12 @@ const saveOutlet = async (payload: OutletSalesChannelPayload): Promise<void> => 
 
     if (updated !== null) {
       await store.fetchChannels();
+      return;
+    }
+
+    if (store.errorStatus === 409) {
+      outletConflict.value = store.errorMessage;
+      await store.fetchOutletSetting(selected.value.id);
     }
   } finally {
     saving.value = false;
@@ -162,6 +185,7 @@ const changePage = (page: number): void => {
         :saving="saving"
         :not-found="store.errorStatus === 404"
         :validation-errors="store.validationErrors"
+        :error-message="outletConflict"
         @save="saveOutlet"
       />
     </div>
@@ -171,7 +195,7 @@ const changePage = (page: number): void => {
       :channel="editing"
       :saving="saving"
       :validation-errors="store.validationErrors"
-      :error-message="store.errorMessage"
+      :error-message="modalConflict"
       @close="modalOpen = false"
       @submit="submit"
     />
