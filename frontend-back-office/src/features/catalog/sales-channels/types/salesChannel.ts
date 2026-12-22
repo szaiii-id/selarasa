@@ -130,12 +130,81 @@ export interface ChannelAvailabilityPayload {
   expected_version: number;
 }
 
+export interface ChannelModifierPrice {
+  id: number;
+  modifier_option_id: number;
+  option_name: string;
+  modifier_group_id: number;
+  modifier_group_name: string | null;
+  outlet_price_delta: string;
+  outlet_available: boolean;
+  outlet_unavailable_reason: string | null;
+  /** Null when the channel has no explicit row for this option. */
+  channel_price_delta: string | null;
+  channel_available: boolean | null;
+  channel_unavailable_reason: string | null;
+  channel_price_version: number | null;
+  status: ChannelPriceStatus;
+}
+
+export interface ModifierChannelPricePayload {
+  price_delta: string;
+  expected_version: number;
+}
+
+export interface BulkPricingPayload {
+  scope: 'variants' | 'modifier_options' | 'all';
+  source_ref: string;
+  markup_type: 'percent' | 'nominal';
+  markup_value: string;
+  rounding_step?: number;
+  rounding_mode?: 'up' | 'down' | 'nearest';
+  reason?: string;
+}
+
+export interface BulkPricingCounts {
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+}
+
+export interface BulkPricingItem {
+  type: 'variant' | 'modifier_option';
+  item_id: number;
+  status: 'created' | 'updated' | 'unchanged' | 'skipped';
+  source_price?: string;
+  price?: string;
+  reason?: string;
+}
+
+export interface BulkPricingPreview {
+  summary: {
+    variants: BulkPricingCounts;
+    modifier_options: BulkPricingCounts;
+  };
+  items: BulkPricingItem[];
+}
+
 export interface VariantChannelPriceRow {
   id: number;
   outlet_id: number;
   product_variant_id: number;
   sales_channel_id: number;
   price: string;
+  is_available_on_channel: boolean;
+  unavailable_reason: string | null;
+  version: number;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface ModifierChannelPriceRow {
+  id: number;
+  outlet_id: number;
+  modifier_option_id: number;
+  sales_channel_id: number;
+  price_delta: string;
   is_available_on_channel: boolean;
   unavailable_reason: string | null;
   version: number;

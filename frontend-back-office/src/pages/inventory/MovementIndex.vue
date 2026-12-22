@@ -7,7 +7,7 @@ import { useRawMaterialStore } from '@/features/inventory/materials/stores/rawMa
 import { useUnitStore } from '@/features/inventory/units/stores/unitStore';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { getMovementTypeMeta, movementCategory } from '@/features/inventory/movements/utils/movementTypeMeta';
-import { createIdempotencyKey } from '@/features/inventory/movements/utils/idempotencyKey';
+import { createIdempotencyKey } from '@/shared/utils/idempotencyKey';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
 import type {
