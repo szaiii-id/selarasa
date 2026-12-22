@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\User\UserController;
 use App\Http\Controllers\Api\V1\Pos\Auth\LoginController as PosLoginController;
 use App\Http\Controllers\Api\V1\Pos\Auth\VerifyPinController;
+use App\Http\Controllers\Api\V1\Pos\Catalog\PosCatalogController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
 use Illuminate\Support\Facades\Route;
@@ -418,6 +419,19 @@ Route::prefix('v1')->group(function () {
                 Route::post('/{id}/handover', [CashierShiftController::class, 'handover'])->name('handover');
 
             });
+
+            // ==========================================
+            // POS CATALOG (channel-aware prices)
+            // ==========================================
+            // Outlet comes from the open cashier shift, never from the
+            // configured default (pos.shift -> 409 no_open_shift).
+            Route::prefix('catalog')->name('catalog.')
+                ->middleware(['pos.shift', 'throttle:pos-catalog'])
+                ->group(function () {
+                    Route::get('/channels', [PosCatalogController::class, 'channels'])->name('channels');
+                    Route::get('/categories', [PosCatalogController::class, 'categories'])->name('categories');
+                    Route::get('/', [PosCatalogController::class, 'index'])->name('index');
+                });
 
             // ==========================================
             // ACTIVE CASHIERS (For Shift Handover Dropdown)

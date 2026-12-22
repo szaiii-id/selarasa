@@ -42,4 +42,13 @@ class OutletContext
     {
         return (int) $this->outlet()->id;
     }
+
+    /**
+     * Point the context at an already resolved outlet (POS resolves it from
+     * the open cashier shift instead of the configured default).
+     */
+    public function useOutlet(Outlet $outlet): void
+    {
+        $this->outlet = $outlet;
+    }
 }
