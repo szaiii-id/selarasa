@@ -1,7 +1,9 @@
 import api from '@/shared/api/axios';
 import type {
+  BulkPricingPayload,
   ChannelAvailabilityPayload,
   ChannelPriceFilters,
+  ModifierChannelPricePayload,
   OutletSalesChannelPayload,
   SalesChannelFilters,
   SalesChannelPayload,
@@ -71,5 +73,44 @@ export const salesChannelApi = {
       `/backoffice/catalog/sales-channels/${channelId}/variant-prices/${variantId}/availability`,
       payload,
     );
+  },
+
+  // ==========================================
+  // MODIFIER CHANNEL PRICES
+  // ==========================================
+  getModifierPrices(channelId: number, params: ChannelPriceFilters = {}) {
+    return api.get(`/backoffice/catalog/sales-channels/${channelId}/modifier-prices`, { params });
+  },
+
+  updateModifierPrice(channelId: number, optionId: number, payload: ModifierChannelPricePayload) {
+    return api.put(
+      `/backoffice/catalog/sales-channels/${channelId}/modifier-prices/${optionId}`,
+      payload,
+    );
+  },
+
+  updateModifierAvailability(
+    channelId: number,
+    optionId: number,
+    payload: ChannelAvailabilityPayload,
+  ) {
+    return api.patch(
+      `/backoffice/catalog/sales-channels/${channelId}/modifier-prices/${optionId}/availability`,
+      payload,
+    );
+  },
+
+  // ==========================================
+  // BULK PRICING
+  // ==========================================
+  simulateBulkPricing(channelId: number, payload: BulkPricingPayload) {
+    return api.post(`/backoffice/catalog/sales-channels/${channelId}/bulk-pricing/simulate`, payload);
+  },
+
+  /** `Idempotency-Key` must be reused when retrying the same execution. */
+  executeBulkPricing(channelId: number, payload: BulkPricingPayload, idempotencyKey: string) {
+    return api.post(`/backoffice/catalog/sales-channels/${channelId}/bulk-pricing`, payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   },
 };

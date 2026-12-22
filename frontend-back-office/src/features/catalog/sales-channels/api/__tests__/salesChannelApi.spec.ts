@@ -80,4 +80,45 @@ describe('salesChannelApi', () => {
       { is_available_on_channel: false, unavailable_reason: 'Sold out', expected_version: 2 },
     );
   });
+
+  it('maps the modifier and bulk endpoints', () => {
+    salesChannelApi.getModifierPrices(2, { search: 'milk' });
+    expect(api.get).toHaveBeenCalledWith('/backoffice/catalog/sales-channels/2/modifier-prices', {
+      params: { search: 'milk' },
+    });
+
+    salesChannelApi.updateModifierPrice(2, 9, { price_delta: '1500.00', expected_version: 1 });
+    expect(api.put).toHaveBeenCalledWith(
+      '/backoffice/catalog/sales-channels/2/modifier-prices/9',
+      { price_delta: '1500.00', expected_version: 1 },
+    );
+
+    salesChannelApi.updateModifierAvailability(2, 9, {
+      is_available_on_channel: true,
+      expected_version: 2,
+    });
+    expect(api.patch).toHaveBeenCalledWith(
+      '/backoffice/catalog/sales-channels/2/modifier-prices/9/availability',
+      { is_available_on_channel: true, expected_version: 2 },
+    );
+
+    const bulk = {
+      scope: 'variants' as const,
+      source_ref: 'base',
+      markup_type: 'percent' as const,
+      markup_value: '10.00',
+    };
+    salesChannelApi.simulateBulkPricing(2, bulk);
+    expect(api.post).toHaveBeenCalledWith(
+      '/backoffice/catalog/sales-channels/2/bulk-pricing/simulate',
+      bulk,
+    );
+
+    salesChannelApi.executeBulkPricing(2, { ...bulk, reason: 'Markup' }, 'key-1');
+    expect(api.post).toHaveBeenCalledWith(
+      '/backoffice/catalog/sales-channels/2/bulk-pricing',
+      { ...bulk, reason: 'Markup' },
+      { headers: { 'Idempotency-Key': 'key-1' } },
+    );
+  });
 });

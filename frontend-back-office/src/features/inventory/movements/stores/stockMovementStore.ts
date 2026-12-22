@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { inventoryApi } from '@/features/inventory/api/inventoryApi';
-import { createIdempotencyKey } from '@/features/inventory/movements/utils/idempotencyKey';
+import { createIdempotencyKey } from '@/shared/utils/idempotencyKey';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type {
   StockMovement,

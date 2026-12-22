@@ -1,0 +1,239 @@
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+import { salesChannelApi } from '@/features/catalog/sales-channels/api/salesChannelApi';
+import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
+import type {
+  ChannelModifierPrice,
+  ChannelPriceFilters,
+  ChannelPriceStatus,
+  ModifierChannelPriceRow,
+  SalesChannelPagination,
+} from '../types/salesChannel';
+
+/**
+ * One modifier matrix row with its own draft/save/conflict state, mirroring
+ * the variant matrix: a stale version on one row never discards other edits.
+ */
+export interface ModifierRowState {
+  row: ChannelModifierPrice;
+  draftPrice: string;
+  saving: boolean;
+  conflict: boolean;
+  error: string | null;
+}
+
+const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
+
+const resolveStatus = (row: ChannelModifierPrice): ChannelPriceStatus => {
+  if (!row.outlet_available) return 'unavailable';
+  if (row.channel_price_delta === null) return 'channel_price_missing';
+
+  return row.channel_available ? 'available' : 'unavailable';
+};
+
+export const useModifierPriceStore = defineStore('modifierPrice', () => {
+  const channelId = ref<number | null>(null);
+  const modifierRows = ref<ModifierRowState[]>([]);
+  const filters = ref<ChannelPriceFilters>({});
+
+  const isLoading = ref<boolean>(false);
+  const errorMessage = ref<string | null>(null);
+  const errorStatus = ref<number | null>(null);
+
+  const pagination = ref<SalesChannelPagination>({
+    current_page: 1,
+    last_page: 1,
+    per_page: 15,
+    total: 0,
+  });
+
+  let matrixRequestId = 0;
+
+  const clearErrors = (): void => {
+    errorMessage.value = null;
+    errorStatus.value = null;
+  };
+
+  const toRowState = (row: ChannelModifierPrice): ModifierRowState => ({
+    row,
+    draftPrice: row.channel_price_delta ?? '',
+    saving: false,
+    conflict: false,
+    error: null,
+  });
+
+  const fetchModifierMatrix = async (id: number, nextFilters: ChannelPriceFilters = {}): Promise<void> => {
+    const requestId = ++matrixRequestId;
+    channelId.value = id;
+    filters.value = nextFilters;
+    isLoading.value = true;
+    clearErrors();
+
+    try {
+      const response = await salesChannelApi.getModifierPrices(id, nextFilters);
+
+      if (requestId !== matrixRequestId) return;
+
+      modifierRows.value = (response.data.data as ChannelModifierPrice[]).map(toRowState);
+
+      if (response.data.meta) {
+        pagination.value = {
+          current_page: response.data.meta.current_page,
+          last_page: response.data.meta.last_page,
+          per_page: response.data.meta.per_page,
+          total: response.data.meta.total,
+        };
+      }
+    } catch (error: unknown) {
+      if (requestId !== matrixRequestId) return;
+
+      errorStatus.value = isApiError(error) ? error.response?.status ?? null : null;
+      errorMessage.value = getErrorMessage(error, 'Failed to fetch channel prices.');
+    } finally {
+      if (requestId === matrixRequestId) isLoading.value = false;
+    }
+  };
+
+  const findRow = (optionId: number): ModifierRowState | undefined =>
+    modifierRows.value.find((state) => state.row.modifier_option_id === optionId);
+
+  const setDraftPrice = (optionId: number, value: string): void => {
+    const state = findRow(optionId);
+    if (state === undefined) return;
+
+    state.draftPrice = value;
+    state.error = null;
+  };
+
+  const patchRow = (state: ModifierRowState, updated: ModifierChannelPriceRow, adoptDraft = true): void => {
+    state.row = {
+      ...state.row,
+      channel_price_delta: updated.price_delta,
+      channel_available: updated.is_available_on_channel,
+      channel_unavailable_reason: updated.unavailable_reason,
+      channel_price_version: updated.version,
+    };
+    state.row.status = resolveStatus(state.row);
+
+    if (adoptDraft) {
+      state.draftPrice = updated.price_delta;
+    }
+
+    state.conflict = false;
+    state.error = null;
+  };
+
+  const saveModifierPrice = async (optionId: number): Promise<boolean> => {
+    const state = findRow(optionId);
+    if (state === undefined || channelId.value === null) return false;
+
+    const price = state.draftPrice.trim();
+
+    if (MONEY_PATTERN.test(price) !== true) {
+      state.error = 'Enter a non-negative price with at most two decimals.';
+      return false;
+    }
+
+    state.saving = true;
+    state.error = null;
+
+    try {
+      const response = await salesChannelApi.updateModifierPrice(channelId.value, optionId, {
+        price_delta: price,
+        expected_version: state.row.channel_price_version ?? 0,
+      });
+
+      const current = findRow(optionId);
+      if (current !== undefined) patchRow(current, response.data.data as ModifierChannelPriceRow);
+
+      return true;
+    } catch (error: unknown) {
+      const status = isApiError(error) ? error.response?.status : undefined;
+      const current = findRow(optionId) ?? state;
+
+      if (status === 409) {
+        current.conflict = true;
+        current.error = 'Changed elsewhere. Reload the matrix to get the latest version.';
+      } else if (status === 422) {
+        const errors = (error as { response?: { data?: { errors?: Record<string, string[]> } } })
+          .response?.data?.errors;
+        current.error = errors?.price_delta?.[0] ?? 'The price was rejected.';
+      } else {
+        current.error = getErrorMessage(error, 'Failed to save the price.');
+      }
+
+      return false;
+    } finally {
+      (findRow(optionId) ?? state).saving = false;
+    }
+  };
+
+  const setModifierAvailability = async (
+    optionId: number,
+    available: boolean,
+    reason: string | null = null,
+  ): Promise<boolean> => {
+    const state = findRow(optionId);
+    const version = state?.row.channel_price_version ?? null;
+
+    if (state === undefined || channelId.value === null || version === null) return false;
+
+    state.saving = true;
+    state.error = null;
+
+    try {
+      const response = await salesChannelApi.updateModifierAvailability(channelId.value, optionId, {
+        is_available_on_channel: available,
+        unavailable_reason: available ? null : reason,
+        expected_version: version,
+      });
+
+      const current = findRow(optionId);
+      if (current !== undefined) patchRow(current, response.data.data as ModifierChannelPriceRow, false);
+
+      return true;
+    } catch (error: unknown) {
+      const status = isApiError(error) ? error.response?.status : undefined;
+      const current = findRow(optionId) ?? state;
+
+      if (status === 409) {
+        current.conflict = true;
+        current.error = 'Changed elsewhere. Reload the matrix to get the latest version.';
+      } else {
+        current.error = getErrorMessage(error, 'Failed to update availability.');
+      }
+
+      return false;
+    } finally {
+      (findRow(optionId) ?? state).saving = false;
+    }
+  };
+
+  /**
+   * Drop everything for a channel switch: an in-flight response of the old
+   * channel must not land in the new one's matrix.
+   */
+  const reset = (): void => {
+    matrixRequestId++;
+    channelId.value = null;
+    modifierRows.value = [];
+    filters.value = {};
+    clearErrors();
+    pagination.value = { current_page: 1, last_page: 1, per_page: 15, total: 0 };
+  };
+
+  return {
+    channelId,
+    modifierRows,
+    filters,
+    pagination,
+    isLoading,
+    errorMessage,
+    errorStatus,
+    fetchModifierMatrix,
+    reset,
+    setDraftPrice,
+    saveModifierPrice,
+    setModifierAvailability,
+  };
+});
