@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -39,6 +40,17 @@ class ProductResource extends JsonResource
             'sort_order' => $this->sort_order,
             'description' => $this->description,
             'image_url' => $this->imageUrl(),
+            // Money-free summary for pickers (e.g. the modifier simulator
+            // variant select); detail views serialize the full variant row.
+            'variants' => $this->whenLoaded('variants', fn (): array => $this->variants
+                ->map(static fn (ProductVariant $variant): array => [
+                    'id' => $variant->id,
+                    'name' => $variant->name,
+                    'sku' => $variant->sku,
+                    'is_active' => (bool) $variant->is_active,
+                ])
+                ->values()
+                ->all()),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
