@@ -349,7 +349,7 @@ const checkout = (): void => {
           :disabled="cartStore.lines.length === 0"
           @click="cartStore.clear()"
         >
-          Clear
+          Empty
         </button>
       </div>
 
