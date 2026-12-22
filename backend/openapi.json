@@ -10718,18 +10718,6 @@
                     "image_url": {
                         "type": "null"
                     },
-                    "created_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "updated_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
                     "variants": {
                         "type": "array",
                         "items": {
@@ -10745,6 +10733,18 @@
                                 }
                             ]
                         }
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -10871,6 +10871,33 @@
                     },
                     "image_url": {
                         "type": "null"
+                    },
+                    "variants": {
+                        "type": "array",
+                        "description": "Money-free summary for pickers (e.g. the modifier simulator\nvariant select); detail views serialize the full variant row.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "sku": {
+                                    "type": "string"
+                                },
+                                "is_active": {
+                                    "type": "boolean"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name",
+                                "sku",
+                                "is_active"
+                            ]
+                        }
                     },
                     "created_at": {
                         "type": [

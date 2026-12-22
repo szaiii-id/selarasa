@@ -188,6 +188,31 @@ describe('index', function () {
         $this->getJson($this->url)->assertOk()->assertJsonCount(0, 'data');
     });
 
+    it('includes a money-free variant summary for the modifier simulator picker', function () {
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        ProductVariant::factory()->create([
+            'product_id' => $product->id,
+            'name' => 'Reguler',
+            'sku' => 'PICKER-REG',
+            'default_price' => '50000.00',
+            'is_active' => true,
+        ]);
+
+        foreach (['admin', 'inventory'] as $role) {
+            Sanctum::actingAs($this->{$role});
+
+            $variant = $this->getJson($this->url.'?search=PICKER-REG')
+                ->assertOk()
+                ->assertJsonPath('data.0.variants.0.sku', 'PICKER-REG')
+                ->assertJsonPath('data.0.variants.0.name', 'Reguler')
+                ->assertJsonPath('data.0.variants.0.is_active', true)
+                ->json('data.0.variants.0');
+
+            // No default_price, no outlet price: only the picker fields.
+            expect(array_keys($variant))->toBe(['id', 'name', 'sku', 'is_active']);
+        }
+    });
+
     it('validates index filters', function () {
         Sanctum::actingAs($this->admin);
 
