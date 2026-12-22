@@ -13,6 +13,7 @@ use App\DTOs\StartShiftData;
 use App\Exceptions\ShiftAlreadyOpenException;
 use App\Exceptions\ShiftNotOwnedException;
 use App\Models\CashierShift;
+use App\Support\OutletContext;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -29,7 +30,8 @@ class CashierShiftService
      */
     public function __construct(
         protected CashierShiftRepositoryInterface $cashierShiftRepository,
-        protected UserRepositoryInterface $userRepository
+        protected UserRepositoryInterface $userRepository,
+        protected OutletContext $outletContext
     ) {}
 
     /**
@@ -66,6 +68,8 @@ class CashierShiftService
         }
 
         $shiftPayload = [
+            // The session carries its outlet from the moment it opens.
+            'outlet_id' => $this->outletContext->id(),
             'user_id' => $userId,
             'shift_id' => $data->shiftId,
             'opening_balance' => $data->openingBalance,
@@ -146,6 +150,13 @@ class CashierShiftService
 
                 if (! $cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN || $cashierShift->user_id !== $fromUserId) {
                     throw new ConflictHttpException('Handover failed: Shift is no longer active or already processed.');
+                }
+
+                // The handover record inherits this outlet through
+                // cashier_shift_id; a shift of another branch must not be
+                // operated from the current outlet context.
+                if ((int) $cashierShift->outlet_id !== $this->outletContext->id()) {
+                    throw new ConflictHttpException('Handover failed: the shift belongs to another outlet.');
                 }
 
                 $existingShiftForReceiver = $this->getActiveShiftForUser($data->toUserId);

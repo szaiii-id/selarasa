@@ -14,6 +14,7 @@ use App\Models\SalesChannel;
 use App\Models\User;
 use App\Support\BcMath;
 use App\Support\OutletContext;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -79,6 +80,10 @@ final class ChannelBulkPricingService
         for ($attempt = 0; $attempt < 2; $attempt++) {
             try {
                 return DB::transaction(function () use ($target, $payload, $user, $idempotencyKey, $fingerprint): array {
+                    // Total lock order: channel row, then price rows by id.
+                    SalesChannel::query()->whereKey($target->id)->lockForUpdate()->first()
+                        ?? throw new ModelNotFoundException("Sales channel with ID {$target->id} not found.");
+
                     $plan = $this->plan($target, $payload, lock: true);
 
                     ChannelPriceBulkLog::query()->create([

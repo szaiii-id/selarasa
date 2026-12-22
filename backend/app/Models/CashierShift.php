@@ -22,6 +22,7 @@ class CashierShift extends Model
     public const STATUS_CLOSED = 'closed';
 
     protected $fillable = [
+        'outlet_id',
         'user_id',
         'closed_by_user_id',
         'shift_id',
@@ -36,6 +37,7 @@ class CashierShift extends Model
     ];
 
     protected $casts = [
+        'outlet_id' => 'integer',
         'opening_balance' => 'decimal:2',
         'closing_balance' => 'decimal:2',
         'expected_balance' => 'decimal:2',
@@ -47,6 +49,14 @@ class CashierShift extends Model
     // ==========================================
     // RELATIONS
     // ==========================================
+
+    /**
+     * Get the outlet the shift session runs in.
+     */
+    public function outlet(): BelongsTo
+    {
+        return $this->belongsTo(Outlet::class);
+    }
 
     /**
      * Get the user (cashier) that owns the shift session.

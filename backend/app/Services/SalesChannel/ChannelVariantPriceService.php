@@ -69,6 +69,7 @@ final class ChannelVariantPriceService
         User $user,
     ): OutletVariantChannelPrice {
         return DB::transaction(function () use ($channel, $variantId, $price, $expectedVersion, $user): OutletVariantChannelPrice {
+            $this->lockChannel($channel);
             $outletRow = $this->outletRow($variantId);
             $row = $this->lockRow($channel, $variantId);
 
@@ -110,6 +111,7 @@ final class ChannelVariantPriceService
         User $user,
     ): OutletVariantChannelPrice {
         return DB::transaction(function () use ($channel, $variantId, $available, $reason, $expectedVersion, $user): OutletVariantChannelPrice {
+            $this->lockChannel($channel);
             $this->outletRow($variantId);
 
             $row = $this->lockRow($channel, $variantId)
@@ -125,6 +127,18 @@ final class ChannelVariantPriceService
 
             return $row->refresh();
         });
+    }
+
+    /**
+     * Lock the channel row first (total lock order: channel, then price
+     * rows) so a concurrent soft delete cannot retire the channel between
+     * the price read and its insert. The soft-delete scope makes a channel
+     * deleted while we waited resolve as missing.
+     */
+    private function lockChannel(SalesChannel $channel): void
+    {
+        SalesChannel::query()->whereKey($channel->id)->lockForUpdate()->first()
+            ?? throw new ModelNotFoundException("Sales channel with ID {$channel->id} not found.");
     }
 
     private function outletRow(int $variantId): OutletProductVariant

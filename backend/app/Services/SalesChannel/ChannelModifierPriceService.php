@@ -66,6 +66,7 @@ final class ChannelModifierPriceService
         User $user,
     ): OutletModifierChannelPrice {
         return DB::transaction(function () use ($channel, $optionId, $priceDelta, $expectedVersion, $user): OutletModifierChannelPrice {
+            $this->lockChannel($channel);
             $outletRow = $this->outletRow($optionId);
             $row = $this->lockRow($channel, $optionId);
 
@@ -107,6 +108,7 @@ final class ChannelModifierPriceService
         User $user,
     ): OutletModifierChannelPrice {
         return DB::transaction(function () use ($channel, $optionId, $available, $reason, $expectedVersion, $user): OutletModifierChannelPrice {
+            $this->lockChannel($channel);
             $this->outletRow($optionId);
 
             $row = $this->lockRow($channel, $optionId)
@@ -122,6 +124,17 @@ final class ChannelModifierPriceService
 
             return $row->refresh();
         });
+    }
+
+    /**
+     * Lock the channel row first (total lock order: channel, then price
+     * rows) so a concurrent soft delete cannot retire the channel between
+     * the price read and its insert.
+     */
+    private function lockChannel(SalesChannel $channel): void
+    {
+        SalesChannel::query()->whereKey($channel->id)->lockForUpdate()->first()
+            ?? throw new ModelNotFoundException("Sales channel with ID {$channel->id} not found.");
     }
 
     private function outletRow(int $optionId): OutletModifierOption
