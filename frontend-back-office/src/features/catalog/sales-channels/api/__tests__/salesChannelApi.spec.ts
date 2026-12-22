@@ -7,6 +7,7 @@ vi.mock('@/shared/api/axios', () => ({
     get: vi.fn(),
     post: vi.fn(),
     put: vi.fn(),
+    patch: vi.fn(),
     delete: vi.fn(),
   },
 }));
@@ -55,5 +56,28 @@ describe('salesChannelApi', () => {
       tax_rate_percent: '11.00',
       expected_version: 0,
     });
+  });
+
+  it('maps the variant channel price endpoints', () => {
+    salesChannelApi.getVariantPrices(2, { availability: 'price_missing' });
+    expect(api.get).toHaveBeenCalledWith('/backoffice/catalog/sales-channels/2/variant-prices', {
+      params: { availability: 'price_missing' },
+    });
+
+    salesChannelApi.updateVariantPrice(2, 7, { price: '35000.00', expected_version: 1 });
+    expect(api.put).toHaveBeenCalledWith('/backoffice/catalog/sales-channels/2/variant-prices/7', {
+      price: '35000.00',
+      expected_version: 1,
+    });
+
+    salesChannelApi.updateVariantAvailability(2, 7, {
+      is_available_on_channel: false,
+      unavailable_reason: 'Sold out',
+      expected_version: 2,
+    });
+    expect(api.patch).toHaveBeenCalledWith(
+      '/backoffice/catalog/sales-channels/2/variant-prices/7/availability',
+      { is_available_on_channel: false, unavailable_reason: 'Sold out', expected_version: 2 },
+    );
   });
 });

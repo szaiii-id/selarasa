@@ -11,6 +11,7 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'retry'): void;
   (e: 'select', channel: SalesChannel): void;
+  (e: 'prices', channel: SalesChannel): void;
   (e: 'edit', channel: SalesChannel): void;
   (e: 'delete', channel: SalesChannel): void;
 }>();
@@ -101,6 +102,13 @@ const outletLabel = (channel: SalesChannel): string => {
             <td class="px-5 py-4 text-xs">{{ outletLabel(channel) }}</td>
             <td class="px-5 py-4">
               <div class="flex justify-end gap-2">
+                <button
+                  type="button"
+                  class="px-3 py-1.5 rounded-lg border border-custom-border text-xs font-semibold hover:bg-white/60"
+                  @click="emit('prices', channel)"
+                >
+                  Prices
+                </button>
                 <button
                   type="button"
                   class="px-3 py-1.5 rounded-lg border border-custom-border text-xs font-semibold hover:bg-white/60"

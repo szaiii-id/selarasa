@@ -25,6 +25,7 @@ export const useSalesChannelStore = defineStore('salesChannel', () => {
   // STATE
   // ==========================================
   const channels = ref<SalesChannel[]>([]);
+  const currentChannel = ref<SalesChannel | null>(null);
   const outletSetting = ref<OutletSalesChannel | null>(null);
   /** Channel the outlet setting belongs to, so a late response cannot leak. */
   const outletSettingChannelId = ref<number | null>(null);
@@ -96,6 +97,20 @@ export const useSalesChannelStore = defineStore('salesChannel', () => {
       }
     } catch (error: unknown) {
       handleError(error, 'Failed to fetch sales channels.');
+    } finally {
+      endRequest();
+    }
+  };
+
+  const fetchChannel = async (id: number): Promise<void> => {
+    beginRequest();
+    clearErrors();
+
+    try {
+      const response = await salesChannelApi.getChannel(id);
+      currentChannel.value = response.data.data as SalesChannel;
+    } catch (error: unknown) {
+      handleError(error, 'Failed to fetch the sales channel.');
     } finally {
       endRequest();
     }
@@ -209,6 +224,7 @@ export const useSalesChannelStore = defineStore('salesChannel', () => {
 
   return {
     channels,
+    currentChannel,
     outletSetting,
     outletSettingChannelId,
     pagination,
@@ -218,6 +234,7 @@ export const useSalesChannelStore = defineStore('salesChannel', () => {
     validationErrors,
     clearErrors,
     fetchChannels,
+    fetchChannel,
     createChannel,
     updateChannel,
     deleteChannel,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useSalesChannelStore } from '@/features/catalog/sales-channels/stores/salesChannelStore';
 import type {
@@ -13,6 +14,7 @@ import OutletChannelSettingsForm from '@/features/catalog/sales-channels/compone
 import type { OutletSalesChannelPayload } from '@/features/catalog/sales-channels/types/salesChannel';
 
 const authStore = useAuthStore();
+const router = useRouter();
 const store = useSalesChannelStore();
 
 const canManageMaster = computed(() => authStore.user?.role === 'admin');
@@ -75,6 +77,10 @@ const remove = async (channel: SalesChannel): Promise<void> => {
   if (await store.deleteChannel(channel.id)) {
     if (selected.value?.id === channel.id) selected.value = null;
   }
+};
+
+const openPrices = (channel: SalesChannel): void => {
+  void router.push({ name: 'ChannelPriceMatrix', params: { channelId: channel.id } });
 };
 
 const select = async (channel: SalesChannel): Promise<void> => {
@@ -147,6 +153,7 @@ const changePage = (page: number): void => {
           :can-manage-master="canManageMaster"
           @retry="store.fetchChannels()"
           @select="select"
+          @prices="openPrices"
           @edit="openEdit"
           @delete="remove"
         />
