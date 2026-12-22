@@ -1,95 +1,165 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
+import { useCatalogStore } from '@/features/cashier/stores/catalogStore';
+import { useCartStore } from '@/features/cashier/stores/cartStore';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
-import ProductCatalog from '@/features/cashier/components/ProductCatalog.vue';
-import CartPanel from '@/features/cashier/components/CartPanel.vue';
 import { useNoticeQueue } from '@/features/cashier/composables/useNoticeQueue';
-import { formatCurrency } from '@/shared/utils/currency';
-import type { CartItem, Product } from '@/features/cashier/types/cashier';
+import { formatRupiah, toMinorUnits } from '@shared/utils/money';
+import type {
+  PosCatalogProduct,
+  PosCatalogVariant,
+  PosModifierGroup,
+  PosModifierOption,
+} from '@shared/types/posCatalog';
 
 const shiftStore = useShiftStore();
+const catalogStore = useCatalogStore();
+const cartStore = useCartStore();
 const { activeNotice, showNotice, dismissNotice } = useNoticeQueue();
 
-// ==========================================
-// DUMMY PRODUCTS & CATEGORIES DATA
-// ==========================================
-const categories = ['All', 'Coffee', 'Non-Coffee', 'Food', 'Snack'];
+// Template helper: money string -> BigInt minor units.
+const toMinor = toMinorUnits;
 
-const dummyProducts: Product[] = [
-  { id: 1, name: 'Espresso', price: 15000, category: 'Coffee', stock: 50 },
-  { id: 2, name: 'Cafe Latte', price: 25000, category: 'Coffee', stock: 30 },
-  { id: 3, name: 'Matcha Frappe', price: 28000, category: 'Non-Coffee', stock: 20 },
-  { id: 4, name: 'Special Fried Rice', price: 35000, category: 'Food', stock: 15 },
-  { id: 5, name: 'French Fries', price: 18000, category: 'Snack', stock: 40 },
-  { id: 6, name: 'Americano', price: 18000, category: 'Coffee', stock: 45 },
-  { id: 7, name: 'Red Velvet Latte', price: 26000, category: 'Non-Coffee', stock: 25 },
-  { id: 8, name: 'Seafood Fried Noodles', price: 38000, category: 'Food', stock: 10 },
-];
+const search = ref('');
+const categoryId = ref<number | null>(null);
 
-// ==========================================
-// CART & NOTE STATE
-// ==========================================
-const cart = ref<CartItem[]>([]);
-const orderNote = ref<string>('');
+const pendingChannelId = ref<number | null>(null);
+const selected = ref<{ product: PosCatalogProduct; variant: PosCatalogVariant } | null>(null);
+const selectedOptions = ref<Record<number, number[]>>({});
 
-const cartTotal = computed(() =>
-  cart.value.reduce((total, item) => total + item.price * item.qty, 0),
+const isLocked = computed(
+  () => shiftStore.shiftStatus === 'overtime' && shiftStore.hasUsedGracePeriod,
 );
 
-// ==========================================
-// ACTIONS
-// ==========================================
-const addToCart = (product: Product) => {
-  // If grace period is exhausted during overtime, block adding new items
-  if (shiftStore.shiftStatus === 'overtime' && shiftStore.hasUsedGracePeriod) {
-    showNotice(
-      'Shift time has ended! You cannot process new transactions. Please click End Shift above.',
-      'error',
-    );
+const variantCards = computed(() =>
+  catalogStore.products.flatMap((product) =>
+    product.variants.map((variant) => ({ product, variant })),
+  ),
+);
+
+const pendingChannel = computed(
+  () => catalogStore.channels.find((channel) => channel.id === pendingChannelId.value) ?? null,
+);
+
+const filters = () => ({
+  channel_id: catalogStore.activeChannelId ?? undefined,
+  category_id: categoryId.value ?? undefined,
+  search: search.value.trim() || undefined,
+});
+
+const reload = async (force = false): Promise<void> => {
+  await catalogStore.loadProducts(filters(), force);
+};
+
+onMounted(async () => {
+  await catalogStore.loadChannels();
+  await catalogStore.loadCategories();
+  await reload();
+});
+
+const applyChannel = async (channelId: number): Promise<void> => {
+  catalogStore.activeChannelId = channelId;
+  pendingChannelId.value = null;
+  await catalogStore.loadCategories();
+  await reload();
+};
+
+const requestChannel = async (channelId: number): Promise<void> => {
+  if (channelId === catalogStore.activeChannelId) return;
+
+  // No silent reprice: with a filled cart the switch needs an explicit choice.
+  if (cartStore.lines.length > 0) {
+    pendingChannelId.value = channelId;
     return;
   }
 
-  const existingItem = cart.value.find((item) => item.id === product.id);
-  if (existingItem) {
-    existingItem.qty++;
-  } else {
-    cart.value.push({ ...product, qty: 1 });
+  await applyChannel(channelId);
+};
+
+const stayOnChannel = (): void => {
+  pendingChannelId.value = null;
+};
+
+const switchAndClear = async (): Promise<void> => {
+  const channelId = pendingChannelId.value;
+  cartStore.clear();
+
+  if (channelId !== null) await applyChannel(channelId);
+};
+
+const applyCategory = async (id: number | null): Promise<void> => {
+  categoryId.value = id;
+  await reload();
+};
+
+const refresh = async (): Promise<void> => {
+  catalogStore.clear();
+  await reload(true);
+};
+
+const loadMore = async (): Promise<void> => {
+  await catalogStore.appendPage({ ...filters(), page: (catalogStore.meta?.current_page ?? 1) + 1 });
+};
+
+const openVariant = (product: PosCatalogProduct, variant: PosCatalogVariant): void => {
+  if (isLocked.value || variant.status !== 'available' || !variant.is_orderable) return;
+
+  if (variant.modifier_groups.length === 0) {
+    cartStore.add(product, variant);
+    return;
   }
+
+  selected.value = { product, variant };
+  selectedOptions.value = Object.fromEntries(
+    variant.modifier_groups.map((group) => [group.id, [] as number[]]),
+  );
 };
 
-const removeFromCart = (index: number) => {
-  cart.value.splice(index, 1);
-};
+const toggleOption = (group: PosModifierGroup, option: PosModifierOption): void => {
+  if (option.status !== 'available') return;
 
-const incrementQty = (index: number) => {
-  const item = cart.value[index];
-  if (item) item.qty++;
-};
+  const current = selectedOptions.value[group.id] ?? [];
 
-const decrementQty = (index: number) => {
-  const item = cart.value[index];
-  if (!item) return;
-
-  if (item.qty > 1) {
-    item.qty--;
-  } else {
-    removeFromCart(index);
+  if (group.selection_type === 'single') {
+    selectedOptions.value[group.id] = current.includes(option.id) ? [] : [option.id];
+    return;
   }
+
+  if (current.includes(option.id)) {
+    selectedOptions.value[group.id] = current.filter((id) => id !== option.id);
+    return;
+  }
+
+  if (current.length >= group.effective_max_select) return;
+
+  selectedOptions.value[group.id] = [...current, option.id];
 };
 
-const clearCart = () => {
-  cart.value = [];
-  orderNote.value = '';
+const selectionValid = computed(
+  () =>
+    selected.value?.variant.modifier_groups.every(
+      (group) => (selectedOptions.value[group.id]?.length ?? 0) >= group.effective_min_select,
+    ) ?? false,
+);
+
+const confirmVariant = (): void => {
+  if (selected.value === null || !selectionValid.value) return;
+
+  const { product, variant } = selected.value;
+  const options = variant.modifier_groups.flatMap((group) =>
+    group.options.filter((option) => selectedOptions.value[group.id]?.includes(option.id)),
+  );
+
+  cartStore.add(product, variant, options);
+  selected.value = null;
 };
 
-const checkout = () => {
-  if (cart.value.length === 0) return;
+const checkout = (): void => {
+  if (cartStore.lines.length === 0) return;
 
-  // ==========================================
-  // OVERTIME & GRACE PERIOD LOGIC
-  // ==========================================
   let isGraceTransaction = false;
+
   if (shiftStore.shiftStatus === 'overtime') {
     if (!shiftStore.hasUsedGracePeriod) {
       shiftStore.isFinishingOvertimeTransaction = true;
@@ -108,19 +178,11 @@ const checkout = () => {
     }
   }
 
-  // Simulate payment process
-  const noteText = orderNote.value ? `Note: ${orderNote.value}` : '';
-  const totalText = formatCurrency(cartTotal.value);
+  const totalText = formatRupiah(cartStore.subtotalMinor);
+  cartStore.clear();
 
-  // Reset cart after 'payment'
-  clearCart();
+  showNotice(`Payment of ${totalText} processed. (Simulation successful)`, 'success');
 
-  showNotice(
-    `Payment of ${totalText} processed.${noteText ? ` ${noteText}` : ''} (Simulation successful)`,
-    'success',
-  );
-
-  // End Shift reminder if this was the final grace period transaction
   if (isGraceTransaction) {
     shiftStore.isFinishingOvertimeTransaction = false;
     showNotice('Final transaction completed. The End Shift screen will open automatically.', 'warning');
@@ -130,51 +192,290 @@ const checkout = () => {
 
 <template>
   <div class="h-full flex flex-col lg:flex-row gap-6 animate-fade-in absolute inset-0 pb-6 pr-4 lg:pr-6">
-    <ProductCatalog
-      :products="dummyProducts"
-      :categories="categories"
-      :cart="cart"
-      :is-locked="shiftStore.shiftStatus === 'overtime' && shiftStore.hasUsedGracePeriod"
-      @add="addToCart"
-    >
-      <template #banners>
-        <!-- IN-APP NOTICE (replaces browser alert()) -->
-        <div v-if="activeNotice" class="mx-5 mt-5 shrink-0">
-          <AlertBanner
-            :message="activeNotice.message"
-            :type="activeNotice.type"
-            dismissible
-            @dismiss="dismissNotice"
+    <!-- ========================================== -->
+    <!-- CATALOG                                     -->
+    <!-- ========================================== -->
+    <section class="flex-1 min-w-0 rounded-2xl bg-surface shadow-sm flex flex-col overflow-hidden">
+      <!-- Notices & banners -->
+      <div v-if="activeNotice" class="mx-5 mt-5 shrink-0">
+        <AlertBanner
+          :message="activeNotice.message"
+          :type="activeNotice.type"
+          dismissible
+          @dismiss="dismissNotice"
+        />
+      </div>
+
+      <div
+        v-if="shiftStore.shiftStatus === 'overtime'"
+        class="mx-5 mt-5 p-4 bg-error/10 border border-error/20 text-error rounded-xl shadow-sm shrink-0"
+      >
+        <h3 class="font-bold text-error">Shift Time Ended!</h3>
+        <p class="text-sm mt-1">
+          Your shift time has ended. Perform <strong>End Shift</strong> immediately from the top menu
+          to balance the cash drawer.
+        </p>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="p-5 flex flex-wrap items-end gap-3 border-b border-white/40">
+        <div>
+          <label for="pos-channel" class="text-[11px] font-semibold">Channel</label>
+          <select
+            id="pos-channel"
+            :value="catalogStore.activeChannelId ?? undefined"
+            class="mt-1 rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-xs"
+            @change="requestChannel(Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option v-for="channel in catalogStore.channels" :key="channel.id" :value="channel.id">
+              {{ channel.name }}
+            </option>
+          </select>
+        </div>
+
+        <div class="flex-1 min-w-40">
+          <label for="pos-search" class="text-[11px] font-semibold">Search</label>
+          <input
+            id="pos-search"
+            v-model="search"
+            type="search"
+            placeholder="Product, variant or SKU"
+            class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-xs"
+            @keyup.enter="reload()"
           />
         </div>
 
-        <!-- RED OVERTIME BANNER (Appears if shift has ended) -->
-        <div
-          v-if="shiftStore.shiftStatus === 'overtime'"
-          class="mx-5 mt-5 p-4 bg-error/10 border border-error/20 text-error rounded-xl shadow-sm flex items-start gap-4 shrink-0"
+        <button
+          type="button"
+          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          @click="refresh"
         >
-          <svg aria-hidden="true" class="w-6 h-6 text-error mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          <div>
-            <h3 class="font-bold text-error">Shift Time Ended!</h3>
-            <p class="text-sm mt-1">Your shift time has ended. Perform <strong>End Shift</strong> immediately from the top menu to balance the cash drawer.</p>
+          Refresh
+        </button>
+
+        <p v-if="catalogStore.lastUpdatedAt" class="text-[10px] text-text-secondary w-full">
+          Last updated: {{ new Date(catalogStore.lastUpdatedAt).toLocaleTimeString() }}
+        </p>
+      </div>
+
+      <!-- Categories -->
+      <div class="px-5 pt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="rounded-full px-3 py-1 text-[11px] font-semibold border"
+          :class="categoryId === null ? 'border-primary bg-primary/10 text-primary' : 'border-custom-border text-text-secondary'"
+          @click="applyCategory(null)"
+        >
+          All
+        </button>
+        <button
+          v-for="category in catalogStore.categories"
+          :key="category.id"
+          type="button"
+          class="rounded-full px-3 py-1 text-[11px] font-semibold border"
+          :class="categoryId === category.id ? 'border-primary bg-primary/10 text-primary' : 'border-custom-border text-text-secondary'"
+          @click="applyCategory(category.id)"
+        >
+          {{ category.name }}
+        </button>
+      </div>
+
+      <!-- Error -->
+      <div v-if="catalogStore.errorMessage" role="alert" class="m-5 rounded-xl border border-error/30 bg-error/5 p-3 text-xs text-error">
+        {{ catalogStore.errorMessage }}
+        <button type="button" class="ml-2 underline font-semibold" @click="reload(true)">Try again</button>
+      </div>
+
+      <!-- Grid -->
+      <div v-else class="flex-1 overflow-y-auto p-5">
+        <div v-if="catalogStore.isLoading && variantCards.length === 0" class="py-16 text-center text-sm text-text-secondary">
+          Loading catalog...
+        </div>
+
+        <div v-else-if="variantCards.length === 0" class="py-16 text-center">
+          <p class="text-sm font-semibold">No items on this channel</p>
+          <p class="text-xs text-text-secondary mt-1">Try another channel or category.</p>
+        </div>
+
+        <div v-else class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+          <button
+            v-for="card in variantCards"
+            :key="card.variant.id"
+            type="button"
+            class="text-left rounded-xl border border-custom-border bg-white/60 p-3 transition hover:border-primary/50 disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="isLocked || card.variant.status !== 'available' || !card.variant.is_orderable"
+            @click="openVariant(card.product, card.variant)"
+          >
+            <p class="text-xs font-bold truncate">{{ card.product.name }}</p>
+            <p class="text-[10px] text-text-secondary truncate">{{ card.variant.name }} · {{ card.variant.sku }}</p>
+            <p class="text-sm font-bold text-primary mt-2 tabular-nums">{{ formatRupiah(toMinor(card.variant.price)) }}</p>
+            <span
+              v-if="card.variant.status === 'outlet_sold_out'"
+              class="inline-block mt-1 rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-bold uppercase text-text-secondary"
+            >
+              Sold out
+            </span>
+            <span
+              v-else-if="!card.variant.is_orderable"
+              class="inline-block mt-1 rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-bold uppercase text-warning"
+            >
+              Modifier unavailable
+            </span>
+          </button>
+        </div>
+
+        <div v-if="catalogStore.hasMore" class="mt-5 text-center">
+          <button
+            type="button"
+            class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
+            :disabled="catalogStore.isLoading"
+            @click="loadMore"
+          >
+            Load more
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- CART                                        -->
+    <!-- ========================================== -->
+    <aside class="lg:w-80 shrink-0 rounded-2xl bg-surface shadow-sm flex flex-col overflow-hidden">
+      <div class="p-5 border-b border-white/40 flex items-center justify-between">
+        <h2 class="text-sm font-bold">Cart ({{ cartStore.itemCount }})</h2>
+        <button
+          type="button"
+          class="text-[11px] font-semibold text-text-secondary hover:text-error disabled:opacity-40"
+          :disabled="cartStore.lines.length === 0"
+          @click="cartStore.clear()"
+        >
+          Empty
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-3">
+        <p v-if="cartStore.lines.length === 0" class="text-xs text-text-secondary text-center py-8">
+          Cart is empty
+        </p>
+
+        <div v-for="line in cartStore.lines" :key="line.lineKey" class="rounded-xl border border-custom-border p-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-bold truncate">{{ line.productName }}</p>
+              <p class="text-[10px] text-text-secondary truncate">
+                {{ line.variantName }}<template v-if="line.optionNames.length"> · {{ line.optionNames.join(', ') }}</template>
+              </p>
+            </div>
+            <button type="button" class="text-[10px] text-error font-semibold" @click="cartStore.remove(line.lineKey)">
+              Remove
+            </button>
+          </div>
+          <div class="mt-2 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <button type="button" class="w-6 h-6 rounded-lg border border-custom-border text-xs" @click="cartStore.decrement(line.lineKey)">−</button>
+              <span class="text-xs tabular-nums">{{ line.qty }}</span>
+              <button type="button" class="w-6 h-6 rounded-lg border border-custom-border text-xs" @click="cartStore.increment(line.lineKey)">+</button>
+            </div>
+            <p class="text-xs font-bold tabular-nums">{{ formatRupiah(toMinor(line.unitPrice) * BigInt(line.qty)) }}</p>
           </div>
         </div>
-      </template>
-    </ProductCatalog>
+      </div>
 
-    <CartPanel
-      v-model:note="orderNote"
-      :items="cart"
-      :total="cartTotal"
-      :checkout-disabled="shiftStore.shiftStatus === 'overtime' && shiftStore.hasUsedGracePeriod"
-      @remove="removeFromCart"
-      @increment="incrementQty"
-      @decrement="decrementQty"
-      @clear="clearCart"
-      @checkout="checkout"
-    />
+      <div class="p-5 border-t border-white/40 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-text-secondary">Subtotal</span>
+          <span class="text-lg font-black tabular-nums">{{ formatRupiah(cartStore.subtotalMinor) }}</span>
+        </div>
+        <p class="text-[10px] text-text-secondary">Before tax and service charge (charged by the Order Engine).</p>
+        <button
+          type="button"
+          class="w-full rounded-xl bg-primary px-4 py-3 text-xs font-bold text-surface disabled:opacity-40"
+          :disabled="cartStore.lines.length === 0 || isLocked"
+          @click="checkout"
+        >
+          Checkout
+        </button>
+      </div>
+    </aside>
+
+    <!-- ========================================== -->
+    <!-- MODIFIER PICKER                             -->
+    <!-- ========================================== -->
+    <div v-if="selected" class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" @click.self="selected = null">
+      <div class="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl" role="dialog" aria-modal="true">
+        <h2 class="text-sm font-bold">{{ selected.product.name }} · {{ selected.variant.name }}</h2>
+        <p class="text-[11px] text-text-secondary mt-1">{{ formatRupiah(toMinor(selected.variant.price)) }}</p>
+
+        <div class="mt-4 space-y-4 max-h-96 overflow-y-auto">
+          <fieldset v-for="group in selected.variant.modifier_groups" :key="group.id">
+            <legend class="text-xs font-bold">
+              {{ group.name }}
+              <span class="text-[10px] font-normal text-text-secondary">
+                ({{ group.effective_min_select }}–{{ group.effective_max_select }})
+              </span>
+            </legend>
+            <div class="mt-2 space-y-1.5">
+              <label
+                v-for="option in group.options"
+                :key="option.id"
+                class="flex items-center justify-between gap-2 rounded-lg border border-custom-border px-3 py-2 text-xs"
+                :class="option.status !== 'available' ? 'opacity-50' : 'cursor-pointer'"
+              >
+                <span class="flex items-center gap-2">
+                  <input
+                    :type="group.selection_type === 'single' ? 'radio' : 'checkbox'"
+                    :name="`group-${group.id}`"
+                    :checked="selectedOptions[group.id]?.includes(option.id)"
+                    :disabled="option.status !== 'available'"
+                    @change="toggleOption(group, option)"
+                  />
+                  {{ option.name }}
+                  <span v-if="option.status === 'outlet_sold_out'" class="text-[10px] uppercase text-text-secondary">Habis</span>
+                </span>
+                <span class="tabular-nums text-text-secondary">
+                  {{ toMinor(option.price_delta) === 0n ? '' : `+ ${formatRupiah(toMinor(option.price_delta))}` }}
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="mt-5 flex justify-end gap-2">
+          <button type="button" class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold" @click="selected = null">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-surface disabled:opacity-40"
+            :disabled="!selectionValid"
+            @click="confirmVariant"
+          >
+            Add to cart
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- CHANNEL SWITCH DIALOG                       -->
+    <!-- ========================================== -->
+    <div v-if="pendingChannel" class="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+      <div class="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl" role="alertdialog" aria-modal="true">
+        <h2 class="text-sm font-bold">Switch to {{ pendingChannel.name }}?</h2>
+        <p class="text-[11px] text-text-secondary mt-2">
+          The cart has {{ cartStore.itemCount }} item(s) priced for
+          <strong>{{ catalogStore.activeChannel?.name }}</strong>. Prices are never recalculated silently.
+        </p>
+        <div class="mt-5 flex flex-col gap-2">
+          <button type="button" class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold" @click="stayOnChannel">
+            Stay on {{ catalogStore.activeChannel?.name }}
+          </button>
+          <button type="button" class="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-surface" @click="switchAndClear">
+            Clear cart & switch to {{ pendingChannel.name }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -186,15 +487,6 @@ const checkout = () => {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-
-/* Use absolute positioning to ensure Home content fully occupies the <main> area in Layout */
-.absolute {
-  position: absolute;
-}
-.inset-0 {
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-}
+.absolute { position: absolute; }
+.inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
 </style>
