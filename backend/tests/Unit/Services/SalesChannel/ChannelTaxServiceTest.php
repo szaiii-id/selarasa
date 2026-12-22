@@ -279,8 +279,9 @@ describe('ChannelTaxService', function () {
             ->toThrow(InvalidArgumentException::class);
     })->with(['-0.01', '1e3', '10.001', 'abc', '', '12,50']);
 
-    // Non-numeric rates never reach the service: the model's decimal cast
-    // rejects them first. These cases cover numeric but out-of-range values.
+    // Non-numeric and over-precise rates never reach the service: the model's
+    // decimal cast rejects or rounds them first (pinned below). These cases
+    // cover numeric but out-of-range values.
     it('rejects a rate outside 0..100', function (string $field, string $value) {
         $config = ($this->config)([$field => $value]);
 
@@ -292,4 +293,14 @@ describe('ChannelTaxService', function () {
         ['service_charge_rate_percent', '-1'],
         ['service_charge_rate_percent', '100.01'],
     ]);
+
+    it('never sees an over-precise rate: the model cast rounds it first', function () {
+        $result = $this->service->calculate(
+            [($this->line)('100.00')],
+            ($this->config)(['tax_rate_percent' => '10.999']),
+        );
+
+        expect($result->taxRatePercent)->toBe('11.00')
+            ->and($result->itemTax)->toBe('11.00');
+    });
 });
