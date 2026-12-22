@@ -671,6 +671,341 @@
                 }
             }
         },
+        "/v1/backoffice/catalog/sales-channels/{channel}/bulk-pricing/simulate": {
+            "post": {
+                "operationId": "v1.backoffice.catalog.sales-channels.bulk-pricing.simulate",
+                "tags": [
+                    "ChannelBulkPricing"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SimulateBulkPricingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "variants": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "created": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "updated": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "unchanged": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "skipped": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "created",
+                                                                "updated",
+                                                                "unchanged",
+                                                                "skipped"
+                                                            ]
+                                                        },
+                                                        "modifier_options": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "created": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "updated": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "unchanged": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "skipped": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "created",
+                                                                "updated",
+                                                                "unchanged",
+                                                                "skipped"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "variants",
+                                                        "modifier_options"
+                                                    ]
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "minItems": 0,
+                                                    "maxItems": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "summary",
+                                                "items"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/sales-channels/{channel}/bulk-pricing": {
+            "post": {
+                "operationId": "v1.backoffice.catalog.sales-channels.bulk-pricing.execute",
+                "tags": [
+                    "ChannelBulkPricing"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExecuteBulkPricingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "anyOf": [
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "summary": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "object",
+                                                                "additionalProperties": {
+                                                                    "type": "integer"
+                                                                }
+                                                            }
+                                                        },
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "summary",
+                                                        "items"
+                                                    ]
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "summary": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "variants": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "created": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "updated": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "unchanged": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "skipped": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "created",
+                                                                        "updated",
+                                                                        "unchanged",
+                                                                        "skipped"
+                                                                    ]
+                                                                },
+                                                                "modifier_options": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "created": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "updated": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "unchanged": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "skipped": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "created",
+                                                                        "updated",
+                                                                        "unchanged",
+                                                                        "skipped"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "variants",
+                                                                "modifier_options"
+                                                            ]
+                                                        },
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "minItems": 0,
+                                                            "maxItems": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "summary",
+                                                        "items"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/catalog/sales-channels/{channel}/modifier-prices": {
             "get": {
                 "operationId": "v1.backoffice.catalog.sales-channels.modifier-prices.index",
@@ -11567,6 +11902,67 @@
                 ],
                 "title": "CopyVariantRecipeRequest"
             },
+            "ExecuteBulkPricingRequest": {
+                "type": "object",
+                "description": "Bulk pricing execution: the simulation payload plus a reason and the\nIdempotency-Key header that makes retries safe.",
+                "properties": {
+                    "scope": {
+                        "type": "string",
+                        "enum": [
+                            "variants",
+                            "modifier_options",
+                            "all"
+                        ]
+                    },
+                    "source_ref": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "markup_type": {
+                        "type": "string",
+                        "enum": [
+                            "percent",
+                            "nominal"
+                        ]
+                    },
+                    "markup_value": {
+                        "type": "number",
+                        "pattern": "^\\d+(\\.\\d{1,2})?$",
+                        "minimum": 0,
+                        "maximum": 1000
+                    },
+                    "rounding_step": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                    },
+                    "rounding_mode": {
+                        "type": "string",
+                        "enum": [
+                            "up",
+                            "down",
+                            "nearest"
+                        ]
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "scope",
+                    "source_ref",
+                    "markup_type",
+                    "markup_value",
+                    "reason",
+                    "idempotency_key"
+                ],
+                "title": "ExecuteBulkPricingRequest"
+            },
             "ForceCloseShiftRequest": {
                 "type": "object",
                 "properties": {
@@ -13854,6 +14250,56 @@
                     "updated_at"
                 ],
                 "title": "ShiftResource"
+            },
+            "SimulateBulkPricingRequest": {
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "type": "string",
+                        "enum": [
+                            "variants",
+                            "modifier_options",
+                            "all"
+                        ]
+                    },
+                    "source_ref": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "markup_type": {
+                        "type": "string",
+                        "enum": [
+                            "percent",
+                            "nominal"
+                        ]
+                    },
+                    "markup_value": {
+                        "type": "number",
+                        "pattern": "^\\d+(\\.\\d{1,2})?$",
+                        "minimum": 0,
+                        "maximum": 1000
+                    },
+                    "rounding_step": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                    },
+                    "rounding_mode": {
+                        "type": "string",
+                        "enum": [
+                            "up",
+                            "down",
+                            "nearest"
+                        ]
+                    }
+                },
+                "required": [
+                    "scope",
+                    "source_ref",
+                    "markup_type",
+                    "markup_value"
+                ],
+                "title": "SimulateBulkPricingRequest"
             },
             "SimulateModifierRequest": {
                 "type": "object",

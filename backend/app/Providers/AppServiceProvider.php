@@ -100,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
             if ($request->routeIs(
                 'api.v1.backoffice.catalog.variants.recipe.preview',
                 'api.v1.backoffice.catalog.modifier-simulations.store',
+                'api.v1.backoffice.catalog.sales-channels.bulk-pricing.simulate',
             )) {
                 return Limit::none();
             }
