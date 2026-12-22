@@ -671,6 +671,1257 @@
                 }
             }
         },
+        "/v1/backoffice/catalog/sales-channels/{channel}/bulk-pricing/simulate": {
+            "post": {
+                "operationId": "v1.backoffice.catalog.sales-channels.bulk-pricing.simulate",
+                "tags": [
+                    "ChannelBulkPricing"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SimulateBulkPricingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "variants": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "created": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "updated": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "unchanged": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "skipped": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "created",
+                                                                "updated",
+                                                                "unchanged",
+                                                                "skipped"
+                                                            ]
+                                                        },
+                                                        "modifier_options": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "created": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "updated": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "unchanged": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                },
+                                                                "skipped": {
+                                                                    "type": "integer",
+                                                                    "const": 0
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "created",
+                                                                "updated",
+                                                                "unchanged",
+                                                                "skipped"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "variants",
+                                                        "modifier_options"
+                                                    ]
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string"
+                                                    },
+                                                    "minItems": 0,
+                                                    "maxItems": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "summary",
+                                                "items"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/sales-channels/{channel}/bulk-pricing": {
+            "post": {
+                "operationId": "v1.backoffice.catalog.sales-channels.bulk-pricing.execute",
+                "tags": [
+                    "ChannelBulkPricing"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExecuteBulkPricingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "anyOf": [
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "summary": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "object",
+                                                                "additionalProperties": {
+                                                                    "type": "integer"
+                                                                }
+                                                            }
+                                                        },
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "additionalProperties": {}
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "summary",
+                                                        "items"
+                                                    ]
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "summary": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "variants": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "created": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "updated": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "unchanged": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "skipped": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "created",
+                                                                        "updated",
+                                                                        "unchanged",
+                                                                        "skipped"
+                                                                    ]
+                                                                },
+                                                                "modifier_options": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "created": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "updated": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "unchanged": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        },
+                                                                        "skipped": {
+                                                                            "type": "integer",
+                                                                            "const": 0
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "created",
+                                                                        "updated",
+                                                                        "unchanged",
+                                                                        "skipped"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "variants",
+                                                                "modifier_options"
+                                                            ]
+                                                        },
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "minItems": 0,
+                                                            "maxItems": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "summary",
+                                                        "items"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/sales-channels/{channel}/modifier-prices": {
+            "get": {
+                "operationId": "v1.backoffice.catalog.sales-channels.modifier-prices.index",
+                "tags": [
+                    "ChannelModifierPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "modifier_group_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "availability",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "available",
+                                "unavailable",
+                                "price_missing",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "all",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "true",
+                                "false",
+                                "1",
+                                "0",
+                                null
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `ChannelModifierPriceResource`\n\nArray of `ChannelModifierPriceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ChannelModifierPriceResource"
+                                                    }
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "first": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "last": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "prev": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "next": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "first",
+                                                        "last",
+                                                        "prev",
+                                                        "next"
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "current_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "from": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "minimum": 1
+                                                        },
+                                                        "last_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "links": {
+                                                            "type": "array",
+                                                            "description": "Generated paginator links.",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "url": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "active": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "url",
+                                                                    "label",
+                                                                    "active"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "description": "Base path for paginator generated URLs."
+                                                        },
+                                                        "per_page": {
+                                                            "type": "integer",
+                                                            "description": "Number of items shown per page.",
+                                                            "minimum": 0
+                                                        },
+                                                        "to": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "description": "Number of the last item in the slice.",
+                                                            "minimum": 1
+                                                        },
+                                                        "total": {
+                                                            "type": "integer",
+                                                            "description": "Total number of items being paginated.",
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "current_page",
+                                                        "from",
+                                                        "last_page",
+                                                        "links",
+                                                        "path",
+                                                        "per_page",
+                                                        "to",
+                                                        "total"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "links",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ChannelModifierPriceResource"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/sales-channels/{channel}/modifier-prices/{option}": {
+            "put": {
+                "operationId": "v1.backoffice.catalog.sales-channels.modifier-prices.update",
+                "tags": [
+                    "ChannelModifierPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "option",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateModifierChannelPriceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Channel price updated successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/ModifierChannelPriceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/sales-channels/{channel}/modifier-prices/{option}/availability": {
+            "patch": {
+                "operationId": "v1.backoffice.catalog.sales-channels.modifier-prices.availability.update",
+                "tags": [
+                    "ChannelModifierPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "option",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateChannelAvailabilityRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Channel availability updated successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/ModifierChannelPriceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/sales-channels/{channel}/variant-prices": {
+            "get": {
+                "operationId": "v1.backoffice.catalog.sales-channels.variant-prices.index",
+                "tags": [
+                    "ChannelVariantPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "product_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "availability",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "available",
+                                "unavailable",
+                                "price_missing",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "all",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "true",
+                                "false",
+                                "1",
+                                "0",
+                                null
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `ChannelVariantPriceResource`\n\nArray of `ChannelVariantPriceResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ChannelVariantPriceResource"
+                                                    }
+                                                },
+                                                "links": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "first": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "last": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "prev": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "next": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "first",
+                                                        "last",
+                                                        "prev",
+                                                        "next"
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "current_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "from": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "minimum": 1
+                                                        },
+                                                        "last_page": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "links": {
+                                                            "type": "array",
+                                                            "description": "Generated paginator links.",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "url": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "label": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "active": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "url",
+                                                                    "label",
+                                                                    "active"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "path": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "description": "Base path for paginator generated URLs."
+                                                        },
+                                                        "per_page": {
+                                                            "type": "integer",
+                                                            "description": "Number of items shown per page.",
+                                                            "minimum": 0
+                                                        },
+                                                        "to": {
+                                                            "type": [
+                                                                "integer",
+                                                                "null"
+                                                            ],
+                                                            "description": "Number of the last item in the slice.",
+                                                            "minimum": 1
+                                                        },
+                                                        "total": {
+                                                            "type": "integer",
+                                                            "description": "Total number of items being paginated.",
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "current_page",
+                                                        "from",
+                                                        "last_page",
+                                                        "links",
+                                                        "path",
+                                                        "per_page",
+                                                        "to",
+                                                        "total"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "links",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/ChannelVariantPriceResource"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/sales-channels/{channel}/variant-prices/{variant}": {
+            "put": {
+                "operationId": "v1.backoffice.catalog.sales-channels.variant-prices.update",
+                "tags": [
+                    "ChannelVariantPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "variant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateVariantChannelPriceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Channel price updated successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/VariantChannelPriceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/catalog/sales-channels/{channel}/variant-prices/{variant}/availability": {
+            "patch": {
+                "operationId": "v1.backoffice.catalog.sales-channels.variant-prices.availability.update",
+                "tags": [
+                    "ChannelVariantPrice"
+                ],
+                "parameters": [
+                    {
+                        "name": "channel",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "variant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateChannelAvailabilityRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Channel availability updated successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/VariantChannelPriceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/inventory/settings": {
             "get": {
                 "operationId": "v1.backoffice.inventory.settings.show",
@@ -10439,6 +11690,160 @@
                 ],
                 "title": "CatalogSettingResource"
             },
+            "ChannelModifierPriceResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "modifier_option_id": {
+                        "type": "integer"
+                    },
+                    "option_name": {
+                        "type": "string"
+                    },
+                    "modifier_group_id": {
+                        "type": "integer"
+                    },
+                    "modifier_group_name": {
+                        "type": "string"
+                    },
+                    "outlet_price_delta": {
+                        "type": "string"
+                    },
+                    "outlet_available": {
+                        "type": "boolean"
+                    },
+                    "outlet_unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "channel_price_delta": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "channel_available": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ]
+                    },
+                    "channel_unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "channel_price_version": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "status": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "modifier_option_id",
+                    "option_name",
+                    "modifier_group_id",
+                    "modifier_group_name",
+                    "outlet_price_delta",
+                    "outlet_available",
+                    "outlet_unavailable_reason",
+                    "channel_price_delta",
+                    "channel_available",
+                    "channel_unavailable_reason",
+                    "channel_price_version",
+                    "status"
+                ],
+                "title": "ChannelModifierPriceResource"
+            },
+            "ChannelVariantPriceResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "product_variant_id": {
+                        "type": "integer"
+                    },
+                    "variant_name": {
+                        "type": "string"
+                    },
+                    "sku": {
+                        "type": "string"
+                    },
+                    "product_id": {
+                        "type": "integer"
+                    },
+                    "product_name": {
+                        "type": "string"
+                    },
+                    "outlet_price": {
+                        "type": "string"
+                    },
+                    "outlet_available": {
+                        "type": "boolean"
+                    },
+                    "outlet_unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "channel_price": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "channel_available": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ]
+                    },
+                    "channel_unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "channel_price_version": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "status": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "product_variant_id",
+                    "variant_name",
+                    "sku",
+                    "product_id",
+                    "product_name",
+                    "outlet_price",
+                    "outlet_available",
+                    "outlet_unavailable_reason",
+                    "channel_price",
+                    "channel_available",
+                    "channel_unavailable_reason",
+                    "channel_price_version",
+                    "status"
+                ],
+                "title": "ChannelVariantPriceResource"
+            },
             "CloseShiftRequest": {
                 "type": "object",
                 "properties": {
@@ -10496,6 +11901,67 @@
                     "expected_version"
                 ],
                 "title": "CopyVariantRecipeRequest"
+            },
+            "ExecuteBulkPricingRequest": {
+                "type": "object",
+                "description": "Bulk pricing execution: the simulation payload plus a reason and the\nIdempotency-Key header that makes retries safe.",
+                "properties": {
+                    "scope": {
+                        "type": "string",
+                        "enum": [
+                            "variants",
+                            "modifier_options",
+                            "all"
+                        ]
+                    },
+                    "source_ref": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "markup_type": {
+                        "type": "string",
+                        "enum": [
+                            "percent",
+                            "nominal"
+                        ]
+                    },
+                    "markup_value": {
+                        "type": "number",
+                        "pattern": "^\\d+(\\.\\d{1,2})?$",
+                        "minimum": 0,
+                        "maximum": 10000000000000000
+                    },
+                    "rounding_step": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                    },
+                    "rounding_mode": {
+                        "type": "string",
+                        "enum": [
+                            "up",
+                            "down",
+                            "nearest"
+                        ]
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "scope",
+                    "source_ref",
+                    "markup_type",
+                    "markup_value",
+                    "reason",
+                    "idempotency_key"
+                ],
+                "title": "ExecuteBulkPricingRequest"
             },
             "ForceCloseShiftRequest": {
                 "type": "object",
@@ -10621,6 +12087,63 @@
                     "password"
                 ],
                 "title": "LoginRequest"
+            },
+            "ModifierChannelPriceResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "modifier_option_id": {
+                        "type": "integer"
+                    },
+                    "sales_channel_id": {
+                        "type": "integer"
+                    },
+                    "price_delta": {
+                        "type": "string"
+                    },
+                    "is_available_on_channel": {
+                        "type": "boolean"
+                    },
+                    "unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "updated_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "outlet_id",
+                    "modifier_option_id",
+                    "sales_channel_id",
+                    "price_delta",
+                    "is_available_on_channel",
+                    "unavailable_reason",
+                    "version",
+                    "updated_by",
+                    "updated_at"
+                ],
+                "title": "ModifierChannelPriceResource"
             },
             "ModifierGroupInventoryResource": {
                 "type": "object",
@@ -12728,6 +14251,56 @@
                 ],
                 "title": "ShiftResource"
             },
+            "SimulateBulkPricingRequest": {
+                "type": "object",
+                "properties": {
+                    "scope": {
+                        "type": "string",
+                        "enum": [
+                            "variants",
+                            "modifier_options",
+                            "all"
+                        ]
+                    },
+                    "source_ref": {
+                        "type": "string",
+                        "maxLength": 40
+                    },
+                    "markup_type": {
+                        "type": "string",
+                        "enum": [
+                            "percent",
+                            "nominal"
+                        ]
+                    },
+                    "markup_value": {
+                        "type": "number",
+                        "pattern": "^\\d+(\\.\\d{1,2})?$",
+                        "minimum": 0,
+                        "maximum": 10000000000000000
+                    },
+                    "rounding_step": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                    },
+                    "rounding_mode": {
+                        "type": "string",
+                        "enum": [
+                            "up",
+                            "down",
+                            "nearest"
+                        ]
+                    }
+                },
+                "required": [
+                    "scope",
+                    "source_ref",
+                    "markup_type",
+                    "markup_value"
+                ],
+                "title": "SimulateBulkPricingRequest"
+            },
             "SimulateModifierRequest": {
                 "type": "object",
                 "properties": {
@@ -13784,6 +15357,31 @@
                 ],
                 "title": "UpdateCatalogSettingRequest"
             },
+            "UpdateChannelAvailabilityRequest": {
+                "type": "object",
+                "description": "Shared by variant and modifier channel availability patches.",
+                "properties": {
+                    "is_available_on_channel": {
+                        "type": "boolean"
+                    },
+                    "unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "is_available_on_channel",
+                    "expected_version"
+                ],
+                "title": "UpdateChannelAvailabilityRequest"
+            },
             "UpdateInventorySettingRequest": {
                 "type": "object",
                 "properties": {
@@ -13797,6 +15395,26 @@
                     "cost_variance_threshold_percent"
                 ],
                 "title": "UpdateInventorySettingRequest"
+            },
+            "UpdateModifierChannelPriceRequest": {
+                "type": "object",
+                "properties": {
+                    "price_delta": {
+                        "type": "number",
+                        "pattern": "^\\d+(\\.\\d{1,2})?$",
+                        "minimum": 0,
+                        "maximum": 10000000000000000
+                    },
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "price_delta",
+                    "expected_version"
+                ],
+                "title": "UpdateModifierChannelPriceRequest"
             },
             "UpdateModifierGroupRequest": {
                 "type": "object",
@@ -14313,6 +15931,26 @@
                 },
                 "title": "UpdateUserRequest"
             },
+            "UpdateVariantChannelPriceRequest": {
+                "type": "object",
+                "properties": {
+                    "price": {
+                        "type": "number",
+                        "pattern": "^\\d+(\\.\\d{1,2})?$",
+                        "minimum": 0,
+                        "maximum": 10000000000000000
+                    },
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "price",
+                    "expected_version"
+                ],
+                "title": "UpdateVariantChannelPriceRequest"
+            },
             "UserDetailResource": {
                 "type": "object",
                 "properties": {
@@ -14403,6 +16041,63 @@
                     "joined_at"
                 ],
                 "title": "UserResource"
+            },
+            "VariantChannelPriceResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "product_variant_id": {
+                        "type": "integer"
+                    },
+                    "sales_channel_id": {
+                        "type": "integer"
+                    },
+                    "price": {
+                        "type": "string"
+                    },
+                    "is_available_on_channel": {
+                        "type": "boolean"
+                    },
+                    "unavailable_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "updated_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "outlet_id",
+                    "product_variant_id",
+                    "sales_channel_id",
+                    "price",
+                    "is_available_on_channel",
+                    "unavailable_reason",
+                    "version",
+                    "updated_by",
+                    "updated_at"
+                ],
+                "title": "VariantChannelPriceResource"
             },
             "VerifyPinRequest": {
                 "type": "object",

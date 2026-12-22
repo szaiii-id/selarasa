@@ -42,12 +42,25 @@ class SalesChannelPolicy
 
     /**
      * Outlet money configuration (commission, tax, service charge, flags).
-     * Kept separate from `update` so a later availability ability can be
-     * granted to managers without handing them the rates.
+     * Kept separate from `update` so managers never receive the rates.
      */
     public function updateOutletConfiguration(User $user, SalesChannel $salesChannel): bool
     {
         return $user->role === Role::Admin;
+    }
+
+    /**
+     * Per-channel item prices and item availability: a manager may maintain
+     * these (locked PRD rule), but never the channel rates above.
+     */
+    public function viewChannelPrices(User $user, SalesChannel $salesChannel): bool
+    {
+        return $this->canRead($user);
+    }
+
+    public function updateChannelPrices(User $user, SalesChannel $salesChannel): bool
+    {
+        return in_array($user->role, [Role::Admin, Role::Manager], true);
     }
 
     private function canRead(User $user): bool
