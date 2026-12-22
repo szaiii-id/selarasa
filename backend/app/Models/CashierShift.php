@@ -52,6 +52,8 @@ class CashierShift extends Model
 
     /**
      * Get the outlet the shift session runs in.
+     *
+     * @return BelongsTo<Outlet, $this>
      */
     public function outlet(): BelongsTo
     {
