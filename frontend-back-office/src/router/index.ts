@@ -105,6 +105,12 @@ const routes: RouteRecordRaw[] = [
         meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
       },
       {
+        path: 'catalog/sales-channels',
+        name: 'SalesChannelIndex',
+        component: () => import('../pages/catalog/SalesChannelIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
         path: 'catalog/variants/:variantId/recipe',
         name: 'VariantRecipe',
         component: () => import('../pages/catalog/VariantRecipe.vue'),
