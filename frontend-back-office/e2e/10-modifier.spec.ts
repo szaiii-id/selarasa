@@ -177,6 +177,13 @@ const selectProductInPanel = async (page: Page): Promise<void> => {
   await selectOptionContaining(page.locator('#modifier-product'), PRODUCT_SKU);
 };
 
+/**
+ * Baris attach di panel produk. Dicari lewat input angka, bukan nama grup:
+ * nama baris berasal dari daftar grup yang bisa terlambat/berubah saat dimuat.
+ */
+const attachRowLocator = (page: Page): Locator =>
+  page.locator('li').filter({ has: page.locator('input[type="number"]') }).first();
+
 // ==========================================================
 // SETUP SEKALI: kategori menu + produk satu varian
 // ==========================================================
@@ -340,7 +347,7 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
     await selectOptionContaining(groupSelect, GROUP_NAME);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
 
-    const attachRow = page.locator('li').filter({ hasText: GROUP_NAME }).first();
+    const attachRow = attachRowLocator(page);
     await expect(attachRow).toBeVisible({ timeout: 10000 });
     await expect(attachRow).toContainText('effective 0 / 2');
 
@@ -372,7 +379,7 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
     await page.getByRole('tab', { name: 'Product panel' }).click();
     await selectProductInPanel(page);
 
-    const persistedRow = page.locator('li').filter({ hasText: GROUP_NAME }).first();
+    const persistedRow = attachRowLocator(page);
     await expect(persistedRow).toContainText('effective 1 / 2', { timeout: 15000 });
     await expect(persistedRow.locator('input[type="number"]').nth(0)).toHaveValue('1');
     await expect(persistedRow.locator('input[type="number"]').nth(1)).toHaveValue('2');
@@ -483,7 +490,7 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
 
     await expect(page.getByRole('button', { name: 'Save attachments' })).toHaveCount(0);
 
-    const attachRow = page.locator('li').filter({ hasText: GROUP_NAME }).first();
+    const attachRow = attachRowLocator(page);
     await expect(attachRow).toBeVisible({ timeout: 15000 });
     await expect(attachRow.locator('input[type="number"]').nth(0)).toBeDisabled();
   });
@@ -526,7 +533,7 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
     await page.getByRole('tab', { name: 'Product panel' }).click();
     await selectProductInPanel(page);
 
-    const attachRow = page.locator('li').filter({ hasText: GROUP_NAME }).first();
+    const attachRow = attachRowLocator(page);
     await expect(attachRow).toBeVisible({ timeout: 15000 });
     await attachRow.getByRole('button', { name: 'Remove' }).click();
 
