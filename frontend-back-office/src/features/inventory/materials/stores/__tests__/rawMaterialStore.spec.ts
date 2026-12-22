@@ -157,7 +157,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
       expect(store.isLoadingValuation).toBe(false);
     });
 
-    it('[Negative Path] fetchMaterials() mengisi errorMessage saat API gagal', async () => {
+    it('[Negative Path] fetchMaterials() mengisi fetchError saat API gagal', async () => {
       const store = useRawMaterialStore();
 
       vi.mocked(inventoryApi.getMaterials).mockRejectedValueOnce({
@@ -166,8 +166,29 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       await store.fetchMaterials();
 
-      expect(store.errorMessage).toBe('Server Error');
+      expect(store.fetchError).toBe('Server Error');
+      expect(store.errorMessage).toBeNull();
       expect(store.isLoading).toBe(false);
+    });
+
+    it('[Regression] error mutasi 409 bertahan saat daftar dimuat ulang', async () => {
+      const store = useRawMaterialStore();
+
+      vi.mocked(inventoryApi.updateMaterial).mockRejectedValueOnce({
+        response: { status: 409, data: { message: 'Bahan baku masih digunakan.' } },
+      });
+      vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
+        data: { data: [], meta: null },
+      } as never);
+
+      await store.updateMaterial(7, { name: 'X' });
+      expect(store.errorMessage).toBe('Bahan baku masih digunakan.');
+
+      // Debounced filter/search refresh must not hide the retry state.
+      await store.fetchMaterials();
+
+      expect(store.errorMessage).toBe('Bahan baku masih digunakan.');
+      expect(store.fetchError).toBeNull();
     });
 
     it('[Negative Path] fetchMaterialById() mengembalikan null dan mengisi errorMessage saat 404', async () => {
@@ -303,7 +324,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       await store.fetchMaterials();
 
-      expect(store.errorMessage).toBe('Failed to fetch raw materials.');
+      expect(store.fetchError).toBe('Failed to fetch raw materials.');
     });
 
     it('[Server Error Partition - 500] fetchMaterialById() menggunakan default message saat body kosong', async () => {
@@ -456,10 +477,10 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
       expect(store.validationErrors).toEqual({});
     });
 
-    it('[Edge Case - Auto clearErrors] fetchMaterials() otomatis membersihkan error lama sebelum request', async () => {
+    it('[Edge Case - Auto clearErrors] fetchMaterials() hanya membersihkan error daftar', async () => {
       const store = useRawMaterialStore();
-      store.errorMessage = 'Previous error';
-      store.validationErrors = { name: ['Old'] };
+      store.fetchError = 'Previous list error';
+      store.errorMessage = 'Previous mutation error';
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: [], meta: {} },
@@ -467,8 +488,9 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       await store.fetchMaterials();
 
-      expect(store.errorMessage).toBeNull();
-      expect(store.validationErrors).toEqual({});
+      expect(store.fetchError).toBeNull();
+      // A background refetch must not hide the mutation (409) error.
+      expect(store.errorMessage).toBe('Previous mutation error');
     });
 
     it('[Edge Case - isLoading State] isLoading berubah true saat request & false setelah selesai', async () => {
@@ -605,7 +627,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
       expect(inventoryApi.getMaterials).toHaveBeenCalledWith(filters);
     });
 
-    it('[Corner Case - validationErrors persistence] validationErrors dari create tetap ada sampai action berikutnya', async () => {
+    it('[Corner Case - validationErrors persistence] validationErrors bertahan sampai clearErrors', async () => {
       const store = useRawMaterialStore();
 
       vi.mocked(inventoryApi.createMaterial).mockRejectedValueOnce({
@@ -615,12 +637,15 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
       await store.createMaterial({} as RawMaterialPayload);
       expect(store.validationErrors).toEqual({ name: ['Required'] });
 
-      // Action berikutnya yang sukses harus clear
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: [], meta: {} },
       } as any);
 
+      // A list refresh does not own the form state.
       await store.fetchMaterials();
+      expect(store.validationErrors).toEqual({ name: ['Required'] });
+
+      store.clearErrors();
       expect(store.validationErrors).toEqual({});
     });
   });
