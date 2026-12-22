@@ -119,6 +119,60 @@ describe('useChannelPriceStore', () => {
     expect(store.variantRows[1].conflict).toBe(false);
   });
 
+  it('only commits the latest matrix request', async () => {
+    const store = useChannelPriceStore();
+    let resolveFirst!: (value: unknown) => void;
+    const first = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+
+    vi.mocked(salesChannelApi.getVariantPrices)
+      .mockReturnValueOnce(first as never)
+      .mockResolvedValueOnce({
+        data: { data: [matrixRow({ product_variant_id: 8 })], meta: null },
+      } as never);
+
+    const firstCall = store.fetchVariantMatrix(1);
+    const secondCall = store.fetchVariantMatrix(2);
+    await secondCall;
+
+    resolveFirst({ data: { data: [matrixRow()], meta: null } });
+    await firstCall;
+
+    expect(store.variantRows.map((state) => state.row.product_variant_id)).toEqual([8]);
+    expect(store.channelId).toBe(2);
+  });
+
+  it('keeps an unsaved price draft when availability is patched', async () => {
+    const store = useChannelPriceStore();
+    await loadRows(store, [
+      matrixRow({
+        channel_price: '35000.00',
+        channel_available: true,
+        channel_price_version: 2,
+        status: 'available',
+      }),
+    ]);
+    vi.mocked(salesChannelApi.updateVariantAvailability).mockResolvedValue({
+      data: {
+        data: {
+          id: 1,
+          product_variant_id: 7,
+          price: '35000.00',
+          is_available_on_channel: false,
+          unavailable_reason: null,
+          version: 3,
+        },
+      },
+    } as never);
+
+    store.setDraftPrice(7, '40000.00');
+    await store.setVariantAvailability(7, false);
+
+    expect(store.variantRows[0].draftPrice).toBe('40000.00');
+    expect(store.variantRows[0].row.channel_price_version).toBe(3);
+  });
+
   it('does not patch availability without a channel row', async () => {
     const store = useChannelPriceStore();
     await loadRows(store, [matrixRow()]);

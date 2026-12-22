@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useSalesChannelStore } from '@/features/catalog/sales-channels/stores/salesChannelStore';
@@ -18,10 +18,17 @@ const canEdit = computed(() => ['admin', 'manager'].includes(authStore.user?.rol
 const search = ref('');
 const availability = ref<'' | 'available' | 'unavailable' | 'price_missing'>('');
 
-onMounted(() => {
-  void channelStore.fetchChannel(channelId.value);
-  void priceStore.fetchVariantMatrix(channelId.value);
-});
+const load = (id: number): void => {
+  if (!Number.isInteger(id) || id <= 0) return;
+
+  void channelStore.fetchChannel(id);
+  void priceStore.fetchVariantMatrix(id);
+};
+
+onMounted(() => load(channelId.value));
+
+// Vue reuses the component when only the route param changes.
+watch(channelId, (id) => load(id));
 
 const applyFilters = (): void => {
   void priceStore.fetchVariantMatrix(channelId.value, {

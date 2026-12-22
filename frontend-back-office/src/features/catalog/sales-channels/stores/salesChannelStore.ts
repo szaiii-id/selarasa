@@ -105,6 +105,8 @@ export const useSalesChannelStore = defineStore('salesChannel', () => {
   const fetchChannel = async (id: number): Promise<void> => {
     beginRequest();
     clearErrors();
+    // Never show a previous channel's name while the new one is loading.
+    currentChannel.value = null;
 
     try {
       const response = await salesChannelApi.getChannel(id);

@@ -23,6 +23,16 @@ const statusLabel = (status: string): string =>
     outlet_not_assigned: 'Not assigned',
   })[status] ?? status;
 
+const onAvailabilityChange = (event: Event, state: VariantRowState): void => {
+  const input = event.target as HTMLInputElement;
+
+  emit('toggle-availability', state.row.product_variant_id, input.checked);
+
+  // The row is patched only when the request succeeds; keep the native
+  // checkbox in sync with the model instead of showing an optimistic lie.
+  input.checked = state.row.channel_available === true;
+};
+
 const statusClass = (status: string): string =>
   ({
     available: 'bg-success/10 text-success',
@@ -117,11 +127,20 @@ const statusClass = (status: string): string =>
                 :disabled="!canEdit || state.saving || state.row.channel_price_version === null"
                 :title="state.row.channel_price_version === null ? 'Set a channel price first' : undefined"
                 :aria-label="`Available on channel for ${state.row.variant_name}`"
-                @change="emit('toggle-availability', state.row.product_variant_id, ($event.target as HTMLInputElement).checked)"
+                @change="onAvailabilityChange($event, state)"
               />
             </td>
             <td class="px-5 py-4 text-right">
               <button
+                v-if="state.conflict"
+                type="button"
+                class="px-3 py-1.5 rounded-lg border border-warning/40 text-warning text-xs font-semibold hover:bg-warning/5"
+                @click="emit('retry')"
+              >
+                Reload
+              </button>
+              <button
+                v-else
                 type="button"
                 class="px-3 py-1.5 rounded-lg border border-custom-border text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
                 :disabled="!canEdit || state.saving || state.draftPrice.trim() === ''"

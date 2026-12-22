@@ -64,7 +64,12 @@ export const useChannelPriceStore = defineStore('channelPrice', () => {
     error: null,
   });
 
+  // Only the latest matrix request may commit: a slower earlier response
+  // must not replace rows the user is already editing.
+  let matrixRequestId = 0;
+
   const fetchVariantMatrix = async (id: number, nextFilters: ChannelPriceFilters = {}): Promise<void> => {
+    const requestId = ++matrixRequestId;
     channelId.value = id;
     filters.value = nextFilters;
     isLoading.value = true;
@@ -72,6 +77,9 @@ export const useChannelPriceStore = defineStore('channelPrice', () => {
 
     try {
       const response = await salesChannelApi.getVariantPrices(id, nextFilters);
+
+      if (requestId !== matrixRequestId) return;
+
       variantRows.value = (response.data.data as ChannelVariantPrice[]).map(toRowState);
 
       if (response.data.meta) {
@@ -83,10 +91,12 @@ export const useChannelPriceStore = defineStore('channelPrice', () => {
         };
       }
     } catch (error: unknown) {
+      if (requestId !== matrixRequestId) return;
+
       errorStatus.value = isApiError(error) ? error.response?.status ?? null : null;
       errorMessage.value = getErrorMessage(error, 'Failed to fetch channel prices.');
     } finally {
-      isLoading.value = false;
+      if (requestId === matrixRequestId) isLoading.value = false;
     }
   };
 
@@ -101,7 +111,11 @@ export const useChannelPriceStore = defineStore('channelPrice', () => {
     state.error = null;
   };
 
-  const patchRow = (state: VariantRowState, updated: VariantChannelPriceRow): void => {
+  /**
+   * `adoptDraft` is false for availability patches: they never change the
+   * price, so an unsaved price edit in the same row must survive.
+   */
+  const patchRow = (state: VariantRowState, updated: VariantChannelPriceRow, adoptDraft = true): void => {
     state.row = {
       ...state.row,
       channel_price: updated.price,
@@ -110,7 +124,11 @@ export const useChannelPriceStore = defineStore('channelPrice', () => {
       channel_price_version: updated.version,
     };
     state.row.status = resolveStatus(state.row);
-    state.draftPrice = updated.price;
+
+    if (adoptDraft) {
+      state.draftPrice = updated.price;
+    }
+
     state.conflict = false;
     state.error = null;
   };
@@ -136,26 +154,31 @@ export const useChannelPriceStore = defineStore('channelPrice', () => {
 
     try {
       const response = await salesChannelApi.updateVariantPrice(channelId.value, variantId, payload);
-      patchRow(state, response.data.data as VariantChannelPriceRow);
+
+      // The matrix may have been reloaded while the request was in flight:
+      // patch the row that exists now, never the orphaned state object.
+      const current = findRow(variantId);
+      if (current !== undefined) patchRow(current, response.data.data as VariantChannelPriceRow);
 
       return true;
     } catch (error: unknown) {
       const status = isApiError(error) ? error.response?.status : undefined;
+      const current = findRow(variantId) ?? state;
 
       if (status === 409) {
-        state.conflict = true;
-        state.error = 'Changed elsewhere. Reload the matrix to get the latest version.';
+        current.conflict = true;
+        current.error = 'Changed elsewhere. Reload the matrix to get the latest version.';
       } else if (status === 422) {
         const errors = (error as { response?: { data?: { errors?: Record<string, string[]> } } })
           .response?.data?.errors;
-        state.error = errors?.price?.[0] ?? 'The price was rejected.';
+        current.error = errors?.price?.[0] ?? 'The price was rejected.';
       } else {
-        state.error = getErrorMessage(error, 'Failed to save the price.');
+        current.error = getErrorMessage(error, 'Failed to save the price.');
       }
 
       return false;
     } finally {
-      state.saving = false;
+      (findRow(variantId) ?? state).saving = false;
     }
   };
 
@@ -178,22 +201,25 @@ export const useChannelPriceStore = defineStore('channelPrice', () => {
         unavailable_reason: available ? null : reason,
         expected_version: version,
       });
-      patchRow(state, response.data.data as VariantChannelPriceRow);
+
+      const current = findRow(variantId);
+      if (current !== undefined) patchRow(current, response.data.data as VariantChannelPriceRow, false);
 
       return true;
     } catch (error: unknown) {
       const status = isApiError(error) ? error.response?.status : undefined;
+      const current = findRow(variantId) ?? state;
 
       if (status === 409) {
-        state.conflict = true;
-        state.error = 'Changed elsewhere. Reload the matrix to get the latest version.';
+        current.conflict = true;
+        current.error = 'Changed elsewhere. Reload the matrix to get the latest version.';
       } else {
-        state.error = getErrorMessage(error, 'Failed to update availability.');
+        current.error = getErrorMessage(error, 'Failed to update availability.');
       }
 
       return false;
     } finally {
-      state.saving = false;
+      (findRow(variantId) ?? state).saving = false;
     }
   };
 
