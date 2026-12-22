@@ -192,7 +192,10 @@ final class ChannelBulkPricingService
             ->get()
             ->keyBy('product_variant_id');
 
-        $outletRows = OutletProductVariant::query()->where('outlet_id', $outletId)->get();
+        $outletRows = OutletProductVariant::query()
+            ->where('outlet_id', $outletId)
+            ->whereHas('productVariant')
+            ->get();
 
         foreach ($outletRows as $outletRow) {
             $variantId = (int) $outletRow->product_variant_id;
@@ -275,7 +278,10 @@ final class ChannelBulkPricingService
             ->get()
             ->keyBy('modifier_option_id');
 
-        $outletRows = OutletModifierOption::query()->where('outlet_id', $outletId)->get();
+        $outletRows = OutletModifierOption::query()
+            ->where('outlet_id', $outletId)
+            ->whereHas('modifierOption')
+            ->get();
 
         foreach ($outletRows as $outletRow) {
             $optionId = (int) $outletRow->modifier_option_id;
@@ -342,13 +348,13 @@ final class ChannelBulkPricingService
     {
         if ($sourceRef === self::SOURCE_BASE) {
             return [
-                'variants' => OutletProductVariant::query()->where('outlet_id', $outletId)->get()
+                'variants' => OutletProductVariant::query()->where('outlet_id', $outletId)->whereHas('productVariant')->get()
                     ->mapWithKeys(fn ($row) => [(int) $row->product_variant_id => [
                         'price' => (string) $row->price,
                         'available' => (bool) $row->is_available,
                         'reason' => $row->unavailable_reason,
                     ]])->all(),
-                'options' => OutletModifierOption::query()->where('outlet_id', $outletId)->get()
+                'options' => OutletModifierOption::query()->where('outlet_id', $outletId)->whereHas('modifierOption')->get()
                     ->mapWithKeys(fn ($row) => [(int) $row->modifier_option_id => [
                         'price' => (string) $row->price_delta,
                         'available' => (bool) $row->is_available,

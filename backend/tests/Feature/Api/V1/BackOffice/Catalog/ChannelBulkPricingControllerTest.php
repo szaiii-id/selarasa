@@ -250,6 +250,20 @@ describe('execute', function () {
             ->and($response->json('data.items.0.reason'))->toBe('price_out_of_range');
     });
 
+    it('skips soft-deleted masters', function () {
+        Sanctum::actingAs($this->admin);
+        $this->variant->delete();
+
+        $response = $this->postJson("{$this->url}/simulate", [
+            ...$this->payload,
+            'source_ref' => 'base',
+            'rounding_step' => 0,
+        ])->assertOk();
+
+        expect($response->json('data.items'))->toBe([])
+            ->and($response->json('data.summary.variants.created'))->toBe(0);
+    });
+
     it('leaves an unchanged price row untouched', function () {
         Sanctum::actingAs($this->admin);
         OutletVariantChannelPrice::factory()->create([
