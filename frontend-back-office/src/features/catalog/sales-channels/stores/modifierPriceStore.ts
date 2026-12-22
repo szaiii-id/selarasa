@@ -209,6 +209,19 @@ export const useModifierPriceStore = defineStore('modifierPrice', () => {
     }
   };
 
+  /**
+   * Drop everything for a channel switch: an in-flight response of the old
+   * channel must not land in the new one's matrix.
+   */
+  const reset = (): void => {
+    matrixRequestId++;
+    channelId.value = null;
+    modifierRows.value = [];
+    filters.value = {};
+    clearErrors();
+    pagination.value = { current_page: 1, last_page: 1, per_page: 15, total: 0 };
+  };
+
   return {
     channelId,
     modifierRows,
@@ -218,6 +231,7 @@ export const useModifierPriceStore = defineStore('modifierPrice', () => {
     errorMessage,
     errorStatus,
     fetchModifierMatrix,
+    reset,
     setDraftPrice,
     saveModifierPrice,
     setModifierAvailability,

@@ -31,13 +31,22 @@ export const useBulkPricingStore = defineStore('bulkPricing', () => {
   const errorMessage = ref<string | null>(null);
   const errorStatus = ref<number | null>(null);
 
+  // Invalidates an in-flight simulation when the draft changes.
+  let simulateGeneration = 0;
+
   const clearErrors = (): void => {
     errorMessage.value = null;
     errorStatus.value = null;
   };
 
-  /** Any draft change invalidates the preview and its execution key. */
+  /**
+   * Any draft change invalidates the preview and its execution key. Changes
+   * are ignored while an execution is in flight so the retry keeps its key.
+   */
   const setDraft = (patch: Partial<BulkPricingPayload>): void => {
+    if (isExecuting.value) return;
+
+    simulateGeneration++;
     draft.value = { ...draft.value, ...patch };
     preview.value = null;
     idempotencyKey.value = null;
@@ -45,11 +54,17 @@ export const useBulkPricingStore = defineStore('bulkPricing', () => {
   };
 
   const simulate = async (channelId: number): Promise<boolean> => {
+    const generation = ++simulateGeneration;
     isSimulating.value = true;
     clearErrors();
 
     try {
       const response = await salesChannelApi.simulateBulkPricing(channelId, draft.value);
+
+      // The draft changed while the request was in flight: never show a
+      // preview of a payload that is no longer on screen.
+      if (generation !== simulateGeneration) return false;
+
       preview.value = response.data.data as BulkPricingPreview;
       idempotencyKey.value = null;
 
@@ -67,6 +82,13 @@ export const useBulkPricingStore = defineStore('bulkPricing', () => {
   const execute = async (channelId: number): Promise<BulkPricingPreview | null> => {
     if (preview.value === null) return null;
 
+    const reason = (draft.value.reason ?? '').trim();
+
+    if (reason === '') {
+      errorMessage.value = 'A reason is required for an audited execution.';
+      return null;
+    }
+
     idempotencyKey.value ??= createIdempotencyKey();
     isExecuting.value = true;
     clearErrors();
@@ -74,12 +96,14 @@ export const useBulkPricingStore = defineStore('bulkPricing', () => {
     try {
       const response = await salesChannelApi.executeBulkPricing(
         channelId,
-        draft.value,
+        { ...draft.value, reason },
         idempotencyKey.value,
       );
       const result = response.data.data as BulkPricingPreview;
 
-      preview.value = result;
+      // The execution is done: force a fresh simulation before another one,
+      // otherwise a second click would mint a new key and apply twice.
+      preview.value = null;
       idempotencyKey.value = null;
 
       return result;
@@ -91,9 +115,12 @@ export const useBulkPricingStore = defineStore('bulkPricing', () => {
           ? 'This execution key was already used with different inputs. Simulate again.'
           : getErrorMessage(error, 'Failed to execute bulk pricing.');
 
-      // A key conflict is permanent for this payload; network errors keep it
-      // so a retry of the same execution stays idempotent.
-      if (status === 409) idempotencyKey.value = null;
+      // A key conflict is permanent for this payload; network errors keep the
+      // key and preview so a retry of the same execution stays idempotent.
+      if (status === 409) {
+        idempotencyKey.value = null;
+        preview.value = null;
+      }
 
       return null;
     } finally {

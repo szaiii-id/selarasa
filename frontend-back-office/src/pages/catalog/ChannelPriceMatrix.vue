@@ -31,6 +31,11 @@ const availability = ref<'' | 'available' | 'unavailable' | 'price_missing'>('')
 const load = (id: number): void => {
   if (!Number.isInteger(id) || id <= 0) return;
 
+  // Pinia stores survive a remount, so channel-scoped state must be dropped
+  // here as well as on a route-param change.
+  modifierStore.reset();
+  bulkStore.reset();
+
   void channelStore.fetchChannel(id);
   void variantStore.fetchVariantMatrix(id);
 };
@@ -38,7 +43,13 @@ const load = (id: number): void => {
 onMounted(() => load(channelId.value));
 
 // Vue reuses the component when only the route param changes.
-watch(channelId, (id) => load(id));
+watch(channelId, (id) => {
+  load(id);
+
+  if (activeTab.value === 'modifier_options') {
+    void modifierStore.fetchModifierMatrix(id);
+  }
+});
 
 watch(activeTab, (tab) => {
   if (tab === 'modifier_options' && modifierStore.modifierRows.length === 0) {

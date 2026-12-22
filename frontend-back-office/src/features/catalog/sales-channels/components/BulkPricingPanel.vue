@@ -37,7 +37,7 @@ const scopeLabel = (scope: string): string =>
       {{ errorMessage }}
     </p>
 
-    <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+    <fieldset class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3" :disabled="isExecuting">
       <div>
         <label for="bulk-scope" class="text-[11px] font-semibold">Scope</label>
         <select
@@ -102,6 +102,18 @@ const scopeLabel = (scope: string): string =>
         />
       </div>
 
+      <div class="md:col-span-3">
+        <label for="bulk-reason" class="text-[11px] font-semibold">Reason (audit log)</label>
+        <input
+          id="bulk-reason"
+          :value="draft.reason ?? ''"
+          type="text"
+          placeholder="Why these prices change"
+          class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-xs"
+          @input="emit('update-draft', { reason: ($event.target as HTMLInputElement).value })"
+        />
+      </div>
+
       <div>
         <label for="bulk-mode" class="text-[11px] font-semibold">Rounding</label>
         <select
@@ -115,13 +127,13 @@ const scopeLabel = (scope: string): string =>
           <option value="down">Down</option>
         </select>
       </div>
-    </div>
+    </fieldset>
 
     <div class="mt-4 flex flex-wrap gap-2">
       <button
         type="button"
         class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
-        :disabled="isSimulating"
+        :disabled="isSimulating || isExecuting"
         @click="emit('simulate')"
       >
         {{ isSimulating ? 'Simulating...' : 'Simulate' }}
