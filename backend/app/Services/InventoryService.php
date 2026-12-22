@@ -594,7 +594,7 @@ class InventoryService
                         'outlet_id' => $original->outlet_id,
                     ]);
 
-                    throw OutletNotAvailableException::missing((string) $original->outlet_id);
+                    throw OutletNotAvailableException::missingId((int) $original->outlet_id);
                 }
 
                 $balance = $this->outletIngredientRepository->lockOrCreate($outlet, $material);

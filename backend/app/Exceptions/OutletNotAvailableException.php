@@ -23,6 +23,14 @@ class OutletNotAvailableException extends ServiceUnavailableHttpException implem
         return new self(null, "The configured outlet [{$code}] is inactive.");
     }
 
+    /**
+     * An outlet id referenced by stored data no longer resolves.
+     */
+    public static function missingId(int $id): self
+    {
+        return new self(null, "The outlet [{$id}] referenced by this data does not exist.");
+    }
+
     public function statusCode(): int
     {
         return Response::HTTP_SERVICE_UNAVAILABLE;

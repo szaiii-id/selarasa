@@ -66,14 +66,33 @@ final class BcMath
      */
     private static function expandScientificNotation(string $value): string
     {
-        if (preg_match('/^([+-]?)(\d*)(?:\.(\d*))?[eE]([+-]?\d+)$/', $value, $matches) !== 1) {
+        if (preg_match('/^([+-]?)(\d*)(?:\.(\d*))?[eE]([+-]?\d+)$/', $value, $matches, PREG_UNMATCHED_AS_NULL) !== 1) {
             return $value;
         }
 
         $sign = $matches[1] === '-' ? '-' : '';
-        $integer = $matches[2] !== '' ? $matches[2] : '0';
-        $fraction = $matches[3];
+        $integer = (string) $matches[2];
+        $fraction = (string) $matches[3];
+
+        // No mantissa digit at all ("e3", ".e3"): not a number. Returning it
+        // unchanged lets validation/bcmath reject it instead of masking a 0.
+        if ($integer === '' && $fraction === '') {
+            return $value;
+        }
+
+        $integer = $integer !== '' ? $integer : '0';
+
+        // Absurd exponents are returned unchanged: expanding them would
+        // allocate gigabytes. SelaRasa values are NUMERIC(18,2) at most.
+        if (strlen(ltrim($matches[4], '+-0')) > 3) {
+            return $value;
+        }
+
         $exponent = (int) $matches[4];
+
+        if (abs($exponent) > 100) {
+            return $value;
+        }
 
         $digits = $integer.$fraction;
         $point = strlen($integer) + $exponent;

@@ -30,4 +30,14 @@ describe('BcMath::normalize', function () {
     it('leaves non-numeric input for bcmath to reject', function () {
         expect(BcMath::normalize('abc'))->toBe('abc');
     });
+
+    it('does not collapse an empty mantissa to zero', function (string $input) {
+        expect(BcMath::normalize($input))->not->toBe('0');
+    })->with(['e3', '.e3']);
+
+    it('does not expand absurd exponents', function (string $input) {
+        // Guarded before str_repeat: the result stays tiny instead of
+        // allocating gigabytes, and bcmath/validation rejects it later.
+        expect(strlen(BcMath::normalize($input)))->toBeLessThan(64);
+    })->with(['1e99999999999999999999', '1e-99999999999999999999', '9.9e1000000']);
 });

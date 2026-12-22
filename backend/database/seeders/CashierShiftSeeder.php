@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Role;
 use App\Models\CashierShift;
+use App\Models\Outlet;
 use App\Models\Shift;
 use App\Models\User;
 use Carbon\Carbon;
@@ -32,6 +33,15 @@ class CashierShiftSeeder extends Seeder
             return;
         }
 
+        // Same outlet source as the cashier_shifts.outlet_id backfill.
+        $outletId = Outlet::query()->where('code', config('outlet.default_code'))->value('id');
+
+        if ($outletId === null) {
+            $this->command->error('Default outlet not found. Run OutletSeeder first.');
+
+            return;
+        }
+
         // Get shifts
         $morningShift = Shift::where('name', 'Morning Shift')->first();
         $eveningShift = Shift::where('name', 'Evening Shift')->first();
@@ -47,6 +57,7 @@ class CashierShiftSeeder extends Seeder
         // 1. OPEN SHIFT (Today - Still Active)
         // ==========================================
         CashierShift::create([
+            'outlet_id' => $outletId,
             'user_id' => $cashier->id,
             'shift_id' => $morningShift->id,
             'opening_balance' => 500000,
@@ -60,6 +71,7 @@ class CashierShiftSeeder extends Seeder
         // 2. CLOSED SHIFT (Yesterday - Normal Close)
         // ==========================================
         $yesterdayShift = CashierShift::create([
+            'outlet_id' => $outletId,
             'user_id' => $cashier->id,
             'shift_id' => $morningShift->id,
             'opening_balance' => 500000,
@@ -77,6 +89,7 @@ class CashierShiftSeeder extends Seeder
         // 3. CLOSED SHIFT (2 Days Ago - With Variance)
         // ==========================================
         $varianceShift = CashierShift::create([
+            'outlet_id' => $outletId,
             'user_id' => $cashier->id,
             'shift_id' => $eveningShift->id,
             'opening_balance' => 500000,
@@ -94,6 +107,7 @@ class CashierShiftSeeder extends Seeder
         // 4. CLOSED SHIFT (3 Days Ago - Force Closed)
         // ==========================================
         $forceClosedShift = CashierShift::create([
+            'outlet_id' => $outletId,
             'user_id' => $cashier->id,
             'closed_by_user_id' => $manager->id,
             'shift_id' => $nightShift->id,
@@ -112,6 +126,7 @@ class CashierShiftSeeder extends Seeder
         // 5. CLOSED SHIFT (5 Days Ago - Normal)
         // ==========================================
         $oldShift = CashierShift::create([
+            'outlet_id' => $outletId,
             'user_id' => $cashier->id,
             'shift_id' => $morningShift->id,
             'opening_balance' => 500000,
@@ -129,6 +144,7 @@ class CashierShiftSeeder extends Seeder
         // 6. CLOSED SHIFT (8 Days Ago - Outside 7 Days Filter)
         // ==========================================
         $oldShift2 = CashierShift::create([
+            'outlet_id' => $outletId,
             'user_id' => $cashier->id,
             'shift_id' => $eveningShift->id,
             'opening_balance' => 500000,
