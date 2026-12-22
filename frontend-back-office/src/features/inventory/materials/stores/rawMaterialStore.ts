@@ -27,6 +27,12 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
   const materials = ref<RawMaterial[]>([]);
   const isLoading = ref<boolean>(false);
 
+  /**
+   * List-loading error, kept apart from `errorMessage` (mutations): a
+   * debounced refetch must never wipe the 409 that drives the table's
+   * retry state.
+   */
+  const fetchError = ref<string | null>(null);
   const errorMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
   /** Variants behind a 409 `affected_variants` conflict (recipe still in use). */
@@ -48,6 +54,7 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
   // HELPERS
   // ==========================================
   const clearErrors = (): void => {
+    fetchError.value = null;
     errorMessage.value = null;
     validationErrors.value = {};
     affectedVariants.value = [];
@@ -61,7 +68,7 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
     filters: RawMaterialFilters = {}
   ): Promise<void> => {
     isLoading.value = true;
-    clearErrors();
+    fetchError.value = null;
 
     try {
       const response = await inventoryApi.getMaterials(filters);
@@ -76,7 +83,7 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
         };
       }
     } catch (error: unknown) {
-      errorMessage.value = getErrorMessage(error, 'Failed to fetch raw materials.');
+      fetchError.value = getErrorMessage(error, 'Failed to fetch raw materials.');
     } finally {
       isLoading.value = false;
     }
@@ -171,6 +178,7 @@ export const useRawMaterialStore = defineStore('rawMaterial', () => {
     // State
     materials,
     isLoading,
+    fetchError,
     errorMessage,
     validationErrors,
     affectedVariants,

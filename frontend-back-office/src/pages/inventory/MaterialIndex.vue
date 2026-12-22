@@ -33,6 +33,7 @@ const materialStore = useRawMaterialStore();
 const {
   materials,
   isLoading,
+  fetchError,
   errorMessage,
   validationErrors,
   affectedVariants,
@@ -208,6 +209,13 @@ const handleViewMaterial = (material: RawMaterial) => {
   drawer.open(material);
 };
 
+// The table's retry state can come from a mutation (409) or the list fetch:
+// clear both, then reload.
+const handleRetryMaterials = () => {
+  materialStore.clearErrors();
+  loadMaterials();
+};
+
 const handleFormSubmit = async (payload: RawMaterialPayload) => {
   const isEditing = !!formModal.data.value;
 
@@ -305,11 +313,11 @@ onMounted(() => {
       <MaterialTable
         :materials="materials"
         :is-loading="isLoading"
-        :error-message="errorMessage"
+        :error-message="fetchError ?? errorMessage"
         :can-view-valuation="canViewValuation"
         @view="handleViewMaterial"
         @edit="handleEditMaterial"
-        @retry="loadMaterials"
+        @retry="handleRetryMaterials"
       />
 
       <MaterialPagination
