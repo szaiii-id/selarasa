@@ -12,6 +12,7 @@ const props = defineProps<{
   canManage: boolean;
   saving: boolean;
   notFound: boolean;
+  validationErrors: Record<string, string[]>;
 }>();
 
 const emit = defineEmits<{
@@ -30,7 +31,9 @@ const form = reactive({
 watch(
   () => [props.channel.id, props.setting],
   () => {
-    form.is_active = props.setting?.is_active ?? false;
+    // A channel without a row starts open when it is the default one: the
+    // backend refuses to deactivate the default channel's configuration.
+    form.is_active = props.setting?.is_active ?? props.channel.is_default;
     form.commission_percent = props.setting?.commission_percent ?? '0.00';
     form.tax_rate_percent = props.setting?.tax_rate_percent ?? '0.00';
     form.service_charge_rate_percent = props.setting?.service_charge_rate_percent ?? '0.00';
@@ -95,6 +98,9 @@ const submit = (): void => {
             :disabled="!canManage"
             class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-sm disabled:opacity-60"
           />
+          <p v-if="validationErrors.commission_percent" class="text-[11px] text-error mt-1">
+            {{ validationErrors.commission_percent[0] }}
+          </p>
         </div>
         <div>
           <label for="tax-rate" class="text-[11px] font-semibold">Tax %</label>
@@ -106,6 +112,9 @@ const submit = (): void => {
             :disabled="!canManage"
             class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-sm disabled:opacity-60"
           />
+          <p v-if="validationErrors.tax_rate_percent" class="text-[11px] text-error mt-1">
+            {{ validationErrors.tax_rate_percent[0] }}
+          </p>
         </div>
       </div>
 
@@ -119,6 +128,9 @@ const submit = (): void => {
           :disabled="!canManage"
           class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-sm disabled:opacity-60"
         />
+        <p v-if="validationErrors.service_charge_rate_percent" class="text-[11px] text-error mt-1">
+          {{ validationErrors.service_charge_rate_percent[0] }}
+        </p>
       </div>
 
       <label class="flex items-center gap-2 text-xs font-semibold">

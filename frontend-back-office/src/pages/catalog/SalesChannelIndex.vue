@@ -25,11 +25,13 @@ const saving = ref(false);
 onMounted(() => store.fetchChannels());
 
 const openCreate = (): void => {
+  store.clearErrors();
   editing.value = null;
   modalOpen.value = true;
 };
 
 const openEdit = (channel: SalesChannel): void => {
+  store.clearErrors();
   editing.value = channel;
   modalOpen.value = true;
 };
@@ -60,6 +62,7 @@ const remove = async (channel: SalesChannel): Promise<void> => {
 };
 
 const select = async (channel: SalesChannel): Promise<void> => {
+  store.clearErrors();
   selected.value = channel;
   await store.fetchOutletSetting(channel.id);
 };
@@ -158,6 +161,7 @@ const changePage = (page: number): void => {
         :can-manage="canManageMaster"
         :saving="saving"
         :not-found="store.errorStatus === 404"
+        :validation-errors="store.validationErrors"
         @save="saveOutlet"
       />
     </div>
@@ -167,6 +171,7 @@ const changePage = (page: number): void => {
       :channel="editing"
       :saving="saving"
       :validation-errors="store.validationErrors"
+      :error-message="store.errorMessage"
       @close="modalOpen = false"
       @submit="submit"
     />

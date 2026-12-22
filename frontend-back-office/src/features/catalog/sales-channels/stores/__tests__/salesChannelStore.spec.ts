@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { salesChannelApi } from '../../api/salesChannelApi';
 import { useSalesChannelStore } from '../salesChannelStore';
-import type { SalesChannel } from '../../types/salesChannel';
+import type { OutletSalesChannel, SalesChannel } from '../../types/salesChannel';
 
 vi.mock('../../api/salesChannelApi', () => ({
   salesChannelApi: {
@@ -27,6 +27,22 @@ const channel = (overrides: Partial<SalesChannel> = {}): SalesChannel => ({
   version: 0,
   outlet_setting: null,
   created_at: null,
+  updated_at: null,
+  ...overrides,
+});
+
+const outletSetting = (overrides: Partial<OutletSalesChannel> = {}): OutletSalesChannel => ({
+  id: 1,
+  outlet_id: 1,
+  sales_channel_id: 1,
+  is_active: true,
+  commission_percent: '0.00',
+  tax_rate_percent: '11.00',
+  service_charge_rate_percent: '0.00',
+  tax_inclusive: false,
+  service_charge_taxable: true,
+  version: 2,
+  updated_by: null,
   updated_at: null,
   ...overrides,
 });
@@ -106,5 +122,49 @@ describe('useSalesChannelStore', () => {
 
     expect(ok).toBe(true);
     expect(store.channels.map((item) => item.id)).toEqual([2]);
+  });
+
+  it('replaces the list entry after a successful update', async () => {
+    vi.mocked(salesChannelApi.getChannels).mockResolvedValue({
+      data: { data: [channel()], meta: null },
+    } as never);
+    vi.mocked(salesChannelApi.updateChannel).mockResolvedValue({
+      data: { data: channel({ name: 'GoFood Baru', version: 1 }) },
+    } as never);
+
+    const store = useSalesChannelStore();
+    await store.fetchChannels();
+    const updated = await store.updateChannel(1, { name: 'GoFood Baru', expected_version: 0 });
+
+    expect(updated?.name).toBe('GoFood Baru');
+    expect(store.channels[0].name).toBe('GoFood Baru');
+    expect(store.channels[0].version).toBe(1);
+  });
+
+  it('stores the outlet setting after a successful save', async () => {
+    vi.mocked(salesChannelApi.updateOutletSetting).mockResolvedValue({
+      data: { data: outletSetting({ version: 3 }) },
+    } as never);
+
+    const store = useSalesChannelStore();
+    const result = await store.updateOutletSetting(1, {
+      tax_rate_percent: '11.00',
+      expected_version: 2,
+    });
+
+    expect(result?.version).toBe(3);
+    expect(store.outletSetting?.version).toBe(3);
+  });
+
+  it('captures a 409 conflict on outlet setting update', async () => {
+    vi.mocked(salesChannelApi.updateOutletSetting).mockRejectedValue({
+      response: { status: 409, data: { message: 'Stale version.' } },
+    });
+
+    const store = useSalesChannelStore();
+    await store.updateOutletSetting(1, { expected_version: 0 });
+
+    expect(store.errorStatus).toBe(409);
+    expect(store.errorMessage).toBe('Stale version.');
   });
 });

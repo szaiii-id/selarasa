@@ -12,6 +12,7 @@ const props = defineProps<{
   channel: SalesChannel | null;
   saving: boolean;
   validationErrors: Record<string, string[]>;
+  errorMessage: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -81,6 +82,14 @@ const submit = (): void => {
       </h2>
       <p class="text-xs text-text-secondary mt-1">
         {{ channel ? 'The code and type are permanent identifiers.' : 'The code is permanent and can never be reused.' }}
+      </p>
+
+      <p
+        v-if="errorMessage"
+        role="alert"
+        class="mt-3 rounded-xl border border-error/30 bg-error/5 p-3 text-[11px] text-error"
+      >
+        {{ errorMessage }}
       </p>
 
       <form class="mt-5 space-y-4" @submit.prevent="submit">
