@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\Role;
 use App\Models\CashierShift;
+use App\Models\Outlet;
 use App\Models\RawMaterial;
 use App\Models\RawMaterialCategory;
 use App\Models\Shift;
@@ -103,12 +104,21 @@ class K6LoadTestSeeder extends Seeder
         // ==========================================
         // 4. BUAT OPEN SHIFTS (Hanging Sessions) UNTUK TEST FORCE CLOSE
         // ==========================================
+        $outletId = Outlet::query()->where('code', config('outlet.default_code'))->value('id');
+
+        if ($outletId === null) {
+            $this->command->error('Default outlet not found. Run OutletSeeder first.');
+
+            return;
+        }
+
         $this->command->info('⏳ Creating 50 Hanging Open Shifts (For Force Close test)...');
         for ($i = 151; $i <= 200; $i++) {
             CashierShift::firstOrCreate([
                 'user_id' => $cashierIds[$i - 1],
                 'status' => CashierShift::STATUS_OPEN,
             ], [
+                'outlet_id' => $outletId,
                 'shift_id' => 1, // Morning Shift
                 'opening_balance' => 100000,
                 'started_at' => Carbon::now()->subHours(rand(1, 10)),
@@ -136,6 +146,7 @@ class K6LoadTestSeeder extends Seeder
 
             // Perbaikan: Hapus baris ID karena cashier_shifts memakai auto-increment (BigInt)
             $dummyData[] = [
+                'outlet_id' => $outletId,
                 'user_id' => $cashierIds[array_rand($cashierIds)],
                 'shift_id' => rand(1, 3),
                 'opening_balance' => 100000,

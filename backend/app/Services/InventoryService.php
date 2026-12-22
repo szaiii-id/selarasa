@@ -18,6 +18,7 @@ use App\Enums\Role;
 use App\Exceptions\BaseUnitLockedException;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientStockException;
+use App\Exceptions\OutletNotAvailableException;
 use App\Exceptions\ReversalConflictException;
 use App\Exceptions\ReversalNotAllowedException;
 use App\Exceptions\StockMovementRequestConflictException;
@@ -583,7 +584,19 @@ class InventoryService
                     throw new ModelNotFoundException("Raw material ID {$original->raw_material_id} not found.");
                 }
 
-                $outlet = Outlet::query()->find($original->outlet_id) ?? $this->outletRepository->default();
+                $outlet = Outlet::query()->find($original->outlet_id);
+
+                if ($outlet === null) {
+                    // Never fall back to the default outlet: that would post a
+                    // reversal into another branch's balance silently.
+                    Log::error('Stock movement references a missing outlet', [
+                        'movement_id' => $original->id,
+                        'outlet_id' => $original->outlet_id,
+                    ]);
+
+                    throw OutletNotAvailableException::missingId((int) $original->outlet_id);
+                }
+
                 $balance = $this->outletIngredientRepository->lockOrCreate($outlet, $material);
 
                 $qtyDelta = BcMath::round(BcMath::negate((string) $original->qty_delta));

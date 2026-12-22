@@ -7,6 +7,7 @@ use App\DTOs\StartShiftData;
 use App\Models\CashierShift;
 use App\Models\User;
 use App\Services\CashierShiftService;
+use App\Support\OutletContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -23,11 +24,14 @@ beforeEach(function () {
     $this->userRepositoryMock = Mockery::mock(UserRepositoryInterface::class);
     $this->cashierShiftModelMock = Mockery::mock(CashierShift::class);
     $this->userModelMock = Mockery::mock(User::class);
+    $this->outletContextMock = Mockery::mock(OutletContext::class);
+    $this->outletContextMock->shouldReceive('id')->andReturn(1)->byDefault();
 
     // Instansiasi CashierShiftService (BUKAN ShiftService)
     $this->cashierShiftService = new CashierShiftService(
         $this->cashierShiftRepositoryMock,
-        $this->userRepositoryMock
+        $this->userRepositoryMock,
+        $this->outletContextMock
     );
 
     DB::shouldReceive('transaction')

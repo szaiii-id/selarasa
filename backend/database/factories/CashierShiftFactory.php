@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\Role;
 use App\Models\CashierShift;
+use App\Models\Outlet;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -29,6 +30,9 @@ class CashierShiftFactory extends Factory
     public function definition(): array
     {
         return [
+            // Ikuti outlet default aplikasi bila ada, supaya fixture konsisten
+            // dengan OutletContext pada test.
+            'outlet_id' => Outlet::query()->where('code', Outlet::DEFAULT_CODE)->value('id') ?? Outlet::factory(),
             // Jika ID tidak di-passing saat dipanggil, Factory akan otomatis membuat User dan Shift baru
             'user_id' => User::factory(),
             'shift_id' => Shift::factory(),
