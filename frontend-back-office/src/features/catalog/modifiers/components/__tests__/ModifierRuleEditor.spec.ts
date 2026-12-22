@@ -73,6 +73,68 @@ describe('ModifierRuleEditor.vue', () => {
     expect(wrapper.find<HTMLSelectElement>('select[aria-label="Target material"]').element.value).toBe('10');
   });
 
+  it('loads saved rules that arrive after the dialog opens', async () => {
+    const wrapper = mountEditor({ rulesResponse: null });
+
+    expect(wrapper.find('fieldset').exists()).toBe(false);
+
+    await wrapper.setProps({
+      rulesResponse: rulesResponse([
+        {
+          id: 1,
+          action: 'REMOVE',
+          target_raw_material_id: 10,
+          replacement_raw_material_id: null,
+          qty: null,
+          unit_id: null,
+        },
+      ]),
+    });
+
+    expect(wrapper.findAll('fieldset')).toHaveLength(1);
+    expect(wrapper.find<HTMLSelectElement>('select[aria-label="Rule action"]').element.value).toBe('REMOVE');
+    expect(wrapper.find<HTMLSelectElement>('select[aria-label="Target material"]').element.value).toBe('10');
+  });
+
+  it('re-syncs the rows when the dialog is reopened with a fresh response', async () => {
+    const wrapper = mountEditor({ rulesResponse: null });
+
+    await wrapper.setProps({
+      rulesResponse: rulesResponse([
+        {
+          id: 1,
+          action: 'REMOVE',
+          target_raw_material_id: 10,
+          replacement_raw_material_id: null,
+          qty: null,
+          unit_id: null,
+        },
+      ]),
+    });
+    expect(wrapper.findAll('fieldset')).toHaveLength(1);
+
+    // Close (rows are ignored while hidden), then open again before the next
+    // response lands: the builder must be empty instead of showing stale rows.
+    await wrapper.setProps({ isOpen: false });
+    await wrapper.setProps({ isOpen: true, rulesResponse: null });
+    expect(wrapper.find('fieldset').exists()).toBe(false);
+
+    await wrapper.setProps({
+      rulesResponse: rulesResponse([
+        {
+          id: 2,
+          action: 'REMOVE',
+          target_raw_material_id: 11,
+          replacement_raw_material_id: null,
+          qty: null,
+          unit_id: null,
+        },
+      ]),
+    });
+
+    expect(wrapper.find<HTMLSelectElement>('select[aria-label="Target material"]').element.value).toBe('11');
+  });
+
   it('adds a rule up to the backend shape', async () => {
     const wrapper = mountEditor();
 

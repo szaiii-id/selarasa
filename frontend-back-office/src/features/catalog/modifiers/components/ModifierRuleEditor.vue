@@ -55,18 +55,24 @@ const emptyRule = (): DraftRule => ({
 
 const rows = ref<DraftRule[]>([]);
 
+const rowsFromResponse = (response: ModifierRulesResponse | null): DraftRule[] =>
+  (response?.rules ?? []).map((rule) => ({
+    action: rule.action,
+    target_raw_material_id: rule.target_raw_material_id,
+    replacement_raw_material_id: rule.replacement_raw_material_id ?? '',
+    qty: rule.qty ?? '',
+    unit_id: rule.unit_id ?? '',
+  }));
+
+// The parent opens the dialog before the rules request finishes, so the rows
+// must sync both on open and when the response arrives — otherwise reopening
+// an option with saved rules shows an empty builder.
 watch(
-  () => props.isOpen,
-  (isOpen) => {
+  () => [props.isOpen, props.rulesResponse] as const,
+  ([isOpen, response]) => {
     if (!isOpen) return;
 
-    rows.value = (props.rulesResponse?.rules ?? []).map((rule) => ({
-      action: rule.action,
-      target_raw_material_id: rule.target_raw_material_id,
-      replacement_raw_material_id: rule.replacement_raw_material_id ?? '',
-      qty: rule.qty ?? '',
-      unit_id: rule.unit_id ?? '',
-    }));
+    rows.value = rowsFromResponse(response);
   },
   { immediate: true },
 );
