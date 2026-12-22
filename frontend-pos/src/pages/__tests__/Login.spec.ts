@@ -127,12 +127,12 @@ describe('Login.vue - Frontend Integration Test', () => {
 
     const errorTexts = wrapper.findAll('p.text-error');
     expect(errorTexts.length).toBe(2);
-    expect(errorTexts[0].text()).toBe('Username is required.');
-    expect(errorTexts[1].text()).toBe('Password must be at least 8 characters.');
+    expect(errorTexts[0]!.text()).toBe('Username is required.');
+    expect(errorTexts[1]!.text()).toBe('Password must be at least 8 characters.');
 
     const inputs = wrapper.findAll('input');
-    expect(inputs[0].classes()).toContain('border-error');
-    expect(inputs[1].classes()).toContain('border-error');
+    expect(inputs[0]!.classes()).toContain('border-error');
+    expect(inputs[1]!.classes()).toContain('border-error');
   });
 
   // =====================================================================

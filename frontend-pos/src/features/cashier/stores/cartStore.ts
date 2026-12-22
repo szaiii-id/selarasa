@@ -87,14 +87,16 @@ export const useCartStore = defineStore('cart', () => {
 
   const decrement = (key: string): void => {
     const index = lines.value.findIndex((item) => item.lineKey === key);
-    if (index === -1) return;
+    const line = lines.value[index];
 
-    if (lines.value[index].qty <= 1) {
+    if (line === undefined) return;
+
+    if (line.qty <= 1) {
       lines.value.splice(index, 1);
       return;
     }
 
-    lines.value[index].qty -= 1;
+    line.qty -= 1;
   };
 
   const remove = (key: string): void => {

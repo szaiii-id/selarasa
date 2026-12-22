@@ -37,8 +37,8 @@ describe('useCartStore', () => {
     store.add(product, variant(), [oat]);
 
     expect(store.lines).toHaveLength(1);
-    expect(store.lines[0].qty).toBe(2);
-    expect(store.lines[0].unitPrice).toBe('39000.00');
+    expect(store.lines[0]!.qty).toBe(2);
+    expect(store.lines[0]!.unitPrice).toBe('39000.00');
   });
 
   it('refuses a variant that is not orderable or sold out', () => {
@@ -62,13 +62,13 @@ describe('useCartStore', () => {
   it('increments, decrements and drops an emptied line', () => {
     const store = useCartStore();
     store.add(product, variant());
-    const key = store.lines[0].lineKey;
+    const key = store.lines[0]!.lineKey;
 
     store.increment(key);
-    expect(store.lines[0].qty).toBe(2);
+    expect(store.lines[0]!.qty).toBe(2);
 
     store.decrement(key);
-    expect(store.lines[0].qty).toBe(1);
+    expect(store.lines[0]!.qty).toBe(1);
 
     store.decrement(key);
     expect(store.lines).toHaveLength(0);

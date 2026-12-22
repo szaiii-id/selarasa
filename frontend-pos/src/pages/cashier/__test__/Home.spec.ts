@@ -90,7 +90,7 @@ describe('Home POS catalog', () => {
     await card!.trigger('click');
 
     expect(cart.lines).toHaveLength(1);
-    expect(cart.lines[0].unitPrice).toBe('35000.00');
+    expect(cart.lines[0]!.unitPrice).toBe('35000.00');
   });
 
   it('never switches channel silently with a filled cart', async () => {
