@@ -11,11 +11,13 @@ use App\Contracts\Repositories\ModifierSimulationRepositoryInterface;
 use App\Contracts\Repositories\OutletCatalogSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
 use App\Contracts\Repositories\OutletRepositoryInterface;
+use App\Contracts\Repositories\OutletSalesChannelRepositoryInterface;
 use App\Contracts\Repositories\ProductCategoryRepositoryInterface;
 use App\Contracts\Repositories\ProductModifierGroupRepositoryInterface;
 use App\Contracts\Repositories\ProductRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialCategoryRepositoryInterface;
 use App\Contracts\Repositories\RawMaterialRepositoryInterface;
+use App\Contracts\Repositories\SalesChannelRepositoryInterface;
 use App\Contracts\Repositories\ShiftRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
 use App\Contracts\Repositories\StockMovementRequestRepositoryInterface;
@@ -30,11 +32,13 @@ use App\Repositories\ModifierSimulationRepository;
 use App\Repositories\OutletCatalogSettingRepository;
 use App\Repositories\OutletIngredientRepository;
 use App\Repositories\OutletRepository;
+use App\Repositories\OutletSalesChannelRepository;
 use App\Repositories\ProductCategoryRepository;
 use App\Repositories\ProductModifierGroupRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\RawMaterialCategoryRepository;
 use App\Repositories\RawMaterialRepository;
+use App\Repositories\SalesChannelRepository;
 use App\Repositories\ShiftRepository;
 use App\Repositories\StockMovementRepository;
 use App\Repositories\StockMovementRequestRepository;
@@ -156,6 +160,19 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             ProductModifierGroupRepositoryInterface::class,
             ProductModifierGroupRepository::class
+        );
+
+        // ==========================================
+        // SALES CHANNEL MODULE REPOSITORIES
+        // ==========================================
+        $this->app->bind(
+            SalesChannelRepositoryInterface::class,
+            SalesChannelRepository::class
+        );
+
+        $this->app->bind(
+            OutletSalesChannelRepositoryInterface::class,
+            OutletSalesChannelRepository::class
         );
     }
 
