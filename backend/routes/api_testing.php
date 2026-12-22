@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\BackOffice\Auth\LoginController as BackOfficeLoginController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\CatalogSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ChannelModifierPriceController;
+use App\Http\Controllers\Api\V1\BackOffice\Catalog\ChannelVariantPriceController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierGroupController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierOptionController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\ModifierRuleController;
@@ -264,6 +266,24 @@ Route::prefix('v1')->group(function () {
                         Route::put('/{channel}/outlet-settings', [OutletSalesChannelController::class, 'update'])
                             ->whereNumber('channel')
                             ->name('outlet-settings.update');
+
+                        Route::prefix('{channel}/variant-prices')
+                            ->name('variant-prices.')
+                            ->whereNumber('channel')
+                            ->group(function () {
+                                Route::get('/', [ChannelVariantPriceController::class, 'index'])->name('index');
+                                Route::put('/{variant}', [ChannelVariantPriceController::class, 'update'])->whereNumber('variant')->name('update');
+                                Route::patch('/{variant}/availability', [ChannelVariantPriceController::class, 'updateAvailability'])->whereNumber('variant')->name('availability.update');
+                            });
+
+                        Route::prefix('{channel}/modifier-prices')
+                            ->name('modifier-prices.')
+                            ->whereNumber('channel')
+                            ->group(function () {
+                                Route::get('/', [ChannelModifierPriceController::class, 'index'])->name('index');
+                                Route::put('/{option}', [ChannelModifierPriceController::class, 'update'])->whereNumber('option')->name('update');
+                                Route::patch('/{option}/availability', [ChannelModifierPriceController::class, 'updateAvailability'])->whereNumber('option')->name('availability.update');
+                            });
                     });
                 });
 
