@@ -11,10 +11,10 @@ use InvalidArgumentException;
  * Applies a markup and an optional Rupiah step rounding to a channel price.
  *
  * All math runs at BcMath::SCALE and the result is always a 2-decimal money
- * string. Prices are non-negative: a markup that would go below zero or past
- * the decimal(18,2) column limit is rejected instead of being stored. Step
- * rounding works on the non-negative amount: `up` is ceil, `down` is floor and
- * `nearest` rounds half away from zero.
+ * string. Prices and markups are non-negative, so the result is too; a result
+ * past the decimal(18,2) column limit is rejected instead of being stored.
+ * Step rounding works on the non-negative amount: `up` is ceil, `down` is
+ * floor and `nearest` rounds half away from zero.
  */
 final class ChannelBulkPricingCalculator
 {
@@ -36,6 +36,11 @@ final class ChannelBulkPricingCalculator
      * Largest value a decimal(18,2) price column accepts.
      */
     public const MAX_PRICE = '9999999999999999.99';
+
+    /**
+     * Upper bound of the Rupiah rounding step, shared with the request rule.
+     */
+    public const MAX_ROUNDING_STEP = 100000;
 
     public function apply(
         string $sourcePrice,
@@ -63,10 +68,6 @@ final class ChannelBulkPricingCalculator
                 BcMath::SCALE,
             )
             : bcadd($sourcePrice, $markupValue, BcMath::SCALE);
-
-        if (bccomp($marked, '0', BcMath::SCALE) < 0) {
-            throw new InvalidArgumentException('The markup produces a negative price.');
-        }
 
         $rounded = BcMath::round(
             $roundingStep === '0' ? $marked : $this->roundToStep($marked, $roundingStep, $roundingMode),
@@ -132,9 +133,10 @@ final class ChannelBulkPricingCalculator
     {
         $value = trim($value);
 
-        if (preg_match('/^\d{1,7}$/', $value) !== 1) {
+        if (preg_match('/^\d+$/', $value) !== 1
+            || bccomp($value, (string) self::MAX_ROUNDING_STEP, 0) > 0) {
             throw new InvalidArgumentException(
-                "Invalid rounding step [{$value}]: expected a Rupiah integer between 0 and 9999999."
+                'Invalid rounding step ['.$value.']: expected a Rupiah integer between 0 and '.self::MAX_ROUNDING_STEP.'.'
             );
         }
 

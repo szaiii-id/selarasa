@@ -117,6 +117,35 @@ describe('simulate', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['source_ref']);
     });
+
+    it('rejects the target channel as its own source', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson("{$this->url}/simulate", [...$this->payload, 'source_ref' => 'gofood_test'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['source_ref']);
+    });
+
+    it('accepts a nominal markup above 1000', function () {
+        Sanctum::actingAs($this->admin);
+
+        $response = $this->postJson("{$this->url}/simulate", [
+            ...$this->payload,
+            'markup_type' => 'nominal',
+            'markup_value' => '2500.00',
+            'rounding_step' => 0,
+        ])->assertOk();
+
+        expect($response->json('data.items.0.price'))->toBe('12500.00');
+    });
+
+    it('caps a percentage markup at 1000', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->postJson("{$this->url}/simulate", [...$this->payload, 'markup_value' => '1000.01'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['markup_value']);
+    });
 });
 
 describe('execute', function () {
@@ -202,6 +231,53 @@ describe('execute', function () {
         expect((string) $row->price)->toBe('11000.00')
             ->and($row->is_available_on_channel)->toBeTrue()
             ->and((int) $row->version)->toBe(1);
+    });
+
+    it('skips an item whose marked-up price would overflow', function () {
+        Sanctum::actingAs($this->admin);
+        OutletVariantChannelPrice::query()
+            ->where('sales_channel_id', $this->source->id)
+            ->update(['price' => '9999999999999999.00']);
+
+        $response = $this->postJson("{$this->url}/simulate", [
+            ...$this->payload,
+            'markup_type' => 'nominal',
+            'markup_value' => '1.00',
+            'rounding_step' => 0,
+        ])->assertOk();
+
+        expect($response->json('data.summary.variants.skipped'))->toBe(1)
+            ->and($response->json('data.items.0.reason'))->toBe('price_out_of_range');
+    });
+
+    it('leaves an unchanged price row untouched', function () {
+        Sanctum::actingAs($this->admin);
+        OutletVariantChannelPrice::factory()->create([
+            'outlet_id' => $this->outlet->id,
+            'product_variant_id' => $this->variant->id,
+            'sales_channel_id' => $this->target->id,
+            'price' => '11000.00',
+            'is_available_on_channel' => true,
+            'unavailable_reason' => null,
+            'version' => 0,
+        ]);
+
+        $response = $this->postJson(
+            $this->url,
+            [...$this->payload, 'reason' => 'Markup test'],
+            ['Idempotency-Key' => (string) Str::uuid()],
+        )->assertOk();
+
+        expect($response->json('data.summary.variants.unchanged'))->toBe(1)
+            ->and($response->json('data.summary.variants.updated'))->toBe(0);
+
+        $this->assertDatabaseHas('outlet_variant_channel_prices', [
+            'product_variant_id' => $this->variant->id,
+            'sales_channel_id' => $this->target->id,
+            'price' => '11000.00',
+            'is_available_on_channel' => true,
+            'version' => 0,
+        ]);
     });
 
     it('copies modifier option prices when the scope includes them', function () {

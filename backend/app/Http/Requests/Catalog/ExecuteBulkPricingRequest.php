@@ -23,7 +23,7 @@ class ExecuteBulkPricingRequest extends SimulateBulkPricingRequest
     public function rules(): array
     {
         return array_merge(parent::rules(), [
-            'reason' => ['required', 'string', 'max:255'],
+            'reason' => ['required', 'string', 'max:255', 'not_regex:/^\s*$/'],
             'idempotency_key' => ['required', 'uuid'],
         ]);
     }

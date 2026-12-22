@@ -129,6 +129,7 @@ final class ChannelModifierPriceService
         return OutletModifierOption::query()
             ->where('outlet_id', $this->outletContext->id())
             ->where('modifier_option_id', $optionId)
+            ->whereHas('modifierOption')
             ->first()
             ?? throw new ModelNotFoundException('The modifier option is not assigned to this outlet.');
     }
@@ -180,6 +181,9 @@ final class ChannelModifierPriceService
 
         return OutletModifierOption::query()
             ->where('outlet_id', $outletId)
+            // An outlet row outlives a soft-deleted option; hide it rather
+            // than dereferencing a null relation in the resource.
+            ->whereHas('modifierOption')
             ->with(['modifierOption.modifierGroup'])
             ->when(
                 isset($filters['modifier_group_id']),
@@ -223,7 +227,11 @@ final class ChannelModifierPriceService
             'unavailable' => $query->where(fn (Builder $inner) => $inner
                 ->where('outlet_modifier_options.is_available', false)
                 ->orWhereExists(fn ($sub) => $channelRow($sub)->where('outlet_modifier_channel_prices.is_available_on_channel', false))),
-            default => $query->whereNotExists(fn ($sub) => $channelRow($sub)),
+            // Mirrors the status precedence: an unavailable outlet item is
+            // reported as unavailable, never as a missing channel price.
+            default => $query
+                ->where('outlet_modifier_options.is_available', true)
+                ->whereNotExists(fn ($sub) => $channelRow($sub)),
         };
     }
 

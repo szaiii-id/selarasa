@@ -84,6 +84,21 @@ describe('index', function () {
             ->and($missing['status'])->toBe('channel_price_missing');
     });
 
+    it('hides an outlet row whose variant was soft deleted', function () {
+        Sanctum::actingAs($this->admin);
+        $this->variant->delete();
+
+        expect($this->getJson($this->url)->assertOk()->json('data'))->toHaveCount(0);
+    });
+
+    it('does not report an unavailable outlet item as price_missing', function () {
+        Sanctum::actingAs($this->admin);
+        $this->outletVariant->update(['is_available' => false, 'unavailable_reason' => 'Out of stock']);
+
+        expect($this->getJson("{$this->url}?availability=price_missing")->assertOk()->json('data'))->toHaveCount(0)
+            ->and($this->getJson("{$this->url}?availability=unavailable")->assertOk()->json('data'))->toHaveCount(1);
+    });
+
     it('filters by product, search and availability', function () {
         Sanctum::actingAs($this->admin);
         OutletVariantChannelPrice::factory()->unavailable('Sold out')->create([

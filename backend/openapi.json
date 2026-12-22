@@ -11929,7 +11929,7 @@
                         "type": "number",
                         "pattern": "^\\d+(\\.\\d{1,2})?$",
                         "minimum": 0,
-                        "maximum": 1000
+                        "maximum": 10000000000000000
                     },
                     "rounding_step": {
                         "type": "integer",
@@ -14277,7 +14277,7 @@
                         "type": "number",
                         "pattern": "^\\d+(\\.\\d{1,2})?$",
                         "minimum": 0,
-                        "maximum": 1000
+                        "maximum": 10000000000000000
                     },
                     "rounding_step": {
                         "type": "integer",

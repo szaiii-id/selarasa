@@ -17,6 +17,8 @@ use App\Support\OutletContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Bulk copy and markup of one channel's prices from a source channel (or the
@@ -74,39 +76,47 @@ final class ChannelBulkPricingService
             return $this->replay($existing, $fingerprint);
         }
 
-        try {
-            return DB::transaction(function () use ($target, $payload, $user, $idempotencyKey, $fingerprint): array {
-                $plan = $this->plan($target, $payload, lock: true);
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            try {
+                return DB::transaction(function () use ($target, $payload, $user, $idempotencyKey, $fingerprint): array {
+                    $plan = $this->plan($target, $payload, lock: true);
 
-                ChannelPriceBulkLog::query()->create([
-                    'outlet_id' => $this->outletContext->id(),
-                    'source_ref' => (string) $payload['source_ref'],
-                    'target_sales_channel_id' => $target->id,
-                    'idempotency_key' => $idempotencyKey,
-                    'request_fingerprint' => $fingerprint,
-                    'parameters_json' => $this->canonicalParameters($target, $payload),
-                    'summary_json' => ['summary' => $plan['summary'], 'items' => $plan['items']],
-                    'reason' => (string) $payload['reason'],
-                    'executed_by' => $user->id,
-                ]);
+                    ChannelPriceBulkLog::query()->create([
+                        'outlet_id' => $this->outletContext->id(),
+                        'source_ref' => (string) $payload['source_ref'],
+                        'target_sales_channel_id' => $target->id,
+                        'idempotency_key' => $idempotencyKey,
+                        'request_fingerprint' => $fingerprint,
+                        'parameters_json' => $this->canonicalParameters($target, $payload),
+                        'summary_json' => ['summary' => $plan['summary'], 'items' => $plan['items']],
+                        'reason' => (string) $payload['reason'],
+                        'executed_by' => $user->id,
+                    ]);
 
-                $this->apply($plan['writes'], $user);
+                    $this->apply($plan['writes'], $user);
 
-                return ['summary' => $plan['summary'], 'items' => $plan['items']];
-            });
-        } catch (QueryException $exception) {
-            // A concurrent retry may have claimed the key between our lookup
-            // and insert; the unique index catches it.
-            if ((string) ($exception->errorInfo[0] ?? '') === '23505') {
+                    return ['summary' => $plan['summary'], 'items' => $plan['items']];
+                });
+            } catch (QueryException $exception) {
+                if ((string) ($exception->errorInfo[0] ?? '') !== '23505') {
+                    throw $exception;
+                }
+
+                // A concurrent retry may have claimed the key between our
+                // lookup and insert; the unique index catches it.
                 $existing = ChannelPriceBulkLog::query()->where('idempotency_key', $idempotencyKey)->first();
 
                 if ($existing !== null) {
                     return $this->replay($existing, $fingerprint);
                 }
-            }
 
-            throw $exception;
+                // Otherwise a concurrent writer created a price row we planned
+                // to insert. The transaction rolled back, so retry once with
+                // fresh state.
+            }
         }
+
+        throw new ConflictHttpException('Channel prices changed concurrently. Reload and try again.');
     }
 
     /**
@@ -136,7 +146,7 @@ final class ChannelBulkPricingService
     {
         $outletId = $this->outletContext->id();
         $scope = (string) $payload['scope'];
-        $source = $this->sourcePrices((string) $payload['source_ref'], $outletId);
+        $source = $this->sourcePrices((string) $payload['source_ref'], $outletId, $target);
 
         $summary = [
             'variants' => ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0],
@@ -195,13 +205,20 @@ final class ChannelBulkPricingService
                 continue;
             }
 
-            $price = $this->calculator->apply(
-                $sourcePrice['price'],
-                (string) $payload['markup_type'],
-                (string) $payload['markup_value'],
-                (string) ($payload['rounding_step'] ?? '0'),
-                (string) ($payload['rounding_mode'] ?? ChannelBulkPricingCalculator::ROUND_NEAREST),
-            );
+            try {
+                $price = $this->calculator->apply(
+                    $sourcePrice['price'],
+                    (string) $payload['markup_type'],
+                    (string) $payload['markup_value'],
+                    (string) ($payload['rounding_step'] ?? '0'),
+                    (string) ($payload['rounding_mode'] ?? ChannelBulkPricingCalculator::ROUND_NEAREST),
+                );
+            } catch (InvalidArgumentException) {
+                $summary['variants']['skipped']++;
+                $items[] = ['type' => 'variant', 'item_id' => $variantId, 'status' => 'skipped', 'reason' => 'price_out_of_range'];
+
+                continue;
+            }
 
             $row = $targetRows->get($variantId);
 
@@ -271,13 +288,20 @@ final class ChannelBulkPricingService
                 continue;
             }
 
-            $price = $this->calculator->apply(
-                $sourcePrice['price'],
-                (string) $payload['markup_type'],
-                (string) $payload['markup_value'],
-                (string) ($payload['rounding_step'] ?? '0'),
-                (string) ($payload['rounding_mode'] ?? ChannelBulkPricingCalculator::ROUND_NEAREST),
-            );
+            try {
+                $price = $this->calculator->apply(
+                    $sourcePrice['price'],
+                    (string) $payload['markup_type'],
+                    (string) $payload['markup_value'],
+                    (string) ($payload['rounding_step'] ?? '0'),
+                    (string) ($payload['rounding_mode'] ?? ChannelBulkPricingCalculator::ROUND_NEAREST),
+                );
+            } catch (InvalidArgumentException) {
+                $summary['modifier_options']['skipped']++;
+                $items[] = ['type' => 'modifier_option', 'item_id' => $optionId, 'status' => 'skipped', 'reason' => 'price_out_of_range'];
+
+                continue;
+            }
 
             $row = $targetRows->get($optionId);
 
@@ -314,7 +338,7 @@ final class ChannelBulkPricingService
      *     options: array<int, array{price: string, available: bool, reason: ?string}>
      * }
      */
-    private function sourcePrices(string $sourceRef, int $outletId): array
+    private function sourcePrices(string $sourceRef, int $outletId, SalesChannel $target): array
     {
         if ($sourceRef === self::SOURCE_BASE) {
             return [
@@ -337,6 +361,12 @@ final class ChannelBulkPricingService
             ?? throw ValidationException::withMessages([
                 'source_ref' => 'The source channel code is unknown.',
             ]);
+
+        if ($source->id === $target->id) {
+            throw ValidationException::withMessages([
+                'source_ref' => 'The source channel must differ from the target channel.',
+            ]);
+        }
 
         return [
             'variants' => OutletVariantChannelPrice::query()

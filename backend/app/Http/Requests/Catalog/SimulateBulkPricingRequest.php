@@ -6,6 +6,7 @@ namespace App\Http\Requests\Catalog;
 
 use App\Services\SalesChannel\ChannelBulkPricingCalculator;
 use App\Services\SalesChannel\ChannelBulkPricingService;
+use App\Support\BcMath;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -33,8 +34,22 @@ class SimulateBulkPricingRequest extends FormRequest
             'scope' => ['required', Rule::in(ChannelBulkPricingService::SCOPES)],
             'source_ref' => ['required', 'string', 'max:40'],
             'markup_type' => ['required', Rule::in(ChannelBulkPricingCalculator::MARKUP_TYPES)],
-            'markup_value' => ['required', 'numeric', 'min:0', 'max:1000', 'regex:/^\d+(\.\d{1,2})?$/'],
-            'rounding_step' => ['sometimes', 'integer', 'min:0', 'max:100000'],
+            'markup_value' => [
+                'required',
+                'numeric',
+                'min:0',
+                'max:'.ChannelBulkPricingCalculator::MAX_PRICE,
+                'regex:/^\d+(\.\d{1,2})?$/',
+                // A percentage markup is capped; a nominal one is money and is
+                // bounded by the price column instead.
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($this->input('markup_type') === ChannelBulkPricingCalculator::MARKUP_PERCENT
+                        && bccomp((string) $value, '1000', BcMath::SCALE) > 0) {
+                        $fail('A percentage markup may not exceed 1000.');
+                    }
+                },
+            ],
+            'rounding_step' => ['sometimes', 'integer', 'min:0', 'max:'.ChannelBulkPricingCalculator::MAX_ROUNDING_STEP],
             'rounding_mode' => ['sometimes', Rule::in(ChannelBulkPricingCalculator::ROUNDING_MODES)],
         ];
     }

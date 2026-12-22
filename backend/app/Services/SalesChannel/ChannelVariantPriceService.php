@@ -132,6 +132,7 @@ final class ChannelVariantPriceService
         return OutletProductVariant::query()
             ->where('outlet_id', $this->outletContext->id())
             ->where('product_variant_id', $variantId)
+            ->whereHas('productVariant')
             ->first()
             ?? throw new ModelNotFoundException('The variant is not assigned to this outlet.');
     }
@@ -183,6 +184,9 @@ final class ChannelVariantPriceService
 
         return OutletProductVariant::query()
             ->where('outlet_id', $outletId)
+            // An outlet row outlives a soft-deleted variant; hide it rather
+            // than dereferencing a null relation in the resource.
+            ->whereHas('productVariant')
             ->with(['productVariant.product'])
             ->when(
                 isset($filters['product_id']),
@@ -227,7 +231,11 @@ final class ChannelVariantPriceService
             'unavailable' => $query->where(fn (Builder $inner) => $inner
                 ->where('outlet_product_variants.is_available', false)
                 ->orWhereExists(fn ($sub) => $channelRow($sub)->where('outlet_variant_channel_prices.is_available_on_channel', false))),
-            default => $query->whereNotExists(fn ($sub) => $channelRow($sub)),
+            // Mirrors the status precedence: an unavailable outlet item is
+            // reported as unavailable, never as a missing channel price.
+            default => $query
+                ->where('outlet_product_variants.is_available', true)
+                ->whereNotExists(fn ($sub) => $channelRow($sub)),
         };
     }
 
