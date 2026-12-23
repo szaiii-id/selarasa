@@ -53,11 +53,13 @@ const mockOpenShift: CashierShift = {
   id: 1,
   user_id: 'uuid-1',
   shift_id: 1,
-  opening_balance: 500000,
+  opening_balance: '500000.00',
   closing_balance: null,
   expected_balance: null,
   variance: null,
   status: 'open',
+  version: 0,
+  reconciliation_status: 'open',
   notes: null,
   started_at: '2024-01-15T08:00:00+00:00',
   ended_at: null,
@@ -81,11 +83,13 @@ const mockClosedShift: CashierShift = {
   id: 2,
   user_id: 'uuid-2',
   shift_id: 2,
-  opening_balance: 500000,
-  closing_balance: 1250000,
-  expected_balance: 1250000,
-  variance: 0,
+  opening_balance: '500000.00',
+  closing_balance: '1250000.00',
+  expected_balance: '1250000.00',
+  variance: '0.00',
   status: 'closed',
+  version: 0,
+  reconciliation_status: 'legacy_unreconciled',
   notes: null,
   started_at: '2024-01-14T16:00:00+00:00',
   ended_at: '2024-01-15T00:00:00+00:00',
@@ -452,7 +456,7 @@ describe('CashierShiftTable Component', () => {
     it('[BVA - Closing Balance 0] Menampilkan "Rp 0" untuk closing balance 0', () => {
       const shiftWithZeroBalance = { 
         ...mockClosedShift, 
-        closing_balance: 0 
+        closing_balance: '0.00' 
       };
       const wrapper = createWrapper({ shifts: [shiftWithZeroBalance] });
       
@@ -612,7 +616,7 @@ describe('CashierShiftTable Component', () => {
     it('[Edge Case] Format currency untuk angka besar', () => {
       const shiftWithLargeBalance = {
         ...mockClosedShift,
-        closing_balance: 1000000000
+        closing_balance: '1000000000.00'
       };
       
       const wrapper = createWrapper({ shifts: [shiftWithLargeBalance] });

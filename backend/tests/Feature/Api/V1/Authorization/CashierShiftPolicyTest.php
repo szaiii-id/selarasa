@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -63,18 +64,19 @@ it('forbids backoffice cashier-shift viewAny for forbidden roles', function (cal
 it('allows forceClose for allowed roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
 
-    $this->postJson("/api/v1/backoffice/cashier-shifts/{$this->openShift->id}/force-close", [
-        'expected_balance' => 100000,
-        'closing_balance' => 100000,
-        'notes' => 'Device crash',
-    ])->assertStatus(Response::HTTP_OK);
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openShift->id}/force-close", [
+            'expected_version' => 0,
+            'closing_balance' => '100000.00',
+            'notes' => 'Device crash',
+        ])->assertStatus(Response::HTTP_OK);
 })->with('bo_cashier_shift_allowed');
 
 it('forbids forceClose for forbidden roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
     $this->postJson("/api/v1/backoffice/cashier-shifts/{$this->openShift->id}/force-close", [
-        'expected_balance' => 100000,
-        'closing_balance' => 100000,
+        'expected_version' => 0,
+        'closing_balance' => '100000.00',
         'notes' => 'Device crash',
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 })->with('bo_cashier_shift_forbidden');
@@ -128,19 +130,20 @@ it('forbids POS start shift for inventory', function (callable $actor) {
 // POS: close (owner is cashier; policy allows pos roles, service enforces ownership)
 it('allows POS close shift for owner role (cashier)', function () {
     Sanctum::actingAs($this->cashier);
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openShift->id}/close", [
-        'expected_balance' => 100000,
-        'closing_balance' => 100000,
-        'pin_code' => '123456',
-    ]);
+    $response = $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/pos/shifts/{$this->openShift->id}/close", [
+            'expected_version' => 0,
+            'closing_balance' => '100000.00',
+            'pin_code' => '123456',
+        ]);
     expect($response->status())->not->toBe(Response::HTTP_FORBIDDEN);
 });
 
 it('forbids POS close shift for inventory', function () {
     Sanctum::actingAs($this->inventory);
     $this->postJson("/api/v1/pos/shifts/{$this->openShift->id}/close", [
-        'expected_balance' => 100000,
-        'closing_balance' => 100000,
+        'expected_version' => 0,
+        'closing_balance' => '100000.00',
         'pin_code' => '123456',
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 });
@@ -152,7 +155,7 @@ it('allows POS handover for owner role (cashier)', function () {
         'to_user_id' => $this->manager->id,
         'to_user_pin' => '123456',
         'pin_code' => '123456',
-        'amount_counted' => 100000,
+        'amount_counted' => '100000.00',
     ]);
     expect($response->status())->not->toBe(Response::HTTP_FORBIDDEN);
 });
@@ -163,6 +166,6 @@ it('forbids POS handover for inventory', function () {
         'to_user_id' => $this->manager->id,
         'to_user_pin' => '123456',
         'pin_code' => '123456',
-        'amount_counted' => 100000,
+        'amount_counted' => '100000.00',
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 });

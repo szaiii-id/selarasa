@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, VueWrapper } from '@vue/test-utils';
+import { createPinia } from 'pinia';
 import CashierShiftDetailModal from '../CashierShiftDetailModal.vue';
 import type { CashierShift, ShiftHandover } from '@/features/shifts/types/shift';
 
@@ -64,11 +65,13 @@ const mockOpenShift: CashierShift = {
   id: 1,
   user_id: 'uuid-1',
   shift_id: 1,
-  opening_balance: 500000,
+  opening_balance: '500000.00',
   closing_balance: null,
   expected_balance: null,
   variance: null,
   status: 'open',
+  version: 0,
+  reconciliation_status: 'open',
   notes: null,
   started_at: '2024-01-15T08:00:00+00:00',
   ended_at: null,
@@ -89,11 +92,13 @@ const mockClosedShift: CashierShift = {
   id: 2,
   user_id: 'uuid-2',
   shift_id: 2,
-  opening_balance: 500000,
-  closing_balance: 1250000,
-  expected_balance: 1250000,
-  variance: 0,
+  opening_balance: '500000.00',
+  closing_balance: '1250000.00',
+  expected_balance: '1250000.00',
+  variance: '0.00',
   status: 'closed',
+  version: 0,
+  reconciliation_status: 'legacy_unreconciled',
   notes: 'Shift closed normally',
   started_at: '2024-01-14T16:00:00+00:00',
   ended_at: '2024-01-15T00:00:00+00:00',
@@ -113,7 +118,7 @@ const mockClosedShift: CashierShift = {
 const mockForceClosedShift: CashierShift = {
   ...mockClosedShift,
   id: 3,
-  variance: -50000,
+  variance: '-50000.00',
   closed_by_user: mockAdmin,
   notes: 'Force closed due to emergency',
   handovers: []
@@ -122,7 +127,7 @@ const mockForceClosedShift: CashierShift = {
 // Type ShiftHandover dengan from_user dan to_user yang hanya memiliki id dan name (tanpa username)
 const mockHandover: ShiftHandover = {
   id: 1,
-  amount_counted: 750000,
+  amount_counted: '750000.00',
   notes: 'Handover to afternoon shift',
   created_at: '2024-01-15T12:00:00+00:00',
   from_user: {
@@ -153,6 +158,7 @@ const createWrapper = (props = {}): VueWrapper => {
       ...props
     },
     global: {
+      plugins: [createPinia()],
       stubs: {
         Transition: false
       }
@@ -265,7 +271,7 @@ describe('CashierShiftDetailModal Component', () => {
       const wrapper = createWrapper({ shift: mockForceClosedShift });
       
       expect(wrapper.text()).toContain('Variance');
-      expect(wrapper.text()).toContain('Rp -50.000');
+      expect(wrapper.text()).toContain('-Rp 50.000');
       
       const varianceCard = wrapper.findAll('.p-4.bg-surface').find(card => 
         card.text().includes('Variance')
@@ -276,7 +282,7 @@ describe('CashierShiftDetailModal Component', () => {
     it('[Partisi 5 - Variance Plus] Menampilkan variance positif dengan warna success', () => {
       const shiftWithPositiveVariance: CashierShift = {
         ...mockClosedShift,
-        variance: 50000
+        variance: '50000.00'
       };
       const wrapper = createWrapper({ shift: shiftWithPositiveVariance });
       
@@ -317,7 +323,7 @@ describe('CashierShiftDetailModal Component', () => {
     it('[Edge Case] Menampilkan "Unknown" untuk user yang tidak ada di handover', () => {
       const handoverWithNullUsers: ShiftHandover = {
         id: 1,
-        amount_counted: 750000,
+        amount_counted: '750000.00',
         notes: null,
         created_at: '2024-01-15T12:00:00+00:00',
         from_user: null,
@@ -393,7 +399,7 @@ describe('CashierShiftDetailModal Component', () => {
     it('[BVA - Opening Balance 0] Menampilkan "Rp 0" untuk opening balance 0', () => {
       const shiftWithZeroBalance: CashierShift = {
         ...mockOpenShift,
-        opening_balance: 0
+        opening_balance: '0.00'
       };
       const wrapper = createWrapper({ shift: shiftWithZeroBalance });
       
@@ -469,7 +475,7 @@ describe('CashierShiftDetailModal Component', () => {
     it('[Edge Case] Format currency untuk angka besar', () => {
       const shiftWithLargeBalance: CashierShift = {
         ...mockClosedShift,
-        opening_balance: 1000000000
+        opening_balance: '1000000000.00'
       };
       const wrapper = createWrapper({ shift: shiftWithLargeBalance });
       

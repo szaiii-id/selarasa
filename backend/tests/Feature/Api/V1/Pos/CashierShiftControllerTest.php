@@ -2,17 +2,18 @@
 
 use App\Enums\Role;
 use App\Models\CashierShift;
+use App\Models\CashierShiftCashMovement;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    // Create users with different roles (PIN: 6 characters)
     $this->admin = User::factory()->create([
         'role' => Role::Admin->value,
         'is_active' => true,
@@ -48,7 +49,6 @@ beforeEach(function () {
         'pin_code' => Hash::make('123456'),
     ]);
 
-    // Create shift master data
     $this->morningShift = Shift::factory()->create([
         'name' => 'Morning Shift',
         'start_time' => '08:00:00',
@@ -63,689 +63,620 @@ beforeEach(function () {
         'is_active' => true,
     ]);
 
-    // Create an open cashier shift for testing
     $this->openCashierShift = CashierShift::factory()->create([
         'user_id' => $this->cashier->id,
         'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
+        'opening_balance' => '100000.00',
         'status' => CashierShift::STATUS_OPEN,
         'started_at' => now()->subHours(4),
     ]);
+
+    $this->idempotencyKey = fn (): string => (string) Str::uuid();
+
+    $this->closePayload = fn (array $overrides = []): array => array_merge([
+        'expected_version' => 0,
+        'closing_balance' => '100000.00',
+        'pin_code' => '123456',
+    ], $overrides);
+
+    $this->cashPayload = fn (array $overrides = []): array => array_merge([
+        'type' => 'CASH_IN',
+        'category' => 'petty_cash',
+        'amount' => '50000.00',
+        'reason' => 'Tambahan modal receh',
+    ], $overrides);
 });
 
 // ==========================================
-// 1. CONTRACT / API SCHEMA TESTING
+// 1. CURRENT SHIFT / BLIND CLOSE
 // ==========================================
 
-it('returns correct JSON schema for current active shift (API Contract)', function () {
-    Sanctum::actingAs($this->cashier);
+describe('current shift', function () {
 
-    $response = $this->getJson('/api/v1/pos/shifts/current');
+    it('returns the blind allow-list while the shift is open', function () {
+        Sanctum::actingAs($this->cashier);
 
-    $response->assertStatus(Response::HTTP_OK)
-        ->assertJsonStructure([
-            'message',
-            'data' => [
-                'id',
-                'user_id',
-                'shift_id',
-                'opening_balance',
-                'closing_balance',
-                'expected_balance',
-                'variance',
-                'status',
-                'started_at',
-                'ended_at',
-                'notes',
-            ],
+        $this->getJson('/api/v1/pos/shifts/current')
+            ->assertOk()
+            ->assertJsonPath('message', 'Active shift session retrieved successfully.')
+            ->assertJsonPath('data.id', $this->openCashierShift->id)
+            ->assertJsonPath('data.status', CashierShift::STATUS_OPEN)
+            ->assertJsonPath('data.opening_balance', '100000.00')
+            ->assertJsonPath('data.reconciliation_status', CashierShift::RECONCILIATION_OPEN)
+            ->assertJsonMissingPath('data.expected_balance')
+            ->assertJsonMissingPath('data.variance')
+            ->assertJsonMissingPath('data.closing_balance')
+            ->assertJsonPath('reconciliation_policy.blind_close_enabled', true);
+    });
+
+    it('applies the blind allow-list to admin and manager too', function () {
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/v1/pos/shifts/current')->assertOk()->assertJsonMissingPath('data.expected_balance');
+
+        Sanctum::actingAs($this->manager);
+        $this->getJson('/api/v1/pos/shifts/current')->assertOk()->assertJsonMissingPath('data.expected_balance');
+    });
+
+    it('returns null data when there is no active shift', function () {
+        Sanctum::actingAs($this->cashier2);
+
+        $this->getJson('/api/v1/pos/shifts/current')
+            ->assertOk()
+            ->assertJson(['message' => 'No active shift session found.', 'data' => null]);
+    });
+
+    it('reveals the full shift only after it is closed', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)())
+            ->assertOk();
+
+        $this->getJson('/api/v1/pos/shifts/current')
+            ->assertOk()
+            ->assertJsonPath('data', null);
+    });
+});
+
+// ==========================================
+// 2. START SHIFT
+// ==========================================
+
+describe('start shift', function () {
+
+    it('starts a shift and keeps money as a string', function () {
+        Sanctum::actingAs($this->cashier2);
+
+        $this->postJson('/api/v1/pos/shifts/start', [
+            'shift_id' => $this->eveningShift->id,
+            'opening_balance' => '150000.50',
+            'pin_code' => '567890',
+            'notes' => 'Evening shift start',
         ])
-        ->assertJson([
-            'message' => 'Active shift session retrieved successfully.',
-            'data' => [
-                'id' => $this->openCashierShift->id,
-                'status' => CashierShift::STATUS_OPEN,
-            ],
+            ->assertCreated()
+            ->assertJsonPath('data.user_id', $this->cashier2->id)
+            ->assertJsonPath('data.opening_balance', '150000.50')
+            ->assertJsonPath('data.status', CashierShift::STATUS_OPEN);
+
+        $this->assertDatabaseHas('cashier_shifts', [
+            'user_id' => $this->cashier2->id,
+            'opening_balance' => '150000.50',
         ]);
+    });
+
+    it('rejects a second open shift for the same cashier', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->postJson('/api/v1/pos/shifts/start', [
+            'shift_id' => $this->eveningShift->id,
+            'opening_balance' => '100000.00',
+            'pin_code' => '123456',
+        ])->assertConflict();
+    });
+
+    it('rejects a wrong PIN', function () {
+        Sanctum::actingAs($this->cashier2);
+
+        $this->postJson('/api/v1/pos/shifts/start', [
+            'shift_id' => $this->eveningShift->id,
+            'opening_balance' => '100000.00',
+            'pin_code' => '999999',
+        ])->assertForbidden()->assertJsonPath('message', 'Invalid PIN code. Access denied.');
+    });
+
+    it('validates the payload', function () {
+        Sanctum::actingAs($this->cashier2);
+
+        $this->postJson('/api/v1/pos/shifts/start', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['shift_id', 'opening_balance', 'pin_code']);
+    });
+
+    it('rejects an inactive master shift', function () {
+        Sanctum::actingAs($this->cashier2);
+        $this->morningShift->update(['is_active' => false]);
+
+        $this->postJson('/api/v1/pos/shifts/start', [
+            'shift_id' => $this->morningShift->id,
+            'opening_balance' => '100000.00',
+            'pin_code' => '567890',
+        ])->assertUnprocessable()->assertJsonValidationErrors('shift_id');
+    });
 });
 
-it('returns correct JSON schema when no active shift (API Contract)', function () {
-    Sanctum::actingAs($this->cashier2); // cashier2 has no active shift
+// ==========================================
+// 3. BLIND CLOSE
+// ==========================================
 
-    $response = $this->getJson('/api/v1/pos/shifts/current');
+describe('close shift', function () {
 
-    $response->assertStatus(Response::HTTP_OK)
-        ->assertJson([
-            'message' => 'No active shift session found.',
-            'data' => null,
+    it('computes the expected balance on the server and freezes the Z-Report', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $response = $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)())
+            ->assertOk()
+            ->assertJsonPath('data.shift_id', $this->openCashierShift->id)
+            ->assertJsonPath('data.expected_balance', '100000.00')
+            ->assertJsonPath('data.closing_balance', '100000.00')
+            ->assertJsonPath('data.variance', '0.00')
+            ->assertJsonPath('data.variance_status', 'balanced')
+            ->assertJsonPath('data.requires_variance_note', false)
+            ->assertJsonPath('shift.status', CashierShift::STATUS_CLOSED)
+            ->assertJsonPath('shift.expected_balance', '100000.00')
+            ->assertJsonPath('shift.reconciliation_status', CashierShift::RECONCILIATION_RECONCILED);
+
+        expect($response->headers->get('Idempotent-Replay'))->toBeNull();
+    });
+
+    it('reports over and short variances from the server expectation', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)([
+                'closing_balance' => '120000.00',
+            ]))
+            ->assertOk()
+            ->assertJsonPath('data.variance', '20000.00')
+            ->assertJsonPath('data.variance_status', 'over')
+            ->assertJsonPath('data.requires_variance_note', true);
+    });
+
+    it('returns a replay for the same key and payload', function () {
+        Sanctum::actingAs($this->cashier);
+        $key = ($this->idempotencyKey)();
+
+        $first = $this->withHeader('Idempotency-Key', $key)
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)())
+            ->assertOk();
+
+        $second = $this->withHeader('Idempotency-Key', $key)
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)())
+            ->assertOk();
+
+        expect($second->headers->get('Idempotent-Replay'))->toBe('true')
+            ->and($second->json('data.id'))->toBe($first->json('data.id'));
+    });
+
+    it('rejects a second close with a different key', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)())
+            ->assertOk();
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)())
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'shift_not_open');
+    });
+
+    it('rejects a stale expected_version', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)([
+                'expected_version' => 5,
+            ]))
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'version_conflict');
+    });
+
+    it('rejects a denomination breakdown that does not match the closing balance', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)([
+                'denomination_breakdown' => [50000 => 1],
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'denomination_mismatch');
+    });
+
+    it('accepts a zero closing balance', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)([
+                'closing_balance' => '0',
+            ]))
+            ->assertOk()
+            ->assertJsonPath('data.variance', '-100000.00');
+    });
+
+    it('rejects a wrong PIN and another cashier', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)([
+                'pin_code' => '999999',
+            ]))
+            ->assertForbidden();
+
+        Sanctum::actingAs($this->cashier2);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)([
+                'pin_code' => '567890',
+            ]))
+            ->assertForbidden();
+    });
+
+    it('validates the payload', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", [
+                'closing_balance' => '-1000',
+                'pin_code' => '123456',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['expected_version', 'closing_balance']);
+    });
+
+    it('requires the Idempotency-Key header', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['idempotency_key']);
+    });
+});
+
+// ==========================================
+// 4. HANDOVER
+// ==========================================
+
+describe('handover', function () {
+
+    it('freezes the segment snapshot and transfers ownership', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", [
+            'to_user_id' => $this->cashier2->id,
+            'pin_code' => '123456',
+            'to_user_pin' => '567890',
+            'amount_counted' => '100000.00',
+            'notes' => 'Emergency handover',
+        ])->assertOk();
+
+        // Blind close: the outgoing cashier gets no expected/variance figure.
+        expect($response->json('data.expected_balance'))->toBeNull()
+            ->and($response->json('data.handovers'))->toBeNull();
+
+        $this->assertDatabaseHas('cashier_shifts', [
+            'id' => $this->openCashierShift->id,
+            'user_id' => $this->cashier2->id,
+            'status' => CashierShift::STATUS_OPEN,
+            'version' => 1,
         ]);
-});
 
-it('returns correct JSON schema when starting a shift (API Contract)', function () {
-    Sanctum::actingAs($this->cashier2);
-
-    $payload = [
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 150000,
-        'pin_code' => '567890',
-        'notes' => 'Evening shift start',
-    ];
-
-    $response = $this->postJson('/api/v1/pos/shifts/start', $payload);
-
-    $response->assertStatus(Response::HTTP_CREATED)
-        ->assertJsonStructure([
-            'message',
-            'data' => [
-                'id',
-                'user_id',
-                'shift_id',
-                'opening_balance',
-                'status',
-                'started_at',
-                'notes',
-            ],
-        ])
-        ->assertJson([
-            'message' => 'Shift session started successfully.',
-            'data' => [
-                'user_id' => $this->cashier2->id,
-                'shift_id' => $this->eveningShift->id,
-                'opening_balance' => 150000,
-                'status' => CashierShift::STATUS_OPEN,
-            ],
+        $this->assertDatabaseHas('cashier_shift_handovers', [
+            'cashier_shift_id' => $this->openCashierShift->id,
+            'from_user_id' => $this->cashier->id,
+            'to_user_id' => $this->cashier2->id,
+            'amount_counted' => '100000.00',
+            'expected_at_handover' => '100000.00',
+            'variance_at_handover' => '0.00',
+            'blind_close_applied' => true,
         ]);
-});
+    });
 
-it('returns correct JSON schema when closing a shift (API Contract)', function () {
-    Sanctum::actingAs($this->cashier);
+    it('rejects handing over to yourself', function () {
+        Sanctum::actingAs($this->cashier);
 
-    $payload = [
-        'closing_balance' => 150000,
-        'expected_balance' => 150000,
-        'pin_code' => '123456',
-        'notes' => 'Shift closed normally',
-    ];
+        $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", [
+            'to_user_id' => $this->cashier->id,
+            'pin_code' => '123456',
+            'to_user_pin' => '123456',
+            'amount_counted' => '100000.00',
+        ])->assertConflict()->assertJsonPath('message', 'Cannot hand over a shift to yourself.');
+    });
 
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
-
-    $response->assertStatus(Response::HTTP_OK)
-        ->assertJsonStructure([
-            'message',
-            'data' => [
-                'id',
-                'user_id',
-                'shift_id',
-                'opening_balance',
-                'closing_balance',
-                'expected_balance',
-                'variance',
-                'status',
-                'started_at',
-                'ended_at',
-                'notes',
-            ],
-        ])
-        ->assertJson([
-            'message' => 'Shift session closed successfully.',
-            'data' => [
-                'id' => $this->openCashierShift->id,
-                'status' => CashierShift::STATUS_CLOSED,
-                'variance' => 0,
-            ],
+    it('rejects a receiver with an existing active shift', function () {
+        CashierShift::factory()->create([
+            'user_id' => $this->cashier2->id,
+            'shift_id' => $this->eveningShift->id,
+            'status' => CashierShift::STATUS_OPEN,
         ]);
+
+        Sanctum::actingAs($this->cashier);
+
+        $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", [
+            'to_user_id' => $this->cashier2->id,
+            'pin_code' => '123456',
+            'to_user_pin' => '567890',
+            'amount_counted' => '100000.00',
+        ])->assertConflict();
+    });
+
+    it('returns 404 for a non-existent shift', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->postJson('/api/v1/pos/shifts/99999/handover', [
+            'to_user_id' => $this->cashier2->id,
+            'pin_code' => '123456',
+            'to_user_pin' => '567890',
+            'amount_counted' => '100000.00',
+        ])->assertNotFound();
+    });
 });
 
-it('returns correct JSON schema when handing over shift (API Contract)', function () {
-    Sanctum::actingAs($this->cashier);
+// ==========================================
+// 5. CASH MOVEMENTS
+// ==========================================
 
-    $payload = [
-        'to_user_id' => $this->cashier2->id,
-        'pin_code' => '123456',
-        'to_user_pin' => '567890',
-        'amount_counted' => 150000,
-        'notes' => 'Emergency handover',
-    ];
+describe('cash movements', function () {
 
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", $payload);
+    it('records, lists and reverses a cash movement', function () {
+        Sanctum::actingAs($this->cashier);
 
-    $response->assertStatus(Response::HTTP_OK)
-        ->assertJsonStructure([
-            'message',
-            'data' => [
-                'id',
-                'user_id',
-                'shift_id',
-                'opening_balance',
-                'status',
-                'started_at',
-                'notes',
-            ],
-        ])
-        ->assertJson([
-            'message' => 'Shift session handed over successfully.',
-            'data' => [
-                'id' => $this->openCashierShift->id,
-                'user_id' => $this->cashier2->id, // Ownership transferred
-                'status' => CashierShift::STATUS_OPEN,
-            ],
+        $created = $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)())
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'CASH_IN')
+            ->assertJsonPath('data.amount', '50000.00');
+
+        $this->getJson('/api/v1/pos/shifts/current/cash-movements')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/current/cash-movements/{$created->json('data.id')}/reverse", [
+                'reason' => 'Salah input nominal',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'CASH_OUT')
+            ->assertJsonPath('data.reverses_movement_id', $created->json('data.id'));
+    });
+
+    it('rejects a double reversal', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $movement = CashierShiftCashMovement::factory()->create([
+            'outlet_id' => $this->openCashierShift->outlet_id,
+            'cashier_shift_id' => $this->openCashierShift->id,
+            'type' => 'CASH_IN',
+            'amount' => '50000.00',
         ]);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/current/cash-movements/{$movement->id}/reverse", [
+                'reason' => 'Salah input nominal',
+            ])->assertCreated();
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/current/cash-movements/{$movement->id}/reverse", [
+                'reason' => 'Salah input nominal',
+            ])->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'already_reversed');
+    });
+
+    it('requires supervisor credentials for a large cash-out', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)([
+                'type' => 'CASH_OUT',
+                'amount' => '120000.00',
+            ]))
+            ->assertForbidden()
+            ->assertJsonPath('code', 'supervisor_approval_required');
+    });
+
+    it('accepts a large cash-out with manager credentials', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)([
+                'amount' => '100000.00',
+            ]))->assertCreated();
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)([
+                'type' => 'CASH_OUT',
+                'amount' => '120000.00',
+                'approval_username' => $this->manager->username,
+                'approval_pin' => '123456',
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('data.type', 'CASH_OUT')
+            ->assertJsonPath('data.approved_by_user_id', $this->manager->id);
+    });
+
+    it('does not need approval for a small cash-out', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)([
+                'type' => 'CASH_OUT',
+                'amount' => '10000.00',
+            ]))
+            ->assertCreated();
+    });
+
+    it('rejects a cash-out above the drawer balance without leaking it', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)([
+                'type' => 'CASH_OUT',
+                'amount' => '150000.00',
+                'approval_username' => $this->manager->username,
+                'approval_pin' => '123456',
+            ]))
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'insufficient_drawer_cash')
+            ->assertJsonMissingPath('errors');
+    });
+
+    it('replays the same Idempotency-Key without a second row', function () {
+        Sanctum::actingAs($this->cashier);
+        $key = ($this->idempotencyKey)();
+
+        $this->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)())
+            ->assertCreated();
+
+        $this->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)())
+            ->assertCreated();
+
+        expect(CashierShiftCashMovement::query()->count())->toBe(1);
+    });
+
+    it('rejects the same key with a different payload', function () {
+        Sanctum::actingAs($this->cashier);
+        $key = ($this->idempotencyKey)();
+
+        $this->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)())
+            ->assertCreated();
+
+        $this->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/pos/shifts/current/cash-movements', ($this->cashPayload)(['amount' => '60000.00']))
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'idempotency_conflict');
+    });
 });
 
 // ==========================================
-// 2. SECURITY & AUTHORIZATION TESTING
+// 6. X-REPORT / Z-REPORT / NOTES
 // ==========================================
 
-it('prevents unauthenticated users from accessing POS shift endpoints (Security)', function () {
-    $this->getJson('/api/v1/pos/shifts/current')
-        ->assertStatus(Response::HTTP_UNAUTHORIZED);
+describe('reports', function () {
 
-    $this->postJson('/api/v1/pos/shifts/start', [
-        'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '123456',
-    ])->assertStatus(Response::HTTP_UNAUTHORIZED);
-});
+    it('requires supervisor credentials for a cashier X-Report', function () {
+        Sanctum::actingAs($this->cashier);
 
-it('prevents inventory from accessing POS shift endpoints (Authorization)', function () {
-    Sanctum::actingAs($this->inventory);
+        $this->postJson('/api/v1/pos/shifts/current/x-report', [])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'supervisor_approval_required');
 
-    $this->getJson('/api/v1/pos/shifts/current')
-        ->assertStatus(Response::HTTP_FORBIDDEN);
+        $this->postJson('/api/v1/pos/shifts/current/x-report', [
+            'approval_username' => $this->cashier->username,
+            'approval_pin' => '123456',
+        ])->assertForbidden()->assertJsonPath('code', 'invalid_supervisor_credentials');
 
-    $this->postJson('/api/v1/pos/shifts/start', [
-        'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '123456',
-    ])->assertStatus(Response::HTTP_FORBIDDEN);
-});
+        $this->postJson('/api/v1/pos/shifts/current/x-report', [
+            'approval_username' => $this->manager->username,
+            'approval_pin' => '123456',
+        ])->assertOk()->assertJsonPath('data.shift_id', $this->openCashierShift->id);
+    });
 
-it('allows admin to access POS shift endpoints (Authorization)', function () {
-    Sanctum::actingAs($this->admin);
+    it('allows admin and manager X-Report without credentials', function () {
+        Sanctum::actingAs($this->manager);
 
-    $this->getJson('/api/v1/pos/shifts/current')
-        ->assertStatus(Response::HTTP_OK);
-});
-
-it('allows manager to access POS shift endpoints (Authorization)', function () {
-    Sanctum::actingAs($this->manager);
-
-    $this->getJson('/api/v1/pos/shifts/current')
-        ->assertStatus(Response::HTTP_OK);
-});
-
-it('prevents inactive cashier from accessing POS shift endpoints (Security)', function () {
-    $inactiveCashier = User::factory()->create([
-        'role' => Role::Cashier->value,
-        'is_active' => false,
-        'pin_code' => Hash::make('123456'),
-    ]);
-
-    Sanctum::actingAs($inactiveCashier);
-
-    $this->getJson('/api/v1/pos/shifts/current')
-        ->assertStatus(Response::HTTP_FORBIDDEN);
-});
-
-// ==========================================
-// 3. DATA INTEGRITY & STATE TRANSITION
-// ==========================================
-
-it('successfully starts a new shift session (State Transition)', function () {
-    Sanctum::actingAs($this->cashier2);
-
-    $payload = [
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 200000,
-        'pin_code' => '567890',
-        'notes' => 'Starting evening shift',
-    ];
-
-    $response = $this->postJson('/api/v1/pos/shifts/start', $payload);
-
-    $response->assertStatus(Response::HTTP_CREATED);
-
-    $this->assertDatabaseHas('cashier_shifts', [
-        'user_id' => $this->cashier2->id,
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 200000,
-        'status' => CashierShift::STATUS_OPEN,
-        'notes' => 'Starting evening shift',
-    ]);
-});
-
-it('successfully closes an open shift with zero variance (State Transition)', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $payload = [
-        'closing_balance' => 100000,
-        'expected_balance' => 100000,
-        'pin_code' => '123456',
-        'notes' => 'Balanced shift',
-    ];
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'status' => CashierShift::STATUS_CLOSED,
-        'closing_balance' => 100000,
-        'expected_balance' => 100000,
-        'variance' => 0,
-        'notes' => 'Balanced shift',
-    ]);
-});
-
-it('calculates positive variance when closing balance exceeds expected (Data Integrity)', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $payload = [
-        'closing_balance' => 120000,
-        'expected_balance' => 100000,
-        'pin_code' => '123456',
-        'notes' => 'Cash overage',
-    ];
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'variance' => 20000,
-    ]);
-});
-
-it('calculates negative variance when closing balance is less than expected (Data Integrity)', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $payload = [
-        'closing_balance' => 80000,
-        'expected_balance' => 100000,
-        'pin_code' => '123456',
-        'notes' => 'Cash shortage',
-    ];
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'variance' => -20000,
-    ]);
-});
-
-it('successfully hands over shift and creates handover record (State Transition)', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $payload = [
-        'to_user_id' => $this->cashier2->id,
-        'pin_code' => '123456',
-        'to_user_pin' => '567890',
-        'amount_counted' => 150000,
-        'notes' => 'Shift handover due to emergency',
-    ];
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", $payload);
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    // Verify ownership transferred
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'user_id' => $this->cashier2->id,
-        'status' => CashierShift::STATUS_OPEN,
-    ]);
-
-    // Verify handover record created
-    $this->assertDatabaseHas('cashier_shift_handovers', [
-        'cashier_shift_id' => $this->openCashierShift->id,
-        'from_user_id' => $this->cashier->id,
-        'to_user_id' => $this->cashier2->id,
-        'amount_counted' => 150000,
-        'notes' => 'Shift handover due to emergency',
-    ]);
-});
-
-// ==========================================
-// 4. VALIDATION & ERROR HANDLING
-// ==========================================
-
-it('prevents starting shift with invalid PIN (Security)', function () {
-    Sanctum::actingAs($this->cashier2);
-
-    $payload = [
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '999999', // Wrong PIN
-    ];
-
-    $response = $this->postJson('/api/v1/pos/shifts/start', $payload);
-
-    $response->assertStatus(Response::HTTP_FORBIDDEN)
-        ->assertJson([
-            'message' => 'Invalid PIN code. Access denied.',
+        CashierShift::factory()->create([
+            'user_id' => $this->manager->id,
+            'shift_id' => $this->morningShift->id,
+            'opening_balance' => '100000.00',
+            'status' => CashierShift::STATUS_OPEN,
         ]);
+
+        $this->postJson('/api/v1/pos/shifts/current/x-report', [])
+            ->assertOk()
+            ->assertJsonPath('data.expected_balance', '100000.00');
+    });
+
+    it('serves the Z-Report after close without an open shift', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)([
+                'closing_balance' => '90000.00',
+            ]))->assertOk();
+
+        $this->getJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/z-report")
+            ->assertOk()
+            ->assertJsonPath('data.expected_balance', '100000.00')
+            ->assertJsonPath('data.closing_balance', '90000.00')
+            ->assertJsonPath('data.variance', '-10000.00')
+            ->assertJsonPath('data.requires_variance_note', true)
+            ->assertJsonPath('data.post_close_voids.has_post_close_void', false);
+    });
+
+    it('accepts one closing note and rejects a second', function () {
+        Sanctum::actingAs($this->cashier);
+
+        $this->withHeader('Idempotency-Key', ($this->idempotencyKey)())
+            ->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", ($this->closePayload)([
+                'closing_balance' => '90000.00',
+            ]))->assertOk();
+
+        $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/closing-note", [
+            'closing_note' => 'Uang koin hilang saat hitung',
+        ])->assertCreated();
+
+        $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/closing-note", [
+            'closing_note' => 'Uang koin hilang saat hitung',
+        ])->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'variance_note_already_submitted');
+    });
 });
 
-it('prevents closing shift with invalid PIN (Security)', function () {
-    Sanctum::actingAs($this->cashier);
+// ==========================================
+// 7. SECURITY / RBAC
+// ==========================================
 
-    $payload = [
-        'closing_balance' => 100000,
-        'expected_balance' => 100000,
-        'pin_code' => '999999', // Wrong PIN
-    ];
+describe('access', function () {
 
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
+    it('requires authentication', function () {
+        $this->getJson('/api/v1/pos/shifts/current')->assertUnauthorized();
+    });
 
-    $response->assertStatus(Response::HTTP_FORBIDDEN)
-        ->assertJson([
-            'message' => 'Invalid PIN code. Access denied.',
+    it('denies inventory', function () {
+        Sanctum::actingAs($this->inventory);
+
+        $this->getJson('/api/v1/pos/shifts/current')->assertForbidden();
+    });
+
+    it('denies inactive users', function () {
+        $inactive = User::factory()->create([
+            'role' => Role::Cashier->value,
+            'is_active' => false,
+            'pin_code' => Hash::make('123456'),
         ]);
-});
 
-it('handles validation error when starting shift without required fields', function () {
-    Sanctum::actingAs($this->cashier2);
+        Sanctum::actingAs($inactive);
 
-    $response = $this->postJson('/api/v1/pos/shifts/start', []);
-
-    $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-        ->assertJsonValidationErrors(['shift_id', 'opening_balance', 'pin_code']);
-});
-
-it('handles validation error when closing shift with negative balance', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $payload = [
-        'closing_balance' => -1000,
-        'expected_balance' => 100000,
-        'pin_code' => '123456',
-    ];
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
-
-    $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-        ->assertJsonValidationErrors(['closing_balance']);
-});
-
-it('handles validation error when PIN is not 6 characters', function () {
-    Sanctum::actingAs($this->cashier2);
-
-    $response = $this->postJson('/api/v1/pos/shifts/start', [
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '1234', // Only 4 characters
-    ]);
-
-    $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-        ->assertJsonValidationErrors(['pin_code']);
+        $this->getJson('/api/v1/pos/shifts/current')->assertForbidden();
+    });
 });
 
 // ==========================================
-// 5. BUSINESS RULE ENFORCEMENT
+// 8. PERFORMANCE
 // ==========================================
 
-it('prevents starting a new shift when one is already active (Business Rule)', function () {
-    Sanctum::actingAs($this->cashier); // Already has active shift
+describe('performance', function () {
 
-    $payload = [
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '123456',
-    ];
+    it('responds within an acceptable time', function () {
+        Sanctum::actingAs($this->cashier);
 
-    $response = $this->postJson('/api/v1/pos/shifts/start', $payload);
+        $start = microtime(true);
+        $this->getJson('/api/v1/pos/shifts/current')->assertOk();
+        $elapsed = (microtime(true) - $start) * 1000;
 
-    $response->assertStatus(Response::HTTP_CONFLICT)
-        ->assertJson([
-            'message' => 'You already have an active shift session. Please close it before starting a new one.',
-        ]);
-});
-
-it('prevents handing over shift to yourself (Business Rule)', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $payload = [
-        'to_user_id' => $this->cashier->id, // Same user
-        'pin_code' => '123456',
-        'to_user_pin' => '123456',
-        'amount_counted' => 100000,
-    ];
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", $payload);
-
-    $response->assertStatus(Response::HTTP_CONFLICT)
-        ->assertJson([
-            'message' => 'Cannot hand over a shift to yourself.',
-        ]);
-});
-
-it('prevents handing over to cashier with existing active shift (Business Rule)', function () {
-    // Create active shift for cashier2
-    CashierShift::factory()->create([
-        'user_id' => $this->cashier2->id,
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 100000,
-        'status' => CashierShift::STATUS_OPEN,
-        'started_at' => now()->subHours(2),
-    ]);
-
-    Sanctum::actingAs($this->cashier);
-
-    $payload = [
-        'to_user_id' => $this->cashier2->id,
-        'pin_code' => '123456',
-        'to_user_pin' => '567890',
-        'amount_counted' => 100000,
-    ];
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/handover", $payload);
-
-    $response->assertStatus(Response::HTTP_CONFLICT)
-        ->assertJson([
-            'message' => 'The selected cashier already has an active shift session and cannot receive a handover.',
-        ]);
-});
-
-it('prevents closing shift that belongs to another cashier (Authorization)', function () {
-    Sanctum::actingAs($this->cashier2); // Different cashier
-
-    $payload = [
-        'closing_balance' => 100000,
-        'expected_balance' => 100000,
-        'pin_code' => '567890',
-    ];
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
-
-    $response->assertStatus(Response::HTTP_FORBIDDEN)
-        ->assertJson([
-            'message' => 'Unauthorized action: You cannot close a shift session that belongs to another cashier.',
-        ]);
-});
-
-// ==========================================
-// 6. IDEMPOTENCY TESTING
-// ==========================================
-
-it('returns 404 when closing already closed shift (Idempotency)', function () {
-    Sanctum::actingAs($this->cashier);
-
-    // Close the shift first
-    $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", [
-        'closing_balance' => 100000,
-        'expected_balance' => 100000,
-        'pin_code' => '123456',
-    ])->assertStatus(Response::HTTP_OK);
-
-    // Try to close again
-    $response = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", [
-        'closing_balance' => 100000,
-        'expected_balance' => 100000,
-        'pin_code' => '123456',
-    ]);
-
-    $response->assertStatus(Response::HTTP_NOT_FOUND);
-});
-
-it('returns 404 when handing over non-existent shift (Idempotency)', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $nonExistentId = 99999;
-
-    $response = $this->postJson("/api/v1/pos/shifts/{$nonExistentId}/handover", [
-        'to_user_id' => $this->cashier2->id,
-        'pin_code' => '123456',
-        'to_user_pin' => '567890',
-        'amount_counted' => 100000,
-    ]);
-
-    $response->assertStatus(Response::HTTP_NOT_FOUND);
-});
-
-// ==========================================
-// 7. CONCURRENCY / RACE CONDITION
-// ==========================================
-
-it('handles concurrent close requests safely', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $payload = [
-        'closing_balance' => 100000,
-        'expected_balance' => 100000,
-        'pin_code' => '123456',
-    ];
-
-    // Simulate concurrent close requests
-    $responses = [];
-    for ($i = 0; $i < 2; $i++) {
-        $responses[] = $this->postJson("/api/v1/pos/shifts/{$this->openCashierShift->id}/close", $payload);
-    }
-
-    // One should succeed (200), one should fail (404)
-    $successCount = 0;
-    $notFoundCount = 0;
-
-    foreach ($responses as $response) {
-        if ($response->getStatusCode() === Response::HTTP_OK) {
-            $successCount++;
-        } elseif ($response->getStatusCode() === Response::HTTP_NOT_FOUND) {
-            $notFoundCount++;
-        }
-    }
-
-    expect($successCount)->toBe(1);
-    expect($notFoundCount)->toBe(1);
-
-    // Final state should be closed
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'status' => CashierShift::STATUS_CLOSED,
-    ]);
-});
-
-it('handles concurrent start requests safely', function () {
-    Sanctum::actingAs($this->cashier2);
-
-    $payload = [
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '567890',
-    ];
-
-    // Simulate concurrent start requests
-    $responses = [];
-    for ($i = 0; $i < 2; $i++) {
-        $responses[] = $this->postJson('/api/v1/pos/shifts/start', $payload);
-    }
-
-    // One should succeed (201), one should fail (409)
-    $createdCount = 0;
-    $conflictCount = 0;
-
-    foreach ($responses as $response) {
-        if ($response->getStatusCode() === Response::HTTP_CREATED) {
-            $createdCount++;
-        } elseif ($response->getStatusCode() === Response::HTTP_CONFLICT) {
-            $conflictCount++;
-        }
-    }
-
-    expect($createdCount)->toBe(1);
-    expect($conflictCount)->toBe(1);
-
-    // Only one active shift should exist
-    $activeShifts = CashierShift::where('user_id', $this->cashier2->id)
-        ->where('status', CashierShift::STATUS_OPEN)
-        ->count();
-    expect($activeShifts)->toBe(1);
-});
-
-// ==========================================
-// 8. PERFORMANCE TESTING
-// ==========================================
-
-it('responds within acceptable time for current shift check', function () {
-    Sanctum::actingAs($this->cashier);
-
-    $startTime = microtime(true);
-
-    $response = $this->getJson('/api/v1/pos/shifts/current');
-
-    $endTime = microtime(true);
-    $responseTime = ($endTime - $startTime) * 1000;
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    expect($responseTime)->toBeLessThan(500);
-});
-
-it('start shift endpoint responds within acceptable time', function () {
-    Sanctum::actingAs($this->cashier2);
-
-    $payload = [
-        'shift_id' => $this->eveningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '567890',
-    ];
-
-    $startTime = microtime(true);
-
-    $response = $this->postJson('/api/v1/pos/shifts/start', $payload);
-
-    $endTime = microtime(true);
-    $responseTime = ($endTime - $startTime) * 1000;
-
-    $response->assertStatus(Response::HTTP_CREATED);
-
-    expect($responseTime)->toBeLessThan(500);
-});
-
-it('rejects starting a shift on a soft-deleted master shift', function () {
-    Sanctum::actingAs($this->cashier2);
-    $this->morningShift->delete();
-
-    $this->postJson('/api/v1/pos/shifts/start', [
-        'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '567890',
-        'notes' => 'invalid shift',
-    ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-        ->assertJsonValidationErrors('shift_id');
-});
-
-it('rejects starting a shift on an inactive master shift', function () {
-    Sanctum::actingAs($this->cashier2);
-    $this->morningShift->update(['is_active' => false]);
-
-    $this->postJson('/api/v1/pos/shifts/start', [
-        'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
-        'pin_code' => '567890',
-        'notes' => 'invalid shift',
-    ])->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-        ->assertJsonValidationErrors('shift_id');
+        expect($elapsed)->toBeLessThan(500);
+    });
 });

@@ -79,7 +79,8 @@ describe('CloseShift Component', () => {
   // Helper untuk pindah ke step 2
   const goToStep2 = async (wrapper: VueWrapper): Promise<void> => {
     const vm = wrapper.vm as any;
-    vm.form.closing_balance = 1000000;
+    vm.counted = 1000000;
+    vm.countedTouched = true;
     await flushPromises();
 
     const continueButton = wrapper.findAll('button').find((btn: DOMWrapper<HTMLButtonElement>) => 
@@ -146,15 +147,17 @@ describe('CloseShift Component', () => {
       expect(mockShiftStore.errorMessage).toBe('Please enter the total cash in drawer.');
     });
 
-    it('[Negative Path] Menampilkan error jika closing_balance 0', async () => {
+    it('[Edge Case] Mengizinkan closing_balance 0 (laci kosong)', async () => {
       const wrapper = mountCloseShift();
       const vm = wrapper.vm as any;
-      vm.form.closing_balance = 0;
+      vm.counted = 0;
+      vm.countedTouched = true;
 
       const continueButton = findButtonByText(wrapper, 'Continue');
       await continueButton!.trigger('click');
+      await flushPromises();
 
-      expect(mockShiftStore.errorMessage).toBe('Please enter the total cash in drawer.');
+      expect(wrapper.text()).toContain('Verify your shift details');
     });
 
     it('[Happy Path] Pindah ke step 2 jika closing_balance valid', async () => {
@@ -167,7 +170,8 @@ describe('CloseShift Component', () => {
     it('[Happy Path] Memanggil clearErrors saat goToStep2', async () => {
       const wrapper = mountCloseShift();
       const vm = wrapper.vm as any;
-      vm.form.closing_balance = 1000000;
+      vm.counted = 1000000;
+      vm.countedTouched = true;
 
       const continueButton = findButtonByText(wrapper, 'Continue');
       await continueButton!.trigger('click');
@@ -178,14 +182,15 @@ describe('CloseShift Component', () => {
     it('[Happy Path] Mereset pin_code saat pindah ke step 2', async () => {
       const wrapper = mountCloseShift();
       const vm = wrapper.vm as any;
-      vm.form.closing_balance = 1000000;
-      vm.form.pin_code = '123';
+      vm.counted = 1000000;
+      vm.countedTouched = true;
+      vm.pinForm.pin_code = '123';
 
       const continueButton = findButtonByText(wrapper, 'Continue');
       await continueButton!.trigger('click');
       await flushPromises();
 
-      expect(vm.form.pin_code).toBe('');
+      expect(vm.pinForm.pin_code).toBe('');
     });
   });
 
@@ -193,14 +198,31 @@ describe('CloseShift Component', () => {
   // 3. SUBMIT CLOSE SHIFT
   // =====================================================================
   describe('Submit Close Shift', () => {
-    it('[Happy Path] Emit "success" jika close shift berhasil', async () => {
+    it('[Happy Path] Menampilkan Z-Report lalu emit "success" saat selesai', async () => {
+      mockShiftStore.lastZReport = {
+        shift_id: 1,
+        reconciliation_type: 'normal_close',
+        opening_balance: '100000.00',
+        cash_sales_gross: '0.00',
+        in_shift_void_cash_total: '0.00',
+        aggregator_sales_total: '0.00',
+        cash_in_total: '0.00',
+        cash_out_total: '0.00',
+        expected_balance: '100000.00',
+        closing_balance: '100000.00',
+        variance: '0.00',
+        variance_status: 'balanced',
+        blind_close_applied: true,
+        requires_variance_note: false,
+        variance_note: null,
+      };
       mockShiftStore.closeShift.mockResolvedValue(true);
       const wrapper = mountCloseShift();
-      
+
       await goToStep2(wrapper);
 
       const vm = wrapper.vm as any;
-      vm.form.pin_code = '123456';
+      vm.pinForm.pin_code = '123456';
       await flushPromises();
 
       const shiftPin = wrapper.findComponent({ name: 'ShiftPin' });
@@ -209,6 +231,11 @@ describe('CloseShift Component', () => {
       await flushPromises();
 
       expect(mockShiftStore.closeShift).toHaveBeenCalled();
+      expect(wrapper.text()).toContain('Z-Report');
+
+      const finish = findButtonByText(wrapper, 'Selesai');
+      await finish!.trigger('click');
+
       expect(wrapper.emitted('success')).toBeTruthy();
     });
 
@@ -218,7 +245,7 @@ describe('CloseShift Component', () => {
       await goToStep2(wrapper);
 
       const vm = wrapper.vm as any;
-      vm.form.pin_code = '123';
+      vm.pinForm.pin_code = '123';
       await flushPromises();
 
       const shiftPin = wrapper.findComponent({ name: 'ShiftPin' });
@@ -246,17 +273,17 @@ describe('CloseShift Component', () => {
       const wrapper = mountCloseShift();
       const vm = wrapper.vm as any;
       
-      vm.form.closing_balance = 1000000;
-      vm.form.pin_code = '123456';
-      vm.form.notes = 'Test notes';
+      vm.counted = 1000000;
+      vm.pinForm.pin_code = '123456';
+      vm.closingNote = 'Test notes';
 
       const cancelButton = findButtonByText(wrapper, 'Cancel');
       await cancelButton!.trigger('click');
       await flushPromises();
 
-      expect(vm.form.closing_balance).toBe(0);
-      expect(vm.form.pin_code).toBe('');
-      expect(vm.form.notes).toBe('');
+      expect(vm.counted).toBe(0);
+      expect(vm.pinForm.pin_code).toBe('');
+      expect(vm.closingNote).toBe('');
     });
 
     it('[Happy Path] Memanggil clearErrors saat modal ditutup', async () => {

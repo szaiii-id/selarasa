@@ -107,6 +107,9 @@ class AppServiceProvider extends ServiceProvider
                 'api.v1.pos.orders.quote',
                 'api.v1.pos.orders.index',
                 'api.v1.pos.orders.show',
+                'api.v1.pos.shifts.current',
+                'api.v1.pos.shifts.cash-movements.index',
+                'api.v1.pos.shifts.z-report',
             )) {
                 return Limit::none();
             }
@@ -130,8 +133,29 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        RateLimiter::for('pin-verification', function (Request $request): Limit {
-            return Limit::perMinute(5)->by($request->user()?->id ?: $request->ip());
+        RateLimiter::for('pin-verification', function (Request $request): array {
+            $actor = $request->user()?->id ?: $request->ip();
+
+            // Supervisor authorization (cash movements, X-Report): two caps,
+            // one per requester+target account and one per requester, so a
+            // cashier cannot spray attempts across many supervisor accounts.
+            $targetUsername = Str::lower(trim((string) $request->input('approval_username', '')));
+            $supervisorPin = $request->input('approval_pin');
+
+            if ($targetUsername !== '' && $supervisorPin !== null) {
+                return [
+                    Limit::perMinute(5)->by('pin|'.$actor.'|'.$targetUsername),
+                    Limit::perMinute(10)->by('pin-actor|'.$actor),
+                ];
+            }
+
+            // Self PIN verification (lock screen / verify-pin) keeps its
+            // original single bucket.
+            if ($request->input('pin_code') !== null) {
+                return [Limit::perMinute(5)->by('pin-self|'.$actor)];
+            }
+
+            return [Limit::none()];
         });
     }
 }

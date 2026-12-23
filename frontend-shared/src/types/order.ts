@@ -319,6 +319,8 @@ export interface BackOfficeOrderDetail {
   outlet: OrderOutletRef | null;
   cashier: { id: string; name: string; username: string } | null;
   cashier_shift_id: number;
+  shift_is_open: boolean;
+  payment_method: OrderPaymentMethod | null;
   channel: OrderChannelRef;
   channel_config_snapshot: {
     commission_percent: string;

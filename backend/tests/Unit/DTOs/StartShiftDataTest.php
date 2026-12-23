@@ -2,7 +2,7 @@
 
 use App\DTOs\StartShiftData;
 
-it('creates from array and casts fields', function () {
+it('creates from array and keeps money as a string', function () {
     $dto = StartShiftData::fromArray([
         'shift_id' => '2',
         'opening_balance' => '150000.50',
@@ -12,7 +12,7 @@ it('creates from array and casts fields', function () {
     ]);
 
     expect($dto->shiftId)->toBe(2)
-        ->and($dto->openingBalance)->toBe(150000.50)
+        ->and($dto->openingBalance)->toBe('150000.50')
         ->and($dto->pinCode)->toBe('123456')
         ->and($dto->notes)->toBe('  catatan  ');
 });
@@ -24,7 +24,8 @@ it('defaults notes to null when missing', function () {
         'pin_code' => '000000',
     ]);
 
-    expect($dto->notes)->toBeNull();
+    expect($dto->openingBalance)->toBe('0')
+        ->and($dto->notes)->toBeNull();
 });
 
 it('throws when required field is missing', function () {

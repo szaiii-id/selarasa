@@ -2,10 +2,20 @@
 import { computed } from 'vue';
 import type { CashierShift } from '@/features/shifts/types/shift';
 import { useDateFormat } from '@/shared/composables/useDateFormat';
-import { useCurrencyFormat } from '@/shared/composables/useCurrencyFormat';
+import { formatRupiah, toMinorUnits } from '@shared/utils/money';
+import ShiftReconciliationPanel from './ShiftReconciliationPanel.vue';
 
 const { formatDateTime } = useDateFormat();
-const { formatCurrency } = useCurrencyFormat();
+
+const displayMoney = (value: string | null | undefined): string => {
+  if (value === null || value === undefined) return '-';
+
+  try {
+    return formatRupiah(toMinorUnits(value));
+  } catch {
+    return '-';
+  }
+};
 
 const props = defineProps<{
   isOpen: boolean;
@@ -32,12 +42,12 @@ const originalCashier = computed(() => {
 
 const isVarianceMinus = computed(() => {
   if (!props.shift || props.shift.variance === null) return false;
-  return props.shift.variance < 0;
+  return toMinorUnits(props.shift.variance) < 0n;
 });
 
 const isVariancePlus = computed(() => {
   if (!props.shift || props.shift.variance === null) return false;
-  return props.shift.variance > 0;
+  return toMinorUnits(props.shift.variance) > 0n;
 });
 </script>
 
@@ -72,17 +82,17 @@ const isVariancePlus = computed(() => {
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
             <div class="p-4 bg-surface border border-custom-border rounded-2xl shadow-sm">
               <p class="text-[10px] uppercase font-bold tracking-wider text-text-secondary mb-1">Opening</p>
-              <p class="text-sm font-bold text-text-primary">{{ formatCurrency(shift.opening_balance) }}</p>
+              <p class="text-sm font-bold text-text-primary">{{ displayMoney(shift.opening_balance) }}</p>
             </div>
             
             <div class="p-4 bg-surface border border-custom-border rounded-2xl shadow-sm">
               <p class="text-[10px] uppercase font-bold tracking-wider text-text-secondary mb-1">Expected</p>
-              <p class="text-sm font-bold text-text-primary">{{ shift.expected_balance !== null ? formatCurrency(shift.expected_balance) : '-' }}</p>
+              <p class="text-sm font-bold text-text-primary">{{ displayMoney(shift.expected_balance) }}</p>
             </div>
 
             <div class="p-4 bg-surface border border-custom-border rounded-2xl shadow-sm">
               <p class="text-[10px] uppercase font-bold tracking-wider text-text-secondary mb-1">Closing</p>
-              <p class="text-sm font-bold text-text-primary">{{ shift.closing_balance !== null ? formatCurrency(shift.closing_balance) : '-' }}</p>
+              <p class="text-sm font-bold text-text-primary">{{ displayMoney(shift.closing_balance) }}</p>
             </div>
 
             <div class="p-4 bg-surface border rounded-2xl shadow-sm" :class="{
@@ -100,7 +110,7 @@ const isVariancePlus = computed(() => {
                 'text-success': isVariancePlus,
                 'text-text-primary': !isVarianceMinus && !isVariancePlus
               }">
-                {{ shift.variance !== null ? formatCurrency(shift.variance) : '-' }}
+                {{ displayMoney(shift.variance) }}
               </p>
             </div>
           </div>
@@ -114,7 +124,7 @@ const isVariancePlus = computed(() => {
               <p class="text-xs font-semibold text-text-secondary">{{ formatDateTime(shift.started_at) }}</p>
               <p class="text-base font-bold text-text-primary mt-0.5">Shift Opened</p>
               <p class="text-sm text-text-secondary mt-1">
-                Laci dibuka oleh <span class="font-bold text-text-primary">{{ originalCashier?.name || 'Unknown' }}</span> dengan modal awal <span class="font-mono text-primary font-semibold">{{ formatCurrency(shift.opening_balance) }}</span>.
+                Laci dibuka oleh <span class="font-bold text-text-primary">{{ originalCashier?.name || 'Unknown' }}</span> dengan modal awal <span class="font-mono text-primary font-semibold">{{ displayMoney(shift.opening_balance) }}</span>.
               </p>
             </div>
 
@@ -130,7 +140,7 @@ const isVariancePlus = computed(() => {
                   Ke: <span class="font-bold text-text-primary">{{ handover.to_user?.name || 'Unknown' }}</span>
                 </p>
                 <p class="text-sm text-text-secondary">
-                  Fisik Uang Terhitung: <span class="font-mono text-primary font-semibold">{{ formatCurrency(handover.amount_counted) }}</span>
+                  Fisik Uang Terhitung: <span class="font-mono text-primary font-semibold">{{ displayMoney(handover.amount_counted) }}</span>
                 </p>
                 <div v-if="handover.notes" class="mt-2 pt-2 border-t border-custom-border/50">
                   <p class="text-xs text-text-secondary italic">"{{ handover.notes }}"</p>
@@ -173,6 +183,10 @@ const isVariancePlus = computed(() => {
           >
             Close Detail
           </button>
+          <div class="mt-8">
+            <ShiftReconciliationPanel :shift="shift" />
+          </div>
+
         </div>
       </div>
     </div>

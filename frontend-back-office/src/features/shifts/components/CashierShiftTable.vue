@@ -2,11 +2,20 @@
 import { ref } from 'vue';
 import type { CashierShift } from '@/features/shifts/types/shift';
 import { useDateFormat } from '@/shared/composables/useDateFormat';
-import { useCurrencyFormat } from '@/shared/composables/useCurrencyFormat';
+import { formatRupiah, toMinorUnits } from '@shared/utils/money';
 import { useUserInitials } from '@/shared/composables/useUserInitials';
 
 const { formatDateTime } = useDateFormat();
-const { formatCurrency } = useCurrencyFormat();
+
+const displayMoney = (value: string | null | undefined): string => {
+  if (value === null || value === undefined) return '-';
+
+  try {
+    return formatRupiah(toMinorUnits(value));
+  } catch {
+    return '-';
+  }
+};
 const { getInitials } = useUserInitials();
 
 const props = defineProps<{
@@ -188,13 +197,13 @@ const changePage = (page: number) => {
 
             <!-- Opening Balance -->
             <td class="px-6 py-4">
-              <span class="text-text-primary font-medium">{{ formatCurrency(shift.opening_balance) }}</span>
+              <span class="text-text-primary font-medium">{{ displayMoney(shift.opening_balance) }}</span>
             </td>
 
             <!-- Closing Balance -->
             <td class="px-6 py-4">
               <span v-if="shift.closing_balance !== null" class="text-text-primary font-medium">
-                {{ formatCurrency(shift.closing_balance) }}
+                {{ displayMoney(shift.closing_balance) }}
               </span>
               <span v-else class="text-text-secondary">-</span>
             </td>

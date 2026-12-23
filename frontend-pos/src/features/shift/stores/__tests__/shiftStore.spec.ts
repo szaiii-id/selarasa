@@ -43,11 +43,13 @@ const createMockCashierShift = (overrides: Partial<CashierShift> = {}): CashierS
   id: 1,
   user_id: 'uuid-1',
   shift_id: 1,
-  opening_balance: 500000,
+  opening_balance: '500000.00',
   closing_balance: null,
   expected_balance: null,
   variance: null,
   status: 'open',
+  version: 0,
+  reconciliation_status: 'open',
   notes: null,
   started_at: '2026-09-07T08:00:00+00:00',
   ended_at: null,
@@ -256,7 +258,7 @@ describe('Shift Store (useShiftStore)', () => {
 
     it('[Happy Path] Berhasil close shift', async () => {
       store.currentShift = createMockCashierShift();
-      const payload = { expected_balance: 1000000, closing_balance: 1000000, pin_code: '123456' };
+      const payload = { expected_version: 0, closing_balance: '1000000.00', pin_code: '123456' };
       
       vi.mocked(shiftApi.closePosShift).mockResolvedValue({} as any);
 
@@ -267,7 +269,7 @@ describe('Shift Store (useShiftStore)', () => {
     });
 
     it('[Negative Path] Gagal close shift jika tidak ada current shift', async () => {
-      const payload = { expected_balance: 1000000, closing_balance: 1000000, pin_code: '123456' };
+      const payload = { expected_version: 0, closing_balance: '1000000.00', pin_code: '123456' };
 
       const result = await store.closeShift(payload);
 
@@ -282,7 +284,7 @@ describe('Shift Store (useShiftStore)', () => {
         to_user_id: 'uuid-2', 
         to_user_pin: '654321', 
         pin_code: '123456', 
-        amount_counted: 750000 
+        amount_counted: '750000.00' 
       };
       
       vi.mocked(shiftApi.handoverPosShift).mockResolvedValue({
@@ -301,7 +303,7 @@ describe('Shift Store (useShiftStore)', () => {
         to_user_id: 'uuid-2', 
         to_user_pin: '654321', 
         pin_code: '123456', 
-        amount_counted: 750000 
+        amount_counted: '750000.00' 
       };
 
       const result = await store.handoverShift(payload);

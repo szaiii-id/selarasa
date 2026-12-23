@@ -240,6 +240,14 @@ const submitVoid = (): void => {
               </div>
 
               <template v-else>
+                <p
+                  v-if="order.payment_method === 'cash' && order.shift_is_open"
+                  class="mt-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[11px] font-semibold text-warning"
+                >
+                  Order tunai ini berada di shift yang masih terbuka. Pastikan kasir mengembalikan uang
+                  fisik ke pelanggan agar laci tidak selisih lebih (+).
+                </p>
+
                 <p class="mt-1 text-[11px] text-text-secondary">
                   Versi order saat ini: <strong>#{{ order.version }}</strong>. Tindakan ini tidak dapat dibatalkan.
                 </p>

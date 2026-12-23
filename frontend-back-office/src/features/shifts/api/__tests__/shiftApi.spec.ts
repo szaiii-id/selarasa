@@ -39,14 +39,16 @@ describe('shiftApi Service (Fokus Logika Parameter & API Wrapper)', () => {
     it('Happy Path: forceCloseShift() memanggil endpoint POST dengan ID dan payload yang benar', () => {
       const id = 123;
       const payload: ForceClosePayload = {
-        expected_balance: 500000,
-        closing_balance: 480000,
+        expected_version: 0,
+        closing_balance: '480000.00',
         notes: 'Cashier left without closing'
       };
       
       shiftApi.forceCloseShift(id, payload);
 
-      expect(api.post).toHaveBeenCalledWith(`/backoffice/cashier-shifts/${id}/force-close`, payload);
+      expect(api.post).toHaveBeenCalledWith(`/backoffice/cashier-shifts/${id}/force-close`, payload, {
+        headers: { 'Idempotency-Key': expect.any(String) },
+      });
     });
 
     it('Happy Path: getShifts() memanggil endpoint GET tanpa params', () => {
@@ -106,7 +108,7 @@ describe('shiftApi Service (Fokus Logika Parameter & API Wrapper)', () => {
       vi.mocked(api.post).mockRejectedValueOnce(mockError);
 
       const payload: ForceClosePayload = {
-        expected_balance: 500000,
+        expected_version: 0,
         notes: 'Test force close'
       };
 
@@ -161,13 +163,15 @@ describe('shiftApi Service (Fokus Logika Parameter & API Wrapper)', () => {
 
     it('Partisi 5 (ForceClose Payload Minimal): forceCloseShift() menerima payload hanya dengan field wajib', () => {
       const minimalPayload: ForceClosePayload = {
-        expected_balance: 500000,
+        expected_version: 0,
         notes: 'Emergency force close'
       };
       
       shiftApi.forceCloseShift(123, minimalPayload);
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/cashier-shifts/123/force-close', minimalPayload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/cashier-shifts/123/force-close', minimalPayload, {
+        headers: { 'Idempotency-Key': expect.any(String) },
+      });
     });
   });
 
@@ -177,13 +181,16 @@ describe('shiftApi Service (Fokus Logika Parameter & API Wrapper)', () => {
   describe('Boundary Value Analysis (BVA)', () => {
     it('Batas Bawah ID (0): forceCloseShift() dengan ID 0', () => {
       const payload: ForceClosePayload = {
-        expected_balance: 0,
+        expected_version: 0,
+        closing_balance: null,
         notes: 'Test with ID 0'
       };
       
       shiftApi.forceCloseShift(0, payload);
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/cashier-shifts/0/force-close', payload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/cashier-shifts/0/force-close', payload, {
+        headers: { 'Idempotency-Key': expect.any(String) },
+      });
     });
 
     it('Batas Bawah ID (0): updateShift() dengan ID 0', () => {
@@ -207,11 +214,12 @@ describe('shiftApi Service (Fokus Logika Parameter & API Wrapper)', () => {
     it('Batas Atas ID (Number.MAX_SAFE_INTEGER): getCashierShifts() dengan ID besar', () => {
       const maxId = Number.MAX_SAFE_INTEGER;
       
-      shiftApi.forceCloseShift(maxId, { expected_balance: 999999, notes: 'Max ID test' });
+      shiftApi.forceCloseShift(maxId, { expected_version: 0, closing_balance: '999999.00', notes: 'Max ID test' });
 
       expect(api.post).toHaveBeenCalledWith(
-        `/backoffice/cashier-shifts/${maxId}/force-close`, 
-        { expected_balance: 999999, notes: 'Max ID test' }
+        `/backoffice/cashier-shifts/${maxId}/force-close`,
+        { expected_version: 0, closing_balance: '999999.00', notes: 'Max ID test' },
+        { headers: { 'Idempotency-Key': expect.any(String) } },
       );
     });
   });
@@ -246,26 +254,30 @@ describe('shiftApi Service (Fokus Logika Parameter & API Wrapper)', () => {
 
     it('Corner Case: forceCloseShift() dengan closing_balance sama dengan expected_balance', () => {
       const payload: ForceClosePayload = {
-        expected_balance: 500000,
-        closing_balance: 500000,
+        expected_version: 0,
+        closing_balance: '500000.00',
         notes: 'Balance match'
       };
       
       shiftApi.forceCloseShift(123, payload);
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/cashier-shifts/123/force-close', payload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/cashier-shifts/123/force-close', payload, {
+        headers: { 'Idempotency-Key': expect.any(String) },
+      });
     });
 
     it('Corner Case: forceCloseShift() dengan closing_balance 0 (falsy value)', () => {
       const payload: ForceClosePayload = {
-        expected_balance: 500000,
-        closing_balance: 0,
+        expected_version: 0,
+        closing_balance: '0.00',
         notes: 'Zero closing balance'
       };
       
       shiftApi.forceCloseShift(123, payload);
 
-      expect(api.post).toHaveBeenCalledWith('/backoffice/cashier-shifts/123/force-close', payload);
+      expect(api.post).toHaveBeenCalledWith('/backoffice/cashier-shifts/123/force-close', payload, {
+        headers: { 'Idempotency-Key': expect.any(String) },
+      });
     });
 
     it('Corner Case: getCashierShifts() dengan params empty string', () => {

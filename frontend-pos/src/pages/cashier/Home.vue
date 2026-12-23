@@ -6,6 +6,8 @@ import { useCatalogStore } from '@/features/cashier/stores/catalogStore';
 import { useCartStore } from '@/features/cashier/stores/cartStore';
 import { useOrderStore } from '@/features/order/stores/orderStore';
 import CheckoutDrawer from '@/features/order/components/CheckoutDrawer.vue';
+import CashDrawerDrawer from '@/features/shift/components/CashDrawerDrawer.vue';
+import XReportModal from '@/features/shift/components/XReportModal.vue';
 import OrderHistoryPanel from '@/features/order/components/OrderHistoryPanel.vue';
 import OrderReceipt from '@/features/order/components/OrderReceipt.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
@@ -167,6 +169,8 @@ const confirmVariant = (): void => {
 // ORDER FLOW (quote -> checkout -> receipt)
 // ==========================================
 const isCheckoutOpen = ref(false);
+const isCashDrawerOpen = ref(false);
+const isXReportOpen = ref(false);
 const isHistoryOpen = ref(false);
 const isReceiptOpen = ref(false);
 const receiptOrder = ref<PosOrder | null>(null);
@@ -304,6 +308,24 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
           @click="refresh"
         >
           Refresh
+        </button>
+
+        <button
+          v-if="shiftStore.currentShift"
+          type="button"
+          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          @click="isCashDrawerOpen = true"
+        >
+          Arus Kas
+        </button>
+
+        <button
+          v-if="shiftStore.currentShift"
+          type="button"
+          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          @click="isXReportOpen = true"
+        >
+          X-Report
         </button>
 
         <p v-if="catalogStore.lastUpdatedAt" class="text-[10px] text-text-secondary w-full">
@@ -561,6 +583,14 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
     />
 
     <OrderReceipt :is-open="isReceiptOpen" :order="receiptOrder" @close="isReceiptOpen = false" />
+
+    <CashDrawerDrawer
+      :is-open="isCashDrawerOpen"
+      @close="isCashDrawerOpen = false"
+      @shift-ended="handleShiftEnded('shift_not_open')"
+    />
+
+    <XReportModal :is-open="isXReportOpen" @close="isXReportOpen = false" />
   </div>
 </template>
 

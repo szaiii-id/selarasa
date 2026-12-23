@@ -104,4 +104,15 @@ class CashierShiftRepository implements CashierShiftRepositoryInterface
     {
         return CashierShift::where('id', $id)->lockForUpdate()->first();
     }
+
+    public function findByIdWithLock(int $id): ?CashierShift
+    {
+        return CashierShift::where('id', $id)->lockForUpdate()->first();
+    }
+
+    public function findById(int $id): ?CashierShift
+    {
+        return CashierShift::with(['user', 'shift', 'handovers', 'reconciliation'])
+            ->find($id);
+    }
 }

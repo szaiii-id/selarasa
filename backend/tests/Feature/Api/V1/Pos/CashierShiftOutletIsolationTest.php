@@ -7,6 +7,7 @@ use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -81,7 +82,7 @@ it('preserves the outlet across a handover', function () {
         'to_user_id' => $this->receiver->id,
         'pin_code' => '123456',
         'to_user_pin' => '123456',
-        'amount_counted' => 100000,
+        'amount_counted' => '100000.00',
         'notes' => 'Handover',
     ])->assertOk();
 
@@ -107,7 +108,7 @@ it('rejects a handover when the shift belongs to another outlet', function () {
         'to_user_id' => $this->receiver->id,
         'pin_code' => '123456',
         'to_user_pin' => '123456',
-        'amount_counted' => 100000,
+        'amount_counted' => '100000.00',
         'notes' => 'Handover',
     ])->assertStatus(Response::HTTP_CONFLICT)
         ->assertJsonPath('message', 'Handover failed: the shift belongs to another outlet.');
@@ -122,11 +123,12 @@ it('preserves the outlet on a force close', function () {
 
     Sanctum::actingAs($this->admin);
 
-    $this->postJson("/api/v1/backoffice/cashier-shifts/{$shift->id}/force-close", [
-        'expected_balance' => 100000,
-        'closing_balance' => 100000,
-        'notes' => 'Device crash',
-    ])->assertOk();
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/backoffice/cashier-shifts/{$shift->id}/force-close", [
+            'expected_version' => 0,
+            'closing_balance' => '100000.00',
+            'notes' => 'Device crash',
+        ])->assertOk();
 
     $this->assertDatabaseHas('cashier_shifts', [
         'id' => $shift->id,

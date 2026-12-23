@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CashierShift extends Model
 {
@@ -21,6 +22,14 @@ class CashierShift extends Model
 
     public const STATUS_CLOSED = 'closed';
 
+    public const RECONCILIATION_OPEN = 'open';
+
+    public const RECONCILIATION_PENDING_COUNT = 'pending_count';
+
+    public const RECONCILIATION_RECONCILED = 'reconciled';
+
+    public const RECONCILIATION_LEGACY = 'legacy_unreconciled';
+
     protected $fillable = [
         'outlet_id',
         'user_id',
@@ -31,6 +40,8 @@ class CashierShift extends Model
         'expected_balance',
         'variance',
         'status',
+        'version',
+        'reconciliation_status',
         'started_at',
         'ended_at',
         'notes',
@@ -42,6 +53,7 @@ class CashierShift extends Model
         'closing_balance' => 'decimal:2',
         'expected_balance' => 'decimal:2',
         'variance' => 'decimal:2',
+        'version' => 'integer',
         'started_at' => 'datetime',
         'ended_at' => 'datetime',
     ];
@@ -84,6 +96,26 @@ class CashierShift extends Model
     public function handovers(): HasMany
     {
         return $this->hasMany(CashierShiftHandover::class);
+    }
+
+    /**
+     * Cash drawer movements of this shift.
+     *
+     * @return HasMany<CashierShiftCashMovement, $this>
+     */
+    public function cashMovements(): HasMany
+    {
+        return $this->hasMany(CashierShiftCashMovement::class);
+    }
+
+    /**
+     * Frozen Z-Report of this shift, once reconciled.
+     *
+     * @return HasOne<CashierShiftReconciliation, $this>
+     */
+    public function reconciliation(): HasOne
+    {
+        return $this->hasOne(CashierShiftReconciliation::class);
     }
 
     /**

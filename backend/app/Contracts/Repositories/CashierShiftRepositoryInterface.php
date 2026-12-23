@@ -45,4 +45,14 @@ interface CashierShiftRepositoryInterface
      * Find an open shift by its ID and lock it for update.
      */
     public function findOpenShiftByIdWithLock(int $id): ?CashierShift;
+
+    /**
+     * Find any shift (including closed) by its ID and lock it for update.
+     */
+    public function findByIdWithLock(int $id): ?CashierShift;
+
+    /**
+     * Find any shift (including closed) by its ID.
+     */
+    public function findById(int $id): ?CashierShift;
 }

@@ -121,8 +121,20 @@ Route::prefix('v1')->group(function () {
                 // CASHIER SHIFT MONITORING & FORCE CLOSE
                 // ==========================================
                 Route::prefix('cashier-shifts')->name('api.v1.backoffice.cashier-shifts.')->group(function () {
+                    // Static paths first: they must never be captured by {id}.
+                    Route::get('/reconciliation-settings', [BackOfficeCashierShiftController::class, 'showSettings'])
+                        ->name('reconciliation-settings.show');
+                    Route::put('/reconciliation-settings', [BackOfficeCashierShiftController::class, 'updateSettings'])
+                        ->name('reconciliation-settings.update');
+
                     Route::get('/', [BackOfficeCashierShiftController::class, 'index'])->name('index');
-                    Route::post('/{id}/force-close', [BackOfficeCashierShiftController::class, 'forceClose'])->name('force-close');
+                    Route::get('/{id}/cash-movements', [BackOfficeCashierShiftController::class, 'cashMovements'])->whereNumber('id')->name('cash-movements.index');
+                    Route::post('/{id}/cash-movements', [BackOfficeCashierShiftController::class, 'storeCashMovement'])->whereNumber('id')->name('cash-movements.store');
+                    Route::get('/{id}/x-report', [BackOfficeCashierShiftController::class, 'xReport'])->whereNumber('id')->name('x-report');
+                    Route::get('/{id}/z-report', [BackOfficeCashierShiftController::class, 'zReport'])->whereNumber('id')->name('z-report');
+                    Route::post('/{id}/force-close', [BackOfficeCashierShiftController::class, 'forceClose'])->whereNumber('id')->name('force-close');
+                    Route::post('/{id}/reconcile', [BackOfficeCashierShiftController::class, 'reconcile'])->whereNumber('id')->name('reconcile');
+                    Route::post('/{id}/closing-note', [BackOfficeCashierShiftController::class, 'closingNote'])->whereNumber('id')->name('closing-note');
                 });
 
                 // ==========================================
@@ -424,10 +436,35 @@ Route::prefix('v1')->group(function () {
             */
             Route::prefix('shifts')->name('api.v1.pos.shifts.')->group(function () {
 
-                Route::get('/current', [CashierShiftController::class, 'current'])->name('current');
+                Route::get('/current', [CashierShiftController::class, 'current'])
+                    ->middleware('throttle:pos-catalog')
+                    ->name('current');
+                Route::get('/current/cash-movements', [CashierShiftController::class, 'cashMovements'])
+                    ->middleware('throttle:pos-catalog')
+                    ->name('cash-movements.index');
+                Route::post('/current/cash-movements', [CashierShiftController::class, 'storeCashMovement'])
+                    ->middleware('throttle:pin-verification')
+                    ->name('cash-movements.store');
+                Route::post('/current/cash-movements/{movement}/reverse', [CashierShiftController::class, 'reverseCashMovement'])
+                    ->whereNumber('movement')
+                    ->middleware('throttle:pin-verification')
+                    ->name('cash-movements.reverse');
+                Route::post('/current/x-report', [CashierShiftController::class, 'xReport'])
+                    ->middleware('throttle:pin-verification')
+                    ->name('x-report');
+
                 Route::post('/start', [CashierShiftController::class, 'start'])->name('start');
-                Route::post('/{id}/close', [CashierShiftController::class, 'close'])->name('close');
-                Route::post('/{id}/handover', [CashierShiftController::class, 'handover'])->name('handover');
+                Route::post('/{id}/close', [CashierShiftController::class, 'close'])->whereNumber('id')->name('close');
+                Route::post('/{id}/handover', [CashierShiftController::class, 'handover'])->whereNumber('id')->name('handover');
+
+                // Post-close reports: deliberately outside any open-shift guard.
+                Route::get('/{shift}/z-report', [CashierShiftController::class, 'zReport'])
+                    ->whereNumber('shift')
+                    ->middleware('throttle:pos-catalog')
+                    ->name('z-report');
+                Route::post('/{shift}/closing-note', [CashierShiftController::class, 'closingNote'])
+                    ->whereNumber('shift')
+                    ->name('closing-note');
 
             });
 

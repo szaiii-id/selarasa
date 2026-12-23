@@ -17,11 +17,21 @@ class CashierShiftHandover extends Model
         'from_user_id',
         'to_user_id',
         'amount_counted',
+        'expected_at_handover',
+        'variance_at_handover',
         'notes',
+        'denomination_breakdown',
+        'blind_close_applied',
+        'counted_at',
     ];
 
     protected $casts = [
         'amount_counted' => 'decimal:2',
+        'expected_at_handover' => 'decimal:2',
+        'variance_at_handover' => 'decimal:2',
+        'denomination_breakdown' => 'array',
+        'blind_close_applied' => 'boolean',
+        'counted_at' => 'datetime',
     ];
 
     /**

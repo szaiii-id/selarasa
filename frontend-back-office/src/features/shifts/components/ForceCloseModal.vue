@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import type { CashierShift } from '@/features/shifts/types/shift';
+import type { CashierShift, ForceClosePayload } from '@/features/shifts/types/shift';
 import { useDateFormat } from '@/shared/composables/useDateFormat';
-import { useCurrencyFormat } from '@/shared/composables/useCurrencyFormat';
 import { useUserInitials } from '@/shared/composables/useUserInitials';
+import { useCurrencyInput } from '@/features/shifts/composables/useCurrencyInput';
+import { formatRupiah, moneyStringFromInput, toMinorUnits } from '@shared/utils/money';
 
 const { formatDateTime } = useDateFormat();
-const { formatCurrency } = useCurrencyFormat();
 const { getInitials } = useUserInitials();
 
 const props = defineProps<{
@@ -18,201 +18,162 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'submit', payload: { expected_balance: number; closing_balance?: number; notes: string }): void;
+  (e: 'submit', payload: ForceClosePayload): void;
 }>();
 
-const formData = ref({
-  expected_balance: 0,
-  closing_balance: 0,
-  notes: ''
-});
+const mode = ref<'count' | 'pending'>('count');
+const closingBalance = ref(0);
+const notes = ref('');
+
+const formattedClosingBalance = useCurrencyInput(
+  () => closingBalance.value,
+  (value) => {
+    closingBalance.value = value;
+  },
+);
 
 watch(
   () => props.isOpen,
-  (newVal) => {
-    if (newVal && props.shift) {
-      formData.value = {
-        expected_balance: props.shift.expected_balance || 0,
-        closing_balance: props.shift.expected_balance || 0,
-        notes: ''
-      };
-    }
-  }
+  (isOpen) => {
+    if (!isOpen) return;
+
+    mode.value = 'count';
+    closingBalance.value = 0;
+    notes.value = '';
+  },
 );
 
-const handleSubmit = () => {
+const submit = (): void => {
   emit('submit', {
-    expected_balance: formData.value.expected_balance,
-    closing_balance: formData.value.closing_balance,
-    notes: formData.value.notes
+    expected_version: props.shift?.version ?? 0,
+    closing_balance: mode.value === 'pending' ? null : moneyStringFromInput(closingBalance.value),
+    notes: notes.value.trim(),
   });
 };
 </script>
 
 <template>
   <Transition name="modal">
-    <div 
-      v-if="isOpen" 
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-text-primary/40 backdrop-blur-sm"
+    <div
+      v-if="isOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-text-primary/40 p-4 backdrop-blur-sm"
       @mousedown.self="$emit('close')"
     >
-      <div class="bg-surface w-full max-w-md rounded-[2rem] shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
-        
-        <!-- Header -->
-        <div class="px-6 py-5 border-b border-custom-border flex justify-between items-center bg-error/5">
+      <div class="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-[2rem] bg-surface shadow-xl">
+        <div class="flex items-center justify-between border-b border-custom-border bg-error/5 px-6 py-5">
           <div>
             <h3 class="text-xl font-bold text-text-primary">Force Close Shift</h3>
-            <p class="text-xs text-error font-medium mt-1">This action will close the shift immediately</p>
+            <p class="mt-1 text-xs font-medium text-error">This action closes the shift immediately</p>
           </div>
-          <button aria-label="Close dialog" 
-            @click="$emit('close')" 
-            class="outline-none focus-visible:ring-2 focus-visible:ring-primary/40 text-text-secondary hover:text-text-primary hover:bg-custom-border/50 p-2 rounded-full transition-colors"
+          <button
+            type="button"
+            aria-label="Close dialog"
+            class="rounded-full p-2 text-text-secondary transition-colors hover:bg-custom-border/50 hover:text-text-primary"
             :disabled="isLoading"
+            @click="$emit('close')"
           >
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
-        <!-- Body -->
-        <div class="p-6 overflow-y-auto">
-          <!-- Shift Info Summary -->
-          <div v-if="shift" class="mb-5 p-4 bg-background rounded-xl border border-custom-border">
-            <div class="flex items-center gap-3 mb-3">
-              <div class="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                <span class="text-sm font-bold text-primary">
-                  {{ getInitials(shift.user?.name) }}
-                </span>
+        <div class="overflow-y-auto p-6">
+          <div v-if="shift" class="mb-5 rounded-xl border border-custom-border bg-background p-4">
+            <div class="mb-3 flex items-center gap-3">
+              <div class="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                <span class="text-sm font-bold text-primary">{{ getInitials(shift.user?.name) }}</span>
               </div>
               <div>
                 <p class="font-medium text-text-primary">{{ shift.user?.name || 'Unknown' }}</p>
-                <p class="text-xs text-text-secondary">{{ shift.shift?.name || '-' }} • Started {{ formatDateTime(shift.started_at) }}</p>
+                <p class="text-xs text-text-secondary">
+                  {{ shift.shift?.name || '-' }} • Started {{ formatDateTime(shift.started_at) }}
+                </p>
               </div>
             </div>
             <div class="flex justify-between text-sm">
               <span class="text-text-secondary">Opening Balance:</span>
-              <span class="font-semibold text-text-primary">
-                {{ formatCurrency(shift.opening_balance) }}
-              </span>
+              <span class="font-semibold text-text-primary">{{ formatRupiah(toMinorUnits(shift.opening_balance)) }}</span>
+            </div>
+            <div class="mt-1 flex justify-between text-xs text-text-secondary">
+              <span>Versi shift:</span>
+              <span>#{{ shift.version }} · {{ shift.reconciliation_status }}</span>
             </div>
           </div>
 
-          <form @submit.prevent="handleSubmit" class="space-y-5">
-            
-            <!-- Expected Balance -->
-            <div>
-              <label class="block text-sm font-semibold text-text-primary mb-1.5">
-                Expected Balance <span class="text-error">*</span>
+          <form class="space-y-5" @submit.prevent="submit">
+            <fieldset class="space-y-2">
+              <legend class="mb-1 block text-sm font-semibold text-text-primary">Mode penutupan</legend>
+              <label class="flex items-start gap-2 rounded-xl border border-custom-border p-3 text-xs">
+                <input v-model="mode" type="radio" value="count" class="mt-0.5" />
+                <span>
+                  <strong class="block">Hitung fisik sekarang</strong>
+                  Isi jumlah uang di laci; Z-Report langsung terbit.
+                </span>
               </label>
-              <input 
-                v-model.number="formData.expected_balance" 
-                type="number" 
-                step="0.01"
-                min="0"
-                placeholder="0"
-                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
-                :class="errors.expected_balance ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
-                :disabled="isLoading"
-                required
-              />
-              <p v-if="errors.expected_balance" class="mt-1.5 text-sm text-error font-medium">
-                {{ errors.expected_balance[0] }}
-              </p>
-            </div>
+              <label class="flex items-start gap-2 rounded-xl border border-custom-border p-3 text-xs">
+                <input v-model="mode" type="radio" value="pending" class="mt-0.5" />
+                <span>
+                  <strong class="block">Putus sesi dulu (hitung belakangan)</strong>
+                  Shift ditutup sebagai <em>pending count</em>; rekonsiliasi dilakukan nanti.
+                </span>
+              </label>
+            </fieldset>
 
-            <!-- Closing Balance (Optional) -->
-            <div>
-              <label class="block text-sm font-semibold text-text-primary mb-1.5">
-                Closing Balance <span class="text-text-secondary">(optional)</span>
+            <div v-if="mode === 'count'">
+              <label class="mb-1.5 block text-sm font-semibold text-text-primary">
+                Physical Cash Count <span class="text-error">*</span>
               </label>
-              <input 
-                v-model.number="formData.closing_balance" 
-                type="number" 
-                step="0.01"
-                min="0"
-                placeholder="Leave empty to use expected balance"
-                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
-                :class="errors.closing_balance ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
+              <input
+                v-model="formattedClosingBalance"
+                type="text"
+                inputmode="numeric"
+                placeholder="0"
+                class="w-full rounded-xl border bg-background px-4 py-2.5 text-text-primary outline-none placeholder-text-secondary/50 transition-colors focus-visible:ring-2 focus-visible:ring-primary/50"
+                :class="errors.closing_balance ? 'border-error' : 'border-custom-border focus:border-primary'"
                 :disabled="isLoading"
               />
-              <p v-if="errors.closing_balance" class="mt-1.5 text-sm text-error font-medium">
+              <p v-if="errors.closing_balance" class="mt-1.5 text-sm font-medium text-error">
                 {{ errors.closing_balance[0] }}
               </p>
             </div>
 
-            <!-- Notes (Required) -->
             <div>
-              <label class="block text-sm font-semibold text-text-primary mb-1.5">
-                Reason for Force Close <span class="text-error">*</span>
+              <label class="mb-1.5 block text-sm font-semibold text-text-primary">
+                Reason <span class="text-error">*</span>
               </label>
-              <textarea 
-                v-model="formData.notes" 
+              <textarea
+                v-model="notes"
                 rows="3"
-                placeholder="e.g. Device crash, cashier unreachable, emergency..."
-                class="w-full px-4 py-2.5 bg-background border rounded-xl text-text-primary placeholder-text-secondary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors resize-none"
-                :class="errors.notes ? 'border-error focus:border-error' : 'border-custom-border focus:border-primary'"
+                maxlength="500"
+                placeholder="Device crash, cashier unreachable, ..."
+                class="w-full resize-none rounded-xl border bg-background px-4 py-2.5 text-text-primary outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/50"
+                :class="errors.notes ? 'border-error' : 'border-custom-border focus:border-primary'"
                 :disabled="isLoading"
-                required
               ></textarea>
-              <p v-if="errors.notes" class="mt-1.5 text-sm text-error font-medium">
-                {{ errors.notes[0] }}
-              </p>
+              <p v-if="errors.notes" class="mt-1.5 text-sm font-medium text-error">{{ errors.notes[0] }}</p>
             </div>
 
-            <!-- Warning -->
-            <div class="flex items-start gap-2 p-3 bg-warning/10 border border-warning/20 rounded-xl">
-              <svg class="w-5 h-5 text-warning shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <p class="text-xs text-text-secondary leading-relaxed">
-                This action is <span class="font-semibold text-warning">irreversible</span>. The shift will be marked as closed and recorded as "FORCE CLOSED BY MANAGER".
-              </p>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                class="flex-1 rounded-xl border border-custom-border px-4 py-3 text-sm font-semibold text-text-primary transition hover:bg-background disabled:opacity-40"
+                :disabled="isLoading"
+                @click="$emit('close')"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="flex-1 rounded-xl bg-error px-4 py-3 text-sm font-bold text-white shadow-lg shadow-error/20 transition hover:bg-error/90 disabled:opacity-40"
+                :disabled="isLoading || notes.trim().length < 5"
+              >
+                {{ isLoading ? 'Processing...' : mode === 'pending' ? 'Putus Sesi Shift' : 'Force Close & Reconcile' }}
+              </button>
             </div>
-
           </form>
-        </div>
-
-        <!-- Footer -->
-        <div class="px-6 py-5 border-t border-custom-border bg-background/50 flex justify-end gap-3">
-          <button 
-            type="button" 
-            @click="$emit('close')"
-            class="px-5 py-2.5 text-sm font-semibold text-text-secondary hover:text-text-primary bg-surface border border-custom-border hover:bg-custom-border/40 rounded-xl transition-colors"
-            :disabled="isLoading"
-          >
-            Cancel
-          </button>
-          <button 
-            @click="handleSubmit"
-            class="px-5 py-2.5 text-sm font-semibold text-white bg-error hover:bg-error/90 rounded-xl transition-colors flex items-center shadow-md shadow-error/20"
-            :disabled="isLoading"
-          >
-            <svg v-if="isLoading" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            {{ isLoading ? 'Processing...' : 'Force Close Shift' }}
-          </button>
         </div>
       </div>
     </div>
   </Transition>
 </template>
-
-<style scoped>
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .bg-surface,
-.modal-leave-to .bg-surface {
-  transform: scale(0.95) translateY(10px);
-}
-</style>

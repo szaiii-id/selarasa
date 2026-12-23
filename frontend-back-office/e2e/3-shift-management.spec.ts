@@ -172,7 +172,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
         await expect(page.locator('h3:has-text("Force Close Shift")')).toBeVisible();
         await expect(page.locator('textarea')).toBeVisible();
         
-        await expect(page.locator('text=irreversible')).toBeVisible();
+        await expect(page.locator('text=closes the shift immediately')).toBeVisible();
         
         await page.click('button:has-text("Cancel")');
       } else {
@@ -180,7 +180,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
       }
     });
 
-    test('Menampilkan error validasi saat force close tanpa notes (HTTP 422)', async ({ page }) => {
+    test('Tombol force close disabled tanpa notes', async ({ page }) => {
       await page.click('button:has-text("Cashier Shifts")');
       
       await page.selectOption('select', 'open');
@@ -191,11 +191,12 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
       if (await forceCloseButton.isVisible()) {
         await forceCloseButton.click();
         
-        await page.click('button:has-text("Force Close Shift")');
-        
-        const errorText = page.locator('p.text-error.font-medium').last();
-        await expect(errorText).toBeVisible();
-        await expect(errorText).toContainText('reason');
+        const submit = page.locator('button:has-text("Force Close & Reconcile")');
+        await expect(submit).toBeDisabled();
+
+        await page.fill('textarea', 'Alasan force close E2E');
+
+        await expect(submit).toBeEnabled();
       } else {
         test.skip();
       }
@@ -258,7 +259,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
         await page.fill('input[placeholder="0"]', '500000');
         await page.fill('textarea', 'Skenario E2E: Force close karena kasir tidak merespon');
         
-        await page.click('button:has-text("Force Close Shift")');
+        await page.click('button:has-text("Force Close & Reconcile")');
         
         await expect(page.locator('h3:has-text("Shift Force Closed")')).toBeVisible();
         await page.click('button:has-text("Got it, thanks!")');
@@ -337,7 +338,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
         
         await expect(page.locator('h3:has-text("Shift Session Details")')).toBeVisible();
         
-        await expect(page.locator('text=Shift Closed')).toBeVisible();
+        await expect(page.locator('text=Shift Closed').first()).toBeVisible();
         
         await page.click('button:has-text("Close Detail")');
       } else {
