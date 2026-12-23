@@ -14,6 +14,13 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
+        // Demo accounts carry well-known credentials (selarasa01 / PIN
+        // 123456): never create them outside local/testing, even when a
+        // seeder is run by hand or RUN_SEEDERS is misconfigured.
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
+
         // Daftar akun yang akan disemai (1 akun per role)
         $users = [
             [

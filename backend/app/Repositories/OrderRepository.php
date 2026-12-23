@@ -11,6 +11,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class OrderRepository implements OrderRepositoryInterface
 {
+    public function findByIdempotencyKey(string $idempotencyKey): ?Order
+    {
+        return Order::query()->where('idempotency_key', $idempotencyKey)->first();
+    }
+
     /**
      * @param  array<string, mixed>  $filters
      */

@@ -299,6 +299,35 @@ describe('OrderVoidService', function () {
         ($this->voidOrder)($order, 0, 'Salah input pesanan', 'not-a-uuid');
     })->throws(ValidationException::class);
 
+    it('allows void after the shift is closed without touching its snapshot', function () {
+        [$variant] = ($this->recipeProduct)();
+        $order = ($this->checkoutOrder)($variant);
+
+        $this->cashierShift->update([
+            'status' => CashierShift::STATUS_CLOSED,
+            'expected_balance' => '123.45',
+            'closing_balance' => '120.00',
+            'variance' => '-3.45',
+            'ended_at' => now(),
+        ]);
+
+        $shiftUpdatedAt = $this->cashierShift->fresh()->updated_at->toDateTimeString();
+
+        $result = ($this->voidOrder)($order, 0, 'Koreksi setelah shift tutup');
+
+        $shift = $this->cashierShift->fresh();
+
+        // A post-close void is a correction row for reconciliation; the
+        // closed shift's cash snapshot (Z-report) must never move.
+        expect($result->order->status)->toBe(Order::STATUS_VOIDED)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_REVERSAL')->count())->toBe(1)
+            ->and($shift->status)->toBe(CashierShift::STATUS_CLOSED)
+            ->and($shift->expected_balance)->toBe('123.45')
+            ->and($shift->closing_balance)->toBe('120.00')
+            ->and($shift->variance)->toBe('-3.45')
+            ->and($shift->updated_at->toDateTimeString())->toBe($shiftUpdatedAt);
+    });
+
     it('keeps the grace-period slot occupied after the void', function () {
         $this->masterShift->update(['start_time' => '08:00:00', 'end_time' => '17:00:00']);
         $this->travelTo(now($this->outlet->timezone)->setTime(18, 0));

@@ -1,5 +1,7 @@
 <?php
 
+use App\Contracts\Repositories\CashierShiftRepositoryInterface;
+use App\Contracts\Repositories\OrderRepositoryInterface;
 use App\DTOs\Order\CheckoutOrderData;
 use App\Enums\Role;
 use App\Exceptions\GracePeriodExhaustedException;
@@ -8,6 +10,7 @@ use App\Exceptions\InsufficientPaymentException;
 use App\Exceptions\NoOpenShiftException;
 use App\Exceptions\OrderCatalogChangedException;
 use App\Exceptions\OrderInsufficientStockException;
+use App\Exceptions\ShiftNotOpenException;
 use App\Models\CashierShift;
 use App\Models\ModifierGroup;
 use App\Models\ModifierOption;
@@ -316,6 +319,68 @@ describe('OrderCheckoutService idempotency', function () {
     })->throws(ValidationException::class);
 });
 
+describe('OrderCheckoutService idempotency collision', function () {
+
+    it('replays the winning order when the unique key is hit during insert', function () {
+        [$material, $unit] = ($this->stockedMaterial)();
+        [, $variant] = ($this->sellableProduct)(['stock_mode' => 'recipe']);
+        ($this->addRecipe)($variant, $material, $unit, '1.0000');
+
+        $key = ($this->key)();
+        $data = ($this->checkoutData)([($this->item)($variant)]);
+        $winner = $this->service->checkout($data, $key, $this->cashier);
+
+        $repository = Mockery::mock(OrderRepositoryInterface::class);
+
+        // Fast path, in-transaction check, then the 23505 handler: only the
+        // third lookup sees the winner, so the insert really hits the unique
+        // index instead of replaying early.
+        $repository->shouldReceive('findByIdempotencyKey')
+            ->times(3)
+            ->andReturn(null, null, $winner->order);
+
+        $this->app->instance(OrderRepositoryInterface::class, $repository);
+
+        $result = app(OrderCheckoutService::class)->checkout($data, $key, $this->cashier);
+
+        expect($result->replayed)->toBeTrue()
+            ->and($result->order->id)->toBe($winner->order->id)
+            ->and(Order::query()->count())->toBe(1)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_OUT')->count())->toBe(1);
+    });
+
+    it('returns a conflict when the colliding key carried another payload', function () {
+        [$material, $unit] = ($this->stockedMaterial)();
+        [, $variant] = ($this->sellableProduct)(['stock_mode' => 'recipe']);
+        ($this->addRecipe)($variant, $material, $unit, '1.0000');
+
+        $key = ($this->key)();
+        $winner = $this->service->checkout(
+            ($this->checkoutData)([($this->item)($variant)]),
+            $key,
+            $this->cashier,
+        );
+
+        $repository = Mockery::mock(OrderRepositoryInterface::class);
+        $repository->shouldReceive('findByIdempotencyKey')->times(3)->andReturn(null, null, $winner->order);
+        $this->app->instance(OrderRepositoryInterface::class, $repository);
+
+        $conflicting = ($this->checkoutData)([($this->item)($variant)], [
+            'payment' => ['method' => 'cash', 'cash_received' => '60000.00'],
+        ]);
+
+        expect(fn () => app(OrderCheckoutService::class)->checkout($conflicting, $key, $this->cashier))
+            ->toThrow(IdempotencyConflictException::class);
+
+        // The failed attempt rolled back completely: no second order, no
+        // extra SALE_OUT, and the sequence still points at the winner.
+        expect(Order::query()->count())->toBe(1)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_OUT')->count())->toBe(1)
+            ->and(DB::table('outlet_order_sequences')->count())->toBe(1)
+            ->and((int) DB::table('outlet_order_sequences')->value('last_value'))->toBe(1);
+    });
+});
+
 describe('OrderCheckoutService shift guards', function () {
 
     it('requires an open cashier shift', function () {
@@ -392,6 +457,26 @@ describe('OrderCheckoutService shift guards', function () {
             $this->cashier,
         );
     })->throws(GracePeriodExhaustedException::class);
+});
+
+describe('OrderCheckoutService shift lock', function () {
+
+    it('rejects a shift that closed between lookup and lock', function () {
+        [, $variant] = ($this->sellableProduct)();
+
+        $staleShift = $this->cashierShift;
+        $staleShift->update(['status' => CashierShift::STATUS_CLOSED]);
+
+        $repository = Mockery::mock(CashierShiftRepositoryInterface::class);
+        $repository->shouldReceive('findOpenShiftByUser')->once()->andReturn($staleShift);
+        $this->app->instance(CashierShiftRepositoryInterface::class, $repository);
+
+        app(OrderCheckoutService::class)->checkout(
+            ($this->checkoutData)([($this->item)($variant)]),
+            ($this->key)(),
+            $this->cashier,
+        );
+    })->throws(ShiftNotOpenException::class);
 });
 
 describe('OrderCheckoutService catalog revalidation', function () {
@@ -801,6 +886,40 @@ describe('OrderCheckoutService stock deduction', function () {
             ->and($result->order->total_hpp_snapshot)->toBeNull()
             ->and($result->order->has_stock_warning)->toBeTrue()
             ->and(StockMovement::query()->count())->toBe(0);
+    });
+
+    it('deducts stock and records HPP for a direct-stock product with a recipe line', function () {
+        [$material, $unit] = ($this->stockedMaterial)();
+
+        [, $variant] = ($this->sellableProduct)(['stock_mode' => 'direct']);
+        ($this->addRecipe)($variant, $material, $unit, '2.0000');
+
+        $result = $this->service->checkout(
+            ($this->checkoutData)([($this->item)($variant)]),
+            ($this->key)(),
+            $this->cashier,
+        );
+
+        expect(StockMovement::query()->where('movement_type', 'SALE_OUT')->count())->toBe(1)
+            ->and($result->order->items->sole()->hpp_status)->toBe('complete')
+            ->and($result->order->has_stock_warning)->toBeFalse();
+    });
+
+    it('pins missing_recipe for a direct-stock product without a recipe', function () {
+        [, $variant] = ($this->sellableProduct)(['stock_mode' => 'direct']);
+
+        $result = $this->service->checkout(
+            ($this->checkoutData)([($this->item)($variant)]),
+            ($this->key)(),
+            $this->cashier,
+        );
+
+        // Contract until finished-goods stock exists: a direct product with
+        // no recipe line is an incomplete HPP, never silently "not applicable".
+        expect(StockMovement::query()->count())->toBe(0)
+            ->and($result->order->items->sole()->hpp_status)->toBe('missing_recipe')
+            ->and($result->order->total_hpp_snapshot)->toBeNull()
+            ->and($result->order->has_stock_warning)->toBeTrue();
     });
 
     it('rolls the whole checkout back when stock is insufficient', function () {
