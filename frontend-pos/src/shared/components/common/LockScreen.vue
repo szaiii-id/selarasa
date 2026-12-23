@@ -164,6 +164,7 @@ watch(pin, async (newPin) => {
             <div 
               class="grid grid-cols-3 gap-4 w-full relative"
               :class="{ 'pointer-events-none opacity-50': sessionStore.isRateLimited }"
+              data-testid="pin-pad"
             >
               <button 
                 v-for="num in 9" 

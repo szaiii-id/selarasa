@@ -108,7 +108,7 @@ usePinKeyboard({
       ></div>
     </div>
 
-    <div class="grid grid-cols-3 gap-4 w-full">
+    <div class="grid grid-cols-3 gap-4 w-full" data-testid="pin-pad">
       <button 
         v-for="num in 9" 
         :key="num"
