@@ -97,5 +97,5 @@ jobs:
           DB_USERNAME: selarasa_dev
           DB_PASSWORD: selarasa04!
         run: |
-          php artisan scramble:export --path=openapi.ci.json
+          php -d memory_limit=1G artisan scramble:export --path=openapi.ci.json
           diff -u openapi.json openapi.ci.json

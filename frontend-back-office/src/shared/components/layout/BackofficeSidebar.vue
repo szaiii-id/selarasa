@@ -162,6 +162,27 @@ const { count: lowStockCount } = useLowStockAlert();
     </SidebarNavLink>
 
     <!-- ========================================== -->
+    <!-- REPORTS                                    -->
+    <!-- ========================================== -->
+    <SidebarNavLink v-if="canManageOrders" to="/reports" label="Laporan">
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 3v18h18" />
+          <path d="M7 14l4-4 3 3 5-6" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
+    <!-- ========================================== -->
     <!-- INVENTORY GROUP (collapsible)              -->
     <!-- ========================================== -->
     <SidebarInventorySection

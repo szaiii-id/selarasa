@@ -127,6 +127,45 @@ export const MOVEMENT_TYPE_META: Record<MovementType, MovementTypeMeta> = {
     border: 'border-info/20',
     arrow: ARROW_SWAP,
   },
+  SALE_OUT: {
+    type: 'SALE_OUT',
+    label: 'JUAL',
+    title: 'Penjualan',
+    description: 'Pemotongan stok dari order POS; dibalik saat void',
+    category: 'out',
+    bg: 'bg-error/10',
+    text: 'text-error',
+    border: 'border-error/20',
+    arrow: ARROW_OUT,
+  },
+  SALE_REVERSAL: {
+    type: 'SALE_REVERSAL',
+    label: 'JUAL-REV',
+    title: 'Pembatalan Penjualan',
+    description: 'Pengembalian stok dari void order',
+    category: 'in',
+    bg: 'bg-success/10',
+    text: 'text-success',
+    border: 'border-success/20',
+    arrow: ARROW_IN,
+  },
+};
+
+/**
+ * Defensive entry for a movement type the UI does not know yet (for example
+ * a future backend type): the audit table must still render instead of
+ * crashing on an undefined meta lookup.
+ */
+const FALLBACK_META: MovementTypeMeta = {
+  type: 'MANUAL_ADJUST',
+  label: 'MUT',
+  title: 'Mutasi Stok',
+  description: 'Tipe mutasi tidak dikenal',
+  category: 'adjust',
+  bg: 'bg-black/5',
+  text: 'text-text-secondary',
+  border: 'border-custom-border',
+  arrow: ARROW_SWAP,
 };
 
 /**
@@ -139,9 +178,9 @@ export const MOVEMENT_TYPE_FILTER_GROUPS: ReadonlyArray<{
   types: MovementType[];
 }> = [
   { label: 'Masuk', types: ['IN', 'PURCHASE_IN', 'BONUS_IN'] },
-  { label: 'Keluar', types: ['OUT', 'MANUAL_OUT', 'WASTE_OUT'] },
+  { label: 'Keluar', types: ['OUT', 'MANUAL_OUT', 'WASTE_OUT', 'SALE_OUT'] },
   { label: 'Penyesuaian', types: ['ADJUSTMENT', 'MANUAL_ADJUST'] },
-  { label: 'Koreksi', types: ['REVERSAL'] },
+  { label: 'Koreksi', types: ['REVERSAL', 'SALE_REVERSAL'] },
 ];
 
 export interface MovementCategoryOption {
@@ -181,10 +220,10 @@ export const MOVEMENT_CATEGORY_OPTIONS: MovementCategoryOption[] = [
 ];
 
 export const getMovementTypeMeta = (type: MovementType): MovementTypeMeta =>
-  MOVEMENT_TYPE_META[type];
+  MOVEMENT_TYPE_META[type] ?? FALLBACK_META;
 
 export const movementCategory = (type: MovementType): MovementCategory =>
-  MOVEMENT_TYPE_META[type].category;
+  getMovementTypeMeta(type).category;
 
 export const isInboundType = (type: MovementType): boolean =>
   movementCategory(type) === 'in';

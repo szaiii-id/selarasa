@@ -3,14 +3,14 @@ import { test, expect } from '@playwright/test';
 import { execSync } from 'child_process';
 
 /**
- * Helper: Reset semua shift dari database
+ * Helper: Reset shift yang masih terbuka (order historis tetap utuh)
  */
 function resetShifts() {
   try {
     const containerName = process.env.BACKEND_CONTAINER || 'selarasa_backend';
     execSync(`docker exec ${containerName} php artisan tinker --execute="
-      \\App\\Models\\CashierShift::query()->delete();
-      echo 'Shifts cleared';
+      \\App\\Models\\CashierShift::query()->where('status', 'open')->delete();
+      echo 'Open shifts cleared';
     "`, { stdio: 'ignore' });
   } catch (error) {
     // Ignore

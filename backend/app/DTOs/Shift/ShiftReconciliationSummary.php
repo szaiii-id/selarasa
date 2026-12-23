@@ -32,6 +32,31 @@ final readonly class ShiftReconciliationSummary
     ) {}
 
     /**
+     * Column-mappable subset for cashier_shift_reconciliations. Seeders run
+     * inside Model::unguarded(), so non-column keys must never be spread into
+     * an Eloquent create payload.
+     *
+     * @return array<string, mixed>
+     */
+    public function toReconciliationAttributes(): array
+    {
+        return [
+            'opening_balance' => $this->openingBalance,
+            'cash_sales_gross' => $this->cashSalesGross,
+            'in_shift_void_cash_total' => $this->inShiftVoidCashTotal,
+            'aggregator_sales_total' => $this->aggregatorSalesTotal,
+            'in_shift_void_aggregator_total' => $this->inShiftVoidAggregatorTotal,
+            'cash_in_total' => $this->cashInTotal,
+            'cash_out_total' => $this->cashOutTotal,
+            'expected_balance' => $this->expectedBalance,
+            'order_count_completed' => $this->orderCountCompleted,
+            'order_count_voided_in_shift' => $this->orderCountVoidedInShift,
+            'cash_movement_count' => $this->cashMovementCount,
+            'reversal_count' => $this->reversalCount,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array

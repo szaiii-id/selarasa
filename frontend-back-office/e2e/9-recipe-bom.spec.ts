@@ -448,12 +448,17 @@ test.beforeAll(async ({ browser }) => {
 
     // ID varian dibaca dari link overview (tidak menebak urutan baris).
     await openRecipeOverview(page);
-    await recipeSearchInput(page).fill(PRODUCT_NAME);
 
     const linkA = recipeRowLink(page, VARIANT_A_NAME);
     const linkB = recipeRowLink(page, VARIANT_B_NAME);
-    await expect(linkA).toBeVisible({ timeout: 15000 });
-    await expect(linkB).toBeVisible({ timeout: 15000 });
+
+    // The overview list can still serve the previous page while the search
+    // request lands: re-apply the filter until both rows are really there.
+    await expect(async () => {
+      await recipeSearchInput(page).fill(PRODUCT_NAME);
+      await expect(linkA).toBeVisible({ timeout: 5000 });
+      await expect(linkB).toBeVisible({ timeout: 5000 });
+    }).toPass({ timeout: 60000 });
 
     variantAId = Number(
       (await linkA.getAttribute('href'))?.match(/variants\/(\d+)\/recipe/)?.[1] ?? 0,

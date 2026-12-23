@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
          */
         if (app()->environment(['local', 'testing'])) {
             $this->call(DemoCatalogSeeder::class);
+            $this->call(DemoOrderSeeder::class);
         }
 
         /**
