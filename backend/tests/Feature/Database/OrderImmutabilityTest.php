@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\ModifierGroup;
+use App\Models\ModifierOption;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderItemModifier;
 use App\Models\OrderPayment;
 use App\Models\Outlet;
 use Illuminate\Database\QueryException;
@@ -109,5 +112,31 @@ describe('order immutability', function () {
 
         expect(DB::table('order_items')->where('id', $item->id)->exists())->toBeTrue()
             ->and(DB::table('order_payments')->where('id', $payment->id)->exists())->toBeTrue();
+    });
+
+    it('rejects order item modifier mutations', function () {
+        $item = OrderItem::factory()->create();
+        $group = ModifierGroup::factory()->create();
+        $option = ModifierOption::factory()->create(['modifier_group_id' => $group->id]);
+
+        $modifier = OrderItemModifier::query()->create([
+            'order_item_id' => $item->id,
+            'modifier_group_id' => $group->id,
+            'modifier_option_id' => $option->id,
+            'group_name_snapshot' => 'Milk',
+            'option_name_snapshot' => 'Oat',
+            'price_delta_snapshot' => '4000.00',
+        ]);
+
+        assertMutationRejected(
+            fn () => DB::table('order_item_modifiers')
+                ->where('id', $modifier->id)
+                ->update(['price_delta_snapshot' => '1.00'])
+        );
+        assertMutationRejected(
+            fn () => DB::table('order_item_modifiers')->where('id', $modifier->id)->delete()
+        );
+
+        expect(DB::table('order_item_modifiers')->where('id', $modifier->id)->exists())->toBeTrue();
     });
 });

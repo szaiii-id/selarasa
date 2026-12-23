@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Order;
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
+use App\Contracts\Repositories\OrderRepositoryInterface;
 use App\DTOs\Order\CheckoutOrderData;
 use App\DTOs\Order\CheckoutOrderItemData;
 use App\DTOs\Order\CheckoutOrderResult;
@@ -68,6 +69,15 @@ use Illuminate\Validation\ValidationException;
  *   modifier_groups -> modifier_options -> products -> product_variants ->
  *   orders (idempotency lookup) -> outlet_order_sequences ->
  *   raw_materials (id ASC) -> units -> unit_conversions.
+ *
+ * Two deliberate deviations from the literal PRD lock list:
+ * - the idempotency pre-check on `orders` is a plain read, never FOR UPDATE:
+ *   a concurrent duplicate is resolved by the UNIQUE (idempotency_key) index
+ *   and the 23505 replay/conflict handler, which keeps retries lock-free;
+ * - `units` and `unit_conversions` are only read during recipe resolution, so
+ *   they are not locked: MVCC reads cannot deadlock, and locking them would
+ *   serialize every checkout against recipe edits for no consistency gain
+ *   inside the snapshot we already compute the bill from.
  */
 final class OrderCheckoutService
 {
@@ -90,6 +100,7 @@ final class OrderCheckoutService
         private readonly OrderNumberService $orderNumbers,
         private readonly InventoryService $inventory,
         private readonly OutletContext $outletContext,
+        private readonly OrderRepositoryInterface $orders,
     ) {}
 
     public function checkout(CheckoutOrderData $data, string $idempotencyKey, User $actor): CheckoutOrderResult
@@ -112,7 +123,7 @@ final class OrderCheckoutService
         $fingerprint = $this->fingerprint($data, (int) $outlet->id, $actorId, (int) $shift->id);
 
         // Fast replay path: identical retries never lock catalog rows.
-        $existing = $this->findOrderByIdempotencyKey($idempotencyKey);
+        $existing = $this->orders->findByIdempotencyKey($idempotencyKey);
 
         if ($existing !== null) {
             return $this->replay($existing, $fingerprint);
@@ -143,7 +154,7 @@ final class OrderCheckoutService
                 // of the cashier's shift, never the configured default.
                 $this->outletContext->useOutlet($outlet);
 
-                $existing = $this->findOrderByIdempotencyKey($idempotencyKey);
+                $existing = $this->orders->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing !== null) {
                     return $this->replay($existing, $fingerprint);
@@ -214,7 +225,7 @@ final class OrderCheckoutService
             $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
 
             if ($sqlState === '23505') {
-                $existing = $this->findOrderByIdempotencyKey($idempotencyKey);
+                $existing = $this->orders->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing !== null) {
                     return $this->replay($existing, $fingerprint);
@@ -485,11 +496,6 @@ final class OrderCheckoutService
     // ==========================================
     // LIFECYCLE / LOCKS
     // ==========================================
-
-    private function findOrderByIdempotencyKey(string $idempotencyKey): ?Order
-    {
-        return Order::query()->where('idempotency_key', $idempotencyKey)->first();
-    }
 
     private function replay(Order $order, string $fingerprint): CheckoutOrderResult
     {

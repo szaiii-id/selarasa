@@ -10,6 +10,12 @@ use Illuminate\Pagination\LengthAwarePaginator;
 interface OrderRepositoryInterface
 {
     /**
+     * Idempotency lookup used by checkout (plain read: a concurrent duplicate
+     * is resolved by the unique key, never by a row lock).
+     */
+    public function findByIdempotencyKey(string $idempotencyKey): ?Order;
+
+    /**
      * Paginate the orders of one cashier shift (POS history).
      *
      * @param  array<string, mixed>  $filters
