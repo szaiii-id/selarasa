@@ -139,6 +139,7 @@ class AppServiceProvider extends ServiceProvider
             // Supervisor authorization (cash movements, X-Report): two caps,
             // one per requester+target account and one per requester, so a
             // cashier cannot spray attempts across many supervisor accounts.
+            // Lowercasing is deliberate: the username lookup is case-sensitive, but the limiter must not split buckets by case.
             $targetUsername = Str::lower(trim((string) $request->input('approval_username', '')));
             $supervisorPin = $request->input('approval_pin');
 

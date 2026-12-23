@@ -65,8 +65,8 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
     it('[Happy Path] forceCloseShift() memanggil API dan melakukan refetch pada halaman aktif', async () => {
       const store = useShiftStore();
       const payload: ForceClosePayload = {
-        expected_balance: 500000,
-        closing_balance: 480000,
+        expected_version: 0,
+        closing_balance: '480000.00',
         notes: 'Force close test'
       };
 
@@ -82,6 +82,73 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       expect(success).toBe(true);
       expect(shiftApi.forceCloseShift).toHaveBeenCalledWith(123, payload);
       expect(shiftApi.getCashierShifts).toHaveBeenCalledWith({ per_page: 15, page: 3 });
+    });
+
+    it('[Negative Path] forceCloseShift() 409 shift_not_open me-refresh daftar dan menyimpan errorCode', async () => {
+      const store = useShiftStore();
+
+      vi.mocked(shiftApi.forceCloseShift).mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: { code: 'shift_not_open', message: 'The cashier shift is no longer open or no longer belongs to you.' }
+        }
+      });
+      vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
+        data: { data: [], meta: {} }
+      } as any);
+
+      const success = await store.forceCloseShift(123, {
+        expected_version: 0,
+        closing_balance: null,
+        notes: 'Cashier unreachable'
+      });
+
+      expect(success).toBe(false);
+      expect(store.errorCode).toBe('shift_not_open');
+      expect(store.errorMessage).toBe('The cashier shift is no longer open or no longer belongs to you.');
+      expect(shiftApi.getCashierShifts).toHaveBeenCalled();
+    });
+
+    it('[Negative Path] forceCloseShift() 409 version_conflict me-refresh daftar dan menyimpan errorCode', async () => {
+      const store = useShiftStore();
+
+      vi.mocked(shiftApi.forceCloseShift).mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: { code: 'version_conflict', message: 'The shift version changed.' }
+        }
+      });
+      vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
+        data: { data: [], meta: {} }
+      } as any);
+
+      const success = await store.forceCloseShift(123, {
+        expected_version: 0,
+        closing_balance: '100000.00',
+        notes: 'Device crash'
+      });
+
+      expect(success).toBe(false);
+      expect(store.errorCode).toBe('version_conflict');
+      expect(shiftApi.getCashierShifts).toHaveBeenCalled();
+    });
+
+    it('[Negative Path] forceCloseShift() 409 lain tidak me-refresh daftar', async () => {
+      const store = useShiftStore();
+
+      vi.mocked(shiftApi.forceCloseShift).mockRejectedValueOnce({
+        response: { status: 409, data: { code: 'idempotency_conflict', message: 'Key reused.' } }
+      });
+
+      const success = await store.forceCloseShift(123, {
+        expected_version: 0,
+        closing_balance: '100000.00',
+        notes: 'Device crash'
+      });
+
+      expect(success).toBe(false);
+      expect(store.errorCode).toBe('idempotency_conflict');
+      expect(shiftApi.getCashierShifts).not.toHaveBeenCalled();
     });
 
     it('[Negative Path] deleteMasterShift() mengembalikan false dan mengisi errorMessage saat API gagal', async () => {
