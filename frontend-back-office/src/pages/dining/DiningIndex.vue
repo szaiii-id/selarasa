@@ -103,6 +103,7 @@ const eventTypes = [
         v-for="tab in ([['bills', 'Tagihan Aktif'], ['audit', 'Audit Pembatalan & Reprint'], ['master', 'Master Area & Meja'], ['settings', 'Pengaturan Open Bill']] as Array<[Tab, string]>)"
         :key="tab[0]"
         type="button"
+        :data-tab="tab[0]"
         class="rounded-xl border px-4 py-2 text-xs font-semibold transition"
         :class="activeTab === tab[0] ? 'border-primary bg-primary/10 text-primary' : 'border-custom-border text-text-secondary hover:bg-white/60'"
         @click="activeTab = tab[0]"
@@ -153,9 +154,9 @@ const eventTypes = [
 
       <div v-if="forceCancelBillId !== null" class="rounded-2xl border border-error/30 bg-error/5 p-4 space-y-2">
         <p class="text-xs font-bold text-error">Batalkan tagihan #{{ forceCancelBillId }} (meja &amp; reservasi dilepas).</p>
-        <input v-model="forceCancelReason" placeholder="Alasan (5–255 karakter)" class="w-full rounded-xl border border-custom-border bg-surface px-3 py-2 text-xs" />
+        <input v-model="forceCancelReason" data-testid="force-cancel-reason" placeholder="Alasan (5–255 karakter)" class="w-full rounded-xl border border-custom-border bg-surface px-3 py-2 text-xs" />
         <div class="flex gap-2">
-          <button type="button" class="rounded-xl bg-error px-4 py-2 text-xs font-bold text-white disabled:opacity-40" :disabled="forceCancelReason.trim().length < 5" @click="submitForceCancel">
+          <button type="button" data-testid="force-cancel-confirm" class="rounded-xl bg-error px-4 py-2 text-xs font-bold text-white disabled:opacity-40" :disabled="forceCancelReason.trim().length < 5" @click="submitForceCancel">
             Konfirmasi
           </button>
           <button type="button" class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold" @click="forceCancelBillId = null">Batal</button>
@@ -168,7 +169,7 @@ const eventTypes = [
     <!-- ========================================== -->
     <template v-else-if="activeTab === 'audit'">
       <div class="flex flex-wrap items-center gap-2">
-        <select v-model="eventType" class="rounded-xl border border-custom-border bg-surface px-3 py-2 text-xs" @change="loadTab">
+        <select v-model="eventType" data-testid="audit-event-type" class="rounded-xl border border-custom-border bg-surface px-3 py-2 text-xs" @change="loadTab">
           <option value="">Semua event</option>
           <option v-for="type in eventTypes" :key="type" :value="type">{{ type }}</option>
         </select>
