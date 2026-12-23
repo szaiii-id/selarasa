@@ -42,3 +42,16 @@ export const formatRupiah = (value: bigint): string => {
 
   return `${negative ? '-' : ''}Rp ${integer}${fraction === '00' ? '' : `,${fraction}`}`;
 };
+
+/**
+ * Boundary helper for numeric form inputs (Rupiah, no cents): the UI keeps
+ * numbers for input convenience, the API always receives a 2-decimal string.
+ * Exact for integer Rupiah below Number.MAX_SAFE_INTEGER.
+ */
+export const moneyStringFromInput = (value: number): string => {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`Invalid money value: ${value}`);
+  }
+
+  return value.toFixed(2);
+};

@@ -3,13 +3,19 @@ import { ref, computed } from 'vue';
 import { shiftApi } from '@/features/shift/api/shiftApi';
 import { useNow } from '@vueuse/core';
 import type { 
+  CashDrawerMovement,
   CashierShift, 
+  CashMovementPayload,
   MasterShift, 
+  ReverseCashMovementPayload,
+  ShiftReconciliationReport,
   StartShiftPayload, 
   CloseShiftPayload, 
   HandoverShiftPayload, 
-  User
+  User,
+  XReport,
 } from '@/features/shift/types/shift';
+import type { ReconciliationPolicy } from '@shared/types/shiftReconciliation';
 
 export const useShiftStore = defineStore('shift', () => {
   const currentShift = ref<CashierShift | null>(null);
@@ -19,8 +25,14 @@ export const useShiftStore = defineStore('shift', () => {
   const isLoading = ref<boolean>(false);
   const isCheckingSession = ref<boolean>(true);
   const errorMessage = ref<string | null>(null);
+  const errorCode = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
   const systemMessage = ref<string | null>(null);
+
+  const reconciliationPolicy = ref<ReconciliationPolicy | null>(null);
+  const cashMovements = ref<CashDrawerMovement[]>([]);
+  const xReport = ref<XReport | null>(null);
+  const lastZReport = ref<ShiftReconciliationReport | null>(null);
 
   const serverTimeOffset = ref<number>(0);
   const localNow = useNow({ interval: 1000 });
@@ -89,7 +101,8 @@ export const useShiftStore = defineStore('shift', () => {
    */
   const handleApiError = (error: unknown, defaultMessage: string) => {
     if (typeof error === 'object' && error !== null && 'response' in error) {
-      const axiosError = error as { response?: { status?: number, data?: { errors?: Record<string, string[]>, message?: string } } };
+      const axiosError = error as { response?: { status?: number, data?: { errors?: Record<string, string[]>, message?: string, code?: string } } };
+      errorCode.value = axiosError.response?.data?.code ?? null;
       if (axiosError.response?.status === 422) {
         validationErrors.value = axiosError.response.data?.errors || {};
       } else {
@@ -102,6 +115,7 @@ export const useShiftStore = defineStore('shift', () => {
 
   const clearErrors = () => {
     errorMessage.value = null;
+    errorCode.value = null;
     validationErrors.value = {};
   };
 
@@ -118,6 +132,7 @@ export const useShiftStore = defineStore('shift', () => {
     try {
       const response = await shiftApi.getCurrentPosShift();
       currentShift.value = response.data.data;
+      reconciliationPolicy.value = response.data.reconciliation_policy ?? null;
       systemMessage.value = null;
       return true;
     } catch (error: unknown) {
@@ -185,15 +200,103 @@ export const useShiftStore = defineStore('shift', () => {
 
   const closeShift = async (payload: CloseShiftPayload): Promise<boolean> => {
     if (!currentShift.value) return false;
+    const shiftId = currentShift.value.id;
     isLoading.value = true;
     clearErrors();
+    lastZReport.value = null;
     try {
-      await shiftApi.closePosShift(currentShift.value.id, payload);
+      await shiftApi.closePosShift(shiftId, payload);
       currentShift.value = null;
       systemMessage.value = null;
+      await fetchZReport(shiftId);
       return true;
     } catch (error) {
       handleApiError(error, 'Failed to close shift.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const fetchCashMovements = async (): Promise<boolean> => {
+    clearErrors();
+    try {
+      const response = await shiftApi.getCashMovements();
+      cashMovements.value = response.data.data;
+      return true;
+    } catch (error) {
+      handleApiError(error, 'Failed to load cash drawer movements.');
+      return false;
+    }
+  };
+
+  const recordCashMovement = async (payload: CashMovementPayload): Promise<boolean> => {
+    isLoading.value = true;
+    clearErrors();
+    try {
+      await shiftApi.storeCashMovement(payload);
+      await fetchCashMovements();
+      return true;
+    } catch (error) {
+      handleApiError(error, 'Failed to record the cash movement.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const reverseCashMovement = async (movementId: number, payload: ReverseCashMovementPayload): Promise<boolean> => {
+    isLoading.value = true;
+    clearErrors();
+    try {
+      await shiftApi.reverseCashMovement(movementId, payload);
+      await fetchCashMovements();
+      return true;
+    } catch (error) {
+      handleApiError(error, 'Failed to reverse the cash movement.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const fetchXReport = async (approval: { approval_username?: string | null; approval_pin?: string | null } = {}): Promise<boolean> => {
+    isLoading.value = true;
+    clearErrors();
+    xReport.value = null;
+    try {
+      const response = await shiftApi.getXReport(approval);
+      xReport.value = response.data.data;
+      return true;
+    } catch (error) {
+      handleApiError(error, 'Failed to load the X-Report.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const fetchZReport = async (shiftId: number): Promise<boolean> => {
+    clearErrors();
+    try {
+      const response = await shiftApi.getZReport(shiftId);
+      lastZReport.value = response.data.data;
+      return true;
+    } catch (error) {
+      handleApiError(error, 'Failed to load the Z-Report.');
+      return false;
+    }
+  };
+
+  const submitClosingNote = async (shiftId: number, note: string): Promise<boolean> => {
+    isLoading.value = true;
+    clearErrors();
+    try {
+      await shiftApi.submitClosingNote(shiftId, note);
+      await fetchZReport(shiftId);
+      return true;
+    } catch (error) {
+      handleApiError(error, 'Failed to submit the closing note.');
       return false;
     } finally {
       isLoading.value = false;
@@ -239,7 +342,12 @@ export const useShiftStore = defineStore('shift', () => {
     isLoading,
     isCheckingSession,
     errorMessage,
+    errorCode,
     validationErrors,
+    reconciliationPolicy,
+    cashMovements,
+    xReport,
+    lastZReport,
     systemMessage,
     activeMasterShift,
     remainingMinutes,
@@ -256,5 +364,11 @@ export const useShiftStore = defineStore('shift', () => {
     closeShift,
     handoverShift,
     endShift,
+    fetchCashMovements,
+    recordCashMovement,
+    reverseCashMovement,
+    fetchXReport,
+    fetchZReport,
+    submitClosingNote,
   };
 });

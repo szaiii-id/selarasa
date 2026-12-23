@@ -13,6 +13,8 @@ const detail = (overrides: Partial<BackOfficeOrderDetail> = {}): BackOfficeOrder
   outlet: { id: 1, code: 'OUTLET-01', name: 'SelaRasa', timezone: 'Asia/Makassar' },
   cashier: { id: 'user-1', name: 'Kasir Satu', username: 'kasir' },
   cashier_shift_id: 5,
+  shift_is_open: true,
+  payment_method: 'cash',
   channel: { id: 1, code: 'dine_in', name: 'Dine In', type: 'direct' },
   channel_config_snapshot: {
     commission_percent: '0.00',
@@ -131,6 +133,16 @@ describe('OrderDetailModal', () => {
     expect(text).toContain('Rp 20.000');
     expect(text).toContain('SALE_OUT');
     expect(text).toContain('Susu Oat (RM-0012)');
+  });
+
+  it('warns about returning cash when the order shift is still open', () => {
+    expect(mountModal().text()).toContain('mengembalikan uang');
+
+    const closed = mountModal({
+      order: detail({ shift_is_open: false }),
+    });
+
+    expect(closed.text()).not.toContain('mengembalikan uang');
   });
 
   it('requires a valid reason before emitting the void payload', async () => {

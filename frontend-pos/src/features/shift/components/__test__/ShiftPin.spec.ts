@@ -26,17 +26,16 @@ describe('ShiftPin Component', () => {
   });
 
   const createCloseForm = (): CloseShiftPayload => ({
-    expected_balance: 1000000,
-    closing_balance: 1000000,
+    expected_version: 0,
+    closing_balance: '1000000.00',
     pin_code: '',
-    notes: '',
   });
 
   const createHandoverForm = (): HandoverShiftPayload => ({
     to_user_id: 'uuid-123',
     to_user_pin: '654321',
     pin_code: '',
-    amount_counted: 750000,
+    amount_counted: '750000.00',
     notes: '',
   });
 

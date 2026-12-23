@@ -1,8 +1,13 @@
 import api from '@/shared/api/axios';
+import { newIdempotencyKey } from '@shared/utils/idempotencyKey';
 import type { 
+  CashMovementPayload,
+  ForceClosePayload,
   MasterShift,
-  ForceClosePayload 
+  ReconcilePayload,
+  ReconciliationSetting,
 } from '../types/shift';
+import type { CashDrawerMovement, ShiftReconciliationReport, XReport } from '@shared/types/shiftReconciliation';
 
 export const shiftApi = {
   // ==========================================
@@ -26,7 +31,44 @@ export const shiftApi = {
    * @param {ForceClosePayload} payload - Closing balance and manager notes.
    */
   forceCloseShift(id: number, payload: ForceClosePayload) {
-    return api.post(`/backoffice/cashier-shifts/${id}/force-close`, payload);
+    return api.post(`/backoffice/cashier-shifts/${id}/force-close`, payload, {
+      headers: { 'Idempotency-Key': newIdempotencyKey() },
+    });
+  },
+
+  /**
+   * Completes the physical count of a shift cut by a force close.
+   */
+  reconcileShift(id: number, payload: ReconcilePayload) {
+    return api.post(`/backoffice/cashier-shifts/${id}/reconcile`, payload, {
+      headers: { 'Idempotency-Key': newIdempotencyKey() },
+    });
+  },
+
+  getCashMovements(id: number) {
+    return api.get<{ data: CashDrawerMovement[] }>(`/backoffice/cashier-shifts/${id}/cash-movements`);
+  },
+
+  storeCashMovement(id: number, payload: CashMovementPayload) {
+    return api.post(`/backoffice/cashier-shifts/${id}/cash-movements`, payload, {
+      headers: { 'Idempotency-Key': newIdempotencyKey() },
+    });
+  },
+
+  getXReport(id: number) {
+    return api.get<{ data: XReport }>(`/backoffice/cashier-shifts/${id}/x-report`);
+  },
+
+  getZReport(id: number) {
+    return api.get<{ data: ShiftReconciliationReport }>(`/backoffice/cashier-shifts/${id}/z-report`);
+  },
+
+  getReconciliationSettings() {
+    return api.get<{ data: ReconciliationSetting }>('/backoffice/cashier-shifts/reconciliation-settings');
+  },
+
+  updateReconciliationSettings(payload: Partial<ReconciliationSetting> & { expected_version: number }) {
+    return api.put<{ data: ReconciliationSetting }>('/backoffice/cashier-shifts/reconciliation-settings', payload);
   },
 
   // ==========================================

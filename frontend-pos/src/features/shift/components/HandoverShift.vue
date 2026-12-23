@@ -2,10 +2,10 @@
 import { ref, computed, watch } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useAuthStore } from '@/shared/stores/authStore';
-import type { HandoverShiftPayload } from '@/features/shift/types/shift';
 import ShiftPin from '@/features/shift/components/ShiftPin.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { useCurrencyInput } from '@/features/shift/composables/useCurrencyInput';
+import { moneyStringFromInput } from '@shared/utils/money';
 
 const props = defineProps<{
   isOpen: boolean;
@@ -18,7 +18,7 @@ const authStore = useAuthStore();
 const currentStep = ref<1 | 2>(1);
 const isLoadingCashiers = ref<boolean>(false);
 
-const form = ref<HandoverShiftPayload>({
+const form = ref({
   to_user_id: '',
   to_user_pin: '',
   pin_code: '',
@@ -87,7 +87,10 @@ const handleHandoverShift = async () => {
     return;
   }
 
-  const success = await shiftStore.handoverShift(form.value);
+  const success = await shiftStore.handoverShift({
+    ...form.value,
+    amount_counted: moneyStringFromInput(form.value.amount_counted),
+  });
   if (success) {
     closeModal();
     emit('success');

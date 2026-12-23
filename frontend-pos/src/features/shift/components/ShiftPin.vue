@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import type { StartShiftPayload, CloseShiftPayload, HandoverShiftPayload } from '@/features/shift/types/shift';
+import type { StartShiftPayload } from '@/features/shift/types/shift';
 import { usePinKeyboard } from '@/features/shift/composables/usePinKeyboard';
 
 const props = defineProps<{
-  form: StartShiftPayload | CloseShiftPayload | HandoverShiftPayload;
+  // Only pin_code is mutated; balances are display-only and may arrive as
+  // bcmath strings from the API.
+  form: {
+    pin_code: string;
+    opening_balance?: string | number;
+    closing_balance?: string | number;
+    amount_counted?: string | number;
+  };
   isClosing?: boolean;
   isHandover?: boolean;
 }>();
@@ -23,9 +30,14 @@ const selectedShift = computed(() => {
 });
 
 const displayBalance = computed(() => {
-  if (props.isClosing) return (props.form as CloseShiftPayload).closing_balance;
-  if (props.isHandover) return (props.form as HandoverShiftPayload).amount_counted;
-  return (props.form as StartShiftPayload).opening_balance;
+  const raw = props.isClosing
+    ? props.form.closing_balance
+    : props.isHandover
+      ? props.form.amount_counted
+      : props.form.opening_balance;
+  const value = Number(raw ?? 0);
+
+  return Number.isFinite(value) ? value : 0;
 });
 
 const balanceLabel = computed(() => {

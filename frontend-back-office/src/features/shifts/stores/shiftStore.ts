@@ -3,9 +3,15 @@ import { ref } from 'vue';
 import { shiftApi } from '../api/shiftApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type { 
-  MasterShift, 
+  CashDrawerMovement,
   CashierShift, 
-  ForceClosePayload 
+  CashMovementPayload,
+  ForceClosePayload,
+  MasterShift,
+  ReconcilePayload,
+  ReconciliationSetting,
+  ShiftReconciliationReport,
+  XReport,
 } from '../types/shift';
 
 export const useShiftStore = defineStore('shift', () => {
@@ -23,6 +29,13 @@ export const useShiftStore = defineStore('shift', () => {
   const isLoading = ref<boolean>(false);
   const errorMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+
+  const cashMovements = ref<CashDrawerMovement[]>([]);
+  const xReport = ref<XReport | null>(null);
+  const zReport = ref<ShiftReconciliationReport | null>(null);
+  const reconciliationSetting = ref<ReconciliationSetting | null>(null);
+  const isReportLoading = ref<boolean>(false);
+  const reportError = ref<string | null>(null);
 
   const clearError = (field: string) => {
     if (validationErrors.value[field]) {
@@ -103,6 +116,119 @@ export const useShiftStore = defineStore('shift', () => {
       return true;
     } catch (error: unknown) {
       handleError(error, 'Failed to force close shift.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const reconcileShift = async (id: number, payload: ReconcilePayload): Promise<boolean> => {
+    isLoading.value = true;
+    errorMessage.value = null;
+    validationErrors.value = {};
+
+    try {
+      await shiftApi.reconcileShift(id, payload);
+      await fetchCashierShifts({ page: pagination.value.current_page });
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Failed to reconcile shift.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const fetchCashMovements = async (shiftId: number): Promise<boolean> => {
+    isReportLoading.value = true;
+    reportError.value = null;
+
+    try {
+      cashMovements.value = (await shiftApi.getCashMovements(shiftId)).data.data;
+      return true;
+    } catch (error: unknown) {
+      reportError.value = getErrorMessage(error, 'Failed to load cash movements.');
+      return false;
+    } finally {
+      isReportLoading.value = false;
+    }
+  };
+
+  const storeCashMovement = async (shiftId: number, payload: CashMovementPayload): Promise<boolean> => {
+    isReportLoading.value = true;
+    reportError.value = null;
+
+    try {
+      await shiftApi.storeCashMovement(shiftId, payload);
+      await fetchCashMovements(shiftId);
+      return true;
+    } catch (error: unknown) {
+      reportError.value = getErrorMessage(error, 'Failed to record the cash movement.');
+      return false;
+    } finally {
+      isReportLoading.value = false;
+    }
+  };
+
+  const fetchXReport = async (shiftId: number): Promise<boolean> => {
+    isReportLoading.value = true;
+    reportError.value = null;
+    xReport.value = null;
+
+    try {
+      xReport.value = (await shiftApi.getXReport(shiftId)).data.data;
+      return true;
+    } catch (error: unknown) {
+      reportError.value = getErrorMessage(error, 'Failed to load the X-Report.');
+      return false;
+    } finally {
+      isReportLoading.value = false;
+    }
+  };
+
+  const fetchZReport = async (shiftId: number): Promise<boolean> => {
+    isReportLoading.value = true;
+    reportError.value = null;
+    zReport.value = null;
+
+    try {
+      zReport.value = (await shiftApi.getZReport(shiftId)).data.data;
+      return true;
+    } catch (error: unknown) {
+      reportError.value = getErrorMessage(error, 'Failed to load the Z-Report.');
+      return false;
+    } finally {
+      isReportLoading.value = false;
+    }
+  };
+
+  const fetchReconciliationSettings = async (): Promise<boolean> => {
+    isLoading.value = true;
+    errorMessage.value = null;
+
+    try {
+      reconciliationSetting.value = (await shiftApi.getReconciliationSettings()).data.data;
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Failed to load reconciliation settings.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const updateReconciliationSettings = async (
+    payload: Partial<ReconciliationSetting> & { expected_version: number },
+  ): Promise<boolean> => {
+    isLoading.value = true;
+    errorMessage.value = null;
+    validationErrors.value = {};
+
+    try {
+      reconciliationSetting.value = (await shiftApi.updateReconciliationSettings(payload)).data.data;
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Failed to update reconciliation settings.');
       return false;
     } finally {
       isLoading.value = false;
@@ -203,8 +329,21 @@ export const useShiftStore = defineStore('shift', () => {
     errorMessage,
     validationErrors,
     clearError,
+    cashMovements,
+    xReport,
+    zReport,
+    reconciliationSetting,
+    isReportLoading,
+    reportError,
     fetchCashierShifts,
     forceCloseShift,
+    reconcileShift,
+    fetchCashMovements,
+    storeCashMovement,
+    fetchXReport,
+    fetchZReport,
+    fetchReconciliationSettings,
+    updateReconciliationSettings,
     fetchMasterShifts,
     fetchActiveMasterShifts,
     createMasterShift,

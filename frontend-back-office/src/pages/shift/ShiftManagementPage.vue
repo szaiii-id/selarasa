@@ -9,6 +9,7 @@ import CashierShiftTable from '@/features/shifts/components/CashierShiftTable.vu
 import MasterShiftFormModal from '@/features/shifts/components/MasterShiftFormModal.vue';
 import ForceCloseModal from '@/features/shifts/components/ForceCloseModal.vue';
 import CashierShiftDetailModal from '@/features/shifts/components/CashierShiftDetailModal.vue';
+import ReconciliationSettingsCard from '@/features/shifts/components/ReconciliationSettingsCard.vue';
 import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
 
@@ -216,6 +217,8 @@ onMounted(() => {
         @page-change="(page) => shiftStore.fetchCashierShifts({ page })"
         @filter-change="(filters) => shiftStore.fetchCashierShifts(filters)"
       />
+
+      <ReconciliationSettingsCard />
     </div>
 
     <!-- ========================================== -->
