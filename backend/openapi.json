@@ -1,7 +1,7 @@
 {
     "openapi": "3.1.2",
     "info": {
-        "title": "SelaRasa_Test",
+        "title": "SelaRasa",
         "version": "0.0.1"
     },
     "servers": [
@@ -13933,16 +13933,15 @@
                                 "type": "integer"
                             },
                             "name": {
-                                "type": "string"
-                            },
-                            "started_at": {
-                                "type": "string"
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
                             }
                         },
                         "required": [
                             "id",
-                            "name",
-                            "started_at"
+                            "name"
                         ]
                     },
                     "channel": {

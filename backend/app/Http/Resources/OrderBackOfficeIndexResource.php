@@ -45,7 +45,6 @@ class OrderBackOfficeIndexResource extends JsonResource
                 return [
                     'id' => $shift->id,
                     'name' => $master instanceof Shift ? $master->name : null,
-                    'started_at' => $shift->started_at->toIso8601String(),
                 ];
             }),
             'channel' => [
