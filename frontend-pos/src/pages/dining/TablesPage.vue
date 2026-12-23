@@ -154,6 +154,8 @@ const print = (): void => window.print();
             type="button"
             class="rounded-2xl border p-3 text-left transition hover:shadow-sm"
             :class="statusClass(table.status)"
+            :data-table-status="table.status"
+            :data-table-code="table.code"
             @click="selectTable(table)"
           >
             <p class="text-sm font-black">{{ table.code }}</p>
@@ -182,7 +184,7 @@ const print = (): void => window.print();
     />
 
     <!-- KOT -->
-    <div v-if="kotTicket" class="fixed inset-0 z-[160] flex items-center justify-center bg-black/40 p-4">
+    <div v-if="kotTicket" data-testid="kot-modal" class="fixed inset-0 z-[160] flex items-center justify-center bg-black/40 p-4">
       <div class="max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl">
         <KitchenOrderTicket :ticket="kotTicket" />
         <div class="mt-4 flex gap-2 print:hidden">
@@ -193,7 +195,7 @@ const print = (): void => window.print();
     </div>
 
     <!-- Proforma -->
-    <div v-if="showProforma && activeBill" class="fixed inset-0 z-[160] flex items-center justify-center bg-black/40 p-4">
+    <div v-if="showProforma && activeBill" data-testid="proforma-modal" class="fixed inset-0 z-[160] flex items-center justify-center bg-black/40 p-4">
       <div class="max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl">
         <ProformaBillReceipt :bill="activeBill" />
         <div class="mt-4 flex gap-2 print:hidden">
