@@ -5,6 +5,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip curl \
     && rm -rf /var/lib/apt/lists/*
 
+# phpredis is pinned: the latest PECL release fails to configure in this
+# image (missing php_phpser_api.h), which broke every Docker-based CI job.
 RUN install-php-extensions \
     pdo_pgsql \
     mbstring \
@@ -13,7 +15,7 @@ RUN install-php-extensions \
     gd \
     intl \
     zip \
-    redis
+    redis-6.2.0
 
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 

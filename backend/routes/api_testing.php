@@ -28,12 +28,14 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
+use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\User\UserController;
 use App\Http\Controllers\Api\V1\Pos\Auth\LoginController as PosLoginController;
 use App\Http\Controllers\Api\V1\Pos\Auth\VerifyPinController;
 use App\Http\Controllers\Api\V1\Pos\Catalog\PosCatalogController;
+use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
 use Illuminate\Support\Facades\Route;
@@ -128,6 +130,15 @@ Route::prefix('v1')->group(function () {
                         ->name('index');
                     Route::post('/{id}/force-close', [BackOfficeCashierShiftController::class, 'forceClose'])
                         ->name('force-close');
+                });
+
+                // ==========================================
+                // ORDER MONITORING & VOID
+                // ==========================================
+                Route::prefix('orders')->name('test.v1.backoffice.orders.')->group(function () {
+                    Route::get('/', [BackOfficeOrderController::class, 'index'])->name('index');
+                    Route::get('/{order}', [BackOfficeOrderController::class, 'show'])->whereNumber('order')->name('show');
+                    Route::post('/{order}/void', [BackOfficeOrderController::class, 'void'])->whereNumber('order')->name('void');
                 });
 
                 /*
@@ -362,6 +373,22 @@ Route::prefix('v1')->group(function () {
                 Route::post('/{id}/handover', [CashierShiftController::class, 'handover'])
                     ->name('handover');
 
+            });
+
+            Route::prefix('orders')->name('test.v1.pos.orders.')->group(function () {
+                Route::post('/quote', [PosOrderController::class, 'quote'])
+                    ->middleware('pos.shift')
+                    ->name('quote');
+                Route::post('/', [PosOrderController::class, 'store'])
+                    ->middleware('pos.shift')
+                    ->name('store');
+                Route::get('/', [PosOrderController::class, 'index'])
+                    ->middleware('pos.shift')
+                    ->name('index');
+                Route::get('/{order}', [PosOrderController::class, 'show'])
+                    ->whereNumber('order')
+                    ->middleware('pos.shift')
+                    ->name('show');
             });
 
             Route::prefix('catalog')->name('catalog.')

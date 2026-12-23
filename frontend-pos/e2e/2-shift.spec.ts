@@ -49,7 +49,7 @@ async function loginAs(page: any, username: string = 'admin') {
  */
 async function enterPin(page: any, pin: string = '123456') {
   for (const digit of pin) {
-    await page.click(`button:has-text("${digit}")`);
+    await page.click(`[data-testid="pin-pad"] button:has-text("${digit}")`);
   }
 }
 
@@ -163,17 +163,17 @@ test.describe('Alur POS Shift (E2E - Full Journey)', () => {
       await expect(submitButton).toBeDisabled();
       
       // Isi 3 digit
-      await page.click('button:has-text("1")');
-      await page.click('button:has-text("2")');
-      await page.click('button:has-text("3")');
+      await page.click('[data-testid="pin-pad"] button:has-text("1")');
+      await page.click('[data-testid="pin-pad"] button:has-text("2")');
+      await page.click('[data-testid="pin-pad"] button:has-text("3")');
       
       // Masih disabled
       await expect(submitButton).toBeDisabled();
       
       // Isi 3 digit lagi
-      await page.click('button:has-text("4")');
-      await page.click('button:has-text("5")');
-      await page.click('button:has-text("6")');
+      await page.click('[data-testid="pin-pad"] button:has-text("4")');
+      await page.click('[data-testid="pin-pad"] button:has-text("5")');
+      await page.click('[data-testid="pin-pad"] button:has-text("6")');
       
       // Sekarang enabled
       await expect(submitButton).toBeEnabled();
@@ -281,12 +281,12 @@ test.describe('Alur POS Shift (E2E - Full Journey)', () => {
       await expect(page.locator('text=Session Locked')).toBeVisible();
       
       // Isi 3 digit
-      await page.click('button:has-text("1")');
-      await page.click('button:has-text("2")');
-      await page.click('button:has-text("3")');
+      await page.click('[data-testid="pin-pad"] button:has-text("1")');
+      await page.click('[data-testid="pin-pad"] button:has-text("2")');
+      await page.click('[data-testid="pin-pad"] button:has-text("3")');
       
       // Klik CLEAR
-      await page.click('button:has-text("CLEAR")');
+      await page.click('[data-testid="pin-pad"] button:has-text("CLEAR")');
       
       // Verifikasi dots kosong
       const filledDots = page.locator('.bg-primary.border-primary.scale-125');

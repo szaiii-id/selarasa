@@ -38,6 +38,8 @@ class StockMovement extends Model
         'WASTE_OUT',
         'MANUAL_ADJUST',
         'REVERSAL',
+        'SALE_OUT',
+        'SALE_REVERSAL',
     ];
 
     /**
@@ -61,12 +63,12 @@ class StockMovement extends Model
     /**
      * Types that increase the balance.
      */
-    public const INBOUND_TYPES = ['IN', 'PURCHASE_IN', 'BONUS_IN'];
+    public const INBOUND_TYPES = ['IN', 'PURCHASE_IN', 'BONUS_IN', 'SALE_REVERSAL'];
 
     /**
      * Types that decrease the balance.
      */
-    public const OUTBOUND_TYPES = ['OUT', 'MANUAL_OUT', 'WASTE_OUT'];
+    public const OUTBOUND_TYPES = ['OUT', 'MANUAL_OUT', 'WASTE_OUT', 'SALE_OUT'];
 
     /**
      * Types whose quantity is a signed delta.

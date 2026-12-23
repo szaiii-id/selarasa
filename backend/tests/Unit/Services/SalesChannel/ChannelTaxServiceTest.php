@@ -144,11 +144,12 @@ describe('ChannelTaxService', function () {
             ]),
         );
 
+        // Grouped: only the taxable group's service charge (5000.00) is taxed.
         expect($result->serviceCharge)->toBe('7500.00')
             ->and($result->itemTax)->toBe('9909.91')
-            ->and($result->serviceChargeTax)->toBe('825.00')
-            ->and($result->tax)->toBe('10734.91')
-            ->and($result->total)->toBe('158325.00');
+            ->and($result->serviceChargeTax)->toBe('550.00')
+            ->and($result->tax)->toBe('10459.91')
+            ->and($result->total)->toBe('158050.00');
     });
 
     it('handles a mixed basket with per-line tax and service charge flags', function () {
@@ -161,12 +162,14 @@ describe('ChannelTaxService', function () {
             ]),
         );
 
+        // Grouped: the 20000 non-taxable line's service charge (1000.00) is
+        // not taxed, so the service charge tax is 400.00 instead of 500.00.
         expect($result->subtotal)->toBe('100000.00')
             ->and($result->serviceCharge)->toBe('5000.00')
             ->and($result->itemTax)->toBe('8000.00')
-            ->and($result->serviceChargeTax)->toBe('500.00')
-            ->and($result->tax)->toBe('8500.00')
-            ->and($result->total)->toBe('113500.00');
+            ->and($result->serviceChargeTax)->toBe('400.00')
+            ->and($result->tax)->toBe('8400.00')
+            ->and($result->total)->toBe('113400.00');
     });
 
     it('is independent of line order', function () {
@@ -272,6 +275,57 @@ describe('ChannelTaxService', function () {
 
         expect($result->itemTax)->toBe('110000000.00')
             ->and($result->total)->toBe('1109999999.99');
+    });
+
+    it('matches the dine_in exclusive scenario of the order PRD', function () {
+        $result = $this->service->calculate(
+            [($this->line)('78000.00'), ($this->line)('8000.00', taxable: false, serviceChargeable: false)],
+            ($this->config)([
+                'tax_rate_percent' => '10.00',
+                'service_charge_rate_percent' => '5.00',
+                'service_charge_taxable' => true,
+            ]),
+        );
+
+        expect($result->subtotal)->toBe('86000.00')
+            ->and($result->serviceCharge)->toBe('3900.00')
+            ->and($result->itemTax)->toBe('7800.00')
+            ->and($result->serviceChargeTax)->toBe('390.00')
+            ->and($result->tax)->toBe('8190.00')
+            ->and($result->total)->toBe('98090.00');
+    });
+
+    it('matches the gofood inclusive scenario of the order PRD', function () {
+        $result = $this->service->calculate(
+            [($this->line)('45000.00')],
+            ($this->config)([
+                'tax_rate_percent' => '10.00',
+                'tax_inclusive' => true,
+            ]),
+        );
+
+        expect($result->itemTax)->toBe('4090.91')
+            ->and($result->serviceCharge)->toBe('0.00')
+            ->and($result->tax)->toBe('4090.91')
+            ->and($result->total)->toBe('45000.00');
+    });
+
+    it('matches the inclusive scenario with service charge and tax', function () {
+        $result = $this->service->calculate(
+            [($this->line)('50000.00')],
+            ($this->config)([
+                'tax_rate_percent' => '10.00',
+                'service_charge_rate_percent' => '5.00',
+                'service_charge_taxable' => true,
+                'tax_inclusive' => true,
+            ]),
+        );
+
+        expect($result->itemTax)->toBe('4545.45')
+            ->and($result->serviceCharge)->toBe('2500.00')
+            ->and($result->serviceChargeTax)->toBe('250.00')
+            ->and($result->tax)->toBe('4795.45')
+            ->and($result->total)->toBe('52750.00');
     });
 
     it('rejects a malformed or negative line amount', function (string $amount) {

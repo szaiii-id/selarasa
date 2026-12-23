@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useCatalogStore } from '@/features/cashier/stores/catalogStore';
 import { useCartStore } from '@/features/cashier/stores/cartStore';
+import { useOrderStore } from '@/features/order/stores/orderStore';
+import CheckoutDrawer from '@/features/order/components/CheckoutDrawer.vue';
+import OrderHistoryPanel from '@/features/order/components/OrderHistoryPanel.vue';
+import OrderReceipt from '@/features/order/components/OrderReceipt.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { useNoticeQueue } from '@/features/cashier/composables/useNoticeQueue';
 import { formatRupiah, toMinorUnits } from '@shared/utils/money';
+import type { PosOrder } from '@shared/types/order';
 import type {
   PosCatalogProduct,
   PosCatalogVariant,
@@ -13,9 +19,11 @@ import type {
   PosModifierOption,
 } from '@shared/types/posCatalog';
 
+const router = useRouter();
 const shiftStore = useShiftStore();
 const catalogStore = useCatalogStore();
 const cartStore = useCartStore();
+const orderStore = useOrderStore();
 const { activeNotice, showNotice, dismissNotice } = useNoticeQueue();
 
 // Template helper: money string -> BigInt minor units.
@@ -155,38 +163,83 @@ const confirmVariant = (): void => {
   selected.value = null;
 };
 
-const checkout = (): void => {
-  if (cartStore.lines.length === 0) return;
+// ==========================================
+// ORDER FLOW (quote -> checkout -> receipt)
+// ==========================================
+const isCheckoutOpen = ref(false);
+const isHistoryOpen = ref(false);
+const isReceiptOpen = ref(false);
+const receiptOrder = ref<PosOrder | null>(null);
 
-  let isGraceTransaction = false;
+const openCheckout = (): void => {
+  if (cartStore.lines.length === 0 || isLocked.value) return;
+  isCheckoutOpen.value = true;
+};
 
-  if (shiftStore.shiftStatus === 'overtime') {
-    if (!shiftStore.hasUsedGracePeriod) {
-      shiftStore.isFinishingOvertimeTransaction = true;
-      shiftStore.hasUsedGracePeriod = true;
-      isGraceTransaction = true;
-      showNotice(
-        'Warning: Your shift time has ended! The system allows this 1 final transaction. After this, you must perform an End Shift.',
-        'warning',
-      );
-    } else {
-      showNotice(
-        'Shift time has ended! You cannot process new transactions. Please click End Shift above.',
-        'error',
-      );
-      return;
-    }
-  }
-
-  const totalText = formatRupiah(cartStore.subtotalMinor);
+const handlePaid = (order: PosOrder): void => {
+  isCheckoutOpen.value = false;
   cartStore.clear();
+  receiptOrder.value = order;
+  isReceiptOpen.value = true;
 
-  showNotice(`Payment of ${totalText} processed. (Simulation successful)`, 'success');
-
-  if (isGraceTransaction) {
+  if (shiftStore.shiftStatus === 'overtime' || shiftStore.isFinishingOvertimeTransaction) {
     shiftStore.isFinishingOvertimeTransaction = false;
-    showNotice('Final transaction completed. The End Shift screen will open automatically.', 'warning');
+    shiftStore.hasUsedGracePeriod = true;
   }
+
+  void reload(true);
+};
+
+const handleCatalogChanged = (): void => {
+  // Keep the cart: the cashier has to review it against the fresh catalog.
+  catalogStore.clear();
+  void reload(true);
+};
+
+const handleShiftEnded = (code: 'no_open_shift' | 'shift_not_open'): void => {
+  isCheckoutOpen.value = false;
+  isHistoryOpen.value = false;
+  catalogStore.clear();
+  cartStore.clear();
+  shiftStore.currentShift = null;
+
+  showNotice(
+    code === 'no_open_shift'
+      ? 'No open shift. Please open a shift first.'
+      : 'Your shift is no longer open. Please return to the shift screen.',
+    'error',
+  );
+
+  void router.push({ name: 'OpenShift' });
+};
+
+const handleGraceExhausted = (): void => {
+  // Lets the topbar watcher open the End Shift modal.
+  shiftStore.hasUsedGracePeriod = true;
+  showNotice(
+    'Shift time has ended and the final grace transaction was already used. Please end your shift.',
+    'error',
+  );
+};
+
+const openHistoryOrder = async (orderId: number): Promise<void> => {
+  const order = await orderStore.loadOrder(orderId);
+
+  if (order === null) {
+    const code = orderStore.error?.code;
+
+    if (code === 'no_open_shift' || code === 'shift_not_open') {
+      handleShiftEnded(code);
+    } else if (orderStore.error) {
+      showNotice(orderStore.error.message, 'error');
+    }
+
+    return;
+  }
+
+  isHistoryOpen.value = false;
+  receiptOrder.value = order;
+  isReceiptOpen.value = true;
 };
 </script>
 
@@ -343,14 +396,23 @@ const checkout = (): void => {
     <aside class="lg:w-80 shrink-0 rounded-2xl bg-surface shadow-sm flex flex-col overflow-hidden">
       <div class="p-5 border-b border-white/40 flex items-center justify-between">
         <h2 class="text-sm font-bold">Cart ({{ cartStore.itemCount }})</h2>
-        <button
-          type="button"
-          class="text-[11px] font-semibold text-text-secondary hover:text-error disabled:opacity-40"
-          :disabled="cartStore.lines.length === 0"
-          @click="cartStore.clear()"
-        >
-          Empty
-        </button>
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            class="text-[11px] font-semibold text-text-secondary hover:text-primary"
+            @click="isHistoryOpen = true"
+          >
+            History
+          </button>
+          <button
+            type="button"
+            class="text-[11px] font-semibold text-text-secondary hover:text-error disabled:opacity-40"
+            :disabled="cartStore.lines.length === 0"
+            @click="cartStore.clear()"
+          >
+            Empty
+          </button>
+        </div>
       </div>
 
       <div class="flex-1 overflow-y-auto p-4 space-y-3">
@@ -391,7 +453,7 @@ const checkout = (): void => {
           type="button"
           class="w-full rounded-xl bg-primary px-4 py-3 text-xs font-bold text-surface disabled:opacity-40"
           :disabled="cartStore.lines.length === 0 || isLocked"
-          @click="checkout"
+          @click="openCheckout"
         >
           Checkout
         </button>
@@ -476,6 +538,29 @@ const checkout = (): void => {
         </div>
       </div>
     </div>
+
+    <!-- ========================================== -->
+    <!-- ORDER DIALOGS                               -->
+    <!-- ========================================== -->
+    <CheckoutDrawer
+      :is-open="isCheckoutOpen"
+      :channel-id="catalogStore.activeChannelId"
+      :lines="cartStore.lines"
+      @close="isCheckoutOpen = false"
+      @paid="handlePaid"
+      @catalog-changed="handleCatalogChanged"
+      @shift-ended="handleShiftEnded"
+      @grace-exhausted="handleGraceExhausted"
+    />
+
+    <OrderHistoryPanel
+      :is-open="isHistoryOpen"
+      @close="isHistoryOpen = false"
+      @select="openHistoryOrder"
+      @shift-ended="handleShiftEnded"
+    />
+
+    <OrderReceipt :is-open="isReceiptOpen" :order="receiptOrder" @close="isReceiptOpen = false" />
   </div>
 </template>
 

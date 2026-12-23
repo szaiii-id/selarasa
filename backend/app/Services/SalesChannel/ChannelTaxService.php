@@ -42,30 +42,51 @@ final class ChannelTaxService
         $taxInclusive = (bool) $config->tax_inclusive;
         $serviceChargeTaxable = (bool) $config->service_charge_taxable;
 
-        [$subtotal, $taxableItems, $serviceChargeableItems] = $this->summariseLines($lines);
+        $subtotal = '0';
+        $taxableItems = '0';
+        $serviceCharge = '0.00';
+        $itemTax = '0.00';
+        $serviceChargeTax = '0.00';
 
-        $serviceCharge = BcMath::round(
-            $this->percentOf($serviceChargeableItems, $serviceChargeRate),
-            BcMath::MONEY_SCALE,
-        );
+        // One pass per (is_service_chargeable, is_taxable) group: each group's
+        // service charge is rounded and taxed on its own, so a non-taxable line
+        // never contributes to the taxed service charge.
+        foreach ($this->groupLines($lines) as $group) {
+            $subtotal = bcadd($subtotal, $group['amount'], BcMath::SCALE);
 
-        $itemTax = BcMath::round(
-            $taxInclusive
-                ? $this->extractInclusiveTax($taxableItems, $taxRate)
-                : $this->percentOf($taxableItems, $taxRate),
-            BcMath::MONEY_SCALE,
-        );
+            $groupServiceCharge = $group['service_chargeable']
+                ? BcMath::round($this->percentOf($group['amount'], $serviceChargeRate), BcMath::MONEY_SCALE)
+                : '0.00';
 
-        $serviceChargeTax = $serviceChargeTaxable
-            ? BcMath::round($this->percentOf($serviceCharge, $taxRate), BcMath::MONEY_SCALE)
-            : '0.00';
+            $serviceCharge = bcadd($serviceCharge, $groupServiceCharge, BcMath::MONEY_SCALE);
+
+            if (! $group['taxable']) {
+                continue;
+            }
+
+            $taxableItems = bcadd($taxableItems, $group['amount'], BcMath::SCALE);
+
+            $itemTax = bcadd($itemTax, BcMath::round(
+                $taxInclusive
+                    ? $this->extractInclusiveTax($group['amount'], $taxRate)
+                    : $this->percentOf($group['amount'], $taxRate),
+                BcMath::MONEY_SCALE,
+            ), BcMath::MONEY_SCALE);
+
+            if ($serviceChargeTaxable) {
+                $serviceChargeTax = bcadd($serviceChargeTax, BcMath::round(
+                    $this->percentOf($groupServiceCharge, $taxRate),
+                    BcMath::MONEY_SCALE,
+                ), BcMath::MONEY_SCALE);
+            }
+        }
 
         return ChannelTaxResult::fromComponents(
-            subtotal: $subtotal,
+            subtotal: BcMath::round($subtotal, BcMath::MONEY_SCALE),
             serviceCharge: $serviceCharge,
             itemTax: $itemTax,
             serviceChargeTax: $serviceChargeTax,
-            taxableItemAmount: $taxableItems,
+            taxableItemAmount: BcMath::round($taxableItems, BcMath::MONEY_SCALE),
             taxRatePercent: $taxRate,
             serviceChargeRatePercent: $serviceChargeRate,
             taxInclusive: $taxInclusive,
@@ -73,37 +94,28 @@ final class ChannelTaxService
     }
 
     /**
-     * Validate the lines and sum them per base. Line amounts are money, so
-     * each one is validated before it can reach bcmath.
+     * Group lines by their (is_service_chargeable, is_taxable) pair.
      *
      * @param  list<ChannelTaxLine>  $lines
-     * @return array{0: string, 1: string, 2: string} [subtotal, taxable items, service-chargeable items]
+     * @return list<array{service_chargeable: bool, taxable: bool, amount: string}>
      */
-    private function summariseLines(array $lines): array
+    private function groupLines(array $lines): array
     {
-        $subtotal = '0';
-        $taxableItems = '0';
-        $serviceChargeableItems = '0';
+        $groups = [];
 
         foreach ($lines as $line) {
             $amount = $this->money($line->amount);
+            $key = ((int) $line->isServiceChargeable).'|'.((int) $line->isTaxable);
 
-            $subtotal = bcadd($subtotal, $amount, BcMath::SCALE);
-
-            if ($line->isTaxable) {
-                $taxableItems = bcadd($taxableItems, $amount, BcMath::SCALE);
-            }
-
-            if ($line->isServiceChargeable) {
-                $serviceChargeableItems = bcadd($serviceChargeableItems, $amount, BcMath::SCALE);
-            }
+            $groups[$key] ??= [
+                'service_chargeable' => $line->isServiceChargeable,
+                'taxable' => $line->isTaxable,
+                'amount' => '0',
+            ];
+            $groups[$key]['amount'] = bcadd($groups[$key]['amount'], $amount, BcMath::SCALE);
         }
 
-        return [
-            BcMath::round($subtotal, BcMath::MONEY_SCALE),
-            BcMath::round($taxableItems, BcMath::MONEY_SCALE),
-            BcMath::round($serviceChargeableItems, BcMath::MONEY_SCALE),
-        ];
+        return array_values($groups);
     }
 
     private function percentOf(string $amount, string $percent): string

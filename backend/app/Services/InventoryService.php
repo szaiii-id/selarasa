@@ -218,13 +218,13 @@ class InventoryService
      * Read-only simulation of a movement: conversion, resulting balance,
      * effective cost, WAC, valuation and anomaly flags. Writes nothing.
      */
-    public function previewStockMovement(StockMovementData $data): StockMovementPreview
+    public function previewStockMovement(StockMovementData $data, ?Outlet $outlet = null): StockMovementPreview
     {
         $type = $this->normalizeMovementType($data->movementType);
         $material = $this->getMaterialById($data->rawMaterialId);
         $this->assertMaterialMovable($material);
 
-        $outlet = $this->outletRepository->default();
+        $outlet ??= $this->outletRepository->default();
 
         $balance = $this->outletIngredientRepository->find($outlet->id, $material->id)
             ?? $this->pendingBalance($outlet, $material);
@@ -249,11 +249,13 @@ class InventoryService
     public function processStockMovement(
         StockMovementData $data,
         User $actor,
-        ?string $idempotencyKey = null
+        ?string $idempotencyKey = null,
+        ?Outlet $outlet = null
     ): StockMovementResult {
         $type = $this->normalizeMovementType($data->movementType);
+        $outlet ??= $this->outletRepository->default();
 
-        $fingerprint = $this->fingerprint($data, $actor->id);
+        $fingerprint = $this->fingerprint($data, $actor->id, $outlet);
 
         // Fast replay path outside the transaction.
         if ($idempotencyKey !== null) {
@@ -271,7 +273,7 @@ class InventoryService
         }
 
         try {
-            return DB::transaction(function () use ($data, $actor, $type, $idempotencyKey, $fingerprint): StockMovementResult {
+            return DB::transaction(function () use ($data, $actor, $type, $idempotencyKey, $fingerprint, $outlet): StockMovementResult {
                 $material = RawMaterial::where('id', $data->rawMaterialId)
                     ->lockForUpdate()
                     ->first();
@@ -281,8 +283,6 @@ class InventoryService
                 }
 
                 $this->assertMaterialMovable($material);
-
-                $outlet = $this->outletRepository->default();
 
                 // SELECT ... FOR UPDATE on the per-outlet balance: concurrent
                 // movements on the same material serialize here.
@@ -535,6 +535,31 @@ class InventoryService
         string $reason,
         string $idempotencyKey
     ): ReversalResult {
+        return $this->reverseMovement($movementId, $actor, $reason, $idempotencyKey, 'REVERSAL', null);
+    }
+
+    /**
+     * Reverse one SALE_OUT row written by an order checkout. The reversal is
+     * a SALE_REVERSAL (an INBOUND movement) and restores the original unit
+     * cost and value exactly; it is only reachable through an order void.
+     */
+    public function reverseOrderSaleMovement(
+        int $movementId,
+        User $actor,
+        string $reason,
+        string $idempotencyKey
+    ): ReversalResult {
+        return $this->reverseMovement($movementId, $actor, $reason, $idempotencyKey, 'SALE_REVERSAL', 'SALE_OUT');
+    }
+
+    private function reverseMovement(
+        int $movementId,
+        User $actor,
+        string $reason,
+        string $idempotencyKey,
+        string $reversalType,
+        ?string $requiredOriginalType
+    ): ReversalResult {
         $fingerprint = RequestFingerprint::make([
             'user_id' => $actor->id,
             'movement_id' => $movementId,
@@ -545,7 +570,7 @@ class InventoryService
         $existing = $this->movementRepository->findByIdempotencyKey($idempotencyKey);
 
         if ($existing !== null) {
-            return $this->replayReversal($existing, $movementId, $fingerprint);
+            return $this->replayReversal($existing, $movementId, $fingerprint, $reversalType);
         }
 
         // The key space is shared with movement submissions: reusing a key
@@ -555,20 +580,28 @@ class InventoryService
         }
 
         try {
-            return DB::transaction(function () use ($movementId, $actor, $reason, $idempotencyKey, $fingerprint): ReversalResult {
+            return DB::transaction(function () use ($movementId, $actor, $reason, $idempotencyKey, $fingerprint, $reversalType, $requiredOriginalType): ReversalResult {
                 $original = $this->movementRepository->lockById($movementId);
 
                 if (! $original) {
                     throw new ModelNotFoundException("Stock movement with ID {$movementId} not found.");
                 }
 
-                if ($original->movement_type === 'REVERSAL') {
+                if ($requiredOriginalType !== null && $original->movement_type !== $requiredOriginalType) {
+                    throw ReversalNotAllowedException::notAReversibleOrderSale($original->movement_type);
+                }
+
+                if ($requiredOriginalType === null && in_array($original->movement_type, ['SALE_OUT', 'SALE_REVERSAL'], true)) {
+                    throw ReversalNotAllowedException::orderMovementRequiresVoid();
+                }
+
+                if ($original->movement_type === 'REVERSAL' || $original->movement_type === 'SALE_REVERSAL') {
                     throw ReversalNotAllowedException::cannotReverseReversal();
                 }
 
                 $alreadyReversed = StockMovement::query()
                     ->where('reference_movement_id', $original->id)
-                    ->where('movement_type', 'REVERSAL')
+                    ->whereIn('movement_type', ['REVERSAL', 'SALE_REVERSAL'])
                     ->lockForUpdate()
                     ->first() !== null;
 
@@ -645,7 +678,7 @@ class InventoryService
                     'raw_material_id' => $original->raw_material_id,
                     'user_id' => $actor->id,
                     'outlet_id' => $outlet->id,
-                    'movement_type' => 'REVERSAL',
+                    'movement_type' => $reversalType,
                     'quantity' => $qtyDelta,
                     'qty_delta' => $qtyDelta,
                     'balance_before' => $stockBefore,
@@ -685,7 +718,7 @@ class InventoryService
                 $existing = $this->movementRepository->findByIdempotencyKey($idempotencyKey);
 
                 if ($existing !== null) {
-                    return $this->replayReversal($existing, $movementId, $fingerprint);
+                    return $this->replayReversal($existing, $movementId, $fingerprint, $reversalType);
                 }
 
                 throw ReversalConflictException::alreadyReversed($movementId);
@@ -710,9 +743,13 @@ class InventoryService
             ->exists();
     }
 
-    private function replayReversal(StockMovement $existing, int $movementId, string $fingerprint): ReversalResult
-    {
-        if ($existing->movement_type !== 'REVERSAL'
+    private function replayReversal(
+        StockMovement $existing,
+        int $movementId,
+        string $fingerprint,
+        string $reversalType
+    ): ReversalResult {
+        if ($existing->movement_type !== $reversalType
             || (int) $existing->reference_movement_id !== $movementId
             || ! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
             throw IdempotencyConflictException::keyReused();
@@ -1106,7 +1143,12 @@ class InventoryService
     {
         $type = strtoupper(trim($type));
 
-        if (! in_array($type, StockMovement::RECORDABLE_TYPES, true)) {
+        // SALE_OUT is accepted by the service for internal order checkouts;
+        // the generic HTTP endpoint still validates against RECORDABLE_TYPES
+        // and can never record order movements by hand.
+        $allowed = [...StockMovement::RECORDABLE_TYPES, 'SALE_OUT'];
+
+        if (! in_array($type, $allowed, true)) {
             throw new InvalidArgumentException(
                 "Invalid movement type: '{$type}'. Allowed: ".implode(', ', StockMovement::RECORDABLE_TYPES)
             );
@@ -1147,10 +1189,11 @@ class InventoryService
      * Stable hash of the request payload, so a retry can be told apart from a
      * reuse of the same key with different data.
      */
-    private function fingerprint(StockMovementData $data, string $userId): string
+    private function fingerprint(StockMovementData $data, string $userId, Outlet $outlet): string
     {
         return RequestFingerprint::make([
             'user_id' => $userId,
+            'outlet_id' => (int) $outlet->id,
             ...$data->toArray(),
         ]);
     }

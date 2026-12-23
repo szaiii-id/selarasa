@@ -1,0 +1,67 @@
+import { isApiError } from './getErrorMessage';
+import type {
+  OrderCatalogChange,
+  OrderError,
+  OrderErrorCode,
+  OrderStockShortage,
+} from '../types/order';
+
+interface OrderErrorPayload {
+  code?: string;
+  message?: string;
+  changes?: OrderCatalogChange[];
+  errors?: OrderStockShortage[] | Record<string, string[]>;
+}
+
+const KNOWN_ERROR_CODES: OrderErrorCode[] = [
+  'no_open_shift',
+  'shift_not_open',
+  'grace_period_exhausted',
+  'catalog_changed',
+  'insufficient_stock',
+  'insufficient_payment',
+  'idempotency_conflict',
+  'already_voided',
+  'version_conflict',
+  'validation',
+];
+
+/**
+ * Normalises an API failure into the stable order error shape used by both
+ * the POS and the Back Office. The backend error envelope is
+ * `{ code, message, changes?, errors? }`; 422 validation failures have no
+ * code and land on `validation`.
+ */
+export const toOrderError = (error: unknown): OrderError => {
+  if (isApiError(error)) {
+    const status = error.response?.status ?? null;
+    const data = error.response?.data as OrderErrorPayload | undefined;
+    const rawCode = data?.code;
+    const code: OrderErrorCode = KNOWN_ERROR_CODES.includes(rawCode as OrderErrorCode)
+      ? (rawCode as OrderErrorCode)
+      : status === 422
+        ? 'validation'
+        : 'unknown';
+
+    const errors = data?.errors;
+    const isShortageList = Array.isArray(errors);
+
+    return {
+      code,
+      status,
+      message: data?.message ?? error.message ?? 'Permintaan order gagal.',
+      changes: data?.changes,
+      stockShortages: isShortageList ? (errors as OrderStockShortage[]) : undefined,
+      validationErrors:
+        !isShortageList && errors !== undefined
+          ? (errors as Record<string, string[]>)
+          : undefined,
+    };
+  }
+
+  return {
+    code: 'unknown',
+    status: null,
+    message: error instanceof Error ? error.message : 'Permintaan order gagal.',
+  };
+};
