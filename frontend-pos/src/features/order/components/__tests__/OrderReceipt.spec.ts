@@ -17,13 +17,22 @@ const order = (): PosOrder => ({
   tax_inclusive: false,
   rounding_amount: '0.00',
   grand_total: '33640.00',
-  payment: {
-    method: 'cash',
-    amount: '33640.00',
-    cash_received: '50000.00',
-    change_amount: '16360.00',
-    external_reference: null,
-  },
+  payments: [
+    {
+      id: 1,
+      payment_method: 'cash',
+      provider: 'manual',
+      payment_status: 'captured',
+      amount: '33640.00',
+      cash_received: '50000.00',
+      change_amount: '16360.00',
+      external_reference: null,
+      reference_number: null,
+      issuer_label: null,
+      card_last4: null,
+    },
+  ],
+  total_paid: '33640.00',
   items: [
     {
       id: 1,

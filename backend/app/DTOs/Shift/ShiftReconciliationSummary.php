@@ -8,12 +8,14 @@ namespace App\DTOs\Shift;
  * Point-in-time cash summary of one cashier shift.
  *
  * Every amount is a bcmath string at 2 decimals. Aggregator sales are tracked
- * separately and never enter `expectedBalance`.
+ * separately and never enter `expectedBalance`; non-cash direct tenders are
+ * reported for batch settlement without touching the drawer.
  */
 final readonly class ShiftReconciliationSummary
 {
     /**
      * @param  list<array<string, mixed>>  $channelBreakdown
+     * @param  list<array<string, mixed>>  $paymentMethodBreakdown
      */
     public function __construct(
         public string $openingBalance,
@@ -29,13 +31,13 @@ final readonly class ShiftReconciliationSummary
         public int $cashMovementCount,
         public int $reversalCount,
         public array $channelBreakdown,
+        public string $cashRoundingTotal = '0.00',
+        public string $nonCashDirectSalesTotal = '0.00',
+        public string $inShiftVoidNonCashDirectTotal = '0.00',
+        public array $paymentMethodBreakdown = [],
     ) {}
 
     /**
-     * Column-mappable subset for cashier_shift_reconciliations. Seeders run
-     * inside Model::unguarded(), so non-column keys must never be spread into
-     * an Eloquent create payload.
-     *
      * @return array<string, mixed>
      */
     public function toReconciliationAttributes(): array
@@ -53,6 +55,10 @@ final readonly class ShiftReconciliationSummary
             'order_count_voided_in_shift' => $this->orderCountVoidedInShift,
             'cash_movement_count' => $this->cashMovementCount,
             'reversal_count' => $this->reversalCount,
+            'cash_rounding_total' => $this->cashRoundingTotal,
+            'non_cash_direct_sales_total' => $this->nonCashDirectSalesTotal,
+            'in_shift_void_non_cash_direct_total' => $this->inShiftVoidNonCashDirectTotal,
+            'payment_method_breakdown_snapshot' => $this->paymentMethodBreakdown,
         ];
     }
 
@@ -75,6 +81,10 @@ final readonly class ShiftReconciliationSummary
             'cash_movement_count' => $this->cashMovementCount,
             'reversal_count' => $this->reversalCount,
             'channel_breakdown' => $this->channelBreakdown,
+            'cash_rounding_total' => $this->cashRoundingTotal,
+            'non_cash_direct_sales_total' => $this->nonCashDirectSalesTotal,
+            'in_shift_void_non_cash_direct_total' => $this->inShiftVoidNonCashDirectTotal,
+            'payment_method_breakdown' => $this->paymentMethodBreakdown,
         ];
     }
 }

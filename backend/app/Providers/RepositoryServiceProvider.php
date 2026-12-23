@@ -11,6 +11,7 @@ use App\Contracts\Repositories\ModifierSimulationRepositoryInterface;
 use App\Contracts\Repositories\OrderRepositoryInterface;
 use App\Contracts\Repositories\OutletCatalogSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
+use App\Contracts\Repositories\OutletPaymentSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletReconciliationSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\OutletSalesChannelRepositoryInterface;
@@ -34,6 +35,7 @@ use App\Repositories\ModifierSimulationRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\OutletCatalogSettingRepository;
 use App\Repositories\OutletIngredientRepository;
+use App\Repositories\OutletPaymentSettingRepository;
 use App\Repositories\OutletReconciliationSettingRepository;
 use App\Repositories\OutletRepository;
 use App\Repositories\OutletSalesChannelRepository;
@@ -190,6 +192,11 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             OutletReconciliationSettingRepositoryInterface::class,
             OutletReconciliationSettingRepository::class
+        );
+
+        $this->app->bind(
+            OutletPaymentSettingRepositoryInterface::class,
+            OutletPaymentSettingRepository::class
         );
     }
 

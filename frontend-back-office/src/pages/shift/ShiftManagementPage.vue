@@ -10,6 +10,7 @@ import MasterShiftFormModal from '@/features/shifts/components/MasterShiftFormMo
 import ForceCloseModal from '@/features/shifts/components/ForceCloseModal.vue';
 import CashierShiftDetailModal from '@/features/shifts/components/CashierShiftDetailModal.vue';
 import ReconciliationSettingsCard from '@/features/shifts/components/ReconciliationSettingsCard.vue';
+import PaymentSettingsCard from '@/features/shifts/components/PaymentSettingsCard.vue';
 import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
 
@@ -236,6 +237,7 @@ onMounted(() => {
         @filter-change="(filters) => shiftStore.fetchCashierShifts(filters)"
       />
 
+      <PaymentSettingsCard />
       <ReconciliationSettingsCard />
     </div>
 

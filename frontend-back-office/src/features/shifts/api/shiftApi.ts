@@ -4,6 +4,7 @@ import type {
   CashMovementPayload,
   ForceClosePayload,
   MasterShift,
+  PaymentSetting,
   ReconcilePayload,
   ReconciliationSetting,
 } from '../types/shift';
@@ -61,6 +62,14 @@ export const shiftApi = {
 
   getZReport(id: number) {
     return api.get<{ data: ShiftReconciliationReport }>(`/backoffice/cashier-shifts/${id}/z-report`);
+  },
+
+  getPaymentSettings() {
+    return api.get<{ data: PaymentSetting }>('/backoffice/payments/settings');
+  },
+
+  updatePaymentSettings(payload: Record<string, unknown>) {
+    return api.put('/backoffice/payments/settings', payload);
   },
 
   getReconciliationSettings() {

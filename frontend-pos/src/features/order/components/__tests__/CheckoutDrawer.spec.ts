@@ -70,13 +70,22 @@ const order = (): PosOrder => ({
   tax_inclusive: false,
   rounding_amount: '0.00',
   grand_total: '58000.00',
-  payment: {
-    method: 'cash',
-    amount: '58000.00',
-    cash_received: '100000.00',
-    change_amount: '42000.00',
-    external_reference: null,
-  },
+  payments: [
+    {
+      id: 1,
+      payment_method: 'cash',
+      provider: 'manual',
+      payment_status: 'captured',
+      amount: '58000.00',
+      cash_received: '100000.00',
+      change_amount: '42000.00',
+      external_reference: null,
+      reference_number: null,
+      issuer_label: null,
+      card_last4: null,
+    },
+  ],
+  total_paid: '58000.00',
   items: [],
   customer_note: null,
   completed_at: '2026-12-23T10:00:00+00:00',
@@ -96,7 +105,7 @@ const mountDrawer = () => {
 };
 
 const payButton = (wrapper: ReturnType<typeof mountDrawer>) =>
-  wrapper.findAll('button').find((button) => button.text().includes('Pay & Finish'))!;
+  wrapper.findAll('button').find((button) => button.text().includes('Selesaikan Pembayaran'))!;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -124,7 +133,7 @@ describe('CheckoutDrawer', () => {
 
     expect(orderApi.checkout).toHaveBeenCalledWith(
       expect.objectContaining({
-        payment: { method: 'cash', cash_received: '100000.00' },
+        payments: [expect.objectContaining({ payment_method: 'cash', cash_received: '100000.00' })],
       }),
       expect.any(String),
     );
@@ -156,7 +165,7 @@ describe('CheckoutDrawer', () => {
 
     expect(orderApi.checkout).toHaveBeenCalledWith(
       expect.objectContaining({
-        payment: { method: 'external_aggregator', external_reference: 'GOFOOD-999' },
+        payments: [expect.objectContaining({ payment_method: 'external_aggregator', external_reference: 'GOFOOD-999' })],
       }),
       expect.any(String),
     );

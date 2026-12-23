@@ -70,13 +70,22 @@ const order = (overrides: Partial<PosOrder> = {}): PosOrder => ({
   tax_inclusive: false,
   rounding_amount: '0.00',
   grand_total: '58000.00',
-  payment: {
-    method: 'cash',
-    amount: '58000.00',
-    cash_received: '100000.00',
-    change_amount: '42000.00',
-    external_reference: null,
-  },
+  payments: [
+    {
+      id: 1,
+      payment_method: 'cash',
+      provider: 'manual',
+      payment_status: 'captured',
+      amount: '58000.00',
+      cash_received: '100000.00',
+      change_amount: '42000.00',
+      external_reference: null,
+      reference_number: null,
+      issuer_label: null,
+      card_last4: null,
+    },
+  ],
+  total_paid: '58000.00',
   items: [],
   customer_note: null,
   completed_at: '2026-12-23T10:00:00+00:00',
@@ -148,7 +157,7 @@ describe('useOrderStore', () => {
     await store.loadQuote(1, [line()]);
 
     const result = await store.checkout(
-      { method: 'cash', cash_received: '100000.00' },
+      [{ payment_method: 'cash', amount: '58000.00', cash_received: '100000.00' }],
       '9b2f7e40-8a15-4c0f-9a21-6c4d5b012345',
     );
 
@@ -158,6 +167,7 @@ describe('useOrderStore', () => {
         channel_id: 1,
         expected_channel_config_hash: 'sha256:abc',
         expected_grand_total: '58000.00',
+        expected_rounding_mode: null,
         items: [
           {
             variant_id: 10,
@@ -167,7 +177,7 @@ describe('useOrderStore', () => {
             expected_modifier_price_deltas: { 5: '4000.00' },
           },
         ],
-        payment: { method: 'cash', cash_received: '100000.00' },
+        payments: [expect.objectContaining({ payment_method: 'cash', cash_received: '100000.00' })],
       },
       '9b2f7e40-8a15-4c0f-9a21-6c4d5b012345',
     );
@@ -187,7 +197,7 @@ describe('useOrderStore', () => {
     await store.loadQuote(1, [line()]);
 
     const result = await store.checkout(
-      { method: 'cash', cash_received: '100000.00' },
+      [{ payment_method: 'cash', amount: '58000.00', cash_received: '100000.00' }],
       '9b2f7e40-8a15-4c0f-9a21-6c4d5b012345',
     );
 

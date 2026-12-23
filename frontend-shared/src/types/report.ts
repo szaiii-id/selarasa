@@ -51,6 +51,7 @@ export interface ReportKpi {
   gross_margin_amount: string;
   food_cost_percent: string | null;
   gross_margin_percent: string | null;
+  rounding_total?: string;
   target_food_cost_percent?: string | null;
   voided_cohort_count?: number;
   voided_cohort_total?: string;
@@ -80,8 +81,9 @@ export interface ReportChannelRow {
 
 export interface ReportPaymentRow {
   payment_method: string;
-  order_count: number;
-  total_amount: string;
+  tender_count: number;
+  amount_total: string;
+  voided_tender_count: number;
   cash_received: string;
   change_amount: string;
 }

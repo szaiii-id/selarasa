@@ -34,6 +34,8 @@ class QuoteOrderResource extends JsonResource
             'tax_amount' => $this->pricing->taxAmount,
             'rounding_amount' => $this->pricing->roundingAmount,
             'grand_total' => $this->pricing->grandTotal,
+            'payment_policy' => $this->paymentPolicy,
+            'full_cash_rounding_preview' => $this->fullCashRoundingPreview,
             'items' => array_map(fn (array $prepared, int $index): array => [
                 'variant_id' => (int) $prepared['variant']->id,
                 'product_name' => (string) $prepared['product']->name,

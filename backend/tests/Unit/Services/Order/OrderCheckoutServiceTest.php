@@ -6,10 +6,10 @@ use App\DTOs\Order\CheckoutOrderData;
 use App\Enums\Role;
 use App\Exceptions\GracePeriodExhaustedException;
 use App\Exceptions\IdempotencyConflictException;
-use App\Exceptions\InsufficientPaymentException;
 use App\Exceptions\NoOpenShiftException;
 use App\Exceptions\OrderCatalogChangedException;
 use App\Exceptions\OrderInsufficientStockException;
+use App\Exceptions\PaymentValidationException;
 use App\Exceptions\ShiftNotOpenException;
 use App\Models\CashierShift;
 use App\Models\ModifierGroup;
@@ -139,12 +139,25 @@ beforeEach(function () {
         $payment = $overrides['payment'] ?? ['method' => 'cash', 'cash_received' => '100000.00'];
         unset($overrides['payment']);
 
+        // Every variant in this world is priced 25000.00 on the channel.
+        $total = '0';
+
+        foreach ($items as $item) {
+            $total = bcadd($total, bcmul('25000.00', (string) ($item['quantity'] ?? 1), 2), 2);
+        }
+
+        $total = (string) ($overrides['expected_grand_total'] ?? $total);
+
+        $line = $payment['method'] === 'cash'
+            ? ['payment_method' => 'cash', 'amount' => $total, 'cash_received' => $payment['cash_received'] ?? '100000.00']
+            : ['payment_method' => 'external_aggregator', 'amount' => $total, 'external_reference' => $payment['external_reference'] ?? null];
+
         return CheckoutOrderData::fromArray(array_merge([
             'channel_id' => $this->channel->id,
             'expected_channel_config_hash' => ($this->channelHash)(),
             'expected_grand_total' => '25000.00',
             'items' => $items,
-            'payment' => $payment,
+            'payments' => [$line],
         ], $overrides));
     };
 });
@@ -736,7 +749,7 @@ describe('OrderCheckoutService payment rules', function () {
             ($this->key)(),
             $this->cashier,
         );
-    })->throws(ValidationException::class);
+    })->throws(PaymentValidationException::class);
 
     it('rejects cash below the grand total', function () {
         [, $variant] = ($this->sellableProduct)();
@@ -748,7 +761,7 @@ describe('OrderCheckoutService payment rules', function () {
             ($this->key)(),
             $this->cashier,
         );
-    })->throws(InsufficientPaymentException::class);
+    })->throws(PaymentValidationException::class);
 
     it('records an aggregator payment with an external reference', function () {
         $this->channel->update(['channel_type' => SalesChannel::TYPE_AGGREGATOR]);
@@ -782,7 +795,7 @@ describe('OrderCheckoutService payment rules', function () {
             ($this->key)(),
             $this->cashier,
         );
-    })->throws(ValidationException::class);
+    })->throws(PaymentValidationException::class);
 });
 
 describe('OrderCheckoutService stock deduction', function () {

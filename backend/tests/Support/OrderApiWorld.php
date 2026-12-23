@@ -172,6 +172,13 @@ trait OrderApiWorld
      */
     protected function checkoutPayload(array $overrides = []): array
     {
+        $payment = $overrides['payment'] ?? ['method' => 'cash', 'cash_received' => '50000.00'];
+        unset($overrides['payment']);
+
+        $line = $payment['method'] === 'cash'
+            ? ['payment_method' => 'cash', 'amount' => '25000.00', 'cash_received' => $payment['cash_received'] ?? '50000.00']
+            : ['payment_method' => 'external_aggregator', 'amount' => '25000.00', 'external_reference' => $payment['external_reference'] ?? null];
+
         return array_merge([
             'channel_id' => $this->channel->id,
             'expected_channel_config_hash' => $this->channelHash,
@@ -183,7 +190,7 @@ trait OrderApiWorld
                     'expected_unit_price' => '25000.00',
                 ],
             ],
-            'payment' => ['method' => 'cash', 'cash_received' => '50000.00'],
+            'payments' => [$line],
         ], $overrides);
     }
 

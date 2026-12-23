@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestControl
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
@@ -158,6 +159,16 @@ Route::prefix('v1')->group(function () {
                             ->whereIn('type', ['sales', 'products', 'shifts'])
                             ->name('export');
                     });
+                });
+
+                // ==========================================
+                // PAYMENT SETTINGS
+                // ==========================================
+                Route::prefix('payments')->name('test.v1.backoffice.payments.')->group(function () {
+                    Route::get('/settings', [PaymentSettingController::class, 'show'])->name('settings.show');
+                    Route::put('/settings', [PaymentSettingController::class, 'update'])
+                        ->middleware('role:admin')
+                        ->name('settings.update');
                 });
 
                 // ==========================================

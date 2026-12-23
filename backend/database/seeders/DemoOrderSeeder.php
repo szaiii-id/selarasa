@@ -173,6 +173,19 @@ class DemoOrderSeeder extends Seeder
             $this->createOrder($shift, self::ORDER_PREFIX.'-'.$day->format('Ymd').'-4', $dineIn, $this->variants['VAR-DEMO-TEH-REG'], 1, $start->addHours(8));
         }
 
+        if ($offset === 0) {
+            // Split tender for the E2E: QRIS + cash on one order.
+            $this->createOrder(
+                $shift,
+                self::ORDER_PREFIX.'-'.$day->format('Ymd').'-7',
+                $dineIn,
+                $this->variants['VAR-DEMO-NASGOR-REG'],
+                1,
+                $start->addHours(9),
+                splitNonCash: '10000.00',
+            );
+        }
+
         if ($offset === 5) {
             $this->createOrder(
                 $shift,
@@ -221,6 +234,7 @@ class DemoOrderSeeder extends Seeder
         int $quantity,
         CarbonImmutable $completedAt,
         string $hppStatus = 'complete',
+        ?string $splitNonCash = null,
     ): Order {
         $config = $this->configs[$channel->id];
         $unitPrice = (string) OutletVariantChannelPrice::query()
@@ -300,15 +314,41 @@ class DemoOrderSeeder extends Seeder
 
         $isCash = $channel->channel_type === SalesChannel::TYPE_DIRECT;
 
-        OrderPayment::query()->create([
-            'order_id' => $order->id,
-            'payment_method' => $isCash ? OrderPayment::METHOD_CASH : OrderPayment::METHOD_EXTERNAL_AGGREGATOR,
-            'amount' => $pricing->grandTotal,
-            'cash_received' => $isCash ? bcadd($pricing->grandTotal, '50000.00', 2) : null,
-            'change_amount' => $isCash ? '50000.00' : '0.00',
-            'external_reference' => $isCash ? null : 'DEMO-'.$orderNumber,
-            'paid_at' => $completedAt,
-        ]);
+        if ($splitNonCash !== null) {
+            $cashAmount = bcsub($pricing->grandTotal, $splitNonCash, 2);
+
+            OrderPayment::query()->create([
+                'order_id' => $order->id,
+                'payment_method' => OrderPayment::METHOD_QRIS,
+                'amount' => $splitNonCash,
+                'cash_received' => null,
+                'change_amount' => '0.00',
+                'reference_number' => 'DEMO-QRIS-'.$orderNumber,
+                'issuer_label' => 'QRIS Static',
+                'recorded_by_user_id' => $shift->user_id,
+                'paid_at' => $completedAt,
+            ]);
+            OrderPayment::query()->create([
+                'order_id' => $order->id,
+                'payment_method' => OrderPayment::METHOD_CASH,
+                'amount' => $cashAmount,
+                'cash_received' => bcadd($cashAmount, '20000.00', 2),
+                'change_amount' => '20000.00',
+                'recorded_by_user_id' => $shift->user_id,
+                'paid_at' => $completedAt,
+            ]);
+        } else {
+            OrderPayment::query()->create([
+                'order_id' => $order->id,
+                'payment_method' => $isCash ? OrderPayment::METHOD_CASH : OrderPayment::METHOD_EXTERNAL_AGGREGATOR,
+                'amount' => $pricing->grandTotal,
+                'cash_received' => $isCash ? bcadd($pricing->grandTotal, '50000.00', 2) : null,
+                'change_amount' => $isCash ? '50000.00' : '0.00',
+                'external_reference' => $isCash ? null : 'DEMO-'.$orderNumber,
+                'recorded_by_user_id' => $shift->user_id,
+                'paid_at' => $completedAt,
+            ]);
+        }
 
         // A real SALE_OUT so the BO order detail and void journey have a stock trail.
         if ($hppStatus !== 'missing_recipe') {

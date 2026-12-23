@@ -51,7 +51,6 @@ class OrderBackOfficeResource extends JsonResource
             // The void dialog warns when a cash order still sits on an open
             // shift: the cashier must hand the physical money back.
             'shift_is_open' => $this->cashierShift?->status === CashierShift::STATUS_OPEN,
-            'payment_method' => $this->whenLoaded('payments', fn (): ?string => $this->payments->first()?->payment_method),
             'channel' => [
                 'id' => $this->sales_channel_id,
                 'code' => $this->channel_code_snapshot,
@@ -84,6 +83,19 @@ class OrderBackOfficeResource extends JsonResource
                     : null,
             ],
             'hpp_status' => $this->hpp_status,
+            'rounding_amount' => $this->rounding_amount,
+            'total_paid' => bcadd((string) $this->grand_total, (string) $this->rounding_amount, 2),
+            'payment_method' => $this->whenLoaded('payments', function (): ?string {
+                $methods = $this->payments->pluck('payment_method')->unique();
+
+                return $methods->count() > 1 ? 'split' : $methods->first();
+            }),
+            'cash_paid_total' => $this->whenLoaded('payments', fn (): string => $this->sumPayments(['cash'])),
+            'non_cash_direct_paid_total' => $this->whenLoaded(
+                'payments',
+                fn (): string => $this->sumPayments(['qris', 'edc_debit', 'edc_credit', 'bank_transfer']),
+            ),
+            'aggregator_paid_total' => $this->whenLoaded('payments', fn (): string => $this->sumPayments(['external_aggregator'])),
             'items' => $this->whenLoaded('items', fn (): array => $this->items
                 ->map(fn (OrderItem $item): array => [
                     'id' => $item->id,
@@ -157,5 +169,21 @@ class OrderBackOfficeResource extends JsonResource
             'created_at' => $this->created_at->toIso8601String(),
             'updated_at' => $this->updated_at->toIso8601String(),
         ];
+    }
+
+    /**
+     * @param  list<string>  $methods
+     */
+    private function sumPayments(array $methods): string
+    {
+        $total = '0';
+
+        foreach ($this->payments as $payment) {
+            if (in_array($payment->payment_method, $methods, true)) {
+                $total = bcadd($total, (string) $payment->amount, 8);
+            }
+        }
+
+        return BcMath::round($total, 2);
     }
 }

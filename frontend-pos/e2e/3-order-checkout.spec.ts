@@ -69,7 +69,7 @@ test.describe('Golden journey: checkout POS', () => {
     const cashInput = page.locator('input[inputmode="decimal"]');
     await cashInput.fill('100000');
 
-    await page.locator('button:has-text("Pay & Finish")').click();
+    await page.locator('button:has-text("Selesaikan Pembayaran")').click();
 
     // Receipt.
     await expect(page.locator('#receipt-title')).toBeVisible({ timeout: 15000 });

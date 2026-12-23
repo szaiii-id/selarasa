@@ -39,10 +39,19 @@ export interface PostCloseVoidOrder {
   void_reason: string;
 }
 
+export interface PaymentMethodBreakdownRow {
+  payment_method: string;
+  tender_count: number;
+  amount_total: string;
+  voided_tender_count: number;
+  voided_amount_total: string;
+}
+
 export interface PostCloseVoids {
   has_post_close_void: boolean;
   cash_order_count: number;
   cash_total: string;
+  non_cash_direct_total: string;
   aggregator_total: string;
   net_cash_sales_after_post_close_void: string;
   orders: PostCloseVoidOrder[];
@@ -67,6 +76,10 @@ export interface ShiftReconciliationReport {
   expected_balance: string;
   closing_balance: string;
   variance: string;
+  cash_rounding_total: string;
+  non_cash_direct_sales_total: string;
+  in_shift_void_non_cash_direct_total: string;
+  payment_method_breakdown: PaymentMethodBreakdownRow[];
   order_count_completed: number;
   order_count_voided_in_shift: number;
   cash_movement_count: number;
@@ -93,6 +106,10 @@ export interface XReport {
   cash_in_total: string;
   cash_out_total: string;
   expected_balance: string;
+  cash_rounding_total: string;
+  non_cash_direct_sales_total: string;
+  in_shift_void_non_cash_direct_total: string;
+  payment_method_breakdown: PaymentMethodBreakdownRow[];
   order_count_completed: number;
   order_count_voided_in_shift: number;
   cash_movement_count: number;

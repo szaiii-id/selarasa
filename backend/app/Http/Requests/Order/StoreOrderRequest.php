@@ -28,10 +28,19 @@ class StoreOrderRequest extends QuoteOrderRequest
             'customer_note' => ['nullable', 'string', 'max:255'],
             'items.*.expected_unit_price' => ['nullable', 'string', 'regex:'.self::MONEY_PATTERN],
             'items.*.expected_modifier_price_deltas' => ['nullable', 'array'],
-            'payment' => ['required', 'array'],
-            'payment.method' => ['required', 'string', 'in:cash,external_aggregator'],
-            'payment.cash_received' => ['nullable', 'string', 'regex:'.self::MONEY_PATTERN],
-            'payment.external_reference' => ['nullable', 'string', 'max:64'],
+            'expected_rounding_mode' => ['nullable', 'string', 'in:none,nearest_100,nearest_500,down_100,down_500'],
+            'payments' => ['required', 'array', 'min:1', 'max:10'],
+            'payments.*.payment_method' => ['required', 'string', 'in:cash,qris,edc_debit,edc_credit,bank_transfer,external_aggregator'],
+            'payments.*.amount' => ['required', 'string', 'regex:'.self::MONEY_PATTERN],
+            'payments.*.cash_received' => ['nullable', 'string', 'regex:'.self::MONEY_PATTERN],
+            'payments.*.external_reference' => ['nullable', 'string', 'max:64'],
+            'payments.*.reference_number' => ['nullable', 'string', 'max:64'],
+            'payments.*.issuer_label' => ['nullable', 'string', 'max:32'],
+            'payments.*.card_last4' => ['nullable', 'string', 'regex:/^[0-9]{4}$/'],
+            // Server-managed fields: the client must never inject them.
+            'payments.*.provider' => ['prohibited'],
+            'payments.*.external_payment_id' => ['prohibited'],
+            'payments.*.rounding_amount' => ['prohibited'],
             'idempotency_key' => ['required', 'uuid'],
         ]);
     }

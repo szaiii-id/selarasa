@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace App\Services\Order;
 
+use App\Contracts\Payments\PaymentProcessorInterface;
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Contracts\Repositories\OrderRepositoryInterface;
+use App\Contracts\Repositories\OutletPaymentSettingRepositoryInterface;
 use App\DTOs\Order\CheckoutOrderData;
 use App\DTOs\Order\CheckoutOrderItemData;
 use App\DTOs\Order\CheckoutOrderResult;
+use App\DTOs\Order\CheckoutPaymentData;
 use App\DTOs\Order\OrderPricingResult;
 use App\DTOs\Order\QuoteOrderData;
 use App\DTOs\Order\QuoteOrderResult;
+use App\DTOs\Payment\PaymentContext;
+use App\DTOs\Payment\PaymentLineData;
+use App\DTOs\Payment\ProcessedPayments;
 use App\DTOs\StockMovementData;
 use App\Exceptions\GracePeriodExhaustedException;
 use App\Exceptions\IdempotencyConflictException;
-use App\Exceptions\InsufficientPaymentException;
 use App\Exceptions\InsufficientStockException;
 use App\Exceptions\NoOpenShiftException;
 use App\Exceptions\OrderCatalogChangedException;
@@ -33,6 +38,7 @@ use App\Models\Outlet;
 use App\Models\OutletCatalogSetting;
 use App\Models\OutletModifierChannelPrice;
 use App\Models\OutletModifierOption;
+use App\Models\OutletPaymentSetting;
 use App\Models\OutletProductVariant;
 use App\Models\OutletSalesChannel;
 use App\Models\OutletVariantChannelPrice;
@@ -43,6 +49,7 @@ use App\Models\SalesChannel;
 use App\Models\Shift;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\Payment\CashRoundingCalculator;
 use App\Services\Recipe\RecipeCostService;
 use App\Services\Recipe\RecipeResolverService;
 use App\Services\SalesChannel\ChannelPricingService;
@@ -81,10 +88,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class OrderCheckoutService
 {
-    private const CASH = 'cash';
-
-    private const EXTERNAL_AGGREGATOR = 'external_aggregator';
-
     private const MAX_QUANTITY = 999;
 
     private const MAX_OPTIONS = 50;
@@ -101,6 +104,9 @@ final class OrderCheckoutService
         private readonly InventoryService $inventory,
         private readonly OutletContext $outletContext,
         private readonly OrderRepositoryInterface $orders,
+        private readonly PaymentProcessorInterface $paymentProcessor,
+        private readonly OutletPaymentSettingRepositoryInterface $paymentSettings,
+        private readonly CashRoundingCalculator $cashRounding,
     ) {}
 
     public function checkout(CheckoutOrderData $data, string $idempotencyKey, User $actor): CheckoutOrderResult
@@ -198,7 +204,7 @@ final class OrderCheckoutService
                     throw OrderCatalogChangedException::withChanges($changes);
                 }
 
-                $payment = $this->resolvePayment($data, $channel, $pricing);
+                $payments = $this->resolvePayments($data, $channel, $pricing, $outlet);
 
                 $order = $this->persistOrder(
                     $data,
@@ -211,7 +217,7 @@ final class OrderCheckoutService
                     $channelConfig,
                     $prepared['items'],
                     $pricing,
-                    $payment,
+                    $payments,
                     $isGracePeriodOrder,
                 );
 
@@ -290,12 +296,27 @@ final class OrderCheckoutService
             throw OrderCatalogChangedException::withChanges($changes);
         }
 
+        $pricing = $this->orderPricing->price($prepared['pricing_lines'], $channelConfig);
+        $settings = $this->paymentSettings->forOutlet((int) $outlet->id);
+        $rounding = $this->cashRounding->calculate($pricing->grandTotal, $settings->cash_rounding_mode);
+
         return new QuoteOrderResult(
             $channel,
             $channelConfig,
             OrderChannelConfigHash::make($channelConfig, $channel),
-            $this->orderPricing->price($prepared['pricing_lines'], $channelConfig),
+            $pricing,
             $prepared['items'],
+            paymentPolicy: [
+                'cash_rounding_mode' => $settings->cash_rounding_mode,
+                'enabled_payment_methods' => $settings->enabled_payment_methods,
+                'require_reference_for_edc' => (bool) $settings->require_reference_for_edc,
+                'require_reference_for_transfer' => (bool) $settings->require_reference_for_transfer,
+                'max_split_payments' => (int) $settings->max_split_payments,
+            ],
+            fullCashRoundingPreview: [
+                'rounding_amount' => $rounding->roundingAmount,
+                'cash_payable' => $rounding->roundedAmount,
+            ],
         );
     }
 
@@ -325,16 +346,41 @@ final class OrderCheckoutService
 
         $this->validateItems($data->items, $errors);
 
-        if (! in_array($data->payment->method, [self::CASH, self::EXTERNAL_AGGREGATOR], true)) {
-            $errors['payment.method'][] = 'The payment method must be cash or external_aggregator.';
+        if ($data->payments === []) {
+            $errors['payments'][] = 'At least one payment line is required.';
         }
 
-        if ($data->payment->cashReceived !== null && ! $this->isMoneyString($data->payment->cashReceived)) {
-            $errors['payment.cash_received'][] = 'The cash received amount must be a non-negative amount with at most two decimals.';
+        foreach ($data->payments as $index => $payment) {
+            $prefix = "payments.{$index}";
+
+            if (! $this->isMoneyString($payment->amount)) {
+                $errors["{$prefix}.amount"][] = 'The payment amount must be a non-negative amount with at most two decimals.';
+            }
+
+            if ($payment->cashReceived !== null && ! $this->isMoneyString($payment->cashReceived)) {
+                $errors["{$prefix}.cash_received"][] = 'The cash received amount must be a non-negative amount with at most two decimals.';
+            }
+
+            if ($payment->externalReference !== null && mb_strlen($payment->externalReference) > 64) {
+                $errors["{$prefix}.external_reference"][] = 'The external reference may not be greater than 64 characters.';
+            }
+
+            if ($payment->referenceNumber !== null && mb_strlen($payment->referenceNumber) > 64) {
+                $errors["{$prefix}.reference_number"][] = 'The reference number may not be greater than 64 characters.';
+            }
+
+            if ($payment->issuerLabel !== null && mb_strlen($payment->issuerLabel) > 32) {
+                $errors["{$prefix}.issuer_label"][] = 'The issuer label may not be greater than 32 characters.';
+            }
+
+            if ($payment->cardLast4 !== null && preg_match('/^[0-9]{4}$/', $payment->cardLast4) !== 1) {
+                $errors["{$prefix}.card_last4"][] = 'The card last4 must be exactly four digits.';
+            }
         }
 
-        if ($data->payment->externalReference !== null && mb_strlen($data->payment->externalReference) > 64) {
-            $errors['payment.external_reference'][] = 'The external reference may not be greater than 64 characters.';
+        if ($data->expectedRoundingMode !== null
+            && ! in_array($data->expectedRoundingMode, OutletPaymentSetting::ROUNDING_MODES, true)) {
+            $errors['expected_rounding_mode'][] = 'The expected rounding mode is invalid.';
         }
 
         if ($errors !== []) {
@@ -468,13 +514,13 @@ final class OrderCheckoutService
                 'expected_grand_total' => $this->canonicalMoney($data->expectedGrandTotal),
                 'customer_note' => $data->customerNote,
                 'items' => $items,
-                'payment' => [
-                    'method' => $data->payment->method,
-                    'cash_received' => $data->payment->cashReceived !== null
-                        ? $this->canonicalMoney($data->payment->cashReceived)
-                        : null,
-                    'external_reference' => $data->payment->externalReference,
-                ],
+                // Client order is preserved on purpose: a reordered retry is
+                // a different payload and must conflict.
+                'payments' => array_map(
+                    static fn (CheckoutPaymentData $payment): array => $payment->toArray(),
+                    $data->payments,
+                ),
+                'expected_rounding_mode' => $data->expectedRoundingMode,
             ],
         ]);
     }
@@ -1170,68 +1216,34 @@ final class OrderCheckoutService
     // PAYMENT
     // ==========================================
 
-    /**
-     * @return array{payment_method: string, amount: string, cash_received: ?string, change_amount: string, external_reference: ?string}
-     */
-    private function resolvePayment(
+    private function resolvePayments(
         CheckoutOrderData $data,
         SalesChannel $channel,
         OrderPricingResult $pricing,
-    ): array {
-        $payment = $data->payment;
-        $isDirect = $channel->channel_type === SalesChannel::TYPE_DIRECT;
+        Outlet $outlet,
+    ): ProcessedPayments {
+        $settings = $this->paymentSettings->forOutlet((int) $outlet->id);
 
-        if ($isDirect && $payment->method !== self::CASH) {
-            throw ValidationException::withMessages([
-                'payment.method' => ['Direct channels only accept cash payments.'],
-            ]);
-        }
+        $lines = array_map(
+            static fn (CheckoutPaymentData $payment): PaymentLineData => new PaymentLineData(
+                paymentMethod: $payment->paymentMethod,
+                amount: $payment->amount,
+                cashReceived: $payment->cashReceived,
+                externalReference: $payment->externalReference,
+                referenceNumber: $payment->referenceNumber,
+                issuerLabel: $payment->issuerLabel,
+                cardLast4: $payment->cardLast4,
+            ),
+            $data->payments,
+        );
 
-        if (! $isDirect && $payment->method !== self::EXTERNAL_AGGREGATOR) {
-            throw ValidationException::withMessages([
-                'payment.method' => ['Aggregator channels only accept external_aggregator payments.'],
-            ]);
-        }
-
-        $grandTotal = $pricing->grandTotal;
-
-        if ($isDirect) {
-            if ($payment->cashReceived === null) {
-                throw ValidationException::withMessages([
-                    'payment.cash_received' => ['The cash received amount is required for cash payments.'],
-                ]);
-            }
-
-            $cashReceived = $this->canonicalMoney($payment->cashReceived);
-
-            if (bccomp($cashReceived, $grandTotal, BcMath::MONEY_SCALE) < 0) {
-                throw InsufficientPaymentException::forCash($cashReceived, $grandTotal);
-            }
-
-            return [
-                'payment_method' => self::CASH,
-                'amount' => $grandTotal,
-                'cash_received' => $cashReceived,
-                'change_amount' => BcMath::round(bcsub($cashReceived, $grandTotal, BcMath::SCALE), BcMath::MONEY_SCALE),
-                'external_reference' => null,
-            ];
-        }
-
-        $reference = $payment->externalReference !== null ? trim($payment->externalReference) : '';
-
-        if ($reference === '' || mb_strlen($reference) > 64) {
-            throw ValidationException::withMessages([
-                'payment.external_reference' => ['The external reference is required (1-64 characters) for aggregator payments.'],
-            ]);
-        }
-
-        return [
-            'payment_method' => self::EXTERNAL_AGGREGATOR,
-            'amount' => $grandTotal,
-            'cash_received' => null,
-            'change_amount' => '0.00',
-            'external_reference' => $reference,
-        ];
+        return $this->paymentProcessor->process(new PaymentContext(
+            channelType: (string) $channel->channel_type,
+            grandTotal: $pricing->grandTotal,
+            expectedRoundingMode: $data->expectedRoundingMode,
+            settings: $settings,
+            lines: $lines,
+        ));
     }
 
     // ==========================================
@@ -1240,7 +1252,6 @@ final class OrderCheckoutService
 
     /**
      * @param  list<array<string, mixed>>  $preparedItems
-     * @param  array{payment_method: string, amount: string, cash_received: ?string, change_amount: string, external_reference: ?string}  $payment
      */
     private function persistOrder(
         CheckoutOrderData $data,
@@ -1253,7 +1264,7 @@ final class OrderCheckoutService
         OutletSalesChannel $channelConfig,
         array $preparedItems,
         OrderPricingResult $pricing,
-        array $payment,
+        ProcessedPayments $payments,
         bool $isGracePeriodOrder,
     ): Order {
         $orderNumber = $this->orderNumbers->next($outlet);
@@ -1289,7 +1300,7 @@ final class OrderCheckoutService
             'item_tax_amount' => $pricing->itemTaxAmount,
             'service_charge_tax_amount' => $pricing->serviceChargeTaxAmount,
             'tax_amount' => $pricing->taxAmount,
-            'rounding_amount' => $pricing->roundingAmount,
+            'rounding_amount' => $payments->roundingAmount,
             'grand_total' => $pricing->grandTotal,
             'commission_amount' => $pricing->commissionAmount,
             'net_proceeds' => $pricing->netProceeds,
@@ -1342,15 +1353,23 @@ final class OrderCheckoutService
             }
         }
 
-        OrderPayment::query()->create([
-            'order_id' => $order->id,
-            'payment_method' => $payment['payment_method'],
-            'amount' => $payment['amount'],
-            'cash_received' => $payment['cash_received'],
-            'change_amount' => $payment['change_amount'],
-            'external_reference' => $payment['external_reference'],
-            'paid_at' => $completedAt,
-        ]);
+        foreach ($payments->lines as $line) {
+            OrderPayment::query()->create([
+                'order_id' => $order->id,
+                'payment_method' => $line->paymentMethod,
+                'provider' => $line->provider,
+                'payment_status' => $line->paymentStatus,
+                'amount' => $line->amount,
+                'cash_received' => $line->cashReceived,
+                'change_amount' => $line->changeAmount,
+                'external_reference' => $line->externalReference,
+                'reference_number' => $line->referenceNumber,
+                'issuer_label' => $line->issuerLabel,
+                'card_last4' => $line->cardLast4,
+                'recorded_by_user_id' => $actor->id,
+                'paid_at' => $completedAt,
+            ]);
+        }
 
         return $order;
     }

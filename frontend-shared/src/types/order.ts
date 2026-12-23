@@ -51,6 +51,17 @@ export interface OrderQuote {
   rounding_amount: string;
   grand_total: string;
   items: OrderQuoteItem[];
+  payment_policy?: {
+    cash_rounding_mode: string;
+    enabled_payment_methods: string[];
+    require_reference_for_edc: boolean;
+    require_reference_for_transfer: boolean;
+    max_split_payments: number;
+  };
+  full_cash_rounding_preview?: {
+    rounding_amount: string;
+    cash_payable: string;
+  };
 }
 
 export interface OrderQuoteRequestItem {
@@ -78,9 +89,23 @@ export interface OrderCheckoutItem {
   notes?: string | null;
 }
 
-export type CheckoutPayment =
-  | { method: 'cash'; cash_received: string }
-  | { method: 'external_aggregator'; external_reference: string };
+export type PaymentMethod =
+  | 'cash'
+  | 'qris'
+  | 'edc_debit'
+  | 'edc_credit'
+  | 'bank_transfer'
+  | 'external_aggregator';
+
+export interface CheckoutPaymentLine {
+  payment_method: PaymentMethod;
+  amount: string;
+  cash_received?: string | null;
+  external_reference?: string | null;
+  reference_number?: string | null;
+  issuer_label?: string | null;
+  card_last4?: string | null;
+}
 
 export interface OrderCheckoutRequest {
   channel_id: number;
@@ -88,7 +113,8 @@ export interface OrderCheckoutRequest {
   expected_grand_total: string;
   customer_note?: string | null;
   items: OrderCheckoutItem[];
-  payment: CheckoutPayment;
+  payments: CheckoutPaymentLine[];
+  expected_rounding_mode?: string | null;
 }
 
 // ==========================================
@@ -96,11 +122,17 @@ export interface OrderCheckoutRequest {
 // ==========================================
 
 export interface OrderPaymentSnapshot {
-  method: OrderPaymentMethod;
+  id: number;
+  payment_method: OrderPaymentMethod;
+  provider: string;
+  payment_status: string;
   amount: string;
   cash_received: string | null;
   change_amount: string;
   external_reference: string | null;
+  reference_number: string | null;
+  issuer_label: string | null;
+  card_last4: string | null;
 }
 
 export interface OrderItemModifierSnapshot {
@@ -135,7 +167,8 @@ export interface PosOrder {
   tax_inclusive: boolean;
   rounding_amount: string;
   grand_total: string;
-  payment: OrderPaymentSnapshot | null;
+  total_paid: string;
+  payments: OrderPaymentSnapshot[];
   items: OrderItemSnapshot[];
   customer_note: string | null;
   completed_at: string;
@@ -320,7 +353,7 @@ export interface BackOfficeOrderDetail {
   cashier: { id: string; name: string; username: string } | null;
   cashier_shift_id: number;
   shift_is_open: boolean;
-  payment_method: OrderPaymentMethod | null;
+  payment_method: OrderPaymentMethod | 'split' | null;
   channel: OrderChannelRef;
   channel_config_snapshot: {
     commission_percent: string;
@@ -340,6 +373,10 @@ export interface BackOfficeOrderDetail {
   };
   financials: OrderFinancials;
   hpp_status: string;
+  total_paid: string;
+  cash_paid_total: string;
+  non_cash_direct_paid_total: string;
+  aggregator_paid_total: string;
   items: BackOfficeOrderItem[];
   payments: BackOfficeOrderPayment[];
   stock_movements: OrderStockMovement[];

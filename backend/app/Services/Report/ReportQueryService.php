@@ -510,6 +510,7 @@ final class ReportQueryService
             'commission_amount' => ReportMath::money($row->commission_amount),
             'net_proceeds' => ReportMath::money($row->net_proceeds),
             'merchant_payout_estimate' => ReportMath::money($row->merchant_payout_estimate),
+            'rounding_total' => ReportMath::money($row->rounding_amount),
             'aov' => $completed > 0 ? BcMath::round(bcdiv($grandTotal, (string) $completed, BcMath::SCALE), BcMath::MONEY_SCALE) : null,
             'costed_order_count' => $costed,
             'uncosted_order_count' => $completed - $costed,
@@ -666,7 +667,7 @@ final class ReportQueryService
      */
     private function paymentMethodBreakdown(CarbonImmutable $start, CarbonImmutable $end, int $outletId, array $filters = []): array
     {
-        return DB::table('order_payments as p')
+        $rows = DB::table('order_payments as p')
             ->join('orders as o', 'o.id', '=', 'p.order_id')
             ->where('o.outlet_id', $outletId)
             ->where('o.status', Order::STATUS_COMPLETED)
@@ -683,16 +684,37 @@ final class ReportQueryService
             ->groupBy('p.payment_method')
             ->selectRaw(
                 'p.payment_method,
-                 COUNT(DISTINCT o.id) as order_count,
-                 COALESCE(SUM(p.amount), 0) as total_amount,
+                 COUNT(p.id) as tender_count,
+                 COALESCE(SUM(p.amount), 0) as amount_total,
                  COALESCE(SUM(p.cash_received), 0) as cash_received,
                  COALESCE(SUM(p.change_amount), 0) as change_amount'
             )
-            ->get()
+            ->get();
+
+        $voidedCounts = DB::table('order_payments as p')
+            ->join('orders as o', 'o.id', '=', 'p.order_id')
+            ->where('o.outlet_id', $outletId)
+            ->where('o.status', Order::STATUS_VOIDED)
+            ->where('o.completed_at', '>=', $start)
+            ->where('o.completed_at', '<', $end)
+            ->when(
+                isset($filters['channel_id']) && $filters['channel_id'],
+                fn (Builder $query) => $query->where('o.sales_channel_id', (int) $filters['channel_id']),
+            )
+            ->when(
+                isset($filters['payment_method']) && $filters['payment_method'],
+                fn (Builder $query) => $query->where('p.payment_method', (string) $filters['payment_method']),
+            )
+            ->groupBy('p.payment_method')
+            ->selectRaw('p.payment_method, COUNT(p.id) as voided_tender_count')
+            ->pluck('voided_tender_count', 'p.payment_method');
+
+        return $rows
             ->map(fn (object $row): array => [
                 'payment_method' => $row->payment_method,
-                'order_count' => ReportMath::count($row->order_count),
-                'total_amount' => ReportMath::money($row->total_amount),
+                'tender_count' => ReportMath::count($row->tender_count),
+                'amount_total' => ReportMath::money($row->amount_total),
+                'voided_tender_count' => (int) ($voidedCounts[$row->payment_method] ?? 0),
                 'cash_received' => ReportMath::money($row->cash_received),
                 'change_amount' => ReportMath::money($row->change_amount),
             ])
