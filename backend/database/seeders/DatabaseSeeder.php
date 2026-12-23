@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
          * and the E2E golden journey. Never runs outside local/testing.
          */
         if (app()->environment(['local', 'testing'])) {
+            $this->call(DiningSeeder::class);
             $this->call(DemoCatalogSeeder::class);
             $this->call(DemoOrderSeeder::class);
         }

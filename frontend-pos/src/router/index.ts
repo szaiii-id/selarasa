@@ -53,6 +53,21 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/tables',
+    component: PosLayout,
+    meta: {
+      requiresAuth: true,
+      requiresShift: true
+    },
+    children: [
+      {
+        path: '',
+        name: 'Tables',
+        component: () => import('@/pages/dining/TablesPage.vue'),
+      }
+    ]
+  },
+  {
     path: '/',
     redirect: '/home'
   },

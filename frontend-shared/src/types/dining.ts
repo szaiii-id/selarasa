@@ -1,0 +1,144 @@
+/**
+ * Open Bill / dining contracts shared by POS and Back Office.
+ * Money is always a 2-decimal bcmath string.
+ */
+
+export type DiningTableStatus = 'available' | 'occupied' | 'bill_printed';
+
+export type OpenBillStatus = 'open' | 'settled' | 'cancelled' | 'merged';
+
+export type OpenBillItemStatus = 'draft' | 'fired' | 'voided';
+
+export interface DiningTableSummary {
+  id: number;
+  code: string;
+  name: string;
+  capacity: number;
+  status: DiningTableStatus;
+  active_bill_id: number | null;
+  guest_label: string | null;
+  running_subtotal: string;
+  opened_at: string | null;
+}
+
+export interface DiningAreaWithTables {
+  id: number;
+  name: string;
+  tables: DiningTableSummary[];
+}
+
+export interface OpenBillModifierLine {
+  modifier_group_id?: number;
+  modifier_option_id?: number;
+  group_name: string;
+  option_name: string;
+  price_delta: string;
+}
+
+export interface OpenBillItemLine {
+  id: number;
+  origin_bill_id: number;
+  origin_bill_number: string | null;
+  product_name: string;
+  variant_name: string;
+  sku: string;
+  quantity: number;
+  unit_price: string;
+  modifiers_unit_total: string;
+  line_subtotal: string;
+  notes: string | null;
+  status: OpenBillItemStatus;
+  round_no: number | null;
+  fired_at: string | null;
+  voided_at: string | null;
+  void_reason: string | null;
+  modifiers: OpenBillModifierLine[];
+}
+
+export interface OpenBillEventLine {
+  id: number;
+  event_type: string;
+  actor: string | null;
+  approved_by: string | null;
+  reason: string | null;
+  metadata: Record<string, unknown> | null;
+  occurred_at: string;
+}
+
+export interface OpenBill {
+  id: number;
+  bill_number: string;
+  status: OpenBillStatus;
+  version: number;
+  current_round_no: number;
+  guest_label: string | null;
+  dining_table: { id: number; code: string; name: string } | null;
+  channel: { id: number; code: string; name: string; type: string };
+  channel_rates: {
+    tax_percent: string;
+    service_charge_percent: string;
+    commission_percent: string;
+    tax_inclusive: boolean;
+    service_charge_taxable: boolean;
+  };
+  running_subtotal: string;
+  pricing?: {
+    subtotal_amount: string;
+    service_charge_amount: string;
+    item_tax_amount: string;
+    service_charge_tax_amount: string;
+    tax_amount: string;
+    rounding_amount: string;
+    grand_total: string;
+  };
+  proforma: { printed_at: string | null; print_count: number; needs_reprint: boolean };
+  items: OpenBillItemLine[];
+  events: OpenBillEventLine[];
+  opened_at: string;
+  settled_at: string | null;
+  cancelled_at: string | null;
+}
+
+export interface OpenBillQuote {
+  bill_id: number;
+  bill_number: string;
+  subtotal_amount: string;
+  service_charge_amount: string;
+  item_tax_amount: string;
+  service_charge_tax_amount: string;
+  tax_amount: string;
+  rounding_amount: string;
+  grand_total: string;
+  payment_policy: {
+    cash_rounding_mode: string;
+    enabled_payment_methods: string[];
+    require_reference_for_edc: boolean;
+    require_reference_for_transfer: boolean;
+    max_split_payments: number;
+  };
+  items: Array<{
+    item_id: number;
+    product_name: string;
+    variant_name: string;
+    quantity: number;
+    unit_price: string;
+    line_subtotal: string;
+    modifiers: Array<{ option_name: string; price_delta: string }>;
+  }>;
+}
+
+export interface OpenBillKotTicket {
+  bill_number: string;
+  round_no: number;
+  table_label: string | null;
+  channel_name: string;
+  cashier_username: string;
+  items: Array<{
+    item_id: number;
+    product_name: string;
+    variant_name: string;
+    quantity: number;
+    modifiers: string[];
+    notes: string | null;
+  }>;
+}

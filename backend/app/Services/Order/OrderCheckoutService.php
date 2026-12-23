@@ -19,7 +19,6 @@ use App\DTOs\Payment\PaymentContext;
 use App\DTOs\Payment\PaymentLineData;
 use App\DTOs\Payment\ProcessedPayments;
 use App\DTOs\StockMovementData;
-use App\Exceptions\GracePeriodExhaustedException;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientStockException;
 use App\Exceptions\NoOpenShiftException;
@@ -50,9 +49,8 @@ use App\Models\Shift;
 use App\Models\User;
 use App\Services\InventoryService;
 use App\Services\Payment\CashRoundingCalculator;
-use App\Services\Recipe\RecipeCostService;
-use App\Services\Recipe\RecipeResolverService;
 use App\Services\SalesChannel\ChannelPricingService;
+use App\Services\Shift\ShiftOvertimeGuard;
 use App\Support\BcMath;
 use App\Support\IdempotencyKey;
 use App\Support\OrderChannelConfigHash;
@@ -97,8 +95,7 @@ final class OrderCheckoutService
     public function __construct(
         private readonly CashierShiftRepositoryInterface $cashierShifts,
         private readonly ChannelPricingService $channelPricing,
-        private readonly RecipeResolverService $recipeResolver,
-        private readonly RecipeCostService $recipeCost,
+        private readonly OrderLineCostResolver $lineCostResolver,
         private readonly OrderPricingService $orderPricing,
         private readonly OrderNumberService $orderNumbers,
         private readonly InventoryService $inventory,
@@ -107,6 +104,7 @@ final class OrderCheckoutService
         private readonly PaymentProcessorInterface $paymentProcessor,
         private readonly OutletPaymentSettingRepositoryInterface $paymentSettings,
         private readonly CashRoundingCalculator $cashRounding,
+        private readonly ShiftOvertimeGuard $overtimeGuard,
     ) {}
 
     public function checkout(CheckoutOrderData $data, string $idempotencyKey, User $actor): CheckoutOrderResult
@@ -166,7 +164,7 @@ final class OrderCheckoutService
                     return $this->replay($existing, $fingerprint);
                 }
 
-                $isGracePeriodOrder = $this->resolveGracePeriod($lockedShift, $outlet);
+                $isGracePeriodOrder = $this->overtimeGuard->resolveGracePeriod($lockedShift, $outlet);
 
                 [$channel, $channelConfig] = $this->lockChannel($data->channelId, $outlet);
 
@@ -317,6 +315,45 @@ final class OrderCheckoutService
                 'rounding_amount' => $rounding->roundingAmount,
                 'cash_payable' => $rounding->roundedAmount,
             ],
+        );
+    }
+
+    /**
+     * Shared immutable-order writer for the Open Bill settle path.
+     *
+     * The caller owns the transaction, the shift/bill locks, the locked-rate
+     * pricing and the material reservations. This method only persists the
+     * order, its lines, modifiers and processed payments.
+     *
+     * @param  list<array<string, mixed>>  $preparedItems
+     */
+    public function writeSettledOrder(
+        CheckoutOrderData $data,
+        string $idempotencyKey,
+        string $fingerprint,
+        User $actor,
+        Outlet $outlet,
+        CashierShift $shift,
+        SalesChannel $channel,
+        OutletSalesChannel $channelConfig,
+        array $preparedItems,
+        OrderPricingResult $pricing,
+        ProcessedPayments $payments,
+        bool $isGracePeriodOrder,
+    ): Order {
+        return $this->persistOrder(
+            $data,
+            $idempotencyKey,
+            $fingerprint,
+            $actor,
+            $outlet,
+            $shift,
+            $channel,
+            $channelConfig,
+            $preparedItems,
+            $pricing,
+            $payments,
+            $isGracePeriodOrder,
         );
     }
 
@@ -559,78 +596,6 @@ final class OrderCheckoutService
             'payments',
             'salesChannel',
         ]);
-    }
-
-    /**
-     * Whether this checkout is the single grace-period transaction allowed
-     * for an overtime shift. The shift row is already locked, so the check
-     * and the insert are serialized per shift.
-     */
-    private function resolveGracePeriod(CashierShift $shift, Outlet $outlet): bool
-    {
-        if (! $this->isShiftOvertime($shift, $outlet)) {
-            return false;
-        }
-
-        $alreadyUsed = Order::query()
-            ->where('cashier_shift_id', $shift->id)
-            ->where('is_grace_period_order', true)
-            ->exists();
-
-        if ($alreadyUsed) {
-            throw new GracePeriodExhaustedException;
-        }
-
-        return true;
-    }
-
-    /**
-     * Mirror frontend-pos shiftStore: build the master shift's end time in
-     * the outlet timezone (adding a day for an overnight shift) and treat
-     * "now at or after end" as overtime.
-     */
-    private function isShiftOvertime(CashierShift $shift, Outlet $outlet): bool
-    {
-        $shift->loadMissing('shift');
-        $master = $shift->shift;
-
-        if (! $master instanceof Shift) {
-            return false;
-        }
-
-        $start = $this->normalizeTime((string) $master->start_time);
-        $end = $this->normalizeTime((string) $master->end_time);
-
-        if ($start === null || $end === null) {
-            return false;
-        }
-
-        $now = now($outlet->timezone);
-        $endAt = $now->copy()->setTime(
-            (int) substr($end, 0, 2),
-            (int) substr($end, 3, 2),
-            (int) substr($end, 6, 2),
-        );
-
-        if ($end <= $start && $now->format('H:i:s') >= $start) {
-            $endAt = $endAt->addDay();
-        }
-
-        return $now->greaterThanOrEqualTo($endAt);
-    }
-
-    private function normalizeTime(string $value): ?string
-    {
-        if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?/', trim($value), $matches) !== 1) {
-            return null;
-        }
-
-        return sprintf(
-            '%02d:%02d:%02d',
-            (int) $matches[1],
-            (int) $matches[2],
-            (int) ($matches[3] ?? 0),
-        );
     }
 
     /**
@@ -930,23 +895,23 @@ final class OrderCheckoutService
             $unitHpp = null;
             $itemHppStatus = OrderPricingResult::HPP_NOT_APPLICABLE;
 
-            if ($withCosting && $product->stock_mode !== 'none') {
+            if ($withCosting) {
                 $optionModels = array_map(
                     static fn (array $modifier): ModifierOption => $modifier['option'],
                     $selectedModifiers,
                 );
 
-                $resolvedRecipe = $this->recipeResolver->resolveWithModifiers($variant, $optionModels);
-
-                $cost = $this->recipeCost->summariseWithPrice(
-                    $resolvedRecipe,
+                $cost = $this->lineCostResolver->resolve(
+                    $variant,
+                    $optionModels,
+                    (string) $product->stock_mode,
                     $unitPrice,
                     $targetFoodCostPercent !== null ? (string) $targetFoodCostPercent : null,
-                    false,
                 );
 
-                $itemHppStatus = $cost->costStatus;
-                $unitHpp = $cost->totalHpp;
+                $resolvedRecipe = $cost['recipe'];
+                $itemHppStatus = $cost['status'];
+                $unitHpp = $cost['hpp'];
             }
 
             $preparedItems[] = [

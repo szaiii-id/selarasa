@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useOrderStore } from '@/features/order/stores/orderStore';
+import { useDiningStore } from '@/features/dining/stores/diningStore';
 import { newIdempotencyKey } from '@shared/utils/idempotencyKey';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { formatRupiah, fromMinorUnits, toMinorUnits } from '@shared/utils/money';
@@ -13,6 +14,9 @@ const props = defineProps<{
   isOpen: boolean;
   channelId: number | null;
   lines: CartLine[];
+  /** `settle-open-bill` reuses this drawer for Open Bill payment. */
+  mode?: 'checkout' | 'settle-open-bill';
+  openBillId?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -33,6 +37,12 @@ interface PaymentDraft {
 }
 
 const orderStore = useOrderStore();
+const diningStore = useDiningStore();
+
+const isSettle = computed(() => props.mode === 'settle-open-bill');
+const isQuoting = computed(() => (isSettle.value ? diningStore.isQuoting : orderStore.isQuoting));
+const isSubmitting = computed(() => (isSettle.value ? diningStore.isSubmitting : orderStore.isSubmitting));
+const activeError = computed(() => (isSettle.value ? diningStore.error : orderStore.error));
 
 const panel = ref<HTMLElement | null>(null);
 const idempotencyKey = ref(newIdempotencyKey());
@@ -41,7 +51,7 @@ const isSplit = ref(false);
 const drafts = ref<PaymentDraft[]>([]);
 
 useModalFocus(panel, () => props.isOpen, {
-  canClose: () => !orderStore.isSubmitting,
+  canClose: () => !isSubmitting.value,
   onClose: () => close(),
 });
 
@@ -53,7 +63,7 @@ const safeMinor = (value: string): bigint => {
   }
 };
 
-const quote = computed(() => orderStore.quote);
+const quote = computed(() => (isSettle.value ? diningStore.drawerQuote : orderStore.quote));
 const policy = computed(() => quote.value?.payment_policy ?? null);
 const isAggregator = computed(() => quote.value?.channel.type === 'aggregator');
 const grandTotalMinor = computed(() => (quote.value ? safeMinor(quote.value.grand_total) : 0n));
@@ -98,7 +108,7 @@ const referenceRequired = (method: PaymentMethod): boolean => {
 };
 
 const canPay = computed(() => {
-  if (quote.value === null || orderStore.isSubmitting || orderStore.isQuoting) return false;
+  if (quote.value === null || isSubmitting.value || isQuoting.value) return false;
   if (drafts.value.length === 0 || drafts.value.length > maxLines.value) return false;
   if (isAggregator.value) return (drafts.value[0]?.reference.trim().length ?? 0) > 0;
 
@@ -184,7 +194,15 @@ const submit = async (): Promise<void> => {
     external_reference: line.method === 'external_aggregator' ? line.reference.trim() : null,
   }));
 
-  const order = await orderStore.checkout(payments, idempotencyKey.value, roundingMode.value);
+  const order = isSettle.value && props.openBillId !== null && props.openBillId !== undefined
+    ? await diningStore.settle(
+        props.openBillId,
+        payments,
+        quote.value.grand_total,
+        roundingMode.value,
+        idempotencyKey.value,
+      )
+    : await orderStore.checkout(payments, idempotencyKey.value, roundingMode.value);
 
   if (order !== null) {
     emit('paid', order);
@@ -195,7 +213,7 @@ const submit = async (): Promise<void> => {
 };
 
 const reactToError = (): void => {
-  const code = orderStore.error?.code;
+  const code = activeError.value?.code;
 
   if (code === 'no_open_shift' || code === 'shift_not_open') {
     emit('shift-ended', code);
@@ -207,7 +225,7 @@ const reactToError = (): void => {
 };
 
 const close = (): void => {
-  if (orderStore.isSubmitting) return;
+  if (isSubmitting.value) return;
   emit('close');
 };
 
@@ -215,19 +233,23 @@ watch(
   () => props.isOpen,
   async (isOpen) => {
     if (!isOpen) {
-      orderStore.resetCheckout();
+      isSettle.value ? diningStore.resetCheckout() : orderStore.resetCheckout();
       return;
     }
 
     idempotencyKey.value = newIdempotencyKey();
 
-    if (props.channelId === null || props.lines.length === 0) return;
-
-    const loaded = await orderStore.loadQuote(props.channelId, props.lines);
+    const loaded = isSettle.value
+      ? props.openBillId !== null && props.openBillId !== undefined && await diningStore.loadQuote(props.openBillId)
+      : props.channelId !== null && props.lines.length > 0 && await orderStore.loadQuote(props.channelId, props.lines);
 
     if (loaded) {
       isSplit.value = false;
       resetDrafts();
+      const cashDraft = drafts.value.find((line) => line.method === 'cash');
+      if (cashDraft) {
+        cashDraft.cashReceived = cashRounding.value.roundedAmount;
+      }
     }
 
     reactToError();
@@ -256,22 +278,22 @@ watch(
             <h2 id="checkout-title" class="text-sm font-bold">Review &amp; Payment</h2>
             <p class="mt-0.5 text-[11px] text-text-secondary">{{ quote?.channel.name ?? 'Preparing bill...' }}</p>
           </div>
-          <button type="button" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold hover:bg-white/60 disabled:opacity-40" :disabled="orderStore.isSubmitting" @click="close">
+          <button type="button" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold hover:bg-white/60 disabled:opacity-40" :disabled="isSubmitting" @click="close">
             Close
           </button>
         </header>
 
         <div class="flex-1 space-y-4 overflow-y-auto p-5">
-          <div v-if="orderStore.isQuoting" class="py-16 text-center text-sm text-text-secondary">
+          <div v-if="isQuoting" class="py-16 text-center text-sm text-text-secondary">
             Calculating the bill...
           </div>
 
-          <AlertBanner v-if="orderStore.error" :message="orderStore.error.message" :type="orderStore.error.code === 'insufficient_stock' ? 'error' : 'warning'" />
+          <AlertBanner v-if="activeError" :message="activeError.message" :type="activeError.code === 'insufficient_stock' ? 'error' : 'warning'" />
 
-          <div v-if="orderStore.error?.changes?.length" class="space-y-1 rounded-xl border border-warning/30 bg-warning/5 p-3 text-[11px] text-warning">
+          <div v-if="activeError?.changes?.length" class="space-y-1 rounded-xl border border-warning/30 bg-warning/5 p-3 text-[11px] text-warning">
             <p class="font-bold">Menu changes detected:</p>
             <ul class="list-disc space-y-0.5 pl-4">
-              <li v-for="(change, index) in orderStore.error.changes" :key="index">
+              <li v-for="(change, index) in activeError.changes" :key="index">
                 {{ change.type }}
                 <template v-if="change.reason">({{ change.reason }})</template>
                 <template v-if="change.expected_unit_price"> · {{ change.expected_unit_price }} → {{ change.current_unit_price }}</template>
@@ -279,10 +301,10 @@ watch(
             </ul>
           </div>
 
-          <div v-if="orderStore.error?.stockShortages?.length" class="space-y-1 rounded-xl border border-error/30 bg-error/5 p-3 text-[11px] text-error">
+          <div v-if="activeError?.stockShortages?.length" class="space-y-1 rounded-xl border border-error/30 bg-error/5 p-3 text-[11px] text-error">
             <p class="font-bold">Bahan tidak mencukupi:</p>
             <ul class="list-disc space-y-0.5 pl-4">
-              <li v-for="shortage in orderStore.error.stockShortages" :key="shortage.sku">
+              <li v-for="shortage in activeError.stockShortages" :key="shortage.sku">
                 {{ shortage.raw_material_name }} ({{ shortage.sku }})
               </li>
             </ul>
@@ -405,7 +427,7 @@ watch(
             :disabled="!canPay"
             @click="submit"
           >
-            {{ orderStore.isSubmitting ? 'Processing...' : 'Selesaikan Pembayaran' }}
+            {{ isSubmitting ? 'Processing...' : 'Selesaikan Pembayaran' }}
           </button>
         </footer>
       </div>

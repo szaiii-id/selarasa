@@ -21,6 +21,10 @@ use App\Http\Controllers\Api\V1\BackOffice\Catalog\RecipeOverviewController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\RecipeRevisionController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\SalesChannelController;
 use App\Http\Controllers\Api\V1\BackOffice\Catalog\VariantRecipeController;
+use App\Http\Controllers\Api\V1\BackOffice\Dining\DiningAreaController as BackOfficeDiningAreaController;
+use App\Http\Controllers\Api\V1\BackOffice\Dining\DiningSettingController as BackOfficeDiningSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Dining\DiningTableController as BackOfficeDiningTableController;
+use App\Http\Controllers\Api\V1\BackOffice\Dining\OpenBillMonitoringController as BackOfficeOpenBillController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
@@ -37,6 +41,7 @@ use App\Http\Controllers\Api\V1\BackOffice\User\UserController;
 use App\Http\Controllers\Api\V1\Pos\Auth\LoginController as PosLoginController;
 use App\Http\Controllers\Api\V1\Pos\Auth\VerifyPinController;
 use App\Http\Controllers\Api\V1\Pos\Catalog\PosCatalogController;
+use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
@@ -137,6 +142,38 @@ Route::prefix('v1')->group(function () {
                     Route::post('/{id}/force-close', [BackOfficeCashierShiftController::class, 'forceClose'])->whereNumber('id')->name('force-close');
                     Route::post('/{id}/reconcile', [BackOfficeCashierShiftController::class, 'reconcile'])->whereNumber('id')->name('reconcile');
                     Route::post('/{id}/closing-note', [BackOfficeCashierShiftController::class, 'closingNote'])->whereNumber('id')->name('closing-note');
+                });
+
+                // ==========================================
+                // DINING & OPEN BILL MONITORING
+                // ==========================================
+                Route::prefix('dining-areas')->name('api.v1.backoffice.dining-areas.')->group(function () {
+                    Route::get('/', [BackOfficeDiningAreaController::class, 'index'])->name('index');
+                    Route::post('/', [BackOfficeDiningAreaController::class, 'store'])->name('store');
+                    Route::put('/{area}', [BackOfficeDiningAreaController::class, 'update'])->whereNumber('area')->name('update');
+                });
+
+                Route::prefix('dining-tables')->name('api.v1.backoffice.dining-tables.')->group(function () {
+                    Route::get('/', [BackOfficeDiningTableController::class, 'index'])->name('index');
+                    Route::post('/', [BackOfficeDiningTableController::class, 'store'])->name('store');
+                    Route::put('/{table}', [BackOfficeDiningTableController::class, 'update'])->whereNumber('table')->name('update');
+                });
+
+                Route::prefix('dining')->name('api.v1.backoffice.dining.')->group(function () {
+                    Route::get('/settings', [BackOfficeDiningSettingController::class, 'show'])->name('settings.show');
+                    Route::put('/settings', [BackOfficeDiningSettingController::class, 'update'])
+                        ->middleware('role:admin')
+                        ->name('settings.update');
+                });
+
+                Route::get('open-bill-events', [BackOfficeOpenBillController::class, 'events'])
+                    ->name('api.v1.backoffice.open-bill-events.index');
+                Route::prefix('open-bills')->name('api.v1.backoffice.open-bills.')->group(function () {
+                    Route::get('/', [BackOfficeOpenBillController::class, 'index'])->name('index');
+                    Route::get('/{id}', [BackOfficeOpenBillController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::post('/{id}/force-cancel', [BackOfficeOpenBillController::class, 'forceCancel'])
+                        ->whereNumber('id')
+                        ->name('force-cancel');
                 });
 
                 // ==========================================
@@ -522,6 +559,49 @@ Route::prefix('v1')->group(function () {
             });
 
             // ==========================================
+            // OPEN BILL / DINING
+            // ==========================================
+            Route::prefix('dining-areas')->name('api.v1.pos.dining-areas.')->group(function () {
+                Route::get('/', [DiningController::class, 'areas'])
+                    ->middleware(['pos.shift', 'throttle:pos-catalog'])
+                    ->name('index');
+            });
+
+            Route::prefix('open-bills')->name('api.v1.pos.open-bills.')->middleware('pos.shift')->group(function () {
+                Route::get('/', [DiningController::class, 'index'])->middleware('throttle:pos-catalog')->name('index');
+                Route::post('/', [DiningController::class, 'store'])->name('store');
+                Route::get('/{id}', [DiningController::class, 'show'])->whereNumber('id')->middleware('throttle:pos-catalog')->name('show');
+                Route::post('/{id}/items', [DiningController::class, 'storeItem'])->whereNumber('id')->name('items.store');
+                Route::put('/{id}/items/{item}', [DiningController::class, 'updateItem'])->whereNumber('id')->whereNumber('item')->name('items.update');
+                Route::delete('/{id}/items/{item}', [DiningController::class, 'destroyItem'])->whereNumber('id')->whereNumber('item')->name('items.destroy');
+                Route::post('/{id}/rounds/fire', [DiningController::class, 'fire'])
+                    ->whereNumber('id')
+                    ->middleware('throttle:pin-verification')
+                    ->name('rounds.fire');
+                Route::post('/{id}/items/{item}/void', [DiningController::class, 'voidItem'])
+                    ->whereNumber('id')->whereNumber('item')
+                    ->middleware('throttle:pin-verification')
+                    ->name('items.void');
+                Route::post('/{id}/move-table', [DiningController::class, 'moveTable'])->whereNumber('id')->name('move-table');
+                Route::post('/{id}/merge', [DiningController::class, 'merge'])
+                    ->whereNumber('id')
+                    ->middleware('throttle:pin-verification')
+                    ->name('merge');
+                Route::post('/{id}/print-proforma', [DiningController::class, 'printProforma'])
+                    ->whereNumber('id')
+                    ->middleware('throttle:pin-verification')
+                    ->name('print-proforma');
+                Route::post('/{id}/cancel', [DiningController::class, 'cancel'])
+                    ->whereNumber('id')
+                    ->middleware('throttle:pin-verification')
+                    ->name('cancel');
+                Route::post('/{id}/quote', [DiningController::class, 'quote'])->whereNumber('id')->middleware('throttle:pos-catalog')->name('quote');
+                Route::post('/{id}/settle', [DiningController::class, 'settle'])->whereNumber('id')->name('settle');
+            });
+
+            // ==========================================
+            // POS CATALOG (channel-aware prices)
+            // ==========================================            // ==========================================
             // POS CATALOG (channel-aware prices)
             // ==========================================
             // Outlet comes from the open cashier shift, never from the

@@ -183,6 +183,26 @@ const { count: lowStockCount } = useLowStockAlert();
     </SidebarNavLink>
 
     <!-- ========================================== -->
+    <!-- DINING & OPEN BILL                         -->
+    <!-- ========================================== -->
+    <SidebarNavLink v-if="canManageOrders" to="/dining" label="Meja & Open Bill">
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 10h18M5 10V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M5 10v8m14-8v8M3 18h18" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
+    <!-- ========================================== -->
     <!-- INVENTORY GROUP (collapsible)              -->
     <!-- ========================================== -->
     <SidebarInventorySection
