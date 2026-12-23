@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Contracts\Payments\PaymentProcessorInterface;
 use App\Models\RawMaterialCategory;
 use App\Models\Shift;
 use App\Models\User;
 use App\Observers\RawMaterialCategoryObserver;
 use App\Observers\ShiftObserver;
 use App\Observers\UserObserver;
+use App\Services\Payment\ManualPaymentProcessor;
 use App\Support\OutletContext;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -28,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->register(RepositoryServiceProvider::class);
+
+        // Phase 2 has one payment rail; phase 3 swaps in a gateway processor
+        // without touching OrderCheckoutService.
+        $this->app->bind(PaymentProcessorInterface::class, ManualPaymentProcessor::class);
 
         /**
          * Request-scoped outlet context: one resolution per request/scope,

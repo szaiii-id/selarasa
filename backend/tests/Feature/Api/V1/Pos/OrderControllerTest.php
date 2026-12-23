@@ -187,7 +187,7 @@ describe('POS order history', function () {
         $response = $this->getJson("{$this->posOrdersUrl}/{$order->id}")
             ->assertOk()
             ->assertJsonPath('data.id', $order->id)
-            ->assertJsonPath('data.payment.method', 'cash')
+            ->assertJsonPath('data.payments.0.payment_method', 'cash')
             ->assertJsonPath('data.items.0.quantity', 1);
 
         expect($this->sensitiveKeysIn($response->json(), [

@@ -44,6 +44,10 @@ final class ShiftReconciliationService
         $orderCountCompleted = 0;
         $orderCountVoided = 0;
         $channelGroups = [];
+        $roundingTotal = '0';
+        $nonCashDirect = '0';
+        $inShiftVoidNonCashDirect = '0';
+        $methodBreakdown = [];
 
         foreach ($orders as $order) {
             $isActive = $order->voided_at === null || $order->voided_at->greaterThan($t);
@@ -51,6 +55,7 @@ final class ShiftReconciliationService
 
             if ($isActive) {
                 $orderCountCompleted++;
+                $roundingTotal = bcadd($roundingTotal, (string) $order->rounding_amount, BcMath::SCALE);
             }
 
             if ($isVoidedInShift) {
@@ -59,7 +64,43 @@ final class ShiftReconciliationService
 
             foreach ($order->payments as $payment) {
                 $amount = BcMath::normalize((string) $payment->amount);
-                $isCash = $payment->payment_method === OrderPayment::METHOD_CASH;
+                $method = (string) $payment->payment_method;
+                $isCash = $method === OrderPayment::METHOD_CASH;
+                $isAggregator = $method === OrderPayment::METHOD_EXTERNAL_AGGREGATOR;
+
+                $methodBreakdown[$method] ??= [
+                    'payment_method' => $method,
+                    'tender_count' => 0,
+                    'amount_total' => '0',
+                    'voided_tender_count' => 0,
+                    'voided_amount_total' => '0',
+                ];
+
+                if ($isActive) {
+                    $methodBreakdown[$method]['tender_count']++;
+                    $methodBreakdown[$method]['amount_total'] = bcadd(
+                        $methodBreakdown[$method]['amount_total'],
+                        $amount,
+                        BcMath::SCALE,
+                    );
+
+                    if (! $isCash && ! $isAggregator) {
+                        $nonCashDirect = bcadd($nonCashDirect, $amount, BcMath::SCALE);
+                    }
+                }
+
+                if ($isVoidedInShift) {
+                    $methodBreakdown[$method]['voided_tender_count']++;
+                    $methodBreakdown[$method]['voided_amount_total'] = bcadd(
+                        $methodBreakdown[$method]['voided_amount_total'],
+                        $amount,
+                        BcMath::SCALE,
+                    );
+
+                    if (! $isCash && ! $isAggregator) {
+                        $inShiftVoidNonCashDirect = bcadd($inShiftVoidNonCashDirect, $amount, BcMath::SCALE);
+                    }
+                }
 
                 if ($isActive) {
                     $isCash
@@ -132,6 +173,19 @@ final class ShiftReconciliationService
             cashMovementCount: $movements->count(),
             reversalCount: $reversalCount,
             channelBreakdown: $channelBreakdown,
+            cashRoundingTotal: BcMath::round($roundingTotal, BcMath::MONEY_SCALE),
+            nonCashDirectSalesTotal: BcMath::round($nonCashDirect, BcMath::MONEY_SCALE),
+            inShiftVoidNonCashDirectTotal: BcMath::round($inShiftVoidNonCashDirect, BcMath::MONEY_SCALE),
+            paymentMethodBreakdown: array_values(array_map(
+                static fn (array $group): array => [
+                    'payment_method' => $group['payment_method'],
+                    'tender_count' => $group['tender_count'],
+                    'amount_total' => BcMath::round($group['amount_total'], BcMath::MONEY_SCALE),
+                    'voided_tender_count' => $group['voided_tender_count'],
+                    'voided_amount_total' => BcMath::round($group['voided_amount_total'], BcMath::MONEY_SCALE),
+                ],
+                $methodBreakdown,
+            )),
         );
     }
 
@@ -241,20 +295,24 @@ final class ShiftReconciliationService
             ->get();
 
         $cashTotal = '0';
+        $nonCashDirectTotal = '0';
         $aggregatorTotal = '0';
         $cashOrderCount = 0;
         $rows = [];
 
         foreach ($orders as $order) {
             $cash = '0';
+            $nonCashDirect = '0';
             $aggregator = '0';
 
             foreach ($order->payments as $payment) {
-                $isCash = $payment->payment_method === OrderPayment::METHOD_CASH;
+                $method = (string) $payment->payment_method;
 
-                $isCash
-                    ? $cash = bcadd($cash, (string) $payment->amount, BcMath::SCALE)
-                    : $aggregator = bcadd($aggregator, (string) $payment->amount, BcMath::SCALE);
+                match (true) {
+                    $method === OrderPayment::METHOD_CASH => $cash = bcadd($cash, (string) $payment->amount, BcMath::SCALE),
+                    $method === OrderPayment::METHOD_EXTERNAL_AGGREGATOR => $aggregator = bcadd($aggregator, (string) $payment->amount, BcMath::SCALE),
+                    default => $nonCashDirect = bcadd($nonCashDirect, (string) $payment->amount, BcMath::SCALE),
+                };
             }
 
             if (bccomp($cash, '0', BcMath::SCALE) > 0) {
@@ -262,12 +320,15 @@ final class ShiftReconciliationService
             }
 
             $cashTotal = bcadd($cashTotal, $cash, BcMath::SCALE);
+            $nonCashDirectTotal = bcadd($nonCashDirectTotal, $nonCashDirect, BcMath::SCALE);
             $aggregatorTotal = bcadd($aggregatorTotal, $aggregator, BcMath::SCALE);
+
+            $methods = $order->payments->pluck('payment_method')->unique();
 
             $rows[] = [
                 'order_id' => (int) $order->id,
                 'order_number' => (string) $order->order_number,
-                'payment_method' => $order->payments->first()?->payment_method,
+                'payment_method' => $methods->count() > 1 ? 'split' : $methods->first(),
                 'grand_total' => BcMath::round((string) $order->grand_total, BcMath::MONEY_SCALE),
                 'voided_at' => $order->voided_at?->toIso8601String(),
                 'void_reason' => (string) $order->void_reason,
@@ -284,6 +345,7 @@ final class ShiftReconciliationService
             hasPostCloseVoid: $rows !== [],
             cashOrderCount: $cashOrderCount,
             cashTotal: BcMath::round($cashTotal, BcMath::MONEY_SCALE),
+            nonCashDirectTotal: BcMath::round($nonCashDirectTotal, BcMath::MONEY_SCALE),
             aggregatorTotal: BcMath::round($aggregatorTotal, BcMath::MONEY_SCALE),
             netCashSalesAfterPostCloseVoid: BcMath::round($netCash, BcMath::MONEY_SCALE),
             orders: $rows,

@@ -25,5 +25,7 @@ final readonly class QuoteOrderResult
         public string $channelConfigHash,
         public OrderPricingResult $pricing,
         public array $items,
+        public array $paymentPolicy = [],
+        public array $fullCashRoundingPreview = [],
     ) {}
 }

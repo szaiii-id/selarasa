@@ -223,7 +223,7 @@ function orderRaceFixtures(Carbon $now): array
         'expected_channel_config_hash' => OrderChannelConfigHash::make($channelConfig, $channel),
         'expected_grand_total' => '25000.00',
         'items' => [['variant_id' => $variant->id, 'quantity' => 1]],
-        'payment' => ['method' => 'cash', 'cash_received' => '100000.00'],
+        'payments' => [['payment_method' => 'cash', 'amount' => '25000.00', 'cash_received' => '100000.00']],
     ];
 
     return compact(

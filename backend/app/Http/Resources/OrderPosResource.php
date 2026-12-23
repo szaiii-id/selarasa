@@ -40,17 +40,22 @@ class OrderPosResource extends JsonResource
             'tax_inclusive' => (bool) $this->tax_inclusive_snapshot,
             'rounding_amount' => $this->rounding_amount,
             'grand_total' => $this->grand_total,
-            'payment' => $this->whenLoaded('payments', function (): ?array {
-                $payment = $this->payments->first();
-
-                return $payment instanceof OrderPayment ? [
-                    'method' => $payment->payment_method,
+            'total_paid' => bcadd((string) $this->grand_total, (string) $this->rounding_amount, 2),
+            'payments' => $this->whenLoaded('payments', fn (): array => $this->payments
+                ->map(fn (OrderPayment $payment): array => [
+                    'id' => $payment->id,
+                    'payment_method' => $payment->payment_method,
+                    'provider' => $payment->provider,
+                    'payment_status' => $payment->payment_status,
                     'amount' => $payment->amount,
                     'cash_received' => $payment->cash_received,
                     'change_amount' => $payment->change_amount,
                     'external_reference' => $payment->external_reference,
-                ] : null;
-            }),
+                    'reference_number' => $payment->reference_number,
+                    'issuer_label' => $payment->issuer_label,
+                    'card_last4' => $payment->card_last4,
+                ])
+                ->all()),
             'items' => $this->whenLoaded('items', fn (): array => $this->items
                 ->map(fn (OrderItem $item): array => [
                     'id' => $item->id,

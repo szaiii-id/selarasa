@@ -118,7 +118,7 @@ beforeEach(function () {
             'items' => [
                 ['variant_id' => $variant->id, 'quantity' => $quantity],
             ],
-            'payment' => ['method' => 'cash', 'cash_received' => '1000000.00'],
+            'payments' => [['payment_method' => 'cash', 'amount' => bcmul('25000.00', (string) $quantity, 2), 'cash_received' => '1000000.00']],
         ]);
 
         return $this->checkout->checkout($data, (string) Str::uuid(), $this->cashier)->order;
@@ -345,7 +345,7 @@ describe('OrderVoidService', function () {
             'expected_channel_config_hash' => OrderChannelConfigHash::make($this->channelConfig, $this->channel),
             'expected_grand_total' => '25000.00',
             'items' => [['variant_id' => $variant->id, 'quantity' => 1]],
-            'payment' => ['method' => 'cash', 'cash_received' => '100000.00'],
+            'payments' => [['payment_method' => 'cash', 'amount' => '25000.00', 'cash_received' => '100000.00']],
         ]);
 
         $this->checkout->checkout($data, (string) Str::uuid(), $this->cashier);

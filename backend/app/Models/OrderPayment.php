@@ -26,7 +26,29 @@ class OrderPayment extends Model
 
     public const METHOD_CASH = 'cash';
 
+    public const METHOD_QRIS = 'qris';
+
+    public const METHOD_EDC_DEBIT = 'edc_debit';
+
+    public const METHOD_EDC_CREDIT = 'edc_credit';
+
+    public const METHOD_BANK_TRANSFER = 'bank_transfer';
+
     public const METHOD_EXTERNAL_AGGREGATOR = 'external_aggregator';
+
+    public const DIRECT_METHODS = [
+        self::METHOD_CASH,
+        self::METHOD_QRIS,
+        self::METHOD_EDC_DEBIT,
+        self::METHOD_EDC_CREDIT,
+        self::METHOD_BANK_TRANSFER,
+    ];
+
+    public const METHODS = [...self::DIRECT_METHODS, self::METHOD_EXTERNAL_AGGREGATOR];
+
+    public const PROVIDER_MANUAL = 'manual';
+
+    public const STATUS_CAPTURED = 'captured';
 
     public const UPDATED_AT = null;
 
@@ -37,6 +59,13 @@ class OrderPayment extends Model
         'cash_received',
         'change_amount',
         'external_reference',
+        'provider',
+        'payment_status',
+        'reference_number',
+        'external_payment_id',
+        'card_last4',
+        'issuer_label',
+        'recorded_by_user_id',
         'paid_at',
     ];
 
@@ -45,6 +74,7 @@ class OrderPayment extends Model
         'amount' => 'decimal:2',
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
+        'recorded_by_user_id' => 'string',
         'paid_at' => 'datetime',
     ];
 
