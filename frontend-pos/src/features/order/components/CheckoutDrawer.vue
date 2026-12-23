@@ -4,9 +4,10 @@ import { useOrderStore } from '@/features/order/stores/orderStore';
 import { newIdempotencyKey } from '@shared/utils/idempotencyKey';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { formatRupiah, fromMinorUnits, toMinorUnits } from '@shared/utils/money';
+import { calculateCashRounding, type CashRoundingMode } from '@shared/utils/paymentRounding';
 import { useModalFocus } from '@shared/composables/useModalFocus';
 import type { CartLine } from '@/features/cashier/stores/cartStore';
-import type { CheckoutPayment, PosOrder } from '@shared/types/order';
+import type { CheckoutPaymentLine, PaymentMethod, PosOrder } from '@shared/types/order';
 
 const props = defineProps<{
   isOpen: boolean;
@@ -22,63 +23,177 @@ const emit = defineEmits<{
   (e: 'grace-exhausted'): void;
 }>();
 
+interface PaymentDraft {
+  method: PaymentMethod;
+  amount: string;
+  cashReceived: string;
+  reference: string;
+  issuer: string;
+  last4: string;
+}
+
 const orderStore = useOrderStore();
 
 const panel = ref<HTMLElement | null>(null);
-const cashReceived = ref('');
-const externalReference = ref('');
 const idempotencyKey = ref(newIdempotencyKey());
+const isSplit = ref(false);
+
+const drafts = ref<PaymentDraft[]>([]);
 
 useModalFocus(panel, () => props.isOpen, {
   canClose: () => !orderStore.isSubmitting,
   onClose: () => close(),
 });
 
-const quote = computed(() => orderStore.quote);
-const isCash = computed(() => quote.value?.channel.type === 'direct');
-const totalMinor = computed(() => (quote.value ? toMinorUnits(quote.value.grand_total) : 0n));
-
-const cashMinor = computed(() => {
-  const value = cashReceived.value.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(value)) return 0n;
-
+const safeMinor = (value: string): bigint => {
   try {
-    return toMinorUnits(value);
+    return toMinorUnits(value.trim() === '' ? '0' : value);
   } catch {
     return 0n;
   }
+};
+
+const quote = computed(() => orderStore.quote);
+const policy = computed(() => quote.value?.payment_policy ?? null);
+const isAggregator = computed(() => quote.value?.channel.type === 'aggregator');
+const grandTotalMinor = computed(() => (quote.value ? safeMinor(quote.value.grand_total) : 0n));
+const roundingMode = computed<CashRoundingMode>(
+  () => (policy.value?.cash_rounding_mode ?? 'none') as CashRoundingMode,
+);
+const maxLines = computed(() => policy.value?.max_split_payments ?? 4);
+
+const cashDraft = computed(() => drafts.value.find((line) => line.method === 'cash') ?? null);
+
+const nonCashMinor = computed(() =>
+  drafts.value
+    .filter((line) => line.method !== 'cash')
+    .reduce((sum: bigint, line) => sum + safeMinor(line.amount), 0n),
+);
+
+const cashRemainderMinor = computed(() => {
+  const remainder = grandTotalMinor.value - nonCashMinor.value;
+
+  return remainder > 0n ? remainder : 0n;
 });
 
-const changeMinor = computed(() =>
-  cashMinor.value > totalMinor.value ? cashMinor.value - totalMinor.value : 0n,
+const cashRounding = computed(() =>
+  calculateCashRounding(fromMinorUnits(cashRemainderMinor.value), roundingMode.value),
 );
+
+const roundedCashMinor = computed(() => safeMinor(cashRounding.value.roundedAmount));
+
+const changeMinor = computed(() => {
+  if (cashDraft.value === null) return 0n;
+
+  const received = safeMinor(cashDraft.value.cashReceived);
+
+  return received > roundedCashMinor.value ? received - roundedCashMinor.value : 0n;
+});
+
+const referenceRequired = (method: PaymentMethod): boolean => {
+  if (method === 'edc_debit' || method === 'edc_credit') return policy.value?.require_reference_for_edc ?? false;
+  if (method === 'bank_transfer') return policy.value?.require_reference_for_transfer ?? false;
+
+  return false;
+};
 
 const canPay = computed(() => {
   if (quote.value === null || orderStore.isSubmitting || orderStore.isQuoting) return false;
-  if (isCash.value) return cashMinor.value >= totalMinor.value;
+  if (drafts.value.length === 0 || drafts.value.length > maxLines.value) return false;
+  if (isAggregator.value) return (drafts.value[0]?.reference.trim().length ?? 0) > 0;
 
-  const reference = externalReference.value.trim();
+  const cash = cashDraft.value;
+  const nonCash = nonCashMinor.value;
 
-  return reference.length > 0 && reference.length <= 64;
-});
+  if (drafts.value.some((line) => line.method !== 'cash' && safeMinor(line.amount) <= 0n)) return false;
+  if (!isSplit.value) {
+    // A single line is either cash (rounded) or exact non-cash.
+    if (cash !== null) {
+      return safeMinor(cash.cashReceived) >= roundedCashMinor.value
+        && nonCash < grandTotalMinor.value;
+    }
 
-/** Exact amount first, then the next round cash denominations. */
-const quickAmounts = computed(() => {
-  if (!isCash.value || quote.value === null) return [];
-
-  const total = totalMinor.value;
-  const candidates = new Set<bigint>([total, 100000n]);
-
-  for (const step of [50000n, 100000n]) {
-    candidates.add(((total + step - 1n) / step) * step);
+    return nonCash === grandTotalMinor.value;
   }
 
-  return [...candidates]
-    .filter((value) => value >= total)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-    .slice(0, 4)
-    .map((value) => fromMinorUnits(value));
+  if (cash !== null) {
+    if (nonCash >= grandTotalMinor.value) return false;
+    if (safeMinor(cash.cashReceived) < roundedCashMinor.value) return false;
+  } else if (nonCash !== grandTotalMinor.value) {
+    return false;
+  }
+
+  return drafts.value.every((line) => !referenceRequired(line.method) || line.reference.trim() !== '');
 });
+
+const allowedMethods = computed<PaymentMethod[]>(() => {
+  const methods = (policy.value?.enabled_payment_methods ?? ['cash']) as PaymentMethod[];
+
+  return methods;
+});
+
+const newDraft = (method: PaymentMethod = 'cash'): PaymentDraft => ({
+  method,
+  amount: '',
+  cashReceived: '',
+  reference: '',
+  issuer: '',
+  last4: '',
+});
+
+const resetDrafts = (): void => {
+  drafts.value = isAggregator.value
+    ? [newDraft('external_aggregator')]
+    : [newDraft('cash')];
+  isSplit.value = false;
+};
+
+const addLine = (): void => {
+  if (drafts.value.length >= maxLines.value) return;
+
+  const usedCash = drafts.value.some((line) => line.method === 'cash');
+  const method = allowedMethods.value.find((candidate) => candidate !== 'cash' || !usedCash) ?? 'qris';
+  drafts.value.push(newDraft(method));
+};
+
+const removeLine = (index: number): void => {
+  drafts.value.splice(index, 1);
+};
+
+const fillRemainingCash = (): void => {
+  if (cashDraft.value === null) {
+    drafts.value.push(newDraft('cash'));
+    return;
+  }
+
+  cashDraft.value.cashReceived = fromMinorUnits(roundedCashMinor.value);
+};
+
+const formatMoney = (value: bigint): string => formatRupiah(value);
+
+const submit = async (): Promise<void> => {
+  if (!canPay.value || quote.value === null) return;
+
+  const payments: CheckoutPaymentLine[] = drafts.value.map((line) => ({
+    payment_method: line.method,
+    amount: line.method === 'cash' ? cashRounding.value.roundedAmount : line.amount,
+    cash_received: line.method === 'cash' ? fromMinorUnits(safeMinor(line.cashReceived)) : null,
+    reference_number: line.method === 'cash' ? null : line.reference.trim() || null,
+    issuer_label: line.method === 'cash' ? null : line.issuer.trim() || null,
+    card_last4:
+      line.method === 'edc_debit' || line.method === 'edc_credit' ? line.last4.trim() || null : null,
+    external_reference: line.method === 'external_aggregator' ? line.reference.trim() : null,
+  }));
+
+  const order = await orderStore.checkout(payments, idempotencyKey.value, roundingMode.value);
+
+  if (order !== null) {
+    emit('paid', order);
+    return;
+  }
+
+  reactToError();
+};
 
 const reactToError = (): void => {
   const code = orderStore.error?.code;
@@ -97,23 +212,6 @@ const close = (): void => {
   emit('close');
 };
 
-const submit = async (): Promise<void> => {
-  if (!canPay.value || quote.value === null) return;
-
-  const payment: CheckoutPayment = isCash.value
-    ? { method: 'cash', cash_received: fromMinorUnits(cashMinor.value) }
-    : { method: 'external_aggregator', external_reference: externalReference.value.trim() };
-
-  const order = await orderStore.checkout(payment, idempotencyKey.value);
-
-  if (order !== null) {
-    emit('paid', order);
-    return;
-  }
-
-  reactToError();
-};
-
 watch(
   () => props.isOpen,
   async (isOpen) => {
@@ -123,15 +221,13 @@ watch(
     }
 
     idempotencyKey.value = newIdempotencyKey();
-    cashReceived.value = '';
-    externalReference.value = '';
 
     if (props.channelId === null || props.lines.length === 0) return;
 
     const loaded = await orderStore.loadQuote(props.channelId, props.lines);
 
-    if (loaded && orderStore.quote !== null) {
-      cashReceived.value = orderStore.quote.grand_total;
+    if (loaded) {
+      resetDrafts();
     }
 
     reactToError();
@@ -153,100 +249,57 @@ watch(
         aria-modal="true"
         aria-labelledby="checkout-title"
         tabindex="-1"
-        class="h-full w-full max-w-md bg-surface shadow-2xl flex flex-col outline-none animate-slide-in"
+        class="flex h-full w-full max-w-md flex-col bg-surface shadow-2xl outline-none"
       >
-        <!-- Header -->
-        <header class="p-5 border-b border-custom-border/50 flex items-center justify-between gap-3">
+        <header class="flex items-center justify-between gap-3 border-b border-custom-border/50 p-5">
           <div>
             <h2 id="checkout-title" class="text-sm font-bold">Review &amp; Payment</h2>
-            <p class="text-[11px] text-text-secondary mt-0.5">
-              {{ quote?.channel.name ?? 'Preparing bill...' }}
-            </p>
+            <p class="mt-0.5 text-[11px] text-text-secondary">{{ quote?.channel.name ?? 'Preparing bill...' }}</p>
           </div>
-          <button
-            type="button"
-            class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold hover:bg-white/60 disabled:opacity-40"
-            :disabled="orderStore.isSubmitting"
-            @click="close"
-          >
+          <button type="button" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold hover:bg-white/60 disabled:opacity-40" :disabled="orderStore.isSubmitting" @click="close">
             Close
           </button>
         </header>
 
-        <div class="flex-1 overflow-y-auto p-5 space-y-4">
-          <!-- Loading -->
+        <div class="flex-1 space-y-4 overflow-y-auto p-5">
           <div v-if="orderStore.isQuoting" class="py-16 text-center text-sm text-text-secondary">
             Calculating the bill...
           </div>
 
-          <!-- Error -->
-          <AlertBanner
-            v-if="orderStore.error"
-            :message="orderStore.error.message"
-            :type="orderStore.error.code === 'insufficient_stock' ? 'error' : 'warning'"
-          />
+          <AlertBanner v-if="orderStore.error" :message="orderStore.error.message" :type="orderStore.error.code === 'insufficient_stock' ? 'error' : 'warning'" />
 
-          <!-- Catalog changes -->
-          <div
-            v-if="orderStore.error?.changes?.length"
-            class="rounded-xl border border-warning/30 bg-warning/5 p-3 text-[11px] text-warning space-y-1"
-          >
+          <div v-if="orderStore.error?.changes?.length" class="space-y-1 rounded-xl border border-warning/30 bg-warning/5 p-3 text-[11px] text-warning">
             <p class="font-bold">Menu changes detected:</p>
-            <ul class="list-disc pl-4 space-y-0.5">
+            <ul class="list-disc space-y-0.5 pl-4">
               <li v-for="(change, index) in orderStore.error.changes" :key="index">
                 {{ change.type }}
                 <template v-if="change.reason">({{ change.reason }})</template>
-                <template v-if="change.variant_id"> · variant #{{ change.variant_id }}</template>
-                <template v-if="change.expected_unit_price">
-                  · {{ change.expected_unit_price }} → {{ change.current_unit_price }}
-                </template>
+                <template v-if="change.expected_unit_price"> · {{ change.expected_unit_price }} → {{ change.current_unit_price }}</template>
               </li>
             </ul>
           </div>
 
-          <!-- Stock shortages -->
-          <div
-            v-if="orderStore.error?.stockShortages?.length"
-            class="rounded-xl border border-error/30 bg-error/5 p-3 text-[11px] text-error space-y-1"
-          >
+          <div v-if="orderStore.error?.stockShortages?.length" class="space-y-1 rounded-xl border border-error/30 bg-error/5 p-3 text-[11px] text-error">
             <p class="font-bold">Bahan tidak mencukupi:</p>
-            <ul class="list-disc pl-4 space-y-0.5">
+            <ul class="list-disc space-y-0.5 pl-4">
               <li v-for="shortage in orderStore.error.stockShortages" :key="shortage.sku">
                 {{ shortage.raw_material_name }} ({{ shortage.sku }})
               </li>
             </ul>
           </div>
 
-          <!-- Quote -->
           <template v-if="quote">
-            <section class="rounded-xl border border-custom-border p-4 space-y-2 text-xs">
-              <h3 class="font-bold text-sm mb-2">Bill</h3>
-              <div class="flex justify-between">
-                <span class="text-text-secondary">Subtotal</span>
-                <span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.subtotal_amount)) }}</span>
-              </div>
-              <div v-if="quote.service_charge_amount !== '0.00'" class="flex justify-between">
-                <span class="text-text-secondary">Service charge</span>
-                <span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.service_charge_amount)) }}</span>
-              </div>
-              <div v-if="quote.tax_amount !== '0.00'" class="flex justify-between">
-                <span class="text-text-secondary">
-                  Tax{{ quote.tax_inclusive ? ' (included)' : '' }}
-                </span>
-                <span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.tax_amount)) }}</span>
-              </div>
-              <div v-if="quote.rounding_amount !== '0.00'" class="flex justify-between">
-                <span class="text-text-secondary">Rounding</span>
-                <span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.rounding_amount)) }}</span>
-              </div>
-              <div class="flex justify-between border-t border-custom-border/50 pt-2 font-black">
-                <span>Total</span>
-                <span class="tabular-nums">{{ formatRupiah(totalMinor) }}</span>
-              </div>
+            <section class="space-y-2 rounded-xl border border-custom-border p-4 text-xs">
+              <h3 class="mb-2 text-sm font-bold">Bill</h3>
+              <div class="flex justify-between"><span class="text-text-secondary">Subtotal</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.subtotal_amount)) }}</span></div>
+              <div v-if="quote.service_charge_amount !== '0.00'" class="flex justify-between"><span class="text-text-secondary">Service charge</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.service_charge_amount)) }}</span></div>
+              <div v-if="quote.tax_amount !== '0.00'" class="flex justify-between"><span class="text-text-secondary">Tax{{ quote.tax_inclusive ? ' (included)' : '' }}</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.tax_amount)) }}</span></div>
+              <div v-if="quote.rounding_amount !== '0.00'" class="flex justify-between"><span class="text-text-secondary">Rounding</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.rounding_amount)) }}</span></div>
+              <div class="flex justify-between border-t border-custom-border/50 pt-2 font-black"><span>Tagihan</span><span class="tabular-nums">{{ formatMoney(grandTotalMinor) }}</span></div>
             </section>
 
-            <section class="rounded-xl border border-custom-border p-4 space-y-3 text-xs">
-              <h3 class="font-bold text-sm">Items</h3>
+            <section class="space-y-3 rounded-xl border border-custom-border p-4 text-xs">
+              <h3 class="text-sm font-bold">Items</h3>
               <div v-for="(item, index) in quote.items" :key="index" class="space-y-1">
                 <div class="flex justify-between gap-2">
                   <span class="font-semibold">
@@ -260,88 +313,100 @@ watch(
               </div>
             </section>
 
-            <!-- Cash payment -->
-            <section v-if="isCash" class="rounded-xl border border-custom-border p-4 space-y-3 text-xs">
-              <h3 class="font-bold text-sm">Cash</h3>
+            <section class="space-y-3 rounded-xl border border-custom-border p-4 text-xs">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold">Pembayaran</h3>
+                <label v-if="!isAggregator" class="flex items-center gap-1 text-[11px] font-semibold">
+                  <input v-model="isSplit" type="checkbox" @change="resetDrafts" />
+                  Bayar Campuran
+                </label>
+              </div>
 
-              <div class="flex flex-wrap gap-2">
+              <!-- Aggregator: single external reference -->
+              <template v-if="isAggregator">
+                <label v-if="drafts[0]" class="block">
+                  <span class="text-[11px] font-semibold">External reference</span>
+                  <input v-model="drafts[0].reference" maxlength="64" placeholder="e.g. GOFOOD-123" class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-sm" />
+                </label>
+              </template>
+
+              <!-- Direct: one or many lines -->
+              <template v-else>
+                <div class="rounded-xl bg-background/60 p-3 text-[11px]">
+                  <div class="flex justify-between"><span class="text-text-secondary">Sisa tunai</span><span class="tabular-nums">{{ formatMoney(cashRemainderMinor) }}</span></div>
+                  <div class="flex justify-between"><span class="text-text-secondary">Pembulatan tunai ({{ roundingMode }})</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(cashRounding.roundingAmount)) }}</span></div>
+                  <div class="flex justify-between font-bold"><span>Tunai dibayar</span><span class="tabular-nums">{{ formatRupiah(roundedCashMinor) }}</span></div>
+                  <div v-if="cashDraft" class="flex justify-between font-bold text-success"><span>Kembalian</span><span class="tabular-nums">{{ formatMoney(changeMinor) }}</span></div>
+                </div>
+
+                <div v-for="(line, index) in drafts" :key="index" class="space-y-2 rounded-xl border border-custom-border p-3">
+                  <div class="flex items-center justify-between">
+                    <select v-model="line.method" class="rounded-lg border border-custom-border bg-surface px-2 py-1 text-xs">
+                      <option v-for="method in allowedMethods" :key="method" :value="method" :disabled="method === 'cash' && drafts.some((row, rowIndex) => rowIndex !== index && row.method === 'cash')">
+                        {{ method }}
+                      </option>
+                    </select>
+                    <button v-if="isSplit" type="button" class="text-[10px] font-semibold text-error" @click="removeLine(index)">
+                      Hapus
+                    </button>
+                  </div>
+
+                  <label v-if="line.method === 'cash'" class="block text-[11px]">
+                    <span class="font-semibold">Uang diterima</span>
+                    <input v-model="line.cashReceived" inputmode="decimal" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1 tabular-nums" />
+                    <button type="button" class="mt-1 text-[10px] font-semibold text-primary" @click="fillRemainingCash">
+                      Isi tunai pas
+                    </button>
+                  </label>
+
+                  <label v-else class="block text-[11px]">
+                    <span class="font-semibold">Nominal</span>
+                    <input v-model="line.amount" inputmode="decimal" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1 tabular-nums" />
+                  </label>
+
+                  <template v-if="line.method !== 'cash'">
+                    <label class="block text-[11px]">
+                      <span class="font-semibold">
+                        Referensi {{ referenceRequired(line.method) ? '(wajib)' : '(opsional)' }}
+                      </span>
+                      <input v-model="line.reference" maxlength="64" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1" />
+                    </label>
+                    <label class="block text-[11px]">
+                      <span class="font-semibold">Penerbit (opsional)</span>
+                      <input v-model="line.issuer" maxlength="32" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1" />
+                    </label>
+                    <label v-if="line.method === 'edc_debit' || line.method === 'edc_credit'" class="block text-[11px]">
+                      <span class="font-semibold">4 digit terakhir kartu</span>
+                      <input v-model="line.last4" maxlength="4" inputmode="numeric" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1" />
+                      <span class="text-[10px] text-error">Jangan masukkan nomor kartu 16 digit.</span>
+                    </label>
+                  </template>
+                </div>
+
                 <button
-                  v-for="amount in quickAmounts"
-                  :key="amount"
+                  v-if="isSplit && drafts.length < maxLines"
                   type="button"
-                  class="rounded-lg border border-custom-border px-3 py-1.5 text-[11px] font-semibold tabular-nums hover:bg-white/60"
-                  @click="cashReceived = amount"
+                  class="w-full rounded-xl border border-dashed border-custom-border px-3 py-2 text-[11px] font-semibold hover:bg-white/60"
+                  @click="addLine"
                 >
-                  {{ formatRupiah(toMinorUnits(amount)) }}
+                  + Tambah Baris Pembayaran
                 </button>
-              </div>
-
-              <label class="block">
-                <span class="text-[11px] font-semibold">Cash received</span>
-                <input
-                  v-model="cashReceived"
-                  inputmode="decimal"
-                  class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-sm tabular-nums"
-                />
-              </label>
-
-              <div class="flex justify-between font-bold">
-                <span>Change</span>
-                <span class="tabular-nums" :class="cashMinor < totalMinor ? 'text-error' : 'text-success'">
-                  {{ formatRupiah(changeMinor) }}
-                </span>
-              </div>
-            </section>
-
-            <!-- Aggregator payment -->
-            <section v-else class="rounded-xl border border-custom-border p-4 space-y-3 text-xs">
-              <h3 class="font-bold text-sm">Aggregator payment</h3>
-
-              <label class="block">
-                <span class="text-[11px] font-semibold">External reference</span>
-                <input
-                  v-model="externalReference"
-                  maxlength="64"
-                  placeholder="e.g. GOFOOD-123"
-                  class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-sm"
-                />
-              </label>
-
-              <p class="text-[10px] text-text-secondary">
-                The aggregator collects the payment; the order is recorded at the exact total.
-              </p>
+              </template>
             </section>
           </template>
         </div>
 
-        <!-- Footer -->
-        <footer class="p-5 border-t border-custom-border/50">
+        <footer class="border-t border-custom-border/50 p-5">
           <button
             type="button"
             class="w-full rounded-xl bg-primary px-4 py-3 text-xs font-bold text-surface disabled:opacity-40"
             :disabled="!canPay"
             @click="submit"
           >
-            {{ orderStore.isSubmitting ? 'Processing...' : 'Pay & Finish' }}
+            {{ orderStore.isSubmitting ? 'Processing...' : 'Selesaikan Pembayaran' }}
           </button>
         </footer>
       </div>
     </div>
   </Teleport>
 </template>
-
-<style scoped>
-.animate-slide-in {
-  animation: slideIn 0.25s ease-out;
-}
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-</style>

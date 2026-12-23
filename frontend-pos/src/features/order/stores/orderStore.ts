@@ -4,7 +4,7 @@ import { orderApi } from '@/features/order/api/orderApi';
 import { toOrderError } from '@shared/utils/orderError';
 import type { CartLine } from '@/features/cashier/stores/cartStore';
 import type {
-  CheckoutPayment,
+  CheckoutPaymentLine,
   OrderCheckoutRequest,
   OrderError,
   OrderHistoryFilters,
@@ -87,8 +87,9 @@ export const useOrderStore = defineStore('order', () => {
   };
 
   const checkout = async (
-    payment: CheckoutPayment,
+    payments: CheckoutPaymentLine[],
     idempotencyKey: string,
+    expectedRoundingMode: string | null = null,
   ): Promise<PosOrder | null> => {
     if (quote.value === null) return null;
 
@@ -112,7 +113,8 @@ export const useOrderStore = defineStore('order', () => {
           ),
         };
       }),
-      payment,
+      payments,
+      expected_rounding_mode: expectedRoundingMode,
     };
 
     try {

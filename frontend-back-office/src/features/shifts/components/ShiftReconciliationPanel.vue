@@ -208,6 +208,17 @@ const submitCash = async (): Promise<void> => {
         <span>Variance</span><span class="tabular-nums">{{ money(shiftStore.zReport.variance) }}</span>
       </div>
       <div class="flex justify-between"><span class="text-text-secondary">Aggregator</span><span class="tabular-nums">{{ money(shiftStore.zReport.aggregator_sales_total) }}</span></div>
+      <div class="flex justify-between"><span class="text-text-secondary">Pembulatan tunai</span><span class="tabular-nums">{{ money(shiftStore.zReport.cash_rounding_total) }}</span></div>
+      <div class="flex justify-between"><span class="text-text-secondary">Non-tunai langsung</span><span class="tabular-nums">{{ money(shiftStore.zReport.non_cash_direct_sales_total) }}</span></div>
+      <div class="flex justify-between"><span class="text-text-secondary">Void non-tunai</span><span class="tabular-nums">{{ money(shiftStore.zReport.in_shift_void_non_cash_direct_total) }}</span></div>
+
+      <div v-if="shiftStore.zReport.payment_method_breakdown.length" class="pt-2">
+        <p class="mb-1 font-bold">Rekap Metode Pembayaran (Batch)</p>
+        <div v-for="row in shiftStore.zReport.payment_method_breakdown" :key="row.payment_method" class="flex justify-between">
+          <span>{{ row.payment_method }} ({{ row.tender_count }})</span>
+          <span class="tabular-nums">{{ money(row.amount_total) }}</span>
+        </div>
+      </div>
 
       <div v-if="shiftStore.zReport.channel_breakdown.length" class="pt-2">
         <p class="mb-1 font-bold">Per Kanal</p>
@@ -219,7 +230,7 @@ const submitCash = async (): Promise<void> => {
 
       <div v-if="shiftStore.zReport.post_close_voids?.has_post_close_void" class="mt-2 rounded-xl border border-warning/30 bg-warning/5 p-2">
         <p class="font-bold text-warning">Void Pasca-Tutup</p>
-        <p>Tunai: {{ money(shiftStore.zReport.post_close_voids.cash_total) }} · Aggregator: {{ money(shiftStore.zReport.post_close_voids.aggregator_total) }}</p>
+        <p>Tunai: {{ money(shiftStore.zReport.post_close_voids.cash_total) }} · Non-tunai: {{ money(shiftStore.zReport.post_close_voids.non_cash_direct_total) }} · Aggregator: {{ money(shiftStore.zReport.post_close_voids.aggregator_total) }}</p>
         <p>Net cash sales: {{ money(shiftStore.zReport.post_close_voids.net_cash_sales_after_post_close_void) }}</p>
         <p v-for="order in shiftStore.zReport.post_close_voids.orders" :key="order.order_id" class="text-[10px]">
           {{ order.order_number }} · {{ money(order.grand_total) }} · {{ order.void_reason }}

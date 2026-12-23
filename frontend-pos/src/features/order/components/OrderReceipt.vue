@@ -99,24 +99,40 @@ const formatDateTime = (value: string): string =>
             </div>
           </div>
 
-          <div v-if="order.payment" class="mt-3 space-y-1 text-[11px]">
-            <div class="flex justify-between">
-              <span class="text-text-secondary">Paid via</span>
-              <span>{{ order.payment.method === 'cash' ? 'Cash' : 'Aggregator' }}</span>
+          <div v-if="order.payments.length" class="mt-3 space-y-2 text-[11px]">
+            <div v-for="payment in order.payments" :key="payment.id" class="space-y-0.5">
+              <div class="flex justify-between font-semibold">
+                <span class="uppercase">{{ payment.payment_method }}</span>
+                <span class="tabular-nums">{{ formatRupiah(toMinorUnits(payment.amount)) }}</span>
+              </div>
+              <div v-if="payment.reference_number" class="flex justify-between text-[10px]">
+                <span class="text-text-secondary">Ref</span>
+                <span>{{ payment.reference_number }}</span>
+              </div>
+              <div v-if="payment.issuer_label" class="flex justify-between text-[10px]">
+                <span class="text-text-secondary">Penerbit</span>
+                <span>{{ payment.issuer_label }}</span>
+              </div>
+              <div v-if="payment.card_last4" class="flex justify-between text-[10px]">
+                <span class="text-text-secondary">Kartu</span>
+                <span>•••• {{ payment.card_last4 }}</span>
+              </div>
+              <div v-if="payment.payment_method === 'cash'" class="flex justify-between text-[10px]">
+                <span class="text-text-secondary">Tunai / kembali</span>
+                <span class="tabular-nums">
+                  {{ formatRupiah(toMinorUnits(payment.cash_received ?? '0')) }} /
+                  {{ formatRupiah(toMinorUnits(payment.change_amount)) }}
+                </span>
+              </div>
             </div>
-            <div v-if="order.payment.method === 'cash'" class="flex justify-between">
-              <span class="text-text-secondary">Cash received</span>
-              <span class="tabular-nums">
-                {{ formatRupiah(toMinorUnits(order.payment.cash_received ?? '0')) }}
-              </span>
+
+            <div v-if="order.rounding_amount !== '0.00'" class="flex justify-between font-semibold">
+              <span>Pembulatan Tunai</span>
+              <span class="tabular-nums">{{ formatRupiah(toMinorUnits(order.rounding_amount)) }}</span>
             </div>
-            <div v-if="order.payment.method === 'cash'" class="flex justify-between font-bold">
-              <span>Change</span>
-              <span class="tabular-nums">{{ formatRupiah(toMinorUnits(order.payment.change_amount)) }}</span>
-            </div>
-            <div v-else class="flex justify-between">
-              <span class="text-text-secondary">Reference</span>
-              <span>{{ order.payment.external_reference }}</span>
+            <div class="flex justify-between border-t border-custom-border pt-1 font-black">
+              <span>Total Dibayar</span>
+              <span class="tabular-nums">{{ formatRupiah(toMinorUnits(order.total_paid)) }}</span>
             </div>
           </div>
 

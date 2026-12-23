@@ -241,11 +241,16 @@ const submitVoid = (): void => {
 
               <template v-else>
                 <p
-                  v-if="order.payment_method === 'cash' && order.shift_is_open"
+                  v-if="order.shift_is_open && (order.cash_paid_total !== '0.00' || order.non_cash_direct_paid_total !== '0.00')"
                   class="mt-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[11px] font-semibold text-warning"
                 >
-                  Order tunai ini berada di shift yang masih terbuka. Pastikan kasir mengembalikan uang
-                  fisik ke pelanggan agar laci tidak selisih lebih (+).
+                  Shift masih terbuka.
+                  <template v-if="order.cash_paid_total !== '0.00'">
+                    Kembalikan fisik tunai {{ formatOrderMoney(order.cash_paid_total) }} dari laci.
+                  </template>
+                  <template v-if="order.non_cash_direct_paid_total !== '0.00'">
+                    Non-tunai {{ formatOrderMoney(order.non_cash_direct_paid_total) }} harus di-refund manual di luar laci.
+                  </template>
                 </p>
 
                 <p class="mt-1 text-[11px] text-text-secondary">

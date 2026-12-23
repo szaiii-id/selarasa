@@ -91,6 +91,18 @@ export interface CashMovementPayload {
     approval_pin?: string | null;
 }
 
+export interface PaymentSetting {
+    outlet_id: number;
+    cash_rounding_mode: 'none' | 'nearest_100' | 'nearest_500' | 'down_100' | 'down_500';
+    enabled_payment_methods: string[];
+    require_reference_for_edc: boolean;
+    require_reference_for_transfer: boolean;
+    max_split_payments: number;
+    version: number;
+    updated_by: string | null;
+    updated_at: string | null;
+}
+
 export interface ReconciliationSetting {
     outlet_id: number;
     cash_out_approval_threshold: string;

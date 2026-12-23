@@ -39,6 +39,10 @@ const detail = (overrides: Partial<BackOfficeOrderDetail> = {}): BackOfficeOrder
     total_hpp: '20000.00',
     gross_margin: '38000.00',
   },
+  total_paid: '58000.00',
+  cash_paid_total: '58000.00',
+  non_cash_direct_paid_total: '0.00',
+  aggregator_paid_total: '0.00',
   hpp_status: 'complete',
   items: [
     {
@@ -136,13 +140,13 @@ describe('OrderDetailModal', () => {
   });
 
   it('warns about returning cash when the order shift is still open', () => {
-    expect(mountModal().text()).toContain('mengembalikan uang');
+    expect(mountModal().text()).toContain('Kembalikan fisik');
 
     const closed = mountModal({
       order: detail({ shift_is_open: false }),
     });
 
-    expect(closed.text()).not.toContain('mengembalikan uang');
+    expect(closed.text()).not.toContain('Kembalikan fisik');
   });
 
   it('requires a valid reason before emitting the void payload', async () => {

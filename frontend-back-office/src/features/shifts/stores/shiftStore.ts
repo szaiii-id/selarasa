@@ -9,6 +9,7 @@ import type {
   ForceClosePayload,
   MasterShift,
   ReconcilePayload,
+  PaymentSetting,
   ReconciliationSetting,
   ShiftReconciliationReport,
   XReport,
@@ -35,6 +36,7 @@ export const useShiftStore = defineStore('shift', () => {
   const xReport = ref<XReport | null>(null);
   const zReport = ref<ShiftReconciliationReport | null>(null);
   const reconciliationSetting = ref<ReconciliationSetting | null>(null);
+  const paymentSetting = ref<PaymentSetting | null>(null);
   const isReportLoading = ref<boolean>(false);
   const reportError = ref<string | null>(null);
 
@@ -219,6 +221,38 @@ export const useShiftStore = defineStore('shift', () => {
     }
   };
 
+  const fetchPaymentSettings = async (): Promise<boolean> => {
+    isLoading.value = true;
+    errorMessage.value = null;
+
+    try {
+      paymentSetting.value = (await shiftApi.getPaymentSettings()).data.data;
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Failed to load payment settings.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const updatePaymentSettings = async (payload: Record<string, unknown>): Promise<boolean> => {
+    isLoading.value = true;
+    errorMessage.value = null;
+    validationErrors.value = {};
+
+    try {
+      const response = await shiftApi.updatePaymentSettings(payload);
+      paymentSetting.value = response.data.data;
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Failed to update payment settings.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
   const fetchReconciliationSettings = async (): Promise<boolean> => {
     isLoading.value = true;
     errorMessage.value = null;
@@ -351,6 +385,7 @@ export const useShiftStore = defineStore('shift', () => {
     xReport,
     zReport,
     reconciliationSetting,
+    paymentSetting,
     isReportLoading,
     reportError,
     fetchCashierShifts,
@@ -362,6 +397,8 @@ export const useShiftStore = defineStore('shift', () => {
     fetchZReport,
     fetchReconciliationSettings,
     updateReconciliationSettings,
+    fetchPaymentSettings,
+    updatePaymentSettings,
     fetchMasterShifts,
     fetchActiveMasterShifts,
     createMasterShift,

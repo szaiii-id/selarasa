@@ -134,6 +134,10 @@ const tabs: Array<{ value: Tab; label: string }> = [
           <p class="text-[10px] text-text-secondary">{{ store.sales.summary.costed_order_count }}/{{ store.sales.summary.completed_order_count }} order</p>
         </div>
         <div class="rounded-2xl border border-white/60 bg-white/40 p-4">
+          <p class="text-[10px] font-bold uppercase text-text-secondary">Pembulatan Tunai</p>
+          <p class="text-lg font-black tabular-nums">{{ formatReportMoney(store.sales.summary.rounding_total ?? '0.00') }}</p>
+        </div>
+        <div class="rounded-2xl border border-white/60 bg-white/40 p-4">
           <p class="text-[10px] font-bold uppercase text-text-secondary">Void Rate</p>
           <p class="text-lg font-black tabular-nums">{{ formatPercent(store.sales.summary.void_rate_percent) }}</p>
           <p class="text-[10px] text-text-secondary" title="Cohort berbasis completed_at, bisa berubah saat void terjadi kemudian">
@@ -176,8 +180,8 @@ const tabs: Array<{ value: Tab; label: string }> = [
             <tbody>
               <tr v-for="payment in store.sales.by_payment_method" :key="payment.payment_method" class="border-t border-custom-border/50">
                 <td class="py-1.5 font-semibold uppercase">{{ payment.payment_method }}</td>
-                <td class="text-right tabular-nums">{{ payment.order_count }}</td>
-                <td class="text-right tabular-nums">{{ formatReportMoney(payment.total_amount) }}</td>
+                <td class="text-right tabular-nums">{{ payment.tender_count }}</td>
+                <td class="text-right tabular-nums">{{ formatReportMoney(payment.amount_total) }}</td>
                 <td class="text-right tabular-nums">{{ formatReportMoney(payment.cash_received) }}</td>
                 <td class="text-right tabular-nums">{{ formatReportMoney(payment.change_amount) }}</td>
               </tr>
