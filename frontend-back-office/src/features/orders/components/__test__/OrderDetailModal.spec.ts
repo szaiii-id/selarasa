@@ -139,6 +139,21 @@ describe('OrderDetailModal', () => {
     expect(text).toContain('Susu Oat (RM-0012)');
   });
 
+  it('splits the void warning between cash and non-cash portions', () => {
+    const wrapper = mountModal({
+      order: detail({
+        payment_method: 'split',
+        cash_paid_total: '30000.00',
+        non_cash_direct_paid_total: '50000.00',
+        aggregator_paid_total: '0.00',
+      }),
+    });
+    const text = wrapper.text();
+
+    expect(text).toContain('Kembalikan fisik tunai Rp 30.000');
+    expect(text).toContain('Non-tunai Rp 50.000');
+  });
+
   it('warns about returning cash when the order shift is still open', () => {
     expect(mountModal().text()).toContain('Kembalikan fisik');
 

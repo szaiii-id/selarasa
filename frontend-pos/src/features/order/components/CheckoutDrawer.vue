@@ -145,7 +145,6 @@ const resetDrafts = (): void => {
   drafts.value = isAggregator.value
     ? [newDraft('external_aggregator')]
     : [newDraft('cash')];
-  isSplit.value = false;
 };
 
 const addLine = (): void => {
@@ -176,7 +175,7 @@ const submit = async (): Promise<void> => {
 
   const payments: CheckoutPaymentLine[] = drafts.value.map((line) => ({
     payment_method: line.method,
-    amount: line.method === 'cash' ? cashRounding.value.roundedAmount : line.amount,
+    amount: line.method === 'cash' ? cashRounding.value.roundedAmount : fromMinorUnits(safeMinor(line.amount)),
     cash_received: line.method === 'cash' ? fromMinorUnits(safeMinor(line.cashReceived)) : null,
     reference_number: line.method === 'cash' ? null : line.reference.trim() || null,
     issuer_label: line.method === 'cash' ? null : line.issuer.trim() || null,
@@ -227,6 +226,7 @@ watch(
     const loaded = await orderStore.loadQuote(props.channelId, props.lines);
 
     if (loaded) {
+      isSplit.value = false;
       resetDrafts();
     }
 
@@ -317,7 +317,7 @@ watch(
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold">Pembayaran</h3>
                 <label v-if="!isAggregator" class="flex items-center gap-1 text-[11px] font-semibold">
-                  <input v-model="isSplit" type="checkbox" @change="resetDrafts" />
+                  <input v-model="isSplit" type="checkbox" data-testid="split-toggle" @change="resetDrafts" />
                   Bayar Campuran
                 </label>
               </div>
@@ -339,7 +339,7 @@ watch(
                   <div v-if="cashDraft" class="flex justify-between font-bold text-success"><span>Kembalian</span><span class="tabular-nums">{{ formatMoney(changeMinor) }}</span></div>
                 </div>
 
-                <div v-for="(line, index) in drafts" :key="index" class="space-y-2 rounded-xl border border-custom-border p-3">
+                <div v-for="(line, index) in drafts" :key="index" :data-testid="`payment-line-${index}`" class="space-y-2 rounded-xl border border-custom-border p-3">
                   <div class="flex items-center justify-between">
                     <select v-model="line.method" class="rounded-lg border border-custom-border bg-surface px-2 py-1 text-xs">
                       <option v-for="method in allowedMethods" :key="method" :value="method" :disabled="method === 'cash' && drafts.some((row, rowIndex) => rowIndex !== index && row.method === 'cash')">
@@ -353,7 +353,7 @@ watch(
 
                   <label v-if="line.method === 'cash'" class="block text-[11px]">
                     <span class="font-semibold">Uang diterima</span>
-                    <input v-model="line.cashReceived" inputmode="decimal" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1 tabular-nums" />
+                    <input v-model="line.cashReceived" data-testid="cash-received" inputmode="decimal" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1 tabular-nums" />
                     <button type="button" class="mt-1 text-[10px] font-semibold text-primary" @click="fillRemainingCash">
                       Isi tunai pas
                     </button>
@@ -361,7 +361,7 @@ watch(
 
                   <label v-else class="block text-[11px]">
                     <span class="font-semibold">Nominal</span>
-                    <input v-model="line.amount" inputmode="decimal" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1 tabular-nums" />
+                    <input v-model="line.amount" data-testid="payment-amount" inputmode="decimal" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1 tabular-nums" />
                   </label>
 
                   <template v-if="line.method !== 'cash'">
@@ -387,6 +387,7 @@ watch(
                   v-if="isSplit && drafts.length < maxLines"
                   type="button"
                   class="w-full rounded-xl border border-dashed border-custom-border px-3 py-2 text-[11px] font-semibold hover:bg-white/60"
+                  data-testid="add-payment-line"
                   @click="addLine"
                 >
                   + Tambah Baris Pembayaran
@@ -400,6 +401,7 @@ watch(
           <button
             type="button"
             class="w-full rounded-xl bg-primary px-4 py-3 text-xs font-bold text-surface disabled:opacity-40"
+            data-testid="submit-payment"
             :disabled="!canPay"
             @click="submit"
           >
