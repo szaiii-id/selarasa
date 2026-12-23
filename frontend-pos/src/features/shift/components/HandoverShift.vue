@@ -4,6 +4,7 @@ import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useAuthStore } from '@/shared/stores/authStore';
 import ShiftPin from '@/features/shift/components/ShiftPin.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
+import DenominationCounter from './DenominationCounter.vue';
 import { useCurrencyInput } from '@/features/shift/composables/useCurrencyInput';
 import { moneyStringFromInput } from '@shared/utils/money';
 
@@ -50,6 +51,17 @@ const formattedAmountCounted = useCurrencyInput(
   (val) => { form.value.amount_counted = val; }
 );
 
+const showDenominations = ref(false);
+const counter = ref<InstanceType<typeof DenominationCounter> | null>(null);
+const denominationBreakdown = ref<Record<string, number> | null>(null);
+
+const applyDenominationTotal = () => {
+  if (!counter.value) return;
+
+  form.value.amount_counted = Number(counter.value.total);
+  denominationBreakdown.value = counter.value.breakdown as Record<string, number>;
+};
+
 const closeModal = () => {
   shiftStore.clearErrors();
   currentStep.value = 1;
@@ -60,6 +72,8 @@ const closeModal = () => {
     amount_counted: 0,
     notes: ''
   };
+  showDenominations.value = false;
+  denominationBreakdown.value = null;
   emit('close');
 };
 
@@ -90,6 +104,7 @@ const handleHandoverShift = async () => {
   const success = await shiftStore.handoverShift({
     ...form.value,
     amount_counted: moneyStringFromInput(form.value.amount_counted),
+    denomination_breakdown: denominationBreakdown.value as Record<number, number> | null,
   });
   if (success) {
     closeModal();
@@ -188,6 +203,25 @@ const handleHandoverShift = async () => {
           <p v-if="shiftStore.validationErrors?.amount_counted" class="mt-2 text-xs text-error font-medium">
             {{ shiftStore.validationErrors.amount_counted[0] }}
           </p>
+
+          <button
+            type="button"
+            class="mt-3 rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+            @click="showDenominations = !showDenominations"
+          >
+            {{ showDenominations ? 'Hide' : 'Open' }} denomination counter
+          </button>
+
+          <DenominationCounter v-if="showDenominations" ref="counter" class="mt-3" />
+
+          <button
+            v-if="showDenominations"
+            type="button"
+            class="mt-2 rounded-xl bg-primary/10 px-4 py-2 text-xs font-semibold text-primary"
+            @click="applyDenominationTotal"
+          >
+            Use this total
+          </button>
         </div>
 
         <div>

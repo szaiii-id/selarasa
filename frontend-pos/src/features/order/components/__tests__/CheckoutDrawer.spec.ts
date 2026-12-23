@@ -171,6 +171,52 @@ describe('CheckoutDrawer', () => {
     );
   });
 
+  it('rounds the cash remainder in a split payment', async () => {
+    vi.mocked(orderApi.quote).mockResolvedValue({
+      data: {
+        data: quote({
+          grand_total: '25085.00',
+          subtotal_amount: '25085.00',
+          payment_policy: {
+            cash_rounding_mode: 'nearest_100',
+            enabled_payment_methods: ['cash', 'qris'],
+            require_reference_for_edc: false,
+            require_reference_for_transfer: false,
+            max_split_payments: 4,
+          },
+        }),
+      },
+    } as never);
+    vi.mocked(orderApi.checkout).mockResolvedValue({ data: { data: order() } } as never);
+
+    const wrapper = mountDrawer();
+    await flushPromises();
+
+    await wrapper.find('[data-testid="split-toggle"]').setValue(true);
+    await wrapper.find('[data-testid="add-payment-line"]').trigger('click');
+
+    await wrapper.find('[data-testid="payment-line-1"] [data-testid="payment-amount"]').setValue('10000');
+    await wrapper.find('[data-testid="payment-line-0"] [data-testid="cash-received"]').setValue('20000');
+
+    // 25085 - 10000 = 15085 -> nearest 100 = 15100 (+15).
+    expect(wrapper.text()).toContain('Rp 15');
+    expect(wrapper.text()).toContain('Rp 15.100');
+
+    await wrapper.find('[data-testid="submit-payment"]').trigger('click');
+    await flushPromises();
+
+    expect(orderApi.checkout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expected_rounding_mode: 'nearest_100',
+        payments: [
+          expect.objectContaining({ payment_method: 'cash', amount: '15100.00' }),
+          expect.objectContaining({ payment_method: 'qris', amount: '10000.00' }),
+        ],
+      }),
+      expect.any(String),
+    );
+  });
+
   it('asks the page to refresh the catalog when the quote is stale', async () => {
     vi.mocked(orderApi.quote).mockRejectedValue({
       response: {
