@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Immutable sales order: every price, name, channel rate and HPP is
+ * snapshotted at checkout (PRD-SR-ORD-001, ADR 0004).
+ *
+ * @property int $id
+ * @property int $outlet_id
+ * @property int $cashier_shift_id
+ * @property string $cashier_user_id
+ * @property int $sales_channel_id
+ * @property string $order_number
+ * @property string $status
+ * @property string $idempotency_key
+ * @property string $request_fingerprint
+ * @property bool $is_grace_period_order
+ * @property bool $has_stock_warning
+ * @property string $subtotal_amount
+ * @property string $service_charge_amount
+ * @property string $item_tax_amount
+ * @property string $service_charge_tax_amount
+ * @property string $tax_amount
+ * @property string $rounding_amount
+ * @property string $grand_total
+ * @property string $commission_amount
+ * @property string $net_proceeds
+ * @property string $merchant_payout_estimate
+ * @property string|null $total_hpp_snapshot
+ * @property string $hpp_status
+ * @property int $version
+ */
+class Order extends Model
+{
+    use HasFactory;
+
+    public const STATUS_COMPLETED = 'completed';
+
+    public const STATUS_VOIDED = 'voided';
+
+    protected $fillable = [
+        'outlet_id',
+        'cashier_shift_id',
+        'cashier_user_id',
+        'sales_channel_id',
+        'order_number',
+        'status',
+        'idempotency_key',
+        'request_fingerprint',
+        'is_grace_period_order',
+        'has_stock_warning',
+        'channel_code_snapshot',
+        'channel_name_snapshot',
+        'channel_type_snapshot',
+        'commission_percent_snapshot',
+        'tax_rate_percent_snapshot',
+        'service_charge_rate_percent_snapshot',
+        'tax_inclusive_snapshot',
+        'service_charge_taxable_snapshot',
+        'subtotal_amount',
+        'service_charge_amount',
+        'item_tax_amount',
+        'service_charge_tax_amount',
+        'tax_amount',
+        'rounding_amount',
+        'grand_total',
+        'commission_amount',
+        'net_proceeds',
+        'merchant_payout_estimate',
+        'total_hpp_snapshot',
+        'hpp_status',
+        'customer_note',
+        'voided_at',
+        'voided_by',
+        'void_reason',
+        'version',
+        'completed_at',
+    ];
+
+    protected $casts = [
+        'outlet_id' => 'integer',
+        'cashier_shift_id' => 'integer',
+        'sales_channel_id' => 'integer',
+        'is_grace_period_order' => 'boolean',
+        'has_stock_warning' => 'boolean',
+        'commission_percent_snapshot' => 'decimal:2',
+        'tax_rate_percent_snapshot' => 'decimal:2',
+        'service_charge_rate_percent_snapshot' => 'decimal:2',
+        'tax_inclusive_snapshot' => 'boolean',
+        'service_charge_taxable_snapshot' => 'boolean',
+        'subtotal_amount' => 'decimal:2',
+        'service_charge_amount' => 'decimal:2',
+        'item_tax_amount' => 'decimal:2',
+        'service_charge_tax_amount' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'rounding_amount' => 'decimal:2',
+        'grand_total' => 'decimal:2',
+        'commission_amount' => 'decimal:2',
+        'net_proceeds' => 'decimal:2',
+        'merchant_payout_estimate' => 'decimal:2',
+        'total_hpp_snapshot' => 'decimal:2',
+        'version' => 'integer',
+        'voided_at' => 'datetime',
+        'completed_at' => 'datetime',
+    ];
+
+    // ==========================================
+    // RELATIONS
+    // ==========================================
+
+    /**
+     * @return BelongsTo<Outlet, $this>
+     */
+    public function outlet(): BelongsTo
+    {
+        return $this->belongsTo(Outlet::class);
+    }
+
+    /**
+     * @return BelongsTo<CashierShift, $this>
+     */
+    public function cashierShift(): BelongsTo
+    {
+        return $this->belongsTo(CashierShift::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function cashier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cashier_user_id');
+    }
+
+    /**
+     * @return BelongsTo<SalesChannel, $this>
+     */
+    public function salesChannel(): BelongsTo
+    {
+        return $this->belongsTo(SalesChannel::class);
+    }
+
+    /**
+     * @return HasMany<OrderItem, $this>
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * @return HasMany<OrderPayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(OrderPayment::class);
+    }
+}
