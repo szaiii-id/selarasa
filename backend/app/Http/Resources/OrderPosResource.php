@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderItemModifier;
+use App\Models\OrderPayment;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * POS order detail / receipt. Deliberately omits HPP, commission, net
+ * proceeds and payout estimates for every role (PRD-SR-ORD-001 §8).
+ *
+ * @mixin Order
+ */
+class OrderPosResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'order_number' => $this->order_number,
+            'status' => $this->status,
+            'version' => $this->version,
+            'channel' => [
+                'id' => $this->sales_channel_id,
+                'code' => $this->channel_code_snapshot,
+                'name' => $this->channel_name_snapshot,
+                'type' => $this->channel_type_snapshot,
+            ],
+            'subtotal_amount' => $this->subtotal_amount,
+            'service_charge_amount' => $this->service_charge_amount,
+            'item_tax_amount' => $this->item_tax_amount,
+            'service_charge_tax_amount' => $this->service_charge_tax_amount,
+            'tax_amount' => $this->tax_amount,
+            'tax_inclusive' => (bool) $this->tax_inclusive_snapshot,
+            'rounding_amount' => $this->rounding_amount,
+            'grand_total' => $this->grand_total,
+            'payment' => $this->whenLoaded('payments', function (): ?array {
+                $payment = $this->payments->first();
+
+                return $payment instanceof OrderPayment ? [
+                    'method' => $payment->payment_method,
+                    'amount' => $payment->amount,
+                    'cash_received' => $payment->cash_received,
+                    'change_amount' => $payment->change_amount,
+                    'external_reference' => $payment->external_reference,
+                ] : null;
+            }),
+            'items' => $this->whenLoaded('items', fn (): array => $this->items
+                ->map(fn (OrderItem $item): array => [
+                    'id' => $item->id,
+                    'product_name' => $item->product_name_snapshot,
+                    'variant_name' => $item->variant_name_snapshot,
+                    'sku' => $item->sku_snapshot,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'line_subtotal' => $item->line_subtotal,
+                    'notes' => $item->notes,
+                    'modifiers' => $item->modifiers
+                        ->map(fn (OrderItemModifier $modifier): array => [
+                            'group_name' => $modifier->group_name_snapshot,
+                            'option_name' => $modifier->option_name_snapshot,
+                            'price_delta' => $modifier->price_delta_snapshot,
+                        ])
+                        ->all(),
+                ])
+                ->all()),
+            'customer_note' => $this->customer_note,
+            'completed_at' => $this->completed_at->toIso8601String(),
+        ];
+    }
+}

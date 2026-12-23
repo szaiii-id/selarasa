@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Resources;
+
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Back Office order monitoring row (all outlets).
+ *
+ * @mixin Order
+ */
+class OrderBackOfficeIndexResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'order_number' => $this->order_number,
+            'status' => $this->status,
+            'version' => $this->version,
+            'outlet' => [
+                'id' => $this->outlet_id,
+                'code' => $this->whenLoaded('outlet', fn (): ?string => $this->outlet?->code),
+                'name' => $this->whenLoaded('outlet', fn (): ?string => $this->outlet?->name),
+            ],
+            'cashier' => $this->whenLoaded('cashier', fn (): ?array => $this->cashier === null ? null : [
+                'id' => $this->cashier->id,
+                'name' => $this->cashier->name,
+            ]),
+            'cashier_shift_id' => $this->cashier_shift_id,
+            'shift' => $this->whenLoaded('cashierShift', fn (): ?array => $this->cashierShift === null ? null : [
+                'id' => $this->cashierShift->id,
+                'name' => $this->cashierShift->shift?->name,
+                'started_at' => $this->cashierShift->started_at?->toIso8601String(),
+            ]),
+            'channel' => [
+                'id' => $this->sales_channel_id,
+                'code' => $this->channel_code_snapshot,
+                'name' => $this->channel_name_snapshot,
+                'type' => $this->channel_type_snapshot,
+            ],
+            'item_count' => (int) ($this->items_count ?? 0),
+            'payment_method' => $this->whenLoaded('payments', fn (): ?string => $this->payments->first()?->payment_method),
+            'grand_total' => $this->grand_total,
+            'commission_amount' => $this->commission_amount,
+            'net_proceeds' => $this->net_proceeds,
+            'merchant_payout_estimate' => $this->merchant_payout_estimate,
+            'total_hpp' => $this->total_hpp_snapshot,
+            'hpp_status' => $this->hpp_status,
+            'is_grace_period_order' => (bool) $this->is_grace_period_order,
+            'has_stock_warning' => (bool) $this->has_stock_warning,
+            'completed_at' => $this->completed_at->toIso8601String(),
+            'voided_at' => $this->voided_at?->toIso8601String(),
+        ];
+    }
+}

@@ -19,6 +19,20 @@ class ReversalNotAllowedException extends UnprocessableEntityHttpException imple
         );
     }
 
+    public static function orderMovementRequiresVoid(): self
+    {
+        return new self(
+            'Order stock movements are corrected by voiding the order, not by recording a manual reversal.'
+        );
+    }
+
+    public static function notAReversibleOrderSale(string $type): self
+    {
+        return new self(
+            "Only a SALE_OUT movement can be reversed for an order; got '{$type}'."
+        );
+    }
+
     public static function wouldMakeStockNegative(string $material, string $available, string $delta): self
     {
         return new self(

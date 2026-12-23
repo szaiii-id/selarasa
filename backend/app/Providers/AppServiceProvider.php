@@ -104,6 +104,9 @@ class AppServiceProvider extends ServiceProvider
                 'api.v1.pos.catalog.channels',
                 'api.v1.pos.catalog.categories',
                 'api.v1.pos.catalog.index',
+                'api.v1.pos.orders.quote',
+                'api.v1.pos.orders.index',
+                'api.v1.pos.orders.show',
             )) {
                 return Limit::none();
             }

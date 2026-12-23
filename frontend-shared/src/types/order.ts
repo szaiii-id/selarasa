@@ -1,0 +1,358 @@
+/**
+ * Order Engine contracts shared by the POS app and its tests.
+ * Mirrors the cashier-safe payloads of /api/v1/pos/orders*.
+ */
+
+export type OrderStatus = 'completed' | 'voided';
+
+export type OrderPaymentMethod = 'cash' | 'external_aggregator';
+
+export type OrderChannelType = 'direct' | 'aggregator';
+
+export interface OrderChannelRef {
+  id: number;
+  code: string;
+  name: string;
+  type: OrderChannelType;
+}
+
+// ==========================================
+// QUOTE
+// ==========================================
+
+export interface OrderQuoteModifier {
+  modifier_option_id: number;
+  group_name: string;
+  option_name: string;
+  price_delta: string;
+}
+
+export interface OrderQuoteItem {
+  variant_id: number;
+  product_name: string;
+  variant_name: string;
+  quantity: number;
+  unit_base_price: string;
+  unit_modifiers_total: string;
+  unit_price: string;
+  line_subtotal: string;
+  modifiers: OrderQuoteModifier[];
+}
+
+export interface OrderQuote {
+  channel: OrderChannelRef;
+  channel_config_hash: string;
+  tax_inclusive: boolean;
+  subtotal_amount: string;
+  service_charge_amount: string;
+  item_tax_amount: string;
+  service_charge_tax_amount: string;
+  tax_amount: string;
+  rounding_amount: string;
+  grand_total: string;
+  items: OrderQuoteItem[];
+}
+
+export interface OrderQuoteRequestItem {
+  variant_id: number;
+  quantity: number;
+  selected_option_ids?: number[];
+  notes?: string | null;
+}
+
+export interface OrderQuoteRequest {
+  channel_id: number;
+  items: OrderQuoteRequestItem[];
+}
+
+// ==========================================
+// CHECKOUT
+// ==========================================
+
+export interface OrderCheckoutItem {
+  variant_id: number;
+  quantity: number;
+  selected_option_ids: number[];
+  expected_unit_price?: string | null;
+  expected_modifier_price_deltas?: Record<number, string> | null;
+  notes?: string | null;
+}
+
+export type CheckoutPayment =
+  | { method: 'cash'; cash_received: string }
+  | { method: 'external_aggregator'; external_reference: string };
+
+export interface OrderCheckoutRequest {
+  channel_id: number;
+  expected_channel_config_hash: string;
+  expected_grand_total: string;
+  customer_note?: string | null;
+  items: OrderCheckoutItem[];
+  payment: CheckoutPayment;
+}
+
+// ==========================================
+// PERSISTED ORDER
+// ==========================================
+
+export interface OrderPaymentSnapshot {
+  method: OrderPaymentMethod;
+  amount: string;
+  cash_received: string | null;
+  change_amount: string;
+  external_reference: string | null;
+}
+
+export interface OrderItemModifierSnapshot {
+  group_name: string;
+  option_name: string;
+  price_delta: string;
+}
+
+export interface OrderItemSnapshot {
+  id: number;
+  product_name: string;
+  variant_name: string;
+  sku: string;
+  quantity: number;
+  unit_price: string;
+  line_subtotal: string;
+  notes: string | null;
+  modifiers: OrderItemModifierSnapshot[];
+}
+
+export interface PosOrder {
+  id: number;
+  order_number: string;
+  status: OrderStatus;
+  version: number;
+  channel: OrderChannelRef;
+  subtotal_amount: string;
+  service_charge_amount: string;
+  item_tax_amount: string;
+  service_charge_tax_amount: string;
+  tax_amount: string;
+  tax_inclusive: boolean;
+  rounding_amount: string;
+  grand_total: string;
+  payment: OrderPaymentSnapshot | null;
+  items: OrderItemSnapshot[];
+  customer_note: string | null;
+  completed_at: string;
+}
+
+export interface PosOrderSummary {
+  id: number;
+  order_number: string;
+  status: OrderStatus;
+  version: number;
+  channel: OrderChannelRef;
+  item_count: number;
+  payment_method: OrderPaymentMethod | null;
+  grand_total: string;
+  completed_at: string;
+}
+
+export interface OrderHistoryFilters {
+  search?: string;
+  channel_id?: number;
+  status?: OrderStatus;
+  per_page?: number;
+  page?: number;
+}
+
+// ==========================================
+// ERRORS
+// ==========================================
+
+export interface OrderCatalogChange {
+  variant_id?: number;
+  modifier_option_id?: number;
+  type: string;
+  reason?: string;
+  expected_unit_price?: string;
+  current_unit_price?: string;
+  expected_price_delta?: string | null;
+  current_price_delta?: string | null;
+  expected_grand_total?: string;
+  current_grand_total?: string;
+  expected_channel_config_hash?: string;
+  current_channel_config_hash?: string;
+}
+
+export interface OrderStockShortage {
+  raw_material_name: string;
+  sku: string;
+}
+
+export type OrderErrorCode =
+  | 'no_open_shift'
+  | 'shift_not_open'
+  | 'grace_period_exhausted'
+  | 'catalog_changed'
+  | 'insufficient_stock'
+  | 'insufficient_payment'
+  | 'idempotency_conflict'
+  | 'already_voided'
+  | 'version_conflict'
+  | 'validation'
+  | 'unknown';
+
+export interface OrderError {
+  code: OrderErrorCode;
+  message: string;
+  status: number | null;
+  changes?: OrderCatalogChange[];
+  stockShortages?: OrderStockShortage[];
+  validationErrors?: Record<string, string[]>;
+}
+
+// ==========================================
+// BACK OFFICE MONITORING & VOID
+// ==========================================
+
+export interface BackOfficeOrderFilters {
+  search?: string;
+  channel_id?: number;
+  status?: OrderStatus;
+  cashier_user_id?: string;
+  date_from?: string;
+  date_to?: string;
+  per_page?: number;
+  page?: number;
+}
+
+export interface OrderFinancials {
+  commission_amount: string;
+  net_proceeds: string;
+  merchant_payout_estimate: string;
+  total_hpp: string | null;
+  gross_margin: string | null;
+}
+
+export interface OrderOutletRef {
+  id: number;
+  code?: string | null;
+  name?: string | null;
+  timezone?: string;
+}
+
+export interface BackOfficeOrderSummary {
+  id: number;
+  order_number: string;
+  status: OrderStatus;
+  version: number;
+  outlet: OrderOutletRef;
+  cashier: { id: string; name: string } | null;
+  shift: { id: number; name: string | null; started_at?: string | null } | null;
+  channel: OrderChannelRef;
+  item_count: number;
+  payment_method: OrderPaymentMethod | null;
+  grand_total: string;
+  commission_amount: string;
+  net_proceeds: string;
+  merchant_payout_estimate: string;
+  total_hpp: string | null;
+  hpp_status: string;
+  is_grace_period_order: boolean;
+  has_stock_warning: boolean;
+  completed_at: string;
+  voided_at: string | null;
+}
+
+export interface BackOfficeOrderModifier {
+  modifier_group_id: number;
+  modifier_option_id: number;
+  group_name: string;
+  option_name: string;
+  price_delta: string;
+}
+
+export interface BackOfficeOrderItem {
+  id: number;
+  product_id: number;
+  product_variant_id: number;
+  product_name: string;
+  variant_name: string;
+  sku: string;
+  is_taxable: boolean;
+  is_service_chargeable: boolean;
+  unit_base_price: string;
+  unit_modifiers_total: string;
+  unit_price: string;
+  quantity: number;
+  line_subtotal: string;
+  unit_hpp: string | null;
+  line_hpp: string | null;
+  hpp_status: string;
+  notes: string | null;
+  modifiers: BackOfficeOrderModifier[];
+}
+
+export interface BackOfficeOrderPayment {
+  id: number;
+  payment_method: OrderPaymentMethod;
+  amount: string;
+  cash_received: string | null;
+  change_amount: string;
+  external_reference: string | null;
+  paid_at: string | null;
+}
+
+export interface OrderStockMovement {
+  id: number;
+  movement_type: string;
+  raw_material: { id: number; name: string | null; sku: string | null };
+  qty_delta: string;
+  unit_cost: string | null;
+  reference_movement_id: number | null;
+  created_at: string;
+}
+
+export interface BackOfficeOrderDetail {
+  id: number;
+  order_number: string;
+  status: OrderStatus;
+  version: number;
+  is_grace_period_order: boolean;
+  has_stock_warning: boolean;
+  outlet: OrderOutletRef | null;
+  cashier: { id: string; name: string; username: string } | null;
+  cashier_shift_id: number;
+  channel: OrderChannelRef;
+  channel_config_snapshot: {
+    commission_percent: string;
+    tax_rate_percent: string;
+    service_charge_rate_percent: string;
+    tax_inclusive: boolean;
+    service_charge_taxable: boolean;
+  };
+  amounts: {
+    subtotal_amount: string;
+    service_charge_amount: string;
+    item_tax_amount: string;
+    service_charge_tax_amount: string;
+    tax_amount: string;
+    rounding_amount: string;
+    grand_total: string;
+  };
+  financials: OrderFinancials;
+  hpp_status: string;
+  items: BackOfficeOrderItem[];
+  payments: BackOfficeOrderPayment[];
+  stock_movements: OrderStockMovement[];
+  customer_note: string | null;
+  void: {
+    voided_at: string | null;
+    voided_by: string | null;
+    void_reason: string | null;
+  };
+  completed_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderVoidRequest {
+  expected_version: number;
+  reason: string;
+}

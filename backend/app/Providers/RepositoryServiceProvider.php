@@ -8,6 +8,7 @@ use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Contracts\Repositories\ModifierGroupRepositoryInterface;
 use App\Contracts\Repositories\ModifierOptionRepositoryInterface;
 use App\Contracts\Repositories\ModifierSimulationRepositoryInterface;
+use App\Contracts\Repositories\OrderRepositoryInterface;
 use App\Contracts\Repositories\OutletCatalogSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletIngredientRepositoryInterface;
 use App\Contracts\Repositories\OutletRepositoryInterface;
@@ -29,6 +30,7 @@ use App\Repositories\CashierShiftRepository;
 use App\Repositories\ModifierGroupRepository;
 use App\Repositories\ModifierOptionRepository;
 use App\Repositories\ModifierSimulationRepository;
+use App\Repositories\OrderRepository;
 use App\Repositories\OutletCatalogSettingRepository;
 use App\Repositories\OutletIngredientRepository;
 use App\Repositories\OutletRepository;
@@ -173,6 +175,14 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             OutletSalesChannelRepositoryInterface::class,
             OutletSalesChannelRepository::class
+        );
+
+        // ==========================================
+        // ORDER MODULE REPOSITORIES
+        // ==========================================
+        $this->app->bind(
+            OrderRepositoryInterface::class,
+            OrderRepository::class
         );
     }
 

@@ -23,6 +23,14 @@ class DatabaseSeeder extends Seeder
         ]);
 
         /**
+         * Deterministic demo catalog (menu, modifiers, channels) for the POS
+         * and the E2E golden journey. Never runs outside local/testing.
+         */
+        if (app()->environment(['local', 'testing'])) {
+            $this->call(DemoCatalogSeeder::class);
+        }
+
+        /**
          * K6 load testing dummy accounts are only needed in the
          * dedicated testing environment, never in local/production.
          */

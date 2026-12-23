@@ -1,7 +1,7 @@
 {
     "openapi": "3.1.2",
     "info": {
-        "title": "SelaRasa",
+        "title": "SelaRasa_Test",
         "version": "0.0.1"
     },
     "servers": [
@@ -3548,6 +3548,909 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/orders": {
+            "get": {
+                "operationId": "v1.backoffice.orders.index",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "channel_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "completed",
+                                "voided",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "cashier_user_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `OrderBackOfficeIndexResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/OrderBackOfficeIndexResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/orders/{order}": {
+            "get": {
+                "operationId": "v1.backoffice.orders.show",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrderBackOfficeResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/orders/{order}/void": {
+            "post": {
+                "operationId": "v1.backoffice.orders.void",
+                "summary": "Void an order: reverses every SALE_OUT and bumps the version. A replay\nwith the same Idempotency-Key returns 200 + `Idempotent-Replay`",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/VoidOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/OrderBackOfficeResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "items",
+                                                        "payments"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/orders/quote": {
+            "post": {
+                "operationId": "v1.pos.orders.quote",
+                "summary": "Read-only bill preview for the payment drawer (no Idempotency-Key)",
+                "tags": [
+                    "Order"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QuoteOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/QuoteOrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/orders": {
+            "post": {
+                "operationId": "v1.pos.orders.store",
+                "summary": "Atomic checkout. The same Idempotency-Key and payload replay the\noriginal order with an `Idempotent-Replay` header",
+                "tags": [
+                    "Order"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreOrderRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/OrderPosResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "payment",
+                                                        "items"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "get": {
+                "operationId": "v1.pos.orders.index",
+                "summary": "Order history of the user's open shift",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "channel_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "completed",
+                                "voided",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "cashier_user_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `OrderPosIndexResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/OrderPosIndexResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/orders/{order}": {
+            "get": {
+                "operationId": "v1.pos.orders.show",
+                "summary": "One order of the user's open shift; orders of other shifts are a\ngeneric 404",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrderPosResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -8696,7 +9599,7 @@
                                                     "type": "integer"
                                                 },
                                                 "outlet_id": {
-                                                    "type": "integer"
+                                                    "type": "string"
                                                 },
                                                 "movement_type": {
                                                     "type": "string"
@@ -9042,6 +9945,8 @@
                                 "WASTE_OUT",
                                 "MANUAL_ADJUST",
                                 "REVERSAL",
+                                "SALE_OUT",
+                                "SALE_REVERSAL",
                                 null
                             ]
                         }
@@ -12965,6 +13870,857 @@
                 ],
                 "title": "ModifierSimulationResource"
             },
+            "OrderBackOfficeIndexResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "order_number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "outlet": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id"
+                        ]
+                    },
+                    "cashier": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "cashier_shift_id": {
+                        "type": "integer"
+                    },
+                    "shift": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "started_at": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "started_at"
+                        ]
+                    },
+                    "channel": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "type"
+                        ]
+                    },
+                    "item_count": {
+                        "type": "integer"
+                    },
+                    "payment_method": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "grand_total": {
+                        "type": "string"
+                    },
+                    "commission_amount": {
+                        "type": "string"
+                    },
+                    "net_proceeds": {
+                        "type": "string"
+                    },
+                    "merchant_payout_estimate": {
+                        "type": "string"
+                    },
+                    "total_hpp": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "hpp_status": {
+                        "type": "string"
+                    },
+                    "is_grace_period_order": {
+                        "type": "boolean"
+                    },
+                    "has_stock_warning": {
+                        "type": "boolean"
+                    },
+                    "completed_at": {
+                        "type": "string"
+                    },
+                    "voided_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "order_number",
+                    "status",
+                    "version",
+                    "outlet",
+                    "cashier_shift_id",
+                    "channel",
+                    "item_count",
+                    "grand_total",
+                    "commission_amount",
+                    "net_proceeds",
+                    "merchant_payout_estimate",
+                    "total_hpp",
+                    "hpp_status",
+                    "is_grace_period_order",
+                    "has_stock_warning",
+                    "completed_at",
+                    "voided_at"
+                ],
+                "title": "OrderBackOfficeIndexResource"
+            },
+            "OrderBackOfficeResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "order_number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "is_grace_period_order": {
+                        "type": "boolean"
+                    },
+                    "has_stock_warning": {
+                        "type": "boolean"
+                    },
+                    "outlet": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "timezone": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "timezone"
+                        ]
+                    },
+                    "cashier": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "username": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name",
+                            "username"
+                        ]
+                    },
+                    "cashier_shift_id": {
+                        "type": "integer"
+                    },
+                    "channel": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "type"
+                        ]
+                    },
+                    "channel_config_snapshot": {
+                        "type": "object",
+                        "properties": {
+                            "commission_percent": {
+                                "type": "string"
+                            },
+                            "tax_rate_percent": {
+                                "type": "string"
+                            },
+                            "service_charge_rate_percent": {
+                                "type": "string"
+                            },
+                            "tax_inclusive": {
+                                "type": "boolean"
+                            },
+                            "service_charge_taxable": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "commission_percent",
+                            "tax_rate_percent",
+                            "service_charge_rate_percent",
+                            "tax_inclusive",
+                            "service_charge_taxable"
+                        ]
+                    },
+                    "amounts": {
+                        "type": "object",
+                        "properties": {
+                            "subtotal_amount": {
+                                "type": "string"
+                            },
+                            "service_charge_amount": {
+                                "type": "string"
+                            },
+                            "item_tax_amount": {
+                                "type": "string"
+                            },
+                            "service_charge_tax_amount": {
+                                "type": "string"
+                            },
+                            "tax_amount": {
+                                "type": "string"
+                            },
+                            "rounding_amount": {
+                                "type": "string"
+                            },
+                            "grand_total": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "subtotal_amount",
+                            "service_charge_amount",
+                            "item_tax_amount",
+                            "service_charge_tax_amount",
+                            "tax_amount",
+                            "rounding_amount",
+                            "grand_total"
+                        ]
+                    },
+                    "financials": {
+                        "type": "object",
+                        "properties": {
+                            "commission_amount": {
+                                "type": "string"
+                            },
+                            "net_proceeds": {
+                                "type": "string"
+                            },
+                            "merchant_payout_estimate": {
+                                "type": "string"
+                            },
+                            "total_hpp": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "gross_margin": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "commission_amount",
+                            "net_proceeds",
+                            "merchant_payout_estimate",
+                            "total_hpp",
+                            "gross_margin"
+                        ]
+                    },
+                    "hpp_status": {
+                        "type": "string"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "product_id": {
+                                    "type": "integer"
+                                },
+                                "product_variant_id": {
+                                    "type": "integer"
+                                },
+                                "product_name": {
+                                    "type": "string"
+                                },
+                                "variant_name": {
+                                    "type": "string"
+                                },
+                                "sku": {
+                                    "type": "string"
+                                },
+                                "is_taxable": {
+                                    "type": "boolean"
+                                },
+                                "is_service_chargeable": {
+                                    "type": "boolean"
+                                },
+                                "unit_base_price": {
+                                    "type": "string"
+                                },
+                                "unit_modifiers_total": {
+                                    "type": "string"
+                                },
+                                "unit_price": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "line_subtotal": {
+                                    "type": "string"
+                                },
+                                "unit_hpp": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "line_hpp": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "hpp_status": {
+                                    "type": "string"
+                                },
+                                "notes": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "modifiers": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "modifier_group_id": {
+                                                "type": "integer"
+                                            },
+                                            "modifier_option_id": {
+                                                "type": "integer"
+                                            },
+                                            "group_name": {
+                                                "type": "string"
+                                            },
+                                            "option_name": {
+                                                "type": "string"
+                                            },
+                                            "price_delta": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "modifier_group_id",
+                                            "modifier_option_id",
+                                            "group_name",
+                                            "option_name",
+                                            "price_delta"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "product_id",
+                                "product_variant_id",
+                                "product_name",
+                                "variant_name",
+                                "sku",
+                                "is_taxable",
+                                "is_service_chargeable",
+                                "unit_base_price",
+                                "unit_modifiers_total",
+                                "unit_price",
+                                "quantity",
+                                "line_subtotal",
+                                "unit_hpp",
+                                "line_hpp",
+                                "hpp_status",
+                                "notes",
+                                "modifiers"
+                            ]
+                        }
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "payment_method": {
+                                    "type": "string"
+                                },
+                                "amount": {
+                                    "type": "string"
+                                },
+                                "cash_received": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "change_amount": {
+                                    "type": "string"
+                                },
+                                "external_reference": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "paid_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "payment_method",
+                                "amount",
+                                "cash_received",
+                                "change_amount",
+                                "external_reference",
+                                "paid_at"
+                            ]
+                        }
+                    },
+                    "stock_movements": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "customer_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "void": {
+                        "type": "object",
+                        "properties": {
+                            "voided_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "voided_by": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "void_reason": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "voided_at",
+                            "voided_by",
+                            "void_reason"
+                        ]
+                    },
+                    "completed_at": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "order_number",
+                    "status",
+                    "version",
+                    "is_grace_period_order",
+                    "has_stock_warning",
+                    "cashier_shift_id",
+                    "channel",
+                    "channel_config_snapshot",
+                    "amounts",
+                    "financials",
+                    "hpp_status",
+                    "customer_note",
+                    "void",
+                    "completed_at",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "OrderBackOfficeResource"
+            },
+            "OrderPosIndexResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "order_number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "channel": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "type"
+                        ]
+                    },
+                    "item_count": {
+                        "type": "integer"
+                    },
+                    "payment_method": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "grand_total": {
+                        "type": "string"
+                    },
+                    "completed_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "order_number",
+                    "status",
+                    "version",
+                    "channel",
+                    "item_count",
+                    "grand_total",
+                    "completed_at"
+                ],
+                "title": "OrderPosIndexResource"
+            },
+            "OrderPosResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "order_number": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "channel": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "type"
+                        ]
+                    },
+                    "subtotal_amount": {
+                        "type": "string"
+                    },
+                    "service_charge_amount": {
+                        "type": "string"
+                    },
+                    "item_tax_amount": {
+                        "type": "string"
+                    },
+                    "service_charge_tax_amount": {
+                        "type": "string"
+                    },
+                    "tax_amount": {
+                        "type": "string"
+                    },
+                    "tax_inclusive": {
+                        "type": "boolean"
+                    },
+                    "rounding_amount": {
+                        "type": "string"
+                    },
+                    "grand_total": {
+                        "type": "string"
+                    },
+                    "payment": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "method": {
+                                "type": "string"
+                            },
+                            "amount": {
+                                "type": "string"
+                            },
+                            "cash_received": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "change_amount": {
+                                "type": "string"
+                            },
+                            "external_reference": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "method",
+                            "amount",
+                            "cash_received",
+                            "change_amount",
+                            "external_reference"
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "product_name": {
+                                    "type": "string"
+                                },
+                                "variant_name": {
+                                    "type": "string"
+                                },
+                                "sku": {
+                                    "type": "string"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "unit_price": {
+                                    "type": "string"
+                                },
+                                "line_subtotal": {
+                                    "type": "string"
+                                },
+                                "notes": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "modifiers": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "group_name": {
+                                                "type": "string"
+                                            },
+                                            "option_name": {
+                                                "type": "string"
+                                            },
+                                            "price_delta": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "group_name",
+                                            "option_name",
+                                            "price_delta"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "product_name",
+                                "variant_name",
+                                "sku",
+                                "quantity",
+                                "unit_price",
+                                "line_subtotal",
+                                "notes",
+                                "modifiers"
+                            ]
+                        }
+                    },
+                    "customer_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "completed_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "order_number",
+                    "status",
+                    "version",
+                    "channel",
+                    "subtotal_amount",
+                    "service_charge_amount",
+                    "item_tax_amount",
+                    "service_charge_tax_amount",
+                    "tax_amount",
+                    "tax_inclusive",
+                    "rounding_amount",
+                    "grand_total",
+                    "customer_note",
+                    "completed_at"
+                ],
+                "title": "OrderPosResource"
+            },
             "OutletModifierOptionInventoryResource": {
                 "type": "object",
                 "properties": {
@@ -13570,6 +15326,133 @@
                     "updated_at"
                 ],
                 "title": "ProductVariantResource"
+            },
+            "QuoteOrderRequest": {
+                "type": "object",
+                "description": "Cart preview payload: channel + items only. Quote is read-only and needs\nno Idempotency-Key, expected_* values or payment.",
+                "properties": {
+                    "channel_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "variant_id": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                },
+                                "selected_option_ids": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "maxItems": 50,
+                                    "uniqueItems": true
+                                },
+                                "notes": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 200
+                                }
+                            },
+                            "required": [
+                                "variant_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100
+                    }
+                },
+                "required": [
+                    "channel_id",
+                    "items"
+                ],
+                "title": "QuoteOrderRequest"
+            },
+            "QuoteOrderResource": {
+                "type": "object",
+                "properties": {
+                    "channel": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "type"
+                        ]
+                    },
+                    "channel_config_hash": {
+                        "type": "string"
+                    },
+                    "tax_inclusive": {
+                        "type": "boolean"
+                    },
+                    "subtotal_amount": {
+                        "type": "string"
+                    },
+                    "service_charge_amount": {
+                        "type": "string"
+                    },
+                    "item_tax_amount": {
+                        "type": "string"
+                    },
+                    "service_charge_tax_amount": {
+                        "type": "string"
+                    },
+                    "tax_amount": {
+                        "type": "string"
+                    },
+                    "rounding_amount": {
+                        "type": "string"
+                    },
+                    "grand_total": {
+                        "type": "string"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {}
+                    }
+                },
+                "required": [
+                    "channel",
+                    "channel_config_hash",
+                    "tax_inclusive",
+                    "subtotal_amount",
+                    "service_charge_amount",
+                    "item_tax_amount",
+                    "service_charge_tax_amount",
+                    "tax_amount",
+                    "rounding_amount",
+                    "grand_total",
+                    "items"
+                ],
+                "title": "QuoteOrderResource"
             },
             "RawMaterialCategoryRequest": {
                 "type": "object",
@@ -15205,6 +17088,128 @@
                 ],
                 "title": "StoreModifierOptionRequest"
             },
+            "StoreOrderRequest": {
+                "type": "object",
+                "description": "Checkout payload: the quote cart plus the expected_* anti-silent-charge\nvalues, payment instruction and the mandatory Idempotency-Key header.",
+                "properties": {
+                    "channel_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "variant_id": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                },
+                                "selected_option_ids": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "maxItems": 50,
+                                    "uniqueItems": true
+                                },
+                                "notes": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 200
+                                },
+                                "expected_unit_price": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                                },
+                                "expected_modifier_price_deltas": {
+                                    "type": [
+                                        "array",
+                                        "null"
+                                    ],
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "required": [
+                                "variant_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100
+                    },
+                    "expected_channel_config_hash": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "expected_grand_total": {
+                        "type": "string",
+                        "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                    },
+                    "customer_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "payment": {
+                        "type": "object",
+                        "properties": {
+                            "method": {
+                                "type": "string",
+                                "enum": [
+                                    "cash",
+                                    "external_aggregator"
+                                ]
+                            },
+                            "cash_received": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                            },
+                            "external_reference": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "maxLength": 64
+                            }
+                        },
+                        "required": [
+                            "method"
+                        ]
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "channel_id",
+                    "items",
+                    "expected_channel_config_hash",
+                    "expected_grand_total",
+                    "payment",
+                    "idempotency_key"
+                ],
+                "title": "StoreOrderRequest"
+            },
             "StoreProductCategoryRequest": {
                 "type": "object",
                 "properties": {
@@ -16413,6 +18418,31 @@
                     "pin_code"
                 ],
                 "title": "VerifyPinRequest"
+            },
+            "VoidOrderRequest": {
+                "type": "object",
+                "description": "Void payload: optimistic version + mandatory reason, with the\nIdempotency-Key header merged for validation.",
+                "properties": {
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "reason": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 255
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "expected_version",
+                    "reason",
+                    "idempotency_key"
+                ],
+                "title": "VoidOrderRequest"
             }
         },
         "responses": {
