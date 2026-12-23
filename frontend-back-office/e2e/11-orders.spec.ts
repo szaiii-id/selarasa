@@ -31,8 +31,12 @@ test.describe('Golden journey: void order di Back Office', () => {
     await page.locator('button:has-text("Terapkan")').click();
 
     const firstOrder = page.locator('tbody tr').first();
+    const emptyState = page.locator('text=Tidak ada pesanan');
 
-    if ((await page.locator('text=Tidak ada pesanan').count()) > 0) {
+    // Wait for the table to settle: either a row or the empty state.
+    await expect(firstOrder.or(emptyState)).toBeVisible({ timeout: 15000 });
+
+    if ((await emptyState.count()) > 0) {
       test.skip(true, 'Tidak ada order completed; jalankan E2E checkout POS lebih dulu.');
     }
 
