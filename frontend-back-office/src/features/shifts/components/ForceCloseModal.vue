@@ -154,13 +154,23 @@ const submit = (): void => {
               <p v-if="errors.notes" class="mt-1.5 text-sm font-medium text-error">{{ errors.notes[0] }}</p>
             </div>
 
-            <button
-              type="submit"
-              class="w-full rounded-xl bg-error px-4 py-3 text-sm font-bold text-white shadow-lg shadow-error/20 transition hover:bg-error/90 disabled:opacity-40"
-              :disabled="isLoading || notes.trim().length < 5"
-            >
-              {{ isLoading ? 'Processing...' : mode === 'pending' ? 'Putus Sesi Shift' : 'Force Close & Reconcile' }}
-            </button>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                class="flex-1 rounded-xl border border-custom-border px-4 py-3 text-sm font-semibold text-text-primary transition hover:bg-background disabled:opacity-40"
+                :disabled="isLoading"
+                @click="$emit('close')"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="flex-1 rounded-xl bg-error px-4 py-3 text-sm font-bold text-white shadow-lg shadow-error/20 transition hover:bg-error/90 disabled:opacity-40"
+                :disabled="isLoading || notes.trim().length < 5"
+              >
+                {{ isLoading ? 'Processing...' : mode === 'pending' ? 'Putus Sesi Shift' : 'Force Close & Reconcile' }}
+              </button>
+            </div>
           </form>
         </div>
       </div>
