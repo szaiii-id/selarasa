@@ -9812,6 +9812,2021 @@
                 }
             }
         },
+        "/v1/backoffice/reports/dashboard": {
+            "get": {
+                "operationId": "v1.backoffice.reports.dashboard",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "channel_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "preset": {
+                                                            "type": "string"
+                                                        },
+                                                        "timezone": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "previous_date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "previous_date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "granularity": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "preset",
+                                                        "timezone",
+                                                        "date_from",
+                                                        "date_to",
+                                                        "previous_date_from",
+                                                        "previous_date_to",
+                                                        "granularity"
+                                                    ]
+                                                },
+                                                "kpi": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "completed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "subtotal_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "item_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "rounding_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "grand_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "commission_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "merchant_payout_estimate": {
+                                                            "type": "string"
+                                                        },
+                                                        "aov": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "uncosted_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "not_applicable_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "hpp_coverage_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "costed_total_hpp": {
+                                                            "type": "string"
+                                                        },
+                                                        "gross_margin_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "food_cost_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "gross_margin_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "voided_cohort_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "void_rate_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "target_food_cost_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "completed_order_count",
+                                                        "subtotal_amount",
+                                                        "service_charge_amount",
+                                                        "item_tax_amount",
+                                                        "service_charge_tax_amount",
+                                                        "tax_amount",
+                                                        "rounding_amount",
+                                                        "grand_total",
+                                                        "commission_amount",
+                                                        "net_proceeds",
+                                                        "merchant_payout_estimate",
+                                                        "aov",
+                                                        "costed_order_count",
+                                                        "uncosted_order_count",
+                                                        "not_applicable_order_count",
+                                                        "hpp_coverage_percent",
+                                                        "costed_net_proceeds",
+                                                        "costed_total_hpp",
+                                                        "gross_margin_amount",
+                                                        "food_cost_percent",
+                                                        "gross_margin_percent",
+                                                        "voided_cohort_count",
+                                                        "void_rate_percent",
+                                                        "target_food_cost_percent"
+                                                    ]
+                                                },
+                                                "previous_kpi": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "completed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "subtotal_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "item_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "rounding_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "grand_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "commission_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "merchant_payout_estimate": {
+                                                            "type": "string"
+                                                        },
+                                                        "aov": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "uncosted_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "not_applicable_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "hpp_coverage_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "costed_total_hpp": {
+                                                            "type": "string"
+                                                        },
+                                                        "gross_margin_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "food_cost_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "gross_margin_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "completed_order_count",
+                                                        "subtotal_amount",
+                                                        "service_charge_amount",
+                                                        "item_tax_amount",
+                                                        "service_charge_tax_amount",
+                                                        "tax_amount",
+                                                        "rounding_amount",
+                                                        "grand_total",
+                                                        "commission_amount",
+                                                        "net_proceeds",
+                                                        "merchant_payout_estimate",
+                                                        "aov",
+                                                        "costed_order_count",
+                                                        "uncosted_order_count",
+                                                        "not_applicable_order_count",
+                                                        "hpp_coverage_percent",
+                                                        "costed_net_proceeds",
+                                                        "costed_total_hpp",
+                                                        "gross_margin_amount",
+                                                        "food_cost_percent",
+                                                        "gross_margin_percent"
+                                                    ]
+                                                },
+                                                "delta_percent": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "grand_total": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "net_proceeds": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "completed_order_count": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "aov": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "gross_margin_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "grand_total",
+                                                        "net_proceeds",
+                                                        "completed_order_count",
+                                                        "aov",
+                                                        "gross_margin_percent"
+                                                    ]
+                                                },
+                                                "trend": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "bucket": {
+                                                                "type": "string"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "grand_total": {
+                                                                "type": "string"
+                                                            },
+                                                            "net_proceeds": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "bucket",
+                                                            "label",
+                                                            "order_count",
+                                                            "grand_total",
+                                                            "net_proceeds"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_channel": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "channel_code": {
+                                                                "type": "string"
+                                                            },
+                                                            "channel_name": {
+                                                                "type": "string"
+                                                            },
+                                                            "channel_type": {
+                                                                "type": "string"
+                                                            },
+                                                            "order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "grand_total": {
+                                                                "type": "string"
+                                                            },
+                                                            "commission_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "net_proceeds": {
+                                                                "type": "string"
+                                                            },
+                                                            "costed_order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "hpp_coverage_percent": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "food_cost_percent": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "channel_code",
+                                                            "channel_name",
+                                                            "channel_type",
+                                                            "order_count",
+                                                            "grand_total",
+                                                            "commission_amount",
+                                                            "net_proceeds",
+                                                            "costed_order_count",
+                                                            "hpp_coverage_percent",
+                                                            "food_cost_percent"
+                                                        ]
+                                                    }
+                                                },
+                                                "top_variants": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "product_variant_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "product_name": {
+                                                                "type": "string"
+                                                            },
+                                                            "variant_name": {
+                                                                "type": "string"
+                                                            },
+                                                            "quantity": {
+                                                                "type": "integer"
+                                                            },
+                                                            "subtotal": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "product_variant_id",
+                                                            "product_name",
+                                                            "variant_name",
+                                                            "quantity",
+                                                            "subtotal"
+                                                        ]
+                                                    }
+                                                },
+                                                "cash_summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "reconciled_shift_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "balanced_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "short_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "over_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "total_variance": {
+                                                            "type": "string"
+                                                        },
+                                                        "excluded_shift_counts": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "open": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "pending_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "legacy_unreconciled": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "open",
+                                                                "pending_count",
+                                                                "legacy_unreconciled"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "reconciled_shift_count",
+                                                        "balanced_count",
+                                                        "short_count",
+                                                        "over_count",
+                                                        "total_variance",
+                                                        "excluded_shift_counts"
+                                                    ]
+                                                },
+                                                "alerts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "uncosted_orders_count": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "post_close_voids_today_count": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "post_close_voids_today_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "pending_count_shifts": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "unnoted_variance_shifts": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "low_stock_materials_count": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "uncosted_orders_count",
+                                                        "post_close_voids_today_count",
+                                                        "post_close_voids_today_total",
+                                                        "pending_count_shifts",
+                                                        "unnoted_variance_shifts",
+                                                        "low_stock_materials_count"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "kpi",
+                                                "previous_kpi",
+                                                "delta_percent",
+                                                "trend",
+                                                "by_channel",
+                                                "top_variants",
+                                                "cash_summary",
+                                                "alerts"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/reports/sales": {
+            "get": {
+                "operationId": "v1.backoffice.reports.sales",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "channel_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "payment_method",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "cash",
+                                "external_aggregator",
+                                null
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "preset": {
+                                                            "type": "string"
+                                                        },
+                                                        "timezone": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "previous_date_from": {
+                                                            "type": "string"
+                                                        },
+                                                        "previous_date_to": {
+                                                            "type": "string"
+                                                        },
+                                                        "granularity": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "preset",
+                                                        "timezone",
+                                                        "date_from",
+                                                        "date_to",
+                                                        "previous_date_from",
+                                                        "previous_date_to",
+                                                        "granularity"
+                                                    ]
+                                                },
+                                                "summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "completed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "subtotal_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "item_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "rounding_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "grand_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "commission_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "merchant_payout_estimate": {
+                                                            "type": "string"
+                                                        },
+                                                        "aov": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "uncosted_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "not_applicable_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "hpp_coverage_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "costed_total_hpp": {
+                                                            "type": "string"
+                                                        },
+                                                        "gross_margin_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "food_cost_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "gross_margin_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "voided_cohort_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "voided_cohort_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "void_rate_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "completed_order_count",
+                                                        "subtotal_amount",
+                                                        "service_charge_amount",
+                                                        "item_tax_amount",
+                                                        "service_charge_tax_amount",
+                                                        "tax_amount",
+                                                        "rounding_amount",
+                                                        "grand_total",
+                                                        "commission_amount",
+                                                        "net_proceeds",
+                                                        "merchant_payout_estimate",
+                                                        "aov",
+                                                        "costed_order_count",
+                                                        "uncosted_order_count",
+                                                        "not_applicable_order_count",
+                                                        "hpp_coverage_percent",
+                                                        "costed_net_proceeds",
+                                                        "costed_total_hpp",
+                                                        "gross_margin_amount",
+                                                        "food_cost_percent",
+                                                        "gross_margin_percent",
+                                                        "voided_cohort_count",
+                                                        "voided_cohort_total",
+                                                        "void_rate_percent"
+                                                    ]
+                                                },
+                                                "previous_summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "completed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "subtotal_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "item_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "rounding_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "grand_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "commission_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "merchant_payout_estimate": {
+                                                            "type": "string"
+                                                        },
+                                                        "aov": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "uncosted_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "not_applicable_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "hpp_coverage_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "costed_total_hpp": {
+                                                            "type": "string"
+                                                        },
+                                                        "gross_margin_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "food_cost_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "gross_margin_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "completed_order_count",
+                                                        "subtotal_amount",
+                                                        "service_charge_amount",
+                                                        "item_tax_amount",
+                                                        "service_charge_tax_amount",
+                                                        "tax_amount",
+                                                        "rounding_amount",
+                                                        "grand_total",
+                                                        "commission_amount",
+                                                        "net_proceeds",
+                                                        "merchant_payout_estimate",
+                                                        "aov",
+                                                        "costed_order_count",
+                                                        "uncosted_order_count",
+                                                        "not_applicable_order_count",
+                                                        "hpp_coverage_percent",
+                                                        "costed_net_proceeds",
+                                                        "costed_total_hpp",
+                                                        "gross_margin_amount",
+                                                        "food_cost_percent",
+                                                        "gross_margin_percent"
+                                                    ]
+                                                },
+                                                "delta_percent": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "grand_total": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "net_proceeds": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "completed_order_count": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "aov": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "grand_total",
+                                                        "net_proceeds",
+                                                        "completed_order_count",
+                                                        "aov"
+                                                    ]
+                                                },
+                                                "trend": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "bucket": {
+                                                                "type": "string"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "grand_total": {
+                                                                "type": "string"
+                                                            },
+                                                            "net_proceeds": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "bucket",
+                                                            "label",
+                                                            "order_count",
+                                                            "grand_total",
+                                                            "net_proceeds"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_channel": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "channel_code": {
+                                                                "type": "string"
+                                                            },
+                                                            "channel_name": {
+                                                                "type": "string"
+                                                            },
+                                                            "channel_type": {
+                                                                "type": "string"
+                                                            },
+                                                            "order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "grand_total": {
+                                                                "type": "string"
+                                                            },
+                                                            "commission_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "net_proceeds": {
+                                                                "type": "string"
+                                                            },
+                                                            "costed_order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "hpp_coverage_percent": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "food_cost_percent": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "channel_code",
+                                                            "channel_name",
+                                                            "channel_type",
+                                                            "order_count",
+                                                            "grand_total",
+                                                            "commission_amount",
+                                                            "net_proceeds",
+                                                            "costed_order_count",
+                                                            "hpp_coverage_percent",
+                                                            "food_cost_percent"
+                                                        ]
+                                                    }
+                                                },
+                                                "by_payment_method": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "payment_method": {
+                                                                "type": "string"
+                                                            },
+                                                            "order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "total_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "cash_received": {
+                                                                "type": "string"
+                                                            },
+                                                            "change_amount": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "payment_method",
+                                                            "order_count",
+                                                            "total_amount",
+                                                            "cash_received",
+                                                            "change_amount"
+                                                        ]
+                                                    }
+                                                },
+                                                "void_cohort": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "voided_cohort_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "voided_cohort_total": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "voided_cohort_count",
+                                                        "voided_cohort_total"
+                                                    ]
+                                                },
+                                                "post_close_void_activity": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "void_count": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "cash_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "aggregator_total": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "void_count",
+                                                        "cash_total",
+                                                        "aggregator_total"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "summary",
+                                                "previous_summary",
+                                                "delta_percent",
+                                                "trend",
+                                                "by_channel",
+                                                "by_payment_method",
+                                                "void_cohort",
+                                                "post_close_void_activity"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/reports/products": {
+            "get": {
+                "operationId": "v1.backoffice.reports.products",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "channel_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "category_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "group_by",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "variant",
+                                "product",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sort_by",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "quantity",
+                                "subtotal",
+                                "gross_margin",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total"
+                                            ]
+                                        },
+                                        "period": {
+                                            "type": "object",
+                                            "properties": {
+                                                "preset": {
+                                                    "type": "string"
+                                                },
+                                                "timezone": {
+                                                    "type": "string"
+                                                },
+                                                "date_from": {
+                                                    "type": "string"
+                                                },
+                                                "date_to": {
+                                                    "type": "string"
+                                                },
+                                                "previous_date_from": {
+                                                    "type": "string"
+                                                },
+                                                "previous_date_to": {
+                                                    "type": "string"
+                                                },
+                                                "granularity": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "hour",
+                                                        "day"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "preset",
+                                                "timezone",
+                                                "date_from",
+                                                "date_to",
+                                                "previous_date_from",
+                                                "previous_date_to",
+                                                "granularity"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta",
+                                        "period"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/reports/shifts": {
+            "get": {
+                "operationId": "v1.backoffice.reports.shifts",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "channel_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 50
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "period": {
+                                            "type": "object",
+                                            "properties": {
+                                                "preset": {
+                                                    "type": "string"
+                                                },
+                                                "timezone": {
+                                                    "type": "string"
+                                                },
+                                                "date_from": {
+                                                    "type": "string"
+                                                },
+                                                "date_to": {
+                                                    "type": "string"
+                                                },
+                                                "previous_date_from": {
+                                                    "type": "string"
+                                                },
+                                                "previous_date_to": {
+                                                    "type": "string"
+                                                },
+                                                "granularity": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "preset",
+                                                "timezone",
+                                                "date_from",
+                                                "date_to",
+                                                "previous_date_from",
+                                                "previous_date_to",
+                                                "granularity"
+                                            ]
+                                        },
+                                        "summary": {
+                                            "type": "object",
+                                            "properties": {
+                                                "reconciled_count": {
+                                                    "type": "integer"
+                                                },
+                                                "balanced_count": {
+                                                    "type": "integer"
+                                                },
+                                                "short_count": {
+                                                    "type": "integer"
+                                                },
+                                                "over_count": {
+                                                    "type": "integer"
+                                                },
+                                                "cash_sales_gross": {
+                                                    "type": "string"
+                                                },
+                                                "aggregator_sales_total": {
+                                                    "type": "string"
+                                                },
+                                                "cash_in_total": {
+                                                    "type": "string"
+                                                },
+                                                "cash_out_total": {
+                                                    "type": "string"
+                                                },
+                                                "expected_balance": {
+                                                    "type": "string"
+                                                },
+                                                "closing_balance": {
+                                                    "type": "string"
+                                                },
+                                                "total_variance": {
+                                                    "type": "string"
+                                                },
+                                                "post_close_void_total": {
+                                                    "type": "string"
+                                                },
+                                                "excluded_shift_counts": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "open": {
+                                                            "type": "integer"
+                                                        },
+                                                        "pending_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "legacy_unreconciled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "open",
+                                                        "pending_count",
+                                                        "legacy_unreconciled"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "reconciled_count",
+                                                "balanced_count",
+                                                "short_count",
+                                                "over_count",
+                                                "cash_sales_gross",
+                                                "aggregator_sales_total",
+                                                "cash_in_total",
+                                                "cash_out_total",
+                                                "expected_balance",
+                                                "closing_balance",
+                                                "total_variance",
+                                                "post_close_void_total",
+                                                "excluded_shift_counts"
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "period",
+                                        "summary",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/reports/{type}/export": {
+            "get": {
+                "operationId": "v1.backoffice.reports.export",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "channel_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "sales",
+                                "products",
+                                "shifts"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "payment_method",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "cash",
+                                "external_aggregator",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "category_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "group_by",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "variant",
+                                "product",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/reports/inventory-overview": {
+            "get": {
+                "operationId": "v1.backoffice.reports.inventory-overview",
+                "tags": [
+                    "Report"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "date": {
+                                                    "type": "string"
+                                                },
+                                                "timezone": {
+                                                    "type": "string"
+                                                },
+                                                "active_raw_materials_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "low_stock_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "low_stock_materials": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "raw_material_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "stock_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "minimum_stock": {
+                                                                "type": "string"
+                                                            },
+                                                            "unit_code": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "raw_material_id",
+                                                            "name",
+                                                            "stock_qty",
+                                                            "minimum_stock",
+                                                            "unit_code"
+                                                        ]
+                                                    }
+                                                },
+                                                "movements_today_counts": {
+                                                    "type": "string"
+                                                },
+                                                "active_products_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "active_variants_count": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "date",
+                                                "timezone",
+                                                "active_raw_materials_count",
+                                                "low_stock_count",
+                                                "low_stock_materials",
+                                                "movements_today_counts",
+                                                "active_products_count",
+                                                "active_variants_count"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/catalog/sales-channels": {
             "get": {
                 "operationId": "v1.backoffice.catalog.sales-channels.index",

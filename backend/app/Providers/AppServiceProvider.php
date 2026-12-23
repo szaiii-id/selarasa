@@ -133,6 +133,11 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        // CSV exports are heavy on Octane workers: cap them per user.
+        RateLimiter::for('report-export', function (Request $request): Limit {
+            return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
         RateLimiter::for('pin-verification', function (Request $request): array {
             $actor = $request->user()?->id ?: $request->ip();
 

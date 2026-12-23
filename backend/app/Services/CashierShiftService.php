@@ -460,7 +460,7 @@ class CashierShiftService
         $reconciledAt = now();
 
         $reconciliation = CashierShiftReconciliation::query()->create([
-            ...$summary->toArray(),
+            ...$summary->toReconciliationAttributes(),
             'channel_breakdown_snapshot' => $summary->channelBreakdown,
             'cashier_shift_id' => $shift->id,
             'outlet_id' => $shift->outlet_id,

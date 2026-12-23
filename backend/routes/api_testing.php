@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestControl
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
+use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\User\UserController;
@@ -145,6 +146,21 @@ Route::prefix('v1')->group(function () {
                 });
 
                 // ==========================================
+                // REPORTS & ANALYTICS
+                // ==========================================
+                Route::prefix('reports')->name('test.v1.backoffice.reports.')->group(function () {
+                    Route::middleware(['role:admin,manager'])->group(function () {
+                        Route::get('/dashboard', [ReportController::class, 'dashboard'])->name('dashboard');
+                        Route::get('/sales', [ReportController::class, 'sales'])->name('sales');
+                        Route::get('/products', [ReportController::class, 'products'])->name('products');
+                        Route::get('/shifts', [ReportController::class, 'shifts'])->name('shifts');
+                        Route::get('/{type}/export', [ReportController::class, 'export'])
+                            ->whereIn('type', ['sales', 'products', 'shifts'])
+                            ->name('export');
+                    });
+                });
+
+                // ==========================================
                 // ORDER MONITORING & VOID
                 // ==========================================
                 Route::prefix('orders')->name('test.v1.backoffice.orders.')->group(function () {
@@ -179,6 +195,9 @@ Route::prefix('v1')->group(function () {
                 });
 
             });
+
+            Route::get('reports/inventory-overview', [ReportController::class, 'inventoryOverview'])
+                ->name('test.v1.backoffice.reports.inventory-overview');
 
             /*
             |----------------------------------------------------------------------
