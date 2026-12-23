@@ -32,6 +32,7 @@ class CashierShiftResource extends JsonResource
             'status' => $this->status,
             'version' => $this->version,
             'reconciliation_status' => $this->reconciliation_status,
+            'open_bills_count' => (int) ($this->open_bills_count ?? 0),
             'notes' => $this->notes,
             'started_at' => $this->started_at->toIso8601String(),
             'ended_at' => $this->ended_at?->toIso8601String(),

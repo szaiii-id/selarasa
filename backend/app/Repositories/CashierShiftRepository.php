@@ -7,6 +7,7 @@ namespace App\Repositories;
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Models\CashierShift;
 use App\Models\CashierShiftHandover;
+use App\Models\OpenBill;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 
@@ -19,6 +20,7 @@ class CashierShiftRepository implements CashierShiftRepositoryInterface
     {
         return CashierShift::forUser($userId)
             ->open()
+            ->withCount(['openBills as open_bills_count' => fn ($query) => $query->where('status', OpenBill::STATUS_OPEN)])
             ->latest('started_at')
             ->first();
     }

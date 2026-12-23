@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Immutable sales order: every price, name, channel rate and HPP is
@@ -146,6 +147,16 @@ class Order extends Model
     public function salesChannel(): BelongsTo
     {
         return $this->belongsTo(SalesChannel::class);
+    }
+
+    /**
+     * The open bill this order was settled from, if any.
+     *
+     * @return HasOne<OpenBill, $this>
+     */
+    public function openBill(): HasOne
+    {
+        return $this->hasOne(OpenBill::class, 'settled_order_id');
     }
 
     /**

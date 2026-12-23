@@ -99,6 +99,17 @@ class CashierShift extends Model
     }
 
     /**
+     * Open bills currently carried by this shift's outlet.
+     *
+     * @return HasMany<OpenBill, $this>
+     */
+    public function openBills(): HasMany
+    {
+        // Open bills live at outlet level (carry-over), not per shift.
+        return $this->hasMany(OpenBill::class, 'outlet_id', 'outlet_id');
+    }
+
+    /**
      * Cash drawer movements of this shift.
      *
      * @return HasMany<CashierShiftCashMovement, $this>

@@ -116,6 +116,10 @@ class AppServiceProvider extends ServiceProvider
                 'api.v1.pos.shifts.current',
                 'api.v1.pos.shifts.cash-movements.index',
                 'api.v1.pos.shifts.z-report',
+                'api.v1.pos.dining-areas.index',
+                'api.v1.pos.open-bills.index',
+                'api.v1.pos.open-bills.show',
+                'api.v1.pos.open-bills.quote',
             )) {
                 return Limit::none();
             }
