@@ -112,4 +112,49 @@ describe('ForceCloseModal', () => {
 
     expect(wrapper.text()).not.toContain('Force Close Shift');
   });
+
+  it('closes from the Cancel button', async () => {
+    const wrapper = createWrapper();
+    const cancel = wrapper.findAll('button').find((button) => button.text().includes('Cancel'));
+
+    await cancel!.trigger('click');
+
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('closes on a backdrop mousedown', async () => {
+    const wrapper = createWrapper();
+
+    await wrapper.find('.fixed.inset-0').trigger('mousedown');
+
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('resets the form when the modal is reopened', async () => {
+    const wrapper = createWrapper();
+
+    await wrapper.find('textarea').setValue('Draft reason');
+    await wrapper.find('input[inputmode="numeric"]').setValue('12345');
+
+    await wrapper.setProps({ isOpen: false });
+    await wrapper.setProps({ isOpen: true });
+
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('');
+    expect((wrapper.find('input[inputmode="numeric"]').element as HTMLInputElement).value).toBe('');
+  });
+
+  it('renders without a shift and with a null user', () => {
+    const withoutShift = createWrapper({ shift: null });
+    expect(withoutShift.text()).toContain('Force Close Shift');
+
+    const withoutUser = createWrapper({ shift: { ...mockOpenShift, user: undefined } });
+    expect(withoutUser.text()).toContain('Unknown');
+  });
+
+  it('disables the inputs while loading', () => {
+    const wrapper = createWrapper({ isLoading: true });
+
+    expect(wrapper.find('textarea').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('input[inputmode="numeric"]').attributes('disabled')).toBeDefined();
+  });
 });

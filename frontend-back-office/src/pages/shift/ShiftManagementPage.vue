@@ -117,6 +117,24 @@ const handleForceCloseSubmit = async (payload: ForceClosePayload) => {
       title: 'Shift Force Closed',
       message: `The shift for "${shift.user?.name || 'cashier'}" has been forcefully closed.`
     });
+    return;
+  }
+
+  if (shiftStore.errorCode === 'shift_not_open') {
+    forceCloseModal.close();
+    successModal.open({
+      title: 'Shift Sudah Ditutup',
+      message: 'Sesi shift sudah ditutup atau diputus; status shift telah diperbarui.'
+    });
+    return;
+  }
+
+  if (shiftStore.errorCode === 'version_conflict') {
+    forceCloseModal.close();
+    successModal.open({
+      title: 'Data Shift Berubah',
+      message: 'Data shift telah berubah. Tinjau ulang shift sebelum memutus sesi.'
+    });
   }
 };
 

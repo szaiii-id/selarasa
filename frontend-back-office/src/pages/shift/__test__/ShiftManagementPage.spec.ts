@@ -398,7 +398,7 @@ describe('ShiftManagementPage.vue (System/Integration UI Behavior)', () => {
       
       vi.mocked(shiftStore.forceCloseShift).mockResolvedValueOnce(true);
       
-      const payload = { expected_balance: 500000, notes: 'Emergency' };
+      const payload = { expected_version: 0, closing_balance: '500000.00', notes: 'Emergency' };
       
       await wrapper.findComponent(ForceCloseModal).vm.$emit('submit', payload);
       await flushPromises();
@@ -410,6 +410,59 @@ describe('ShiftManagementPage.vue (System/Integration UI Behavior)', () => {
       expect(successModal.exists()).toBe(true);
       expect(successModal.props('isOpen')).toBe(true);
       expect(successModal.props('title')).toBe('Shift Force Closed');
+    });
+
+    it('menutup modal dan memberi pesan saat force close 409 shift_not_open', async () => {
+      const wrapper = mountPage();
+      const shiftStore = useShiftStore();
+
+      const cashierTabButton = wrapper.findAll('button').find(btn => btn.text().includes('Cashier Shifts'));
+      await cashierTabButton!.trigger('click');
+      await flushPromises();
+
+      await wrapper.findComponent(CashierShiftTable).vm.$emit('force-close', { id: 1, status: 'open' });
+      await flushPromises();
+
+      vi.mocked(shiftStore.forceCloseShift).mockResolvedValueOnce(false);
+      shiftStore.errorCode = 'shift_not_open';
+
+      await wrapper.findComponent(ForceCloseModal).vm.$emit('submit', {
+        expected_version: 0,
+        closing_balance: null,
+        notes: 'Cashier unreachable'
+      });
+      await flushPromises();
+
+      const successModal = wrapper.findComponent(SuccessModal);
+      expect(wrapper.findComponent(ForceCloseModal).props('isOpen')).toBe(false);
+      expect(successModal.props('isOpen')).toBe(true);
+      expect(successModal.props('title')).toBe('Shift Sudah Ditutup');
+    });
+
+    it('menutup modal dan meminta tinjau ulang saat force close 409 version_conflict', async () => {
+      const wrapper = mountPage();
+      const shiftStore = useShiftStore();
+
+      const cashierTabButton = wrapper.findAll('button').find(btn => btn.text().includes('Cashier Shifts'));
+      await cashierTabButton!.trigger('click');
+      await flushPromises();
+
+      await wrapper.findComponent(CashierShiftTable).vm.$emit('force-close', { id: 1, status: 'open' });
+      await flushPromises();
+
+      vi.mocked(shiftStore.forceCloseShift).mockResolvedValueOnce(false);
+      shiftStore.errorCode = 'version_conflict';
+
+      await wrapper.findComponent(ForceCloseModal).vm.$emit('submit', {
+        expected_version: 0,
+        closing_balance: '100000.00',
+        notes: 'Device crash'
+      });
+      await flushPromises();
+
+      const successModal = wrapper.findComponent(SuccessModal);
+      expect(wrapper.findComponent(ForceCloseModal).props('isOpen')).toBe(false);
+      expect(successModal.props('title')).toBe('Data Shift Berubah');
     });
   });
 
@@ -809,7 +862,7 @@ describe('ShiftManagementPage.vue (System/Integration UI Behavior)', () => {
       
       vi.mocked(shiftStore.forceCloseShift).mockResolvedValueOnce(true);
       
-      const payload = { expected_balance: 500000, notes: 'Emergency' };
+      const payload = { expected_version: 0, closing_balance: '500000.00', notes: 'Emergency' };
       await wrapper.findComponent(ForceCloseModal).vm.$emit('submit', payload);
       await flushPromises();
       await flushPromises();

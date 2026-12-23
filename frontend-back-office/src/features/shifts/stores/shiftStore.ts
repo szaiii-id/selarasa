@@ -28,6 +28,7 @@ export const useShiftStore = defineStore('shift', () => {
 
   const isLoading = ref<boolean>(false);
   const errorMessage = ref<string | null>(null);
+  const errorCode = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
 
   const cashMovements = ref<CashDrawerMovement[]>([]);
@@ -49,7 +50,8 @@ export const useShiftStore = defineStore('shift', () => {
   const handleError = (error: unknown, defaultMessage: string) => {
     if (isApiError(error)) {
       const status = error.response?.status;
-      const data = error.response?.data as { message?: string; errors?: Record<string, string[]> } | undefined;
+      const data = error.response?.data as { message?: string; errors?: Record<string, string[]>; code?: string } | undefined;
+      errorCode.value = data?.code ?? null;
 
       if (status === 422) {
         validationErrors.value = data?.errors || {};
@@ -64,6 +66,8 @@ export const useShiftStore = defineStore('shift', () => {
       }
       return;
     }
+
+    errorCode.value = null;
 
     if (error instanceof Error && error.message.includes('timeout')) {
       errorMessage.value = 'Slow network connection. Please check your internet and try again.';
@@ -110,11 +114,24 @@ export const useShiftStore = defineStore('shift', () => {
     errorMessage.value = null;
     validationErrors.value = {};
 
+    errorCode.value = null;
+
     try {
       await shiftApi.forceCloseShift(id, payload);
       await fetchCashierShifts({ page: pagination.value.current_page });
       return true;
     } catch (error: unknown) {
+      const status = isApiError(error) ? error.response?.status : undefined;
+      const code = isApiError(error)
+        ? (error.response?.data as { code?: string } | undefined)?.code
+        : undefined;
+
+      // Only the two known 409s refresh the list: the shift was closed or
+      // changed server-side and the manager must see the new state.
+      if (status === 409 && (code === 'shift_not_open' || code === 'version_conflict')) {
+        await fetchCashierShifts({ page: pagination.value.current_page });
+      }
+
       handleError(error, 'Failed to force close shift.');
       return false;
     } finally {
@@ -327,6 +344,7 @@ export const useShiftStore = defineStore('shift', () => {
     pagination,
     isLoading,
     errorMessage,
+    errorCode,
     validationErrors,
     clearError,
     cashMovements,
