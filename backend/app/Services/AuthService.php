@@ -13,6 +13,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class AuthService
@@ -77,7 +78,7 @@ class AuthService
      *
      * @throws AuthenticationException|AccessDeniedHttpException
      */
-    public function verifyPin(User $user, string $pinCode): void
+    public function verifyPin(User $user, #[SensitiveParameter] string $pinCode): void
     {
         if (! $user->is_active) {
             throw new UserDeactivatedException('Your account has been deactivated. Please contact the manager.');

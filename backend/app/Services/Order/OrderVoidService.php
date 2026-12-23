@@ -7,6 +7,7 @@ namespace App\Services\Order;
 use App\DTOs\Order\VoidOrderResult;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\OrderVoidConflictException;
+use App\Models\CashierShift;
 use App\Models\Order;
 use App\Models\OrderVoid;
 use App\Models\StockMovement;
@@ -74,10 +75,21 @@ final class OrderVoidService
 
         try {
             return DB::transaction(function () use ($order, $expectedVersion, $reason, $key, $fingerprint, $actor, $actorId): VoidOrderResult {
+                // Serialize with shift close/handover before touching the
+                // order: the shift row is the first lock of the global order,
+                // so a void can never land in the gap between the close
+                // timestamp and its commit while escaping the Z-Report.
+                CashierShift::query()
+                    ->whereKey($order->cashier_shift_id)
+                    ->lockForUpdate()
+                    ->first();
+
                 $locked = Order::query()
                     ->whereKey($order->getKey())
                     ->lockForUpdate()
                     ->firstOrFail();
+
+                $voidedAt = now();
 
                 // A concurrent void with the same key may have committed
                 // while we waited for the order lock.
@@ -99,7 +111,7 @@ final class OrderVoidService
 
                 $locked->update([
                     'status' => Order::STATUS_VOIDED,
-                    'voided_at' => now(),
+                    'voided_at' => $voidedAt,
                     'voided_by' => $actorId,
                     'void_reason' => $reason,
                     'version' => (int) $locked->version + 1,

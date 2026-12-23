@@ -10,7 +10,7 @@ final readonly class StartShiftData
 {
     public function __construct(
         public int $shiftId,
-        public float $openingBalance,
+        public string $openingBalance,
         public string $pinCode,
         public ?string $notes = null,
     ) {}
@@ -28,7 +28,7 @@ final readonly class StartShiftData
 
         return new self(
             shiftId: (int) $data['shift_id'],
-            openingBalance: (float) $data['opening_balance'],
+            openingBalance: trim((string) $data['opening_balance']),
             pinCode: $data['pin_code'],
             notes: $data['notes'] ?? null,
         );

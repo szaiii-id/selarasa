@@ -6,6 +6,7 @@ use App\Models\Shift;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -87,63 +88,50 @@ beforeEach(function () {
     ]);
 });
 
-it('handles validation error when expected balance is missing', function () {
+it('handles validation error when expected version is missing', function () {
     Sanctum::actingAs($this->admin);
 
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        [
-            'notes' => 'Missing expected balance',
-        ]
-    );
-
-    $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-        ->assertJsonValidationErrors(['expected_balance']);
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
+            'notes' => 'Missing expected version',
+        ])
+        ->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
+        ->assertJsonValidationErrors(['expected_version']);
 });
 
-it('handles validation error when expected balance is negative', function () {
+it('handles validation error when notes are missing', function () {
     Sanctum::actingAs($this->admin);
 
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        [
-            'expected_balance' => -1000,
-            'notes' => 'Negative balance',
-        ]
-    );
-
-    $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
-        ->assertJsonValidationErrors(['expected_balance']);
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
+            'expected_version' => 0,
+        ])
+        ->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
+        ->assertJsonValidationErrors(['notes']);
 });
 
 it('handles validation error when closing balance is negative', function () {
     Sanctum::actingAs($this->admin);
 
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        [
-            'expected_balance' => 100000,
-            'closing_balance' => -5000,
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
+            'expected_version' => 0,
+            'closing_balance' => '-5000',
             'notes' => 'Negative closing balance',
-        ]
-    );
-
-    $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
+        ])
+        ->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
         ->assertJsonValidationErrors(['closing_balance']);
 });
 
 it('handles validation error when notes exceed max length', function () {
     Sanctum::actingAs($this->admin);
 
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        [
-            'expected_balance' => 100000,
-            'notes' => str_repeat('a', 501), // 501 characters, max is 500
-        ]
-    );
-
-    $response->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
+            'expected_version' => 0,
+            'notes' => str_repeat('a', 501),
+        ])
+        ->assertStatus(Response::HTTP_UNPROCESSABLE_ENTITY)
         ->assertJsonValidationErrors(['notes']);
 });
 

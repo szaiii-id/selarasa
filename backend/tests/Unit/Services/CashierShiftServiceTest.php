@@ -1,12 +1,15 @@
 <?php
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
+use App\Contracts\Repositories\OutletReconciliationSettingRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\DTOs\HandoverShiftData;
 use App\DTOs\StartShiftData;
 use App\Models\CashierShift;
 use App\Models\User;
 use App\Services\CashierShiftService;
+use App\Services\Shift\ShiftReconciliationService;
+use App\Services\Shift\SupervisorPinVerifier;
 use App\Support\OutletContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -27,11 +30,18 @@ beforeEach(function () {
     $this->outletContextMock = Mockery::mock(OutletContext::class);
     $this->outletContextMock->shouldReceive('id')->andReturn(1)->byDefault();
 
+    $this->reconciliationMock = new ShiftReconciliationService;
+    $this->supervisorPinsMock = new SupervisorPinVerifier($this->userRepositoryMock);
+    $this->reconciliationSettingsMock = Mockery::mock(OutletReconciliationSettingRepositoryInterface::class);
+
     // Instansiasi CashierShiftService (BUKAN ShiftService)
     $this->cashierShiftService = new CashierShiftService(
         $this->cashierShiftRepositoryMock,
         $this->userRepositoryMock,
-        $this->outletContextMock
+        $this->outletContextMock,
+        $this->reconciliationMock,
+        $this->supervisorPinsMock,
+        $this->reconciliationSettingsMock,
     );
 
     DB::shouldReceive('transaction')
@@ -115,7 +125,7 @@ describe('Boundary Value Analysis - PIN & Balance', function () {
         $this->cashierShiftRepositoryMock
             ->shouldReceive('create')
             ->with(Mockery::on(function ($payload) {
-                return $payload['opening_balance'] === 0.0;
+                return $payload['opening_balance'] === '0';
             }))
             ->andReturn($this->cashierShiftModelMock);
 
@@ -151,7 +161,7 @@ describe('Boundary Value Analysis - PIN & Balance', function () {
         $this->cashierShiftRepositoryMock
             ->shouldReceive('create')
             ->with(Mockery::on(function ($payload) {
-                return $payload['opening_balance'] === (float) PHP_INT_MAX;
+                return $payload['opening_balance'] === (string) PHP_INT_MAX;
             }))
             ->andReturn($this->cashierShiftModelMock);
 

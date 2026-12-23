@@ -6,6 +6,7 @@ use App\Models\Shift;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -13,38 +14,11 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Carbon::setTestNow('2026-06-15 12:00:00');
-    // Create users with different roles
-    $this->admin = User::factory()->create([
-        'role' => Role::Admin->value,
-        'is_active' => true,
-        'username' => 'admin_test',
-    ]);
 
-    $this->manager = User::factory()->create([
-        'role' => Role::Manager->value,
-        'is_active' => true,
-        'username' => 'manager_test',
-    ]);
+    $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true, 'username' => 'admin_test']);
+    $this->manager = User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'username' => 'manager_test']);
+    $this->cashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true, 'username' => 'cashier_test']);
 
-    $this->cashier = User::factory()->create([
-        'role' => Role::Cashier->value,
-        'is_active' => true,
-        'username' => 'cashier_test',
-    ]);
-
-    $this->inventory = User::factory()->create([
-        'role' => Role::Inventory->value,
-        'is_active' => true,
-        'username' => 'inventory_test',
-    ]);
-
-    $this->cashier2 = User::factory()->create([
-        'role' => Role::Cashier->value,
-        'is_active' => true,
-        'username' => 'cashier2_test',
-    ]);
-
-    // Create shift master data
     $this->morningShift = Shift::factory()->create([
         'name' => 'Morning Shift',
         'start_time' => '08:00:00',
@@ -52,298 +26,195 @@ beforeEach(function () {
         'is_active' => true,
     ]);
 
-    // Create open cashier shift
     $this->openCashierShift = CashierShift::factory()->create([
         'user_id' => $this->cashier->id,
         'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
+        'opening_balance' => '100000.00',
         'status' => CashierShift::STATUS_OPEN,
         'started_at' => now()->subHours(4),
     ]);
 
-    // Create closed cashier shift (normal close)
     $this->closedCashierShift = CashierShift::factory()->closed()->create([
         'user_id' => $this->cashier->id,
         'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
         'started_at' => now()->subDays(1)->subHours(4),
         'ended_at' => now()->subDays(1),
     ]);
 
-    // Create force closed shift
-    $this->forceClosedShift = CashierShift::factory()->forceClosed()->create([
-        'user_id' => $this->cashier->id,
-        'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
-        'started_at' => now()->subDays(2)->subHours(4),
-    ]);
+    $this->key = fn (): string => (string) Str::uuid();
 
-    // Create shift with variance
-    $this->varianceShift = CashierShift::factory()->withVariance(-15000)->create([
-        'user_id' => $this->cashier2->id,
-        'shift_id' => $this->morningShift->id,
-        'opening_balance' => 100000,
-        'started_at' => now()->subDays(3)->subHours(4),
-    ]);
-});
-
-it('returns correct JSON schema for force close endpoint (API Contract)', function () {
-    Sanctum::actingAs($this->admin);
-
-    $payload = [
-        'expected_balance' => 100000,
-        'closing_balance' => 90000,
-        'notes' => 'Force close test',
-    ];
-
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        $payload
-    );
-
-    // Debug: uncomment to see actual response structure
-    // dd($response->json());
-
-    $response->assertStatus(Response::HTTP_OK)
-        ->assertJsonStructure([
-            'message',
-            'data' => [
-                'id',
-                'user_id',
-                'shift_id',
-                'opening_balance',
-                'closing_balance',
-                'expected_balance',
-                'variance',
-                'status',
-                'started_at',
-                'ended_at',
-                'notes',
-            ],
-        ])
-        ->assertJson([
-            'message' => 'Shift has been forcefully closed by manager.',
-        ]);
-});
-
-it('successfully force closes an open shift (State Transition)', function () {
-    Sanctum::actingAs($this->admin);
-
-    $payload = [
-        'expected_balance' => 100000,
-        'closing_balance' => 85000,
-        'notes' => 'Cash register shortage',
-    ];
-
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        $payload
-    );
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    // Verify shift is closed
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'status' => CashierShift::STATUS_CLOSED,
-        'closing_balance' => 85000,
-        'expected_balance' => 100000,
-        'variance' => -15000,
-        'closed_by_user_id' => $this->admin->id,
-    ]);
-});
-
-it('calculates positive variance correctly on force close (Data Integrity)', function () {
-    Sanctum::actingAs($this->manager);
-
-    $payload = [
-        'expected_balance' => 100000,
-        'closing_balance' => 120000,
-        'notes' => 'Cash overage',
-    ];
-
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        $payload
-    );
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'variance' => 20000,
-    ]);
-});
-
-it('uses expected balance as closing balance when closing balance is missing (Data Integrity)', function () {
-    Sanctum::actingAs($this->admin);
-
-    $payload = [
-        'expected_balance' => 100000,
-        'notes' => 'No closing balance provided',
-    ];
-
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        $payload
-    );
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'closing_balance' => 100000,
-        'variance' => 0,
-    ]);
-});
-
-it('adds FORCE CLOSED BY MANAGER prefix to notes (Data Integrity)', function () {
-    Sanctum::actingAs($this->admin);
-
-    $payload = [
-        'expected_balance' => 100000,
-        'closing_balance' => 100000,
-        'notes' => 'Emergency situation',
-    ];
-
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        $payload
-    );
-
-    $response->assertStatus(Response::HTTP_OK);
-
-    $shift = CashierShift::find($this->openCashierShift->id);
-    expect($shift->notes)->toContain('FORCE CLOSED BY MANAGER:');
-    expect($shift->notes)->toContain('Emergency situation');
-});
-
-// ==========================================
-// 4. IDEMPOTENCY TESTING
-// ==========================================
-
-it('returns error when force closing an already closed shift (Idempotency)', function () {
-    Sanctum::actingAs($this->admin);
-
-    $payload = [
-        'expected_balance' => 150000,
-        'closing_balance' => 150000,
-        'notes' => 'Attempt to close again',
-    ];
-
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->closedCashierShift->id}/force-close",
-        $payload
-    );
-
-    $response->assertStatus(Response::HTTP_CONFLICT)
-        ->assertJson([
-            'message' => 'Shift session is already closed or not found.',
-        ]);
-});
-
-it('returns error when force closing a force-closed shift (Idempotency)', function () {
-    Sanctum::actingAs($this->admin);
-
-    $payload = [
-        'expected_balance' => 150000,
-        'closing_balance' => 150000,
-        'notes' => 'Attempt to close force-closed shift',
-    ];
-
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->forceClosedShift->id}/force-close",
-        $payload
-    );
-
-    $response->assertStatus(Response::HTTP_CONFLICT);
-});
-
-it('returns error when force closing non-existent shift (Idempotency)', function () {
-    Sanctum::actingAs($this->admin);
-
-    $nonExistentId = 99999;
-    $payload = [
-        'expected_balance' => 100000,
-        'notes' => 'Test non-existent',
-    ];
-
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$nonExistentId}/force-close",
-        $payload
-    );
-
-    $response->assertStatus(Response::HTTP_CONFLICT);
-});
-
-// ==========================================
-// 5. VALIDATION & ERROR HANDLING
-// ==========================================
-
-it('handles concurrent force close requests safely', function () {
-    Sanctum::actingAs($this->admin);
-
-    $payload = [
-        'expected_balance' => 100000,
-        'closing_balance' => 90000,
-        'notes' => 'Concurrent force close',
-    ];
-
-    // Simulate concurrent force close requests
-    $responses = [];
-    for ($i = 0; $i < 2; $i++) {
-        $responses[] = $this->postJson(
-            "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-            $payload
+    $this->forceClose = fn (array $overrides = [], ?string $key = null, int $shiftId = 0) => $this
+        ->withHeader('Idempotency-Key', $key ?? ($this->key)())
+        ->postJson(
+            '/api/v1/backoffice/cashier-shifts/'.($shiftId ?: $this->openCashierShift->id).'/force-close',
+            array_merge([
+                'expected_version' => 0,
+                'closing_balance' => '100000.00',
+                'notes' => 'Force close test',
+            ], $overrides),
         );
-    }
-
-    // One should succeed, one should fail (409 Conflict)
-    $successCount = 0;
-    $conflictCount = 0;
-
-    foreach ($responses as $response) {
-        if ($response->getStatusCode() === Response::HTTP_OK) {
-            $successCount++;
-        } elseif ($response->getStatusCode() === Response::HTTP_CONFLICT) {
-            $conflictCount++;
-        }
-    }
-
-    expect($successCount)->toBe(1);
-    expect($conflictCount)->toBe(1);
-
-    // Final state should be closed
-    $this->assertDatabaseHas('cashier_shifts', [
-        'id' => $this->openCashierShift->id,
-        'status' => CashierShift::STATUS_CLOSED,
-    ]);
 });
 
-// ==========================================
-// 7. FILTER & SEARCH TESTING
-// ==========================================
+describe('force close', function () {
 
-it('force close endpoint responds within acceptable time', function () {
-    Sanctum::actingAs($this->admin);
+    it('returns the Z-Report contract for a counted force close', function () {
+        Sanctum::actingAs($this->admin);
 
-    $payload = [
-        'expected_balance' => 100000,
-        'closing_balance' => 100000,
-        'notes' => 'Performance test',
-    ];
+        ($this->forceClose)()
+            ->assertOk()
+            ->assertJsonPath('message', 'Shift has been forcefully closed by manager.')
+            ->assertJsonPath('data.shift_id', $this->openCashierShift->id)
+            ->assertJsonPath('data.reconciliation_type', 'force_close_counted')
+            ->assertJsonPath('data.expected_balance', '100000.00')
+            ->assertJsonPath('data.closing_balance', '100000.00')
+            ->assertJsonPath('data.variance', '0.00')
+            ->assertJsonPath('data.blind_close_applied', false)
+            ->assertJsonPath('shift.status', CashierShift::STATUS_CLOSED)
+            ->assertJsonPath('shift.reconciliation_status', CashierShift::RECONCILIATION_RECONCILED);
+    });
 
-    $startTime = microtime(true);
+    it('records a shortage from the server expectation', function () {
+        Sanctum::actingAs($this->admin);
 
-    $response = $this->postJson(
-        "/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close",
-        $payload
-    );
+        ($this->forceClose)(['closing_balance' => '85000.00'])->assertOk();
 
-    $endTime = microtime(true);
-    $responseTime = ($endTime - $startTime) * 1000;
+        $this->assertDatabaseHas('cashier_shifts', [
+            'id' => $this->openCashierShift->id,
+            'status' => CashierShift::STATUS_CLOSED,
+            'closing_balance' => '85000.00',
+            'expected_balance' => '100000.00',
+            'variance' => '-15000.00',
+            'closed_by_user_id' => $this->admin->id,
+        ]);
+    });
 
-    $response->assertStatus(Response::HTTP_OK);
+    it('cuts the session into pending_count when the drawer is not counted', function () {
+        Sanctum::actingAs($this->admin);
 
-    expect($responseTime)->toBeLessThan(500);
+        ($this->forceClose)(['closing_balance' => null, 'notes' => 'Cashier unreachable'])
+            ->assertOk()
+            ->assertJsonPath('shift.status', CashierShift::STATUS_CLOSED)
+            ->assertJsonPath('shift.reconciliation_status', CashierShift::RECONCILIATION_PENDING_COUNT)
+            ->assertJsonPath('shift.closing_balance', null)
+            ->assertJsonPath('shift.expected_balance', null)
+            ->assertJsonPath('data.id', $this->openCashierShift->id);
+
+        expect($this->openCashierShift->fresh()->ended_at)->not->toBeNull();
+    });
+
+    it('prepends the manager prefix to notes', function () {
+        Sanctum::actingAs($this->admin);
+
+        ($this->forceClose)(['notes' => 'Emergency situation'])->assertOk();
+
+        expect((string) $this->openCashierShift->fresh()->notes)
+            ->toContain('FORCE CLOSED BY MANAGER:')
+            ->toContain('Emergency situation');
+    });
+
+    it('rejects an already closed shift', function () {
+        Sanctum::actingAs($this->admin);
+
+        ($this->forceClose)([], null, $this->closedCashierShift->id)
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'shift_not_open');
+    });
+
+    it('returns 404 for a non-existent shift', function () {
+        Sanctum::actingAs($this->admin);
+
+        ($this->forceClose)([], null, 99999)->assertNotFound();
+    });
+
+    it('rejects a stale expected_version', function () {
+        Sanctum::actingAs($this->admin);
+
+        ($this->forceClose)(['expected_version' => 3])
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'version_conflict');
+    });
+
+    it('replays the same key and payload', function () {
+        Sanctum::actingAs($this->admin);
+        $key = ($this->key)();
+
+        $first = ($this->forceClose)([], $key)->assertOk();
+        $second = ($this->forceClose)([], $key)->assertOk();
+
+        expect($second->headers->get('Idempotent-Replay'))->toBe('true')
+            ->and($second->json('data.id'))->toBe($first->json('data.id'));
+    });
+
+    it('validates the payload', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->withHeader('Idempotency-Key', ($this->key)())
+            ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
+                'closing_balance' => '-1',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['expected_version', 'notes', 'closing_balance']);
+    });
+
+    it('handles two sequential force closes safely', function () {
+        Sanctum::actingAs($this->admin);
+
+        $first = ($this->forceClose)();
+        $second = ($this->forceClose)();
+
+        expect($first->getStatusCode())->toBe(Response::HTTP_OK)
+            ->and($second->getStatusCode())->toBe(Response::HTTP_CONFLICT);
+    });
+
+    it('responds within an acceptable time', function () {
+        Sanctum::actingAs($this->admin);
+
+        $start = microtime(true);
+        ($this->forceClose)()->assertOk();
+        $elapsed = (microtime(true) - $start) * 1000;
+
+        expect($elapsed)->toBeLessThan(500);
+    });
+});
+
+describe('reconcile', function () {
+
+    it('completes a pending_count shift once and rejects a second reconcile', function () {
+        Sanctum::actingAs($this->admin);
+
+        ($this->forceClose)(['closing_balance' => null])->assertOk();
+
+        $shift = $this->openCashierShift->fresh();
+
+        $this->withHeader('Idempotency-Key', ($this->key)())
+            ->postJson("/api/v1/backoffice/cashier-shifts/{$shift->id}/reconcile", [
+                'expected_version' => $shift->version,
+                'closing_balance' => '95000.00',
+                'notes' => 'Hitung fisik selesai',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.reconciliation_type', 'force_close_reconciled')
+            ->assertJsonPath('data.closing_balance', '95000.00')
+            ->assertJsonPath('data.variance', '-5000.00')
+            ->assertJsonPath('shift.reconciliation_status', CashierShift::RECONCILIATION_RECONCILED);
+
+        $this->withHeader('Idempotency-Key', ($this->key)())
+            ->postJson("/api/v1/backoffice/cashier-shifts/{$shift->id}/reconcile", [
+                'expected_version' => $shift->fresh()->version,
+                'closing_balance' => '95000.00',
+            ])
+            ->assertStatus(Response::HTTP_CONFLICT);
+    });
+
+    it('rejects reconciling an open shift', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->withHeader('Idempotency-Key', ($this->key)())
+            ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/reconcile", [
+                'expected_version' => 0,
+                'closing_balance' => '100000.00',
+            ])
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'invalid_reconciliation_state');
+    });
 });

@@ -6,6 +6,7 @@ use App\Models\Shift;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -94,7 +95,7 @@ it('prevents unauthenticated users from accessing cashier shift history (Securit
 
 it('prevents unauthenticated users from force closing shifts (Security)', function () {
     $this->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
-        'expected_balance' => 100000,
+        'expected_version' => 0,
         'notes' => 'Test',
     ])->assertStatus(Response::HTTP_UNAUTHORIZED);
 });
@@ -110,7 +111,7 @@ it('prevents cashiers from force closing shifts (Authorization)', function () {
     Sanctum::actingAs($this->cashier);
 
     $this->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
-        'expected_balance' => 100000,
+        'expected_version' => 0,
         'notes' => 'Test',
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 });
@@ -122,7 +123,7 @@ it('prevents inventory from accessing cashier shift management (Authorization)',
         ->assertStatus(Response::HTTP_FORBIDDEN);
 
     $this->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
-        'expected_balance' => 100000,
+        'expected_version' => 0,
         'notes' => 'Test',
     ])->assertStatus(Response::HTTP_FORBIDDEN);
 });
@@ -133,11 +134,12 @@ it('allows admin to access and force close shifts (Authorization)', function () 
     $this->getJson('/api/v1/backoffice/cashier-shifts')
         ->assertStatus(Response::HTTP_OK);
 
-    $this->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
-        'expected_balance' => 100000,
-        'closing_balance' => 90000,
-        'notes' => 'Admin force close',
-    ])->assertStatus(Response::HTTP_OK);
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
+            'expected_version' => 0,
+            'closing_balance' => '90000.00',
+            'notes' => 'Admin force close',
+        ])->assertStatus(Response::HTTP_OK);
 });
 
 it('allows manager to access and force close shifts (Authorization)', function () {
@@ -146,11 +148,12 @@ it('allows manager to access and force close shifts (Authorization)', function (
     $this->getJson('/api/v1/backoffice/cashier-shifts')
         ->assertStatus(Response::HTTP_OK);
 
-    $this->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
-        'expected_balance' => 100000,
-        'closing_balance' => 90000,
-        'notes' => 'Manager force close',
-    ])->assertStatus(Response::HTTP_OK);
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson("/api/v1/backoffice/cashier-shifts/{$this->openCashierShift->id}/force-close", [
+            'expected_version' => 0,
+            'closing_balance' => '90000.00',
+            'notes' => 'Manager force close',
+        ])->assertStatus(Response::HTTP_OK);
 });
 
 it('prevents inactive admin from accessing cashier shift endpoints (Security)', function () {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\CashierShift;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
@@ -47,6 +48,10 @@ class OrderBackOfficeResource extends JsonResource
                 'username' => $this->cashier->username,
             ]),
             'cashier_shift_id' => $this->cashier_shift_id,
+            // The void dialog warns when a cash order still sits on an open
+            // shift: the cashier must hand the physical money back.
+            'shift_is_open' => $this->cashierShift?->status === CashierShift::STATUS_OPEN,
+            'payment_method' => $this->whenLoaded('payments', fn (): ?string => $this->payments->first()?->payment_method),
             'channel' => [
                 'id' => $this->sales_channel_id,
                 'code' => $this->channel_code_snapshot,

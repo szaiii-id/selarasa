@@ -10,10 +10,131 @@
         }
     ],
     "paths": {
+        "/v1/backoffice/cashier-shifts/reconciliation-settings": {
+            "get": {
+                "operationId": "v1.backoffice.cashier-shifts.reconciliation-settings.show",
+                "tags": [
+                    "CashierShift"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OutletReconciliationSettingResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "v1.backoffice.cashier-shifts.reconciliation-settings.update",
+                "tags": [
+                    "CashierShift"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateReconciliationSettingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Reconciliation settings updated."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/OutletReconciliationSettingResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/cashier-shifts": {
             "get": {
                 "operationId": "v1.backoffice.cashier-shifts.index",
-                "summary": "Display paginated shift history for auditing (Back Office view)",
                 "tags": [
                     "CashierShift"
                 ],
@@ -151,9 +272,292 @@
                 }
             }
         },
+        "/v1/backoffice/cashier-shifts/{id}/cash-movements": {
+            "get": {
+                "operationId": "v1.backoffice.cashier-shifts.cash-movements.index",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CashierShiftCashMovementResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1.backoffice.cashier-shifts.cash-movements.store",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CashMovementRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Cash movement recorded."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CashierShiftCashMovementResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "created_by",
+                                                        "approved_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/cashier-shifts/{id}/x-report": {
+            "get": {
+                "operationId": "v1.backoffice.cashier-shifts.x-report",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/XReportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/cashier-shifts/{id}/z-report": {
+            "get": {
+                "operationId": "v1.backoffice.cashier-shifts.z-report",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ShiftReconciliationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/cashier-shifts/{id}/force-close": {
             "post": {
                 "operationId": "v1.backoffice.cashier-shifts.force-close",
+                "summary": "Two-stage force close: counted now (Z-Report) or session cut only",
                 "tags": [
                     "CashierShift"
                 ],
@@ -190,7 +594,212 @@
                                             "const": "Shift has been forcefully closed by manager."
                                         },
                                         "data": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ShiftReconciliationResource"
+                                                },
+                                                {
+                                                    "$ref": "#/components/schemas/CashierShiftResource"
+                                                }
+                                            ]
+                                        },
+                                        "shift": {
                                             "$ref": "#/components/schemas/CashierShiftResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data",
+                                        "shift"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/cashier-shifts/{id}/reconcile": {
+            "post": {
+                "operationId": "v1.backoffice.cashier-shifts.reconcile",
+                "summary": "Physical count for a pending_count shift",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReconcileShiftRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Shift reconciled successfully."
+                                        },
+                                        "data": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ShiftReconciliationResource"
+                                                },
+                                                {
+                                                    "$ref": "#/components/schemas/CashierShiftResource"
+                                                }
+                                            ]
+                                        },
+                                        "shift": {
+                                            "$ref": "#/components/schemas/CashierShiftResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data",
+                                        "shift"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/cashier-shifts/{id}/closing-note": {
+            "post": {
+                "operationId": "v1.backoffice.cashier-shifts.closing-note",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClosingNoteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Closing note submitted."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "note": {
+                                                    "type": "string"
+                                                },
+                                                "submitted_by_user_id": {
+                                                    "type": "string"
+                                                },
+                                                "submitted_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "note",
+                                                "submitted_by_user_id",
+                                                "submitted_at"
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -235,7 +844,7 @@
         "/v1/pos/shifts/current": {
             "get": {
                 "operationId": "v1.pos.shifts.current",
-                "summary": "Check and retrieve the current active shift session for the logged-in user.\nUsed for Fault-Tolerance when the POS app is refreshed",
+                "summary": "Current shift of the logged-in user. While open and blind close is on,\nthe response is an allow-list without any expected-cash figure",
                 "tags": [
                     "CashierShift"
                 ],
@@ -254,12 +863,63 @@
                                                     "const": "Active shift session retrieved successfully."
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/CashierShiftResource"
+                                                    "anyOf": [
+                                                        {
+                                                            "allOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/PosBlindShiftResource"
+                                                                },
+                                                                {
+                                                                    "type": "object",
+                                                                    "required": [
+                                                                        "user",
+                                                                        "shift"
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "allOf": [
+                                                                {
+                                                                    "$ref": "#/components/schemas/CashierShiftResource"
+                                                                },
+                                                                {
+                                                                    "type": "object",
+                                                                    "required": [
+                                                                        "user",
+                                                                        "shift",
+                                                                        "reconciliation",
+                                                                        "handovers"
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "reconciliation_policy": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "cash_out_approval_threshold": {
+                                                            "type": "string"
+                                                        },
+                                                        "blind_close_enabled": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "enforce_cash_out_balance_guard": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "cash_out_approval_threshold",
+                                                        "blind_close_enabled",
+                                                        "enforce_cash_out_balance_guard"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "message",
-                                                "data"
+                                                "data",
+                                                "reconciliation_policy"
                                             ]
                                         },
                                         {
@@ -311,10 +971,302 @@
                 }
             }
         },
+        "/v1/pos/shifts/current/cash-movements": {
+            "get": {
+                "operationId": "v1.pos.shifts.cash-movements.index",
+                "tags": [
+                    "CashierShift"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/CashierShiftCashMovementResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1.pos.shifts.cash-movements.store",
+                "tags": [
+                    "CashierShift"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CashMovementRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Cash movement recorded."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CashierShiftCashMovementResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "created_by",
+                                                        "approved_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/shifts/current/cash-movements/{movement}/reverse": {
+            "post": {
+                "operationId": "v1.pos.shifts.cash-movements.reverse",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "movement",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReverseCashMovementRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Cash movement reversed."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CashierShiftCashMovementResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "created_by",
+                                                        "approved_by"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/shifts/current/x-report": {
+            "post": {
+                "operationId": "v1.pos.shifts.x-report",
+                "tags": [
+                    "CashierShift"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/XReportRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/XReportResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/pos/shifts/start": {
             "post": {
                 "operationId": "v1.pos.shifts.start",
-                "summary": "Start a new POS shift session",
                 "tags": [
                     "CashierShift"
                 ],
@@ -386,7 +1338,7 @@
         "/v1/pos/shifts/{id}/close": {
             "post": {
                 "operationId": "v1.pos.shifts.close",
-                "summary": "End and close the current POS shift session securely",
+                "summary": "Blind close: the server computes expected cash and freezes the Z-Report",
                 "tags": [
                     "CashierShift"
                 ],
@@ -395,7 +1347,6 @@
                         "name": "id",
                         "in": "path",
                         "required": true,
-                        "description": "(The Cashier Shift Session ID)",
                         "schema": {
                             "type": "integer"
                         }
@@ -424,12 +1375,23 @@
                                             "const": "Shift session closed successfully."
                                         },
                                         "data": {
+                                            "anyOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/ShiftReconciliationResource"
+                                                },
+                                                {
+                                                    "$ref": "#/components/schemas/CashierShiftResource"
+                                                }
+                                            ]
+                                        },
+                                        "shift": {
                                             "$ref": "#/components/schemas/CashierShiftResource"
                                         }
                                     },
                                     "required": [
                                         "message",
-                                        "data"
+                                        "data",
+                                        "shift"
                                     ]
                                 }
                             }
@@ -469,7 +1431,6 @@
         "/v1/pos/shifts/{id}/handover": {
             "post": {
                 "operationId": "v1.pos.shifts.handover",
-                "summary": "Handover the active shift to another cashier (Emergency Switch)",
                 "tags": [
                     "CashierShift"
                 ],
@@ -478,7 +1439,6 @@
                         "name": "id",
                         "in": "path",
                         "required": true,
-                        "description": "(The Cashier Shift Session ID)",
                         "schema": {
                             "type": "integer"
                         }
@@ -500,14 +1460,221 @@
                         "content": {
                             "application/json": {
                                 "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Shift session handed over successfully."
+                                                },
+                                                "data": {
+                                                    "allOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/CashierShiftResource"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "user",
+                                                                "shift",
+                                                                "handovers"
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "data"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Serah terima tercatat."
+                                                },
+                                                "data": {
+                                                    "allOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/PosBlindShiftResource"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "user",
+                                                                "shift"
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "message",
+                                                "data"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
                                     "type": "object",
                                     "properties": {
                                         "message": {
                                             "type": "string",
-                                            "const": "Shift session handed over successfully."
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/shifts/{shift}/z-report": {
+            "get": {
+                "operationId": "v1.pos.shifts.z-report",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "shift",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ShiftReconciliationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/shifts/{shift}/closing-note": {
+            "post": {
+                "operationId": "v1.pos.shifts.closing-note",
+                "tags": [
+                    "CashierShift"
+                ],
+                "parameters": [
+                    {
+                        "name": "shift",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ClosingNoteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Closing note submitted."
                                         },
                                         "data": {
-                                            "$ref": "#/components/schemas/CashierShiftResource"
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "note": {
+                                                    "type": "string"
+                                                },
+                                                "submitted_by_user_id": {
+                                                    "type": "string"
+                                                },
+                                                "submitted_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "note",
+                                                "submitted_by_user_id",
+                                                "submitted_at"
+                                            ]
                                         }
                                     },
                                     "required": [
@@ -3930,6 +5097,7 @@
                                                 {
                                                     "type": "object",
                                                     "required": [
+                                                        "payment_method",
                                                         "items",
                                                         "payments"
                                                     ]
@@ -12724,10 +13892,171 @@
     },
     "components": {
         "schemas": {
+            "CashMovementRequest": {
+                "type": "object",
+                "description": "Cash drawer movement. Supervisor credentials are optional fields: the\nservice decides when they are required (large cash-out / cash-in reversal).",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "CASH_IN",
+                            "CASH_OUT"
+                        ]
+                    },
+                    "category": {
+                        "type": "string",
+                        "maxLength": 32
+                    },
+                    "amount": {
+                        "type": "string",
+                        "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 255
+                    },
+                    "reference_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
+                    },
+                    "approval_username": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "approval_pin": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^[0-9]+$",
+                        "minLength": 6,
+                        "maxLength": 6
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "type",
+                    "category",
+                    "amount",
+                    "reason",
+                    "idempotency_key"
+                ],
+                "title": "CashMovementRequest"
+            },
+            "CashierShiftCashMovementResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "cashier_shift_id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "category": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "reference_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "reverses_movement_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "approved_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "occurred_at": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "created_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    },
+                    "approved_by": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "name"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "cashier_shift_id",
+                    "type",
+                    "category",
+                    "amount",
+                    "reason",
+                    "reference_note",
+                    "reverses_movement_id",
+                    "approved_by_user_id",
+                    "occurred_at",
+                    "created_at"
+                ],
+                "title": "CashierShiftCashMovementResource"
+            },
             "CashierShiftResource": {
                 "type": "object",
                 "properties": {
                     "id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
                         "type": "integer"
                     },
                     "user_id": {
@@ -12737,27 +14066,33 @@
                         "type": "integer"
                     },
                     "opening_balance": {
-                        "type": "number"
+                        "type": "string"
                     },
                     "closing_balance": {
                         "type": [
-                            "number",
+                            "string",
                             "null"
                         ]
                     },
                     "expected_balance": {
                         "type": [
-                            "number",
+                            "string",
                             "null"
                         ]
                     },
                     "variance": {
                         "type": [
-                            "number",
+                            "string",
                             "null"
                         ]
                     },
                     "status": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "reconciliation_status": {
                         "type": "string"
                     },
                     "notes": {
@@ -12791,6 +14126,16 @@
                             }
                         ]
                     },
+                    "reconciliation": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ShiftReconciliationResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "handovers": {
                         "type": "array",
                         "items": {
@@ -12799,10 +14144,44 @@
                                 "id": {
                                     "type": "integer"
                                 },
+                                "from_user_id": {
+                                    "type": "string"
+                                },
+                                "to_user_id": {
+                                    "type": "string"
+                                },
                                 "amount_counted": {
-                                    "type": "number"
+                                    "type": "string"
+                                },
+                                "expected_at_handover": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "variance_at_handover": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "blind_close_applied": {
+                                    "type": "boolean"
+                                },
+                                "denomination_breakdown": {
+                                    "type": [
+                                        "array",
+                                        "null"
+                                    ],
+                                    "items": {}
                                 },
                                 "notes": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "counted_at": {
                                     "type": [
                                         "string",
                                         "null"
@@ -12847,8 +14226,15 @@
                             },
                             "required": [
                                 "id",
+                                "from_user_id",
+                                "to_user_id",
                                 "amount_counted",
+                                "expected_at_handover",
+                                "variance_at_handover",
+                                "blind_close_applied",
+                                "denomination_breakdown",
                                 "notes",
+                                "counted_at",
                                 "created_at",
                                 "from_user",
                                 "to_user"
@@ -12858,6 +14244,7 @@
                 },
                 "required": [
                     "id",
+                    "outlet_id",
                     "user_id",
                     "shift_id",
                     "opening_balance",
@@ -12865,6 +14252,8 @@
                     "expected_balance",
                     "variance",
                     "status",
+                    "version",
+                    "reconciliation_status",
                     "notes",
                     "started_at",
                     "ended_at"
@@ -13051,16 +14440,15 @@
             },
             "CloseShiftRequest": {
                 "type": "object",
+                "description": "Blind close: the client never sends expected_balance.",
                 "properties": {
-                    "expected_balance": {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 999999999999.99
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
                     },
                     "closing_balance": {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 999999999999.99
+                        "type": "string",
+                        "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
                     },
                     "pin_code": {
                         "type": "string",
@@ -13068,20 +14456,50 @@
                         "minLength": 6,
                         "maxLength": 6
                     },
-                    "notes": {
+                    "denomination_breakdown": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
+                    },
+                    "closing_note": {
                         "type": [
                             "string",
                             "null"
                         ],
-                        "maxLength": 500
+                        "minLength": 5,
+                        "maxLength": 255
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
                     }
                 },
                 "required": [
-                    "expected_balance",
+                    "expected_version",
                     "closing_balance",
-                    "pin_code"
+                    "pin_code",
+                    "idempotency_key"
                 ],
                 "title": "CloseShiftRequest"
+            },
+            "ClosingNoteRequest": {
+                "type": "object",
+                "properties": {
+                    "closing_note": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "closing_note"
+                ],
+                "title": "ClosingNoteRequest"
             },
             "CopyVariantRecipeRequest": {
                 "type": "object",
@@ -13170,28 +14588,42 @@
             },
             "ForceCloseShiftRequest": {
                 "type": "object",
+                "description": "Two-stage force close: closing_balance present reconciles now, null only\ncuts the session (`pending_count`).",
                 "properties": {
-                    "expected_balance": {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 999999999999.99
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
                     },
                     "closing_balance": {
                         "type": [
-                            "number",
+                            "string",
                             "null"
                         ],
-                        "minimum": 0,
-                        "maximum": 999999999999.99
+                        "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
+                    },
+                    "denomination_breakdown": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
                     },
                     "notes": {
                         "type": "string",
                         "maxLength": 500
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
                     }
                 },
                 "required": [
-                    "expected_balance",
-                    "notes"
+                    "expected_version",
+                    "notes",
+                    "idempotency_key"
                 ],
                 "title": "ForceCloseShiftRequest"
             },
@@ -13215,9 +14647,18 @@
                         "maxLength": 6
                     },
                     "amount_counted": {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 999999999999.99
+                        "type": "string",
+                        "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
+                    },
+                    "denomination_breakdown": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
                     },
                     "notes": {
                         "type": [
@@ -14107,6 +15548,16 @@
                     "cashier_shift_id": {
                         "type": "integer"
                     },
+                    "shift_is_open": {
+                        "type": "boolean",
+                        "description": "The void dialog warns when a cash order still sits on an open\nshift: the cashier must hand the physical money back."
+                    },
+                    "payment_method": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "channel": {
                         "type": "object",
                         "properties": {
@@ -14446,6 +15897,7 @@
                     "is_grace_period_order",
                     "has_stock_warning",
                     "cashier_shift_id",
+                    "shift_is_open",
                     "channel",
                     "channel_config_snapshot",
                     "amounts",
@@ -14856,6 +16308,52 @@
                 ],
                 "title": "OutletProductVariantResource"
             },
+            "OutletReconciliationSettingResource": {
+                "type": "object",
+                "properties": {
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "cash_out_approval_threshold": {
+                        "type": "string"
+                    },
+                    "variance_note_threshold": {
+                        "type": "string"
+                    },
+                    "blind_close_enabled": {
+                        "type": "boolean"
+                    },
+                    "enforce_cash_out_balance_guard": {
+                        "type": "boolean"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "updated_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "outlet_id",
+                    "cash_out_approval_threshold",
+                    "variance_note_threshold",
+                    "blind_close_enabled",
+                    "enforce_cash_out_balance_guard",
+                    "version",
+                    "updated_by",
+                    "updated_at"
+                ],
+                "title": "OutletReconciliationSettingResource"
+            },
             "OutletSalesChannelResource": {
                 "type": "object",
                 "properties": {
@@ -14917,6 +16415,56 @@
                     "updated_at"
                 ],
                 "title": "OutletSalesChannelResource"
+            },
+            "PosBlindShiftResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "user_id": {
+                        "type": "string"
+                    },
+                    "shift_id": {
+                        "type": "integer"
+                    },
+                    "opening_balance": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "reconciliation_status": {
+                        "type": "string"
+                    },
+                    "started_at": {
+                        "type": "string"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/UserResource"
+                    },
+                    "shift": {
+                        "$ref": "#/components/schemas/ShiftResource"
+                    }
+                },
+                "required": [
+                    "id",
+                    "outlet_id",
+                    "user_id",
+                    "shift_id",
+                    "opening_balance",
+                    "status",
+                    "version",
+                    "reconciliation_status",
+                    "started_at"
+                ],
+                "title": "PosBlindShiftResource"
             },
             "PreviewVariantRecipeRequest": {
                 "type": "object",
@@ -16253,6 +17801,83 @@
                 ],
                 "title": "RecipeRevisionResource"
             },
+            "ReconcileShiftRequest": {
+                "type": "object",
+                "description": "Physical count for a shift already cut by a force close (`pending_count`).",
+                "properties": {
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "closing_balance": {
+                        "type": "string",
+                        "pattern": "^\\d{1,13}(\\.\\d{1,2})?$"
+                    },
+                    "denomination_breakdown": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "integer",
+                            "minimum": 0
+                        }
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 5,
+                        "maxLength": 255
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "expected_version",
+                    "closing_balance",
+                    "idempotency_key"
+                ],
+                "title": "ReconcileShiftRequest"
+            },
+            "ReverseCashMovementRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 255
+                    },
+                    "approval_username": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "approval_pin": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^[0-9]+$",
+                        "minLength": 6,
+                        "maxLength": 6
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "reason",
+                    "idempotency_key"
+                ],
+                "title": "ReverseCashMovementRequest"
+            },
             "ReverseStockMovementRequest": {
                 "type": "object",
                 "properties": {
@@ -16390,6 +18015,136 @@
                     "expected_version"
                 ],
                 "title": "SaveVariantRecipeRequest"
+            },
+            "ShiftReconciliationResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "shift_id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "reconciliation_type": {
+                        "type": "string"
+                    },
+                    "blind_close_applied": {
+                        "type": "boolean"
+                    },
+                    "requires_variance_note": {
+                        "type": "boolean"
+                    },
+                    "variance_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "variance_status": {
+                        "type": "string",
+                        "enum": [
+                            "short",
+                            "over",
+                            "balanced"
+                        ]
+                    },
+                    "opening_balance": {
+                        "type": "string"
+                    },
+                    "cash_sales_gross": {
+                        "type": "string"
+                    },
+                    "in_shift_void_cash_total": {
+                        "type": "string"
+                    },
+                    "aggregator_sales_total": {
+                        "type": "string"
+                    },
+                    "in_shift_void_aggregator_total": {
+                        "type": "string"
+                    },
+                    "cash_in_total": {
+                        "type": "string"
+                    },
+                    "cash_out_total": {
+                        "type": "string"
+                    },
+                    "expected_balance": {
+                        "type": "string"
+                    },
+                    "closing_balance": {
+                        "type": "string"
+                    },
+                    "variance": {
+                        "type": "string"
+                    },
+                    "order_count_completed": {
+                        "type": "integer"
+                    },
+                    "order_count_voided_in_shift": {
+                        "type": "integer"
+                    },
+                    "cash_movement_count": {
+                        "type": "integer"
+                    },
+                    "reversal_count": {
+                        "type": "integer"
+                    },
+                    "channel_breakdown": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "handover_segments": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "denomination_breakdown": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {}
+                    },
+                    "post_close_voids": {},
+                    "shift_ended_at": {
+                        "type": "string"
+                    },
+                    "reconciled_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "shift_id",
+                    "outlet_id",
+                    "reconciliation_type",
+                    "blind_close_applied",
+                    "requires_variance_note",
+                    "variance_status",
+                    "opening_balance",
+                    "cash_sales_gross",
+                    "in_shift_void_cash_total",
+                    "aggregator_sales_total",
+                    "in_shift_void_aggregator_total",
+                    "cash_in_total",
+                    "cash_out_total",
+                    "expected_balance",
+                    "closing_balance",
+                    "variance",
+                    "order_count_completed",
+                    "order_count_voided_in_shift",
+                    "cash_movement_count",
+                    "reversal_count",
+                    "channel_breakdown",
+                    "handover_segments",
+                    "denomination_breakdown",
+                    "shift_ended_at",
+                    "reconciled_at"
+                ],
+                "title": "ShiftReconciliationResource"
             },
             "ShiftResource": {
                 "type": "object",
@@ -18076,6 +19831,37 @@
                 },
                 "title": "UpdateProductVariantRequest"
             },
+            "UpdateReconciliationSettingRequest": {
+                "type": "object",
+                "properties": {
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "cash_out_approval_threshold": {
+                        "type": "string",
+                        "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                    },
+                    "variance_note_threshold": {
+                        "type": "string",
+                        "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                    },
+                    "blind_close_enabled": {
+                        "type": "boolean"
+                    },
+                    "enforce_cash_out_balance_guard": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "expected_version",
+                    "cash_out_approval_threshold",
+                    "variance_note_threshold",
+                    "blind_close_enabled",
+                    "enforce_cash_out_balance_guard"
+                ],
+                "title": "UpdateReconciliationSettingRequest"
+            },
             "UpdateSalesChannelRequest": {
                 "type": "object",
                 "properties": {
@@ -18442,6 +20228,121 @@
                     "idempotency_key"
                 ],
                 "title": "VoidOrderRequest"
+            },
+            "XReportRequest": {
+                "type": "object",
+                "description": "X-Report request: cashiers must send supervisor credentials, admins and\nmanagers do not.",
+                "properties": {
+                    "approval_username": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "approval_pin": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^[0-9]+$",
+                        "minLength": 6,
+                        "maxLength": 6
+                    }
+                },
+                "title": "XReportRequest"
+            },
+            "XReportResource": {
+                "type": "object",
+                "properties": {
+                    "shift_id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "generated_at": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "reconciliation_status": {
+                        "type": "string"
+                    },
+                    "opening_balance": {
+                        "type": "string"
+                    },
+                    "cash_sales_gross": {
+                        "type": "string"
+                    },
+                    "in_shift_void_cash_total": {
+                        "type": "string"
+                    },
+                    "aggregator_sales_total": {
+                        "type": "string"
+                    },
+                    "in_shift_void_aggregator_total": {
+                        "type": "string"
+                    },
+                    "cash_in_total": {
+                        "type": "string"
+                    },
+                    "cash_out_total": {
+                        "type": "string"
+                    },
+                    "expected_balance": {
+                        "type": "string"
+                    },
+                    "order_count_completed": {
+                        "type": "integer"
+                    },
+                    "order_count_voided_in_shift": {
+                        "type": "integer"
+                    },
+                    "cash_movement_count": {
+                        "type": "integer"
+                    },
+                    "reversal_count": {
+                        "type": "integer"
+                    },
+                    "channel_breakdown": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    },
+                    "handover_segments": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {}
+                        }
+                    }
+                },
+                "required": [
+                    "shift_id",
+                    "outlet_id",
+                    "generated_at",
+                    "status",
+                    "reconciliation_status",
+                    "opening_balance",
+                    "cash_sales_gross",
+                    "in_shift_void_cash_total",
+                    "aggregator_sales_total",
+                    "in_shift_void_aggregator_total",
+                    "cash_in_total",
+                    "cash_out_total",
+                    "expected_balance",
+                    "order_count_completed",
+                    "order_count_voided_in_shift",
+                    "cash_movement_count",
+                    "reversal_count",
+                    "channel_breakdown",
+                    "handover_segments"
+                ],
+                "title": "XReportResource"
             }
         },
         "responses": {
