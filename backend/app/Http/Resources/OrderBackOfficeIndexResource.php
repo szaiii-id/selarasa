@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Order;
+use App\Models\Shift;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -32,11 +33,21 @@ class OrderBackOfficeIndexResource extends JsonResource
                 'name' => $this->cashier->name,
             ]),
             'cashier_shift_id' => $this->cashier_shift_id,
-            'shift' => $this->whenLoaded('cashierShift', fn (): ?array => $this->cashierShift === null ? null : [
-                'id' => $this->cashierShift->id,
-                'name' => $this->cashierShift->shift?->name,
-                'started_at' => $this->cashierShift->started_at?->toIso8601String(),
-            ]),
+            'shift' => $this->whenLoaded('cashierShift', function (): ?array {
+                $shift = $this->cashierShift;
+
+                if ($shift === null) {
+                    return null;
+                }
+
+                $master = $shift->shift;
+
+                return [
+                    'id' => $shift->id,
+                    'name' => $master instanceof Shift ? $master->name : null,
+                    'started_at' => $shift->started_at->toIso8601String(),
+                ];
+            }),
             'channel' => [
                 'id' => $this->sales_channel_id,
                 'code' => $this->channel_code_snapshot,
