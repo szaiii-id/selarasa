@@ -55,6 +55,7 @@ export interface CashierShift {
   status: ShiftStatus;
   version: number;
   reconciliation_status: ReconciliationStatus;
+  open_bills_count?: number;
   notes: string | null;
   started_at: string;
   ended_at: string | null;

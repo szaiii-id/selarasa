@@ -23,6 +23,14 @@ const KNOWN_ERROR_CODES: OrderErrorCode[] = [
   'idempotency_conflict',
   'already_voided',
   'version_conflict',
+  'open_bill_not_open',
+  'table_occupied',
+  'has_draft_items',
+  'empty_bill',
+  'insufficient_available_stock',
+  'shift_overtime_locked',
+  'channel_mismatch',
+  'item_already_fired',
   'validation',
 ];
 

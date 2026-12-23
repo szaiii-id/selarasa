@@ -58,7 +58,6 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
         expected_version: 0,
         closing_balance: '1250000.00',
         pin_code: '123456',
-        notes: 'Shift closed normally'
       };
 
       await shiftApi.closePosShift(shiftId, payload);
@@ -136,12 +135,11 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
       });
     });
 
-    it('[Partisi 3 - CloseShiftPayload lengkap] Mengirim semua field termasuk notes', async () => {
+    it('[Partisi 3 - CloseShiftPayload lengkap] Mengirim semua field wajib', async () => {
       const payload: CloseShiftPayload = {
         expected_version: 0,
         closing_balance: '1250000.00',
         pin_code: '123456',
-        notes: 'Balanced shift'
       };
 
       await shiftApi.closePosShift(1, payload);
@@ -150,7 +148,6 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
         expected_version: 0,
         closing_balance: '1250000.00',
         pin_code: '123456',
-        notes: 'Balanced shift'
       });
     });
 
@@ -312,13 +309,13 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
       });
     });
 
-    it('[Edge Case] closePosShift() dengan notes panjang', async () => {
-      const longNotes = 'A'.repeat(500);
+    it('[Edge Case] closePosShift() dengan closing_note panjang', async () => {
+      const longNotes = 'A'.repeat(255);
       const payload: CloseShiftPayload = {
         expected_version: 0,
         closing_balance: '1000000.00',
         pin_code: '123456',
-        notes: longNotes
+        closing_note: longNotes
       };
 
       await shiftApi.closePosShift(1, payload);
@@ -327,7 +324,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
         expected_version: 0,
         closing_balance: '1000000.00',
         pin_code: '123456',
-        notes: longNotes
+        closing_note: longNotes
       });
     });
 
@@ -475,7 +472,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
 
     it('Semua endpoint POST dipanggil dengan api.post', async () => {
       await shiftApi.startPosShift({ shift_id: 1, opening_balance: 500000, pin_code: '123456' });
-      await shiftApi.closePosShift(1, { expected_balance: 1000000, closing_balance: '1000000.00', pin_code: '123456' });
+      await shiftApi.closePosShift(1, { expected_version: 0, closing_balance: '1000000.00', pin_code: '123456' });
       await shiftApi.handoverPosShift(1, { to_user_id: 'uuid-123', to_user_pin: '654321', pin_code: '123456', amount_counted: '750000.00' });
 
       expect(api.post).toHaveBeenCalledTimes(3);
@@ -485,7 +482,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
     it('Semua endpoint menggunakan prefix /pos/', async () => {
       await shiftApi.getCurrentPosShift();
       await shiftApi.startPosShift({ shift_id: 1, opening_balance: 500000, pin_code: '123456' });
-      await shiftApi.closePosShift(1, { expected_balance: 1000000, closing_balance: '1000000.00', pin_code: '123456' });
+      await shiftApi.closePosShift(1, { expected_version: 0, closing_balance: '1000000.00', pin_code: '123456' });
       await shiftApi.handoverPosShift(1, { to_user_id: 'uuid-123', to_user_pin: '654321', pin_code: '123456', amount_counted: '750000.00' });
       await shiftApi.getActiveMasterShifts();
       await shiftApi.getActiveCashiers();

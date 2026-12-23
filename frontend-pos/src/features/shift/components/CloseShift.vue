@@ -143,6 +143,13 @@ const finish = (): void => {
         </p>
       </div>
 
+      <div
+        v-if="(shiftStore.currentShift?.open_bills_count ?? 0) > 0"
+        class="mb-4 w-full max-w-2xl rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs font-semibold text-warning"
+      >
+        Terdapat {{ shiftStore.currentShift?.open_bills_count }} tagihan terbuka yang otomatis diteruskan ke shift berikutnya.
+      </div>
+
       <AlertBanner v-if="shiftStore.errorMessage" :message="shiftStore.errorMessage" type="error" />
 
       <!-- Step 1: blind count -->
