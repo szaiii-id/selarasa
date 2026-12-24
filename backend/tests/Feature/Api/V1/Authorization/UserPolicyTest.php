@@ -121,7 +121,7 @@ it('forbids user activate for forbidden roles', function (callable $actor) {
 
 it('allows user delete for allowed roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
-    $target = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+    $target = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]));
     $this->deleteJson("/api/v1/backoffice/users/{$target->id}")->assertStatus(Response::HTTP_NO_CONTENT);
 })->with('user_management_allowed');
 

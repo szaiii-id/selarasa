@@ -385,6 +385,11 @@ class UserService
         });
     }
 
+    public function assertManagerCanManageTargetPublic(User $target, User $manager): void
+    {
+        $this->assertManagerCanManageTarget($target, $manager);
+    }
+
     private function assertManagerCanManageTarget(User $target, User $manager): void
     {
         if (! in_array($target->roleValue(), ['cashier', 'inventory'], true)) {
@@ -459,7 +464,11 @@ class UserService
         }
 
         try {
-            return $this->userRepository->delete($user);
+            return DB::transaction(function () use ($user) {
+                UserOutlet::query()->where('user_id', $user->id)->delete();
+
+                return $this->userRepository->delete($user);
+            });
         } catch (QueryException $e) {
             Log::error("Database error while deleting user ID {$id}: ".$e->getMessage());
 

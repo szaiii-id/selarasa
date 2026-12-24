@@ -76,6 +76,11 @@ class UserController extends Controller
         $user = $this->userService->getUserDetailsForDashboard($id);
         $this->authorize('view', $user);
 
+        $current = request()->user();
+        if ($current !== null && $current->roleValue() === 'manager') {
+            $this->userService->assertManagerCanManageTargetPublic($user, $current);
+        }
+
         return response()->json([
             'message' => 'User retrieved successfully.',
             'data' => UserDetailResource::make($user),
@@ -132,7 +137,13 @@ class UserController extends Controller
      */
     public function destroy(string $id): JsonResponse
     {
-        $this->authorize('delete', User::query()->findOrFail($id));
+        $user = User::query()->findOrFail($id);
+        $this->authorize('delete', $user);
+
+        $current = request()->user();
+        if ($current !== null && $current->roleValue() === 'manager') {
+            $this->userService->assertManagerCanManageTargetPublic($user, $current);
+        }
 
         $this->userService->deleteUser($id);
 
