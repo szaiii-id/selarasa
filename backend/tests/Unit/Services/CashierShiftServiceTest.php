@@ -40,7 +40,7 @@ beforeEach(function () {
     $defaultOutlet->is_active = true;
     $this->outletRepositoryMock->shouldReceive('findByIdForShare')->andReturn($defaultOutlet)->byDefault();
 
-    $this->lockedUserMock = new User();
+    $this->lockedUserMock = new User;
     $this->lockedUserMock->forceFill([
         'name' => 'Test',
         'username' => 'test',

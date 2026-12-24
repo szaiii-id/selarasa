@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\CashierShift;
 use App\Models\Order;
 use App\Models\OrderPayment;
+use App\Models\Outlet;
 use App\Models\SalesChannel;
 use App\Models\Shift;
 use App\Models\User;
@@ -18,7 +19,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     Carbon::setTestNow('2026-06-15 12:00:00');
 
-    $outlet = \App\Models\Outlet::query()->firstOrCreate(['code' => 'OUTLET-01'], ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]);
+    $outlet = Outlet::query()->firstOrCreate(['code' => 'OUTLET-01'], ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]);
 
     $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true, 'username' => 'admin_test', 'pin_code' => bcrypt('123456')]);
     $this->manager = assignOutlet(User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'username' => 'manager_test', 'pin_code' => bcrypt('123456')]), $outlet);

@@ -2,6 +2,7 @@
 
 use App\Enums\Role;
 use App\Models\CashierShift;
+use App\Models\Outlet;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    $outlet = \App\Models\Outlet::query()->firstOrCreate(['code' => 'OUTLET-01'], ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]);
+    $outlet = Outlet::query()->firstOrCreate(['code' => 'OUTLET-01'], ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]);
 
     $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]);
     $this->manager = assignOutlet(User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]), $outlet);

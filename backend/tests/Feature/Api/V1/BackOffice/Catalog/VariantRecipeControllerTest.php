@@ -11,7 +11,6 @@ use App\Models\RawMaterial;
 use App\Models\Unit;
 use App\Models\UnitConversion;
 use App\Models\User;
-use App\Models\UserOutlet;
 use App\Models\VariantRecipe;
 use App\Models\VariantRecipeRevision;
 use App\Support\OutletContext;
