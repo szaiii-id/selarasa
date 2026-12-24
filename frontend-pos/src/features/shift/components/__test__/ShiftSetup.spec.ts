@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
-import { createPinia, setActivePinia } from 'pinia';
+import { mount } from '@vue/test-utils';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import ShiftSetup from '@/features/shift/components/ShiftSetup.vue';
 import type { StartShiftPayload, MasterShift } from '@/features/shift/types/shift';
@@ -11,8 +10,15 @@ vi.mock('@/features/shift/stores/shiftStore', () => ({
   useShiftStore: vi.fn(),
 }));
 
+type MockShiftStore = {
+  masterShifts: MasterShift[];
+  errorMessage: string | null;
+  validationErrors: Record<string, string[]>;
+  clearErrors: ReturnType<typeof vi.fn>;
+};
+
 describe('ShiftSetup Component', () => {
-  let mockShiftStore: any;
+  let mockShiftStore: MockShiftStore;
 
   const mockMasterShifts: MasterShift[] = [
     {
@@ -55,7 +61,7 @@ describe('ShiftSetup Component', () => {
       clearErrors: vi.fn(),
     };
 
-    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore);
+    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore as unknown as ReturnType<typeof useShiftStore>);
   });
 
   afterEach(() => {
@@ -63,9 +69,21 @@ describe('ShiftSetup Component', () => {
   });
 
   const mountShiftSetup = (form?: StartShiftPayload) => {
+    const targetForm = form || createMockForm();
     return mount(ShiftSetup, {
       props: {
-        form: form || createMockForm(),
+        shiftId: targetForm.shift_id,
+        openingBalance: targetForm.opening_balance,
+        notes: targetForm.notes ?? '',
+        'onUpdate:shiftId': (value: number) => {
+          targetForm.shift_id = value;
+        },
+        'onUpdate:openingBalance': (value: number) => {
+          targetForm.opening_balance = value;
+        },
+        'onUpdate:notes': (value: string) => {
+          targetForm.notes = value;
+        },
       },
       global: {
         stubs: {

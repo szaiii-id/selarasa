@@ -1,3 +1,4 @@
+import type { Component } from 'vue';
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import AuthLayout from '@shared/layouts/AuthLayout.vue';
 import PosLayout from '@/layouts/PosLayout.vue';
@@ -8,7 +9,7 @@ import { useShiftStore } from '@/features/shift/stores/shiftStore';
 
 declare module 'vue-router' {
   interface RouteMeta {
-    layout?: typeof AuthLayout | typeof PosLayout | any;
+    layout?: Component;
     requiresAuth?: boolean;
     requiresShift?: boolean;
   }

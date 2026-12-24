@@ -13,7 +13,7 @@ describe('MaterialFilterBar.vue (Component Testing)', () => {
     { value: 3, label: 'Sugar' },
   ];
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MaterialFilterBar, {
       props: {
         search: '',
@@ -640,7 +640,7 @@ describe('MaterialFilterBar.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
       const input = wrapper.find('input[type="text"]');
       const selects = wrapper.findAll('select');
 

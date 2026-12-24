@@ -31,6 +31,8 @@ const classes = computed(() => {
       return 'bg-error/15 text-error';
     case 'inactive':
       return 'bg-text-disabled/15 text-text-disabled';
+    default:
+      return 'bg-text-disabled/15 text-text-disabled';
   }
 });
 
@@ -40,6 +42,7 @@ const label = computed(() => {
     case 'low': return 'Low';
     case 'out': return 'Out';
     case 'inactive': return 'Inactive';
+    default: return 'Inactive';
   }
 });
 </script>

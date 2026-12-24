@@ -120,28 +120,6 @@ test.describe('Alur Inventory Lanjutan (E2E - Full Journey)', () => {
     await dismissSuccess(page, 'Satuan Dibuat');
   };
 
-  const createConversionViaUi = async (
-    page: Page,
-    conversion: { from: string; to: string; multiplier: string },
-    tab: 'global' | 'ingredient' = 'global',
-  ): Promise<void> => {
-    await openUnitsPage(page, tab);
-    await page.getByRole('button', { name: 'Tambah Konversi' }).click();
-
-    const dialog = dialogByTitle(page, 'Tambah Konversi');
-    await expect(dialog).toBeVisible({ timeout: 10000 });
-
-    const selects = dialog.locator('select');
-    const fromSelect = selects.nth(0);
-    const toSelect = selects.nth(1);
-
-    await fromSelect.selectOption(await optionValueByText(fromSelect, conversion.from));
-    await toSelect.selectOption(await optionValueByText(toSelect, conversion.to));
-    await dialog.locator('input[placeholder="12"]').fill(conversion.multiplier);
-
-    await dialog.getByRole('button', { name: 'Tambah Konversi' }).click();
-  };
-
   const createMaterialViaUi = async (
     page: Page,
     material: { sku: string; name: string; baseUnit: string },

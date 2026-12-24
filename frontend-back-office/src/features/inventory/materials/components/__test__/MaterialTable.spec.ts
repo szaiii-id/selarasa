@@ -24,7 +24,7 @@ describe('MaterialTable.vue (Component Testing)', () => {
       ...overrides,
     } as RawMaterial);
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MaterialTable, {
       props: {
         materials: [],
@@ -181,7 +181,7 @@ describe('MaterialTable.vue (Component Testing)', () => {
       const wrapper = createWrapper({
         materials: [
           createMaterial({
-            category: { id: 1, name: 'Dairy' } as any,
+            category: { id: 1, name: 'Dairy' } as unknown as never,
           }),
         ],
       });
@@ -191,7 +191,7 @@ describe('MaterialTable.vue (Component Testing)', () => {
 
     it('[Happy Path] menampilkan "—" jika category null', () => {
       const wrapper = createWrapper({
-        materials: [createMaterial({ category: null as any })],
+        materials: [createMaterial({ category: null as unknown as never })],
       });
 
       expect(wrapper.text()).toContain('—');
@@ -654,7 +654,7 @@ describe('MaterialTable.vue (Component Testing)', () => {
   describe('Edge Cases & Corner Cases', () => {
     it('[Edge Case] current_stock string → dikonversi ke number', () => {
       const wrapper = createWrapper({
-        materials: [createMaterial({ current_stock: '50.5' as any })],
+        materials: [createMaterial({ current_stock: '50.5' as unknown as never })],
       });
 
       const display = wrapper.findComponent({ name: 'UnitDisplay' });
@@ -663,7 +663,7 @@ describe('MaterialTable.vue (Component Testing)', () => {
 
     it('[Edge Case] minimum_stock string → dikonversi ke number', () => {
       const wrapper = createWrapper({
-        materials: [createMaterial({ minimum_stock: '15' as any })],
+        materials: [createMaterial({ minimum_stock: '15' as unknown as never })],
       });
 
       expect(wrapper.text()).toContain('15.00');
@@ -679,7 +679,7 @@ describe('MaterialTable.vue (Component Testing)', () => {
 
     it('[Corner Case] material tanpa category → render "—"', () => {
       const wrapper = createWrapper({
-        materials: [createMaterial({ category: null as any })],
+        materials: [createMaterial({ category: null as unknown as never })],
       });
 
       expect(wrapper.text()).toContain('—');

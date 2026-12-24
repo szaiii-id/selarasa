@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils';
 import LogoutModal from '../LogoutModal.vue';
 
 describe('LogoutModal.vue (Common Component Testing)', () => {
-  const mountModal = async (propsData: any = {}) => {
+  const mountModal = async (propsData: Record<string, unknown> = {}) => {
     const wrapper = mount(LogoutModal, {
       props: {
         isOpen: false,

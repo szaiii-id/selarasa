@@ -25,7 +25,6 @@ const settleBillId = ref<number | null>(null);
 const receiptOrder = ref<PosOrder | null>(null);
 const isReceiptOpen = ref(false);
 
-const areas = computed(() => diningStore.areas);
 const allTables = computed<DiningTableSummary[]>(() => diningStore.areas.flatMap((area) => area.tables));
 const visibleAreas = computed(() =>
   activeAreaId.value === null ? diningStore.areas : diningStore.areas.filter((area) => area.id === activeAreaId.value),

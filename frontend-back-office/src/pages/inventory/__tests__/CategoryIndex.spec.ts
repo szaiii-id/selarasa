@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { ref, computed } from 'vue';
+import { ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import CategoryIndex from '../CategoryIndex.vue';
 import type { RawMaterialCategory } from '@/features/inventory/types/inventory';
@@ -57,7 +57,7 @@ vi.mock('@/shared/composables/useTableFilters', () => ({
 }));
 
 vi.mock('@/shared/composables/useModal', () => ({
-  useModal: vi.fn((initialData: any) => ({
+  useModal: vi.fn((initialData: unknown) => ({
     isOpen: ref(false),
     data: ref(initialData),
     open: vi.fn(),

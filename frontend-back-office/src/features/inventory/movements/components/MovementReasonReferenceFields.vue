@@ -2,7 +2,7 @@
 import { useId } from 'vue';
 
 const reasonId = useId();
-const referenceId = useId();
+const referenceInputId = useId();
 
 defineProps<{
   reason: string;
@@ -72,12 +72,12 @@ const applyReason = (text: string) => {
 
   <!-- Reference ID -->
   <div>
-    <label :for="referenceId" class="block text-[10px] font-bold uppercase tracking-widest text-text-secondary mb-2">
+    <label :for="referenceInputId" class="block text-[10px] font-bold uppercase tracking-widest text-text-secondary mb-2">
       ID Referensi
       <span class="text-text-disabled font-normal normal-case">(opsional)</span>
     </label>
     <input
-      :id="referenceId"
+      :id="referenceInputId"
       :value="referenceId"
       @input="onReferenceInput"
       type="text"

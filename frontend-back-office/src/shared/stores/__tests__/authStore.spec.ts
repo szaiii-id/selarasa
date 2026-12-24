@@ -38,10 +38,10 @@ describe('useAuthStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(authApi.login).mockResolvedValueOnce({
         data: { data: { user: mockUser } },
-      } as any);
+      } as unknown as never);
       vi.mocked(authApi.getUser).mockResolvedValueOnce({
         data: { data: { user: mockUser, accessible_outlets: [], default_outlet_id: null } },
-      } as any);
+      } as unknown as never);
 
       const success = await store.login({ username: 'admin', password: 'password123' });
 
@@ -167,11 +167,11 @@ describe('useAuthStore (Function-Level Unit Testing)', () => {
       // Panggilan API login KEDUA (hasil retry) berhasil
       vi.mocked(authApi.login).mockResolvedValueOnce({
         data: { data: { user: { id: 'uuid-1', username: 'admin', name: 'Admin', role: 'admin' } } },
-      } as any);
+      } as unknown as never);
       // Mock getUser (dipanggil oleh fetchUser setelah login) agar outlet terhidrasi
       vi.mocked(authApi.getUser).mockResolvedValueOnce({
         data: { data: { user: { id: 'uuid-1', username: 'admin', name: 'Admin', role: 'admin' }, accessible_outlets: [], default_outlet_id: null } },
-      } as any);
+      } as unknown as never);
 
       const success = await store.login({ username: 'admin', password: '123' });
 
@@ -200,7 +200,7 @@ describe('useAuthStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(authApi.login).mockResolvedValueOnce({
         data: { data: {} }, 
-      } as any);
+      } as unknown as never);
 
       const success = await store.login({ username: 'admin', password: 'password123' });
 

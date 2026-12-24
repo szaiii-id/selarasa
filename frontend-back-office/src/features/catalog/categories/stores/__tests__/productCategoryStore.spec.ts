@@ -54,7 +54,7 @@ describe('useProductCategoryStore', () => {
         data: rows,
         meta: { current_page: 2, last_page: 4, per_page: 15, total: 50 },
       },
-    } as any);
+    } as unknown as never);
 
     await store.fetchCategories({ page: 2, search: 'a' });
 
@@ -75,7 +75,7 @@ describe('useProductCategoryStore', () => {
 
     vi.mocked(catalogCategoryApi.getCategories).mockResolvedValueOnce({
       data: { data: [] },
-    } as any);
+    } as unknown as never);
 
     await store.fetchCategories();
 
@@ -105,7 +105,7 @@ describe('useProductCategoryStore', () => {
 
     vi.mocked(catalogCategoryApi.getCategories).mockResolvedValueOnce({
       data: { data: options },
-    } as any);
+    } as unknown as never);
 
     await store.fetchAllCategories();
 
@@ -125,8 +125,8 @@ describe('useProductCategoryStore', () => {
       return { promise, resolve };
     };
 
-    const list = deferred<any>();
-    const options = deferred<any>();
+    const list = deferred<unknown>();
+    const options = deferred<unknown>();
 
     vi.mocked(catalogCategoryApi.getCategories)
       .mockReturnValueOnce(list.promise)
@@ -154,7 +154,7 @@ describe('useProductCategoryStore', () => {
 
     vi.mocked(catalogCategoryApi.createCategory).mockResolvedValueOnce({
       data: { data: created },
-    } as any);
+    } as unknown as never);
 
     const result = await store.createCategory(payload);
 
@@ -196,7 +196,7 @@ describe('useProductCategoryStore', () => {
   it('updateCategory() returns true on success', async () => {
     const store = useProductCategoryStore();
 
-    vi.mocked(catalogCategoryApi.updateCategory).mockResolvedValueOnce({} as any);
+    vi.mocked(catalogCategoryApi.updateCategory).mockResolvedValueOnce({} as unknown as never);
 
     const ok = await store.updateCategory(7, payload);
 
@@ -224,7 +224,7 @@ describe('useProductCategoryStore', () => {
   it('deleteCategory() returns true on success', async () => {
     const store = useProductCategoryStore();
 
-    vi.mocked(catalogCategoryApi.deleteCategory).mockResolvedValueOnce({} as any);
+    vi.mocked(catalogCategoryApi.deleteCategory).mockResolvedValueOnce({} as unknown as never);
 
     await expect(store.deleteCategory(3)).resolves.toBe(true);
     expect(catalogCategoryApi.deleteCategory).toHaveBeenCalledWith(3);
@@ -282,7 +282,7 @@ describe('useProductCategoryStore', () => {
 
     vi.mocked(catalogCategoryApi.getCategoryById).mockResolvedValueOnce({
       data: { data: row },
-    } as any);
+    } as unknown as never);
     await expect(store.fetchCategoryById(5)).resolves.toEqual(row);
 
     vi.mocked(catalogCategoryApi.getCategoryById).mockRejectedValueOnce({

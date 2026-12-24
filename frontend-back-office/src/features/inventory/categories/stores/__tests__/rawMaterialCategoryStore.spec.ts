@@ -34,7 +34,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValueOnce({
         data: { data: mockCategories, meta: mockMeta },
-      } as any);
+      } as unknown as never);
 
       await store.fetchCategories({ page: 2 });
 
@@ -53,7 +53,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValueOnce({
         data: { data: mockAll },
-      } as any);
+      } as unknown as never);
 
       await store.fetchCategories({ all: 'true' });
 
@@ -69,7 +69,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategoryById).mockResolvedValueOnce({
         data: { data: mockCategory },
-      } as any);
+      } as unknown as never);
 
       const result = await store.fetchCategoryById(7);
 
@@ -85,7 +85,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createCategory).mockResolvedValueOnce({
         data: { data: responseData },
-      } as any);
+      } as unknown as never);
 
       const result = await store.createCategory(payload);
 
@@ -98,7 +98,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
       const store = useRawMaterialCategoryStore();
       const payload: RawMaterialCategoryPayload = { name: 'Updated', is_active: false };
 
-      vi.mocked(inventoryApi.updateCategory).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.updateCategory).mockResolvedValueOnce({} as unknown as never);
 
       const success = await store.updateCategory(7, payload);
 
@@ -110,7 +110,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
     it('[Happy Path] deleteCategory() memanggil API dan mengembalikan true saat sukses', async () => {
       const store = useRawMaterialCategoryStore();
 
-      vi.mocked(inventoryApi.deleteCategory).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.deleteCategory).mockResolvedValueOnce({} as unknown as never);
 
       const success = await store.deleteCategory(7);
 
@@ -279,7 +279,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValueOnce({
         data: { data: [] }, // tanpa meta
-      } as any);
+      } as unknown as never);
 
       await store.fetchCategories();
 
@@ -294,7 +294,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchCategories();
 
@@ -306,7 +306,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchCategories({ all: 'false' });
 
@@ -318,7 +318,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategoryById).mockResolvedValueOnce({
         data: { data: { id: 0, name: 'Zero' } },
-      } as any);
+      } as unknown as never);
 
       await store.fetchCategoryById(0);
 
@@ -330,7 +330,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createCategory).mockResolvedValueOnce({
         data: { data: { id: 1 } },
-      } as any);
+      } as unknown as never);
 
       await store.createCategory({} as RawMaterialCategoryPayload);
 
@@ -360,7 +360,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchCategories();
 
@@ -375,7 +375,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockImplementationOnce(async () => {
         loadingDuringRequest = store.isLoading;
-        return { data: { data: [], meta: {} } } as any;
+        return { data: { data: [], meta: {} } } as unknown as never;
       });
 
       await store.fetchCategories();
@@ -414,7 +414,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createCategory).mockResolvedValueOnce({
         data: { data: { id: 99, name: 'New' } },
-      } as any);
+      } as unknown as never);
 
       await store.createCategory({ name: 'New' });
 
@@ -426,7 +426,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createCategory).mockResolvedValueOnce({
         data: {},
-      } as any);
+      } as unknown as never);
 
       const result = await store.createCategory({ name: 'Test' });
 
@@ -438,7 +438,7 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValue({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchCategories();
       expect(store.isLoading).toBe(false);
@@ -454,13 +454,13 @@ describe('useRawMaterialCategoryStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValueOnce({
         data: { data: paginatedData, meta: {} },
-      } as any);
+      } as unknown as never);
       await store.fetchCategories();
       expect(store.categories).toEqual(paginatedData);
 
       vi.mocked(inventoryApi.getCategories).mockResolvedValueOnce({
         data: { data: allData },
-      } as any);
+      } as unknown as never);
       await store.fetchCategories({ all: 'true' });
 
       // categories TIDAK berubah, allCategories terisi

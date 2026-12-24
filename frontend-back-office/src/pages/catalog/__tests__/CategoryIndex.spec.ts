@@ -77,12 +77,12 @@ describe('CategoryIndex.vue', () => {
         data: [row()],
         meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
       },
-    } as any);
+    } as unknown as never);
     vi.mocked(catalogCategoryApi.createCategory).mockResolvedValue({
       data: { data: row({ id: 2, name: 'Drink' }) },
-    } as any);
-    vi.mocked(catalogCategoryApi.updateCategory).mockResolvedValue({} as any);
-    vi.mocked(catalogCategoryApi.deleteCategory).mockResolvedValue({} as any);
+    } as unknown as never);
+    vi.mocked(catalogCategoryApi.updateCategory).mockResolvedValue({} as unknown as never);
+    vi.mocked(catalogCategoryApi.deleteCategory).mockResolvedValue({} as unknown as never);
   });
 
   // =========================================================================
@@ -232,7 +232,7 @@ describe('CategoryIndex.vue', () => {
         data: [row()],
         meta: { current_page: 2, last_page: 5, per_page: 15, total: 50 },
       },
-    } as any);
+    } as unknown as never);
 
     const wrapper = mountPage();
     await flushPromises();

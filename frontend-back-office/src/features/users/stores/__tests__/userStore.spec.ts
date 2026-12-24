@@ -35,7 +35,7 @@ describe('useUserStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(userApi.getUsers).mockResolvedValueOnce({
         data: { data: mockUsers, meta: mockMeta },
-      } as any);
+      } as unknown as never);
 
       const success = await store.fetchUsers({ page: 2 });
 
@@ -51,8 +51,8 @@ describe('useUserStore (Function-Level Unit Testing)', () => {
       const payload: UserPayload = { name: 'Kasir', username: 'kasir', role: 'cashier' };
       const responseData = { id: '2', pin_code: '123456', ...payload };
 
-      vi.mocked(userApi.createUser).mockResolvedValueOnce({ data: { data: responseData } } as any);
-      vi.mocked(userApi.getUsers).mockResolvedValueOnce({ data: { data: [], meta: {} } } as any);
+      vi.mocked(userApi.createUser).mockResolvedValueOnce({ data: { data: responseData } } as unknown as never);
+      vi.mocked(userApi.getUsers).mockResolvedValueOnce({ data: { data: [], meta: {} } } as unknown as never);
 
       const result = await store.createUser(payload);
 
@@ -159,7 +159,7 @@ describe('useUserStore (Function-Level Unit Testing)', () => {
       // Simulasi backend mengembalikan JSON rusak (tanpa object 'meta')
       vi.mocked(userApi.getUsers).mockResolvedValueOnce({
         data: { data: [] } // Tidak ada .meta
-      } as any);
+      } as unknown as never);
 
       await store.fetchUsers();
 
@@ -181,8 +181,8 @@ describe('useUserStore (Function-Level Unit Testing)', () => {
       store.pagination.current_page = 4;
       store.pagination.per_page = 15;
 
-      vi.mocked(userApi.updateUser).mockResolvedValueOnce({} as any);
-      vi.mocked(userApi.getUsers).mockResolvedValueOnce({ data: { data: [] } } as any);
+      vi.mocked(userApi.updateUser).mockResolvedValueOnce({} as unknown as never);
+      vi.mocked(userApi.getUsers).mockResolvedValueOnce({ data: { data: [] } } as unknown as never);
 
       await store.updateUser('1', { name: 'Update' });
 
@@ -197,7 +197,7 @@ describe('useUserStore (Function-Level Unit Testing)', () => {
       // API mereturn { data: { id: ... } } alih-alih { data: { data: { id: ... } } }
       vi.mocked(userApi.getUserById).mockResolvedValueOnce({
         data: mockRawData 
-      } as any);
+      } as unknown as never);
 
       const result = await store.fetchUserById('uuid-99');
 

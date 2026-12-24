@@ -46,9 +46,32 @@ vi.mock('@/features/shift/composables/useCurrencyInput', () => ({
   }),
 }));
 
+type HandoverTestForm = {
+  to_user_id: string;
+  to_user_pin: string;
+  pin_code: string;
+  amount_counted: number;
+  notes: string;
+};
+
+type MockShiftStore = {
+  currentShift: { user_id: string; shift_id: number } | null;
+  activeCashiers: User[];
+  errorMessage: string | null;
+  validationErrors: Record<string, string[]>;
+  isLoading: boolean;
+  clearErrors: ReturnType<typeof vi.fn>;
+  fetchActiveCashiers: ReturnType<typeof vi.fn>;
+  handoverShift: ReturnType<typeof vi.fn>;
+};
+
+type MockAuthStore = {
+  user: { id: string; name: string; username: string } | null;
+};
+
 describe('HandoverShift Component', () => {
-  let mockShiftStore: any;
-  let mockAuthStore: any;
+  let mockShiftStore: MockShiftStore;
+  let mockAuthStore: MockAuthStore;
 
   const mockCashiers: User[] = [
     { id: 'uuid-1', name: 'John Doe', username: 'johndoe', role: 'cashier', is_active: true },
@@ -77,8 +100,8 @@ describe('HandoverShift Component', () => {
       user: { id: 'uuid-1', name: 'John Doe', username: 'johndoe' },
     };
 
-    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore);
-    vi.mocked(useAuthStore).mockReturnValue(mockAuthStore);
+    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore as unknown as ReturnType<typeof useShiftStore>);
+    vi.mocked(useAuthStore).mockReturnValue(mockAuthStore as unknown as ReturnType<typeof useAuthStore>);
   });
 
   afterEach(() => {
@@ -149,7 +172,7 @@ describe('HandoverShift Component', () => {
       const wrapper = mountHandoverShift();
 
       // Akses form langsung melalui vm
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: HandoverTestForm };
       
       // Set form values langsung
       vm.form.to_user_id = 'uuid-2';
@@ -185,7 +208,7 @@ describe('HandoverShift Component', () => {
     });
 
     it('[Happy Path] Tidak fetch cashiers jika sudah ada', async () => {
-      const wrapper = mountHandoverShift(true);
+      mountHandoverShift(true);
       await flushPromises();
 
       expect(mockShiftStore.fetchActiveCashiers).not.toHaveBeenCalled();

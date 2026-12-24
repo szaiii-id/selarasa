@@ -42,7 +42,7 @@ describe('useCategoryOptions Composable (Function-Level Unit Testing)', () => {
     // Reset store state tiap test
     allCategoriesRef.value = [];
 
-    vi.mocked(useRawMaterialCategoryStore).mockReturnValue(storeMock as any);
+    vi.mocked(useRawMaterialCategoryStore).mockReturnValue(storeMock as unknown as never);
 
     // ⚠️ PENTING: `hasFetchedOnce` adalah module-level variable di composable.
     // Ia bertahan antar test dalam file yang sama. Kita reset dengan

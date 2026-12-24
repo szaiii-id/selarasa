@@ -34,7 +34,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(shiftApi.getShifts).mockResolvedValueOnce({
         data: { data: mockShifts }
-      } as any);
+      } as unknown as never);
 
       const success = await store.fetchMasterShifts();
 
@@ -51,7 +51,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
         data: { data: mockShifts, meta: mockMeta }
-      } as any);
+      } as unknown as never);
 
       const success = await store.fetchCashierShifts({ page: 2 });
 
@@ -72,10 +72,10 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
 
       store.pagination.current_page = 3;
 
-      vi.mocked(shiftApi.forceCloseShift).mockResolvedValueOnce({} as any);
+      vi.mocked(shiftApi.forceCloseShift).mockResolvedValueOnce({} as unknown as never);
       vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
         data: { data: [], meta: {} }
-      } as any);
+      } as unknown as never);
 
       const success = await store.forceCloseShift(123, payload);
 
@@ -95,7 +95,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       });
       vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
         data: { data: [], meta: {} }
-      } as any);
+      } as unknown as never);
 
       const success = await store.forceCloseShift(123, {
         expected_version: 0,
@@ -120,7 +120,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       });
       vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
         data: { data: [], meta: {} }
-      } as any);
+      } as unknown as never);
 
       const success = await store.forceCloseShift(123, {
         expected_version: 0,
@@ -268,7 +268,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       
       vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
         data: { data: [] }
-      } as any);
+      } as unknown as never);
 
       await store.fetchCashierShifts();
 
@@ -282,7 +282,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       
       vi.mocked(shiftApi.getShifts).mockResolvedValueOnce({
         data: {}
-      } as any);
+      } as unknown as never);
 
       await store.fetchMasterShifts();
 
@@ -295,7 +295,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       
       vi.mocked(shiftApi.getShifts).mockResolvedValueOnce({
         data: mockShifts
-      } as any);
+      } as unknown as never);
 
       await store.fetchMasterShifts();
 
@@ -313,8 +313,8 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       store.pagination.current_page = 4;
       store.pagination.per_page = 15;
 
-      vi.mocked(shiftApi.forceCloseShift).mockResolvedValueOnce({} as any);
-      vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({ data: { data: [] } } as any);
+      vi.mocked(shiftApi.forceCloseShift).mockResolvedValueOnce({} as unknown as never);
+      vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({ data: { data: [] } } as unknown as never);
 
       await store.forceCloseShift(1, { expected_balance: 500000, notes: 'Test' });
 
@@ -327,7 +327,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
         data: { data: [], meta: { per_page: 25 } }
-      } as any);
+      } as unknown as never);
 
       await store.fetchCashierShifts();
 
@@ -341,7 +341,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(shiftApi.getCashierShifts).mockResolvedValueOnce({
         data: { data: [], meta: {} }
-      } as any);
+      } as unknown as never);
 
       await store.fetchCashierShifts({ per_page: 50, status: 'open' });
 
@@ -355,7 +355,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       
       vi.mocked(shiftApi.getShifts).mockImplementationOnce(async () => {
         loadingDuringRequest = store.isLoading;
-        return { data: { data: [] } } as any;
+        return { data: { data: [] } } as unknown as never;
       });
 
       await store.fetchMasterShifts();
@@ -370,7 +370,7 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(shiftApi.getShifts).mockResolvedValueOnce({
         data: { data: [] }
-      } as any);
+      } as unknown as never);
 
       await store.fetchMasterShifts();
 
@@ -381,8 +381,8 @@ describe('useShiftStore (Function-Level Unit Testing)', () => {
       const store = useShiftStore();
       store.validationErrors = { name: ['Old error'] };
 
-      vi.mocked(shiftApi.createShift).mockResolvedValueOnce({} as any);
-      vi.mocked(shiftApi.getShifts).mockResolvedValueOnce({ data: { data: [] } } as any);
+      vi.mocked(shiftApi.createShift).mockResolvedValueOnce({} as unknown as never);
+      vi.mocked(shiftApi.getShifts).mockResolvedValueOnce({ data: { data: [] } } as unknown as never);
 
       await store.createMasterShift({ name: 'New Shift' });
 

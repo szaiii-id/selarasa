@@ -8,7 +8,7 @@ import DenominationCounter from '@/features/shift/components/DenominationCounter
 import { useCurrencyInput } from '@/features/shift/composables/useCurrencyInput';
 import { formatRupiah, moneyStringFromInput, toMinorUnits } from '@shared/utils/money';
 
-const props = defineProps<{
+defineProps<{
   isOpen: boolean;
 }>();
 
@@ -217,6 +217,7 @@ const finish = (): void => {
       <!-- Step 2: PIN -->
       <ShiftPin
         v-else-if="currentStep === 2"
+        v-model:pin-code="pinForm.pin_code"
         :form="pinForm"
         :is-closing="true"
         @back="currentStep = 1; shiftStore.clearErrors()"

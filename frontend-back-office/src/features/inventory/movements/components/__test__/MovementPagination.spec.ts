@@ -6,7 +6,7 @@ describe('MovementPagination.vue (Component Testing)', () => {
   // ==========================================================
   // HELPER
   // ==========================================================
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MovementPagination, {
       props: {
         currentPage: 1,
@@ -466,7 +466,7 @@ describe('MovementPagination.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
       const buttons = wrapper.findAll('button');
 
       expect(wrapper.find('[data-testid="page"]').text()).toBe('3');
@@ -496,7 +496,7 @@ describe('MovementPagination.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
       const buttons = wrapper.findAll('button');
 
       expect(buttons[0]!.attributes('disabled')).toBeDefined();

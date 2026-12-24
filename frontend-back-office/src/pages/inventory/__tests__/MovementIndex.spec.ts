@@ -32,7 +32,7 @@ vi.mock('@/shared/composables/useTableFilters', () => ({
 }));
 
 // Unit master dipakai untuk memetakan input_unit_id → kode satuan.
-const mockUnits = ref<any[]>([]);
+const mockUnits = ref<unknown[]>([]);
 const mockFetchUnits = vi.fn();
 
 vi.mock('@/features/inventory/units/stores/unitStore', () => ({
@@ -43,7 +43,7 @@ vi.mock('@/features/inventory/units/stores/unitStore', () => ({
 }));
 
 vi.mock('@/shared/composables/useModal', () => ({
-  useModal: vi.fn((initialData: any) => ({
+  useModal: vi.fn((initialData: unknown) => ({
     isOpen: ref(false),
     data: ref(initialData),
     open: vi.fn(),
@@ -263,7 +263,7 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
       const wrapper = createWrapper();
 
       const filterBar = wrapper.findComponent({ name: 'MovementFilterBar' });
-      const options = filterBar.props('materialOptions') as any[];
+      const options = filterBar.props('materialOptions') as unknown[];
 
       expect(options).toHaveLength(2);
       expect(options[0]).toMatchObject({
@@ -279,15 +279,15 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
       materialStore.materials = [
         createMaterial({
           id: 1,
-          current_stock: '50.5' as any,
-          minimum_stock: '10' as any,
+          current_stock: '50.5' as unknown as never,
+          minimum_stock: '10' as unknown as never,
         }),
       ];
 
       const wrapper = createWrapper();
 
       const filterBar = wrapper.findComponent({ name: 'MovementFilterBar' });
-      const options = filterBar.props('materialOptions') as any[];
+      const options = filterBar.props('materialOptions') as unknown[];
 
       expect(options[0].currentStock).toBe(50.5);
       expect(options[0].minimumStock).toBe(10);

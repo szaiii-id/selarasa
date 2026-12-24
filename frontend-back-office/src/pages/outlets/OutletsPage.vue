@@ -74,7 +74,7 @@ const load = async (): Promise<void> => {
       is_active: o.is_active,
       is_primary: false,
     })));
-  } catch (e) {
+  } catch {
     // ignore
   }
 };
@@ -85,12 +85,10 @@ const create = async (): Promise<void> => {
     showCreate.value = false;
     form.value = { code: '', name: '', timezone: 'Asia/Jakarta' };
     await load();
-  } catch (e) {
+  } catch {
     // ignore
   }
 };
 
 onMounted(load);
 </script>
-EOF
-echo done

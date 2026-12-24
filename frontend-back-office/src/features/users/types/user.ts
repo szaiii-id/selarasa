@@ -22,6 +22,15 @@ export interface User {
 }
 
 /**
+ * User created by the API; includes the one-time PIN when generated.
+ */
+export interface UserCreationResult {
+  id: string;
+  username?: string;
+  pin_code?: string | null;
+}
+
+/**
  * Payload for creating or updating a user.
  */
 export interface UserPayload {

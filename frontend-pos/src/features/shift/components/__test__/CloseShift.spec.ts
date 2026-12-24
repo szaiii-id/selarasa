@@ -41,8 +41,24 @@ vi.mock('@/features/shift/composables/useCurrencyInput', () => ({
   }),
 }));
 
+type CloseShiftVm = {
+  counted: number;
+  countedTouched: boolean;
+  pinForm: { pin_code: string };
+  closingNote: string;
+};
+
+type MockShiftStore = {
+  errorMessage: string | null;
+  validationErrors: Record<string, string[]>;
+  isLoading: boolean;
+  lastZReport: unknown;
+  clearErrors: ReturnType<typeof vi.fn>;
+  closeShift: ReturnType<typeof vi.fn>;
+};
+
 describe('CloseShift Component', () => {
-  let mockShiftStore: any;
+  let mockShiftStore: MockShiftStore;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -51,11 +67,12 @@ describe('CloseShift Component', () => {
       errorMessage: null,
       validationErrors: {},
       isLoading: false,
+      lastZReport: null,
       clearErrors: vi.fn(),
       closeShift: vi.fn(),
     };
 
-    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore);
+    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore as unknown as ReturnType<typeof useShiftStore>);
   });
 
   afterEach(() => {
@@ -78,7 +95,7 @@ describe('CloseShift Component', () => {
 
   // Helper untuk pindah ke step 2
   const goToStep2 = async (wrapper: VueWrapper): Promise<void> => {
-    const vm = wrapper.vm as any;
+    const vm = wrapper.vm as unknown as CloseShiftVm;
     vm.counted = 1000000;
     vm.countedTouched = true;
     await flushPromises();
@@ -149,7 +166,7 @@ describe('CloseShift Component', () => {
 
     it('[Edge Case] Mengizinkan closing_balance 0 (laci kosong)', async () => {
       const wrapper = mountCloseShift();
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as CloseShiftVm;
       vm.counted = 0;
       vm.countedTouched = true;
 
@@ -169,7 +186,7 @@ describe('CloseShift Component', () => {
 
     it('[Happy Path] Memanggil clearErrors saat goToStep2', async () => {
       const wrapper = mountCloseShift();
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as CloseShiftVm;
       vm.counted = 1000000;
       vm.countedTouched = true;
 
@@ -181,7 +198,7 @@ describe('CloseShift Component', () => {
 
     it('[Happy Path] Mereset pin_code saat pindah ke step 2', async () => {
       const wrapper = mountCloseShift();
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as CloseShiftVm;
       vm.counted = 1000000;
       vm.countedTouched = true;
       vm.pinForm.pin_code = '123';
@@ -221,7 +238,7 @@ describe('CloseShift Component', () => {
 
       await goToStep2(wrapper);
 
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as CloseShiftVm;
       vm.pinForm.pin_code = '123456';
       await flushPromises();
 
@@ -244,7 +261,7 @@ describe('CloseShift Component', () => {
       
       await goToStep2(wrapper);
 
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as CloseShiftVm;
       vm.pinForm.pin_code = '123';
       await flushPromises();
 
@@ -271,7 +288,7 @@ describe('CloseShift Component', () => {
 
     it('[Happy Path] Mereset form saat modal ditutup', async () => {
       const wrapper = mountCloseShift();
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as CloseShiftVm;
       
       vm.counted = 1000000;
       vm.pinForm.pin_code = '123456';

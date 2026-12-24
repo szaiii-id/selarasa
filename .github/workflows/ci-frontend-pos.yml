@@ -99,6 +99,10 @@ jobs:
         working-directory: ./frontend-pos
         run: npm install
 
+      - name: Lint
+        working-directory: ./frontend-pos
+        run: npm run lint
+
       - name: Run Unit Tests (Vitest)
         working-directory: ./frontend-pos
         run: npx vitest run

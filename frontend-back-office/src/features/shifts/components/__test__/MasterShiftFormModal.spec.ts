@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import MasterShiftFormModal from '../MasterShiftFormModal.vue';
 import type { MasterShift } from '@/features/shifts/types/shift';
@@ -268,7 +268,7 @@ describe('MasterShiftFormModal Component', () => {
       await saveButton.trigger('click');
       const emitted = wrapper.emitted('submit');
       expect(emitted).toBeTruthy();
-      expect((emitted?.[0]?.[0] as any)?.is_active).toBe(false);
+      expect((emitted?.[0]?.[0] as unknown as Record<string, unknown>)?.is_active).toBe(false);
     });
   });
 });

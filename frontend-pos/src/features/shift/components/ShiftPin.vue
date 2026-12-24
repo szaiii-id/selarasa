@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import type { StartShiftPayload } from '@/features/shift/types/shift';
 import { usePinKeyboard } from '@/features/shift/composables/usePinKeyboard';
 
 const props = defineProps<{
-  // Only pin_code is mutated; balances are display-only and may arrive as
-  // bcmath strings from the API.
+  // Balances are display-only and may arrive as bcmath strings from the API.
   form: {
-    pin_code: string;
+    pin_code?: string;
     opening_balance?: string | number;
     closing_balance?: string | number;
     amount_counted?: string | number;
@@ -17,8 +16,28 @@ const props = defineProps<{
   isHandover?: boolean;
 }>();
 
-const emit = defineEmits(['back', 'submit']);
+const emit = defineEmits<{
+  (e: 'back'): void;
+  (e: 'submit'): void;
+  (e: 'update:pinCode', value: string): void;
+}>();
+
+const pinCode = ref(props.form.pin_code ?? '');
 const shiftStore = useShiftStore();
+
+watch(
+  () => props.form.pin_code,
+  (value) => {
+    if ((value ?? '') !== pinCode.value) {
+      pinCode.value = value ?? '';
+    }
+  },
+);
+
+const setPinCode = (value: string) => {
+  pinCode.value = value;
+  emit('update:pinCode', value);
+};
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value);
@@ -54,22 +73,22 @@ const submitButtonText = computed(() => {
 });
 
 const appendPin = (num: number) => {
-  if (props.form.pin_code.length < 6) {
-    props.form.pin_code += num.toString();
+  if (pinCode.value.length < 6) {
+    setPinCode(pinCode.value + num.toString());
     shiftStore.clearErrors();
   }
 };
 
 const deletePin = () => {
-  props.form.pin_code = props.form.pin_code.slice(0, -1);
+  setPinCode(pinCode.value.slice(0, -1));
 };
 
 const clearPin = () => {
-  props.form.pin_code = '';
+  setPinCode('');
 };
 
 const handleSubmit = () => {
-  if (props.form.pin_code.length === 6 && !shiftStore.isLoading) {
+  if (pinCode.value.length === 6 && !shiftStore.isLoading) {
     emit('submit');
   }
 };
@@ -116,7 +135,7 @@ usePinKeyboard({
         v-for="i in 6" 
         :key="i"
         class="w-5 h-5 rounded-full transition-[background-color,border-color,transform,box-shadow] duration-300 border-2"
-        :class="i <= props.form.pin_code.length ? 'bg-primary border-primary scale-125 shadow-md shadow-primary/30' : 'bg-surface border-custom-border'"
+        :class="i <= pinCode.length ? 'bg-primary border-primary scale-125 shadow-md shadow-primary/30' : 'bg-surface border-custom-border'"
       ></div>
     </div>
 
@@ -162,7 +181,7 @@ usePinKeyboard({
     <button 
       @click="handleSubmit"
       type="button"
-      :disabled="props.form.pin_code.length !== 6 || shiftStore.isLoading"
+      :disabled="pinCode.length !== 6 || shiftStore.isLoading"
       class="w-full mt-10 py-5 bg-primary text-white font-bold text-lg rounded-[2rem] hover:bg-primary/90 active:scale-[0.98] transition-[color,background-color,border-color,transform,box-shadow] duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center gap-3 shadow-xl shadow-primary/30 cursor-pointer"
     >
       <svg v-if="shiftStore.isLoading" class="animate-spin h-6 w-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

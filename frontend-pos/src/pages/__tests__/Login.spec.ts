@@ -2,7 +2,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
-import { useRouter } from 'vue-router';
 import Login from '@/pages/Login.vue';
 import { useAuthStore } from '@/shared/stores/authStore';
 

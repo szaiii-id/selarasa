@@ -45,7 +45,7 @@ const createMockAxiosResponse = <T>(data: T): AxiosResponse<T> => ({
   headers: {},
   config: {
     headers: {}
-  } as any,
+  } as unknown as AxiosResponse['config'],
 });
 
 describe('Authentication Store (useAuthStore)', () => {
@@ -128,7 +128,7 @@ describe('Authentication Store (useAuthStore)', () => {
         } 
       });
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockResolvedValueOnce(mockLoginResponse);
 
       const result = await store.login(credentials);
@@ -145,7 +145,7 @@ describe('Authentication Store (useAuthStore)', () => {
     it('[Negative Path - login] Gagal jika response tidak memiliki user data', async () => {
       const mockLoginResponse = createMockAxiosResponse({ data: null });
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockResolvedValueOnce(mockLoginResponse);
 
       const result = await store.login({});
@@ -172,7 +172,7 @@ describe('Authentication Store (useAuthStore)', () => {
           } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockRejectedValueOnce(mock422Error);
 
       const result = await store.login({});
@@ -194,7 +194,7 @@ describe('Authentication Store (useAuthStore)', () => {
           } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockRejectedValueOnce(mock401Error);
 
       await store.login({});
@@ -212,7 +212,7 @@ describe('Authentication Store (useAuthStore)', () => {
           } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockRejectedValueOnce(mock403Error);
 
       await store.login({});
@@ -222,7 +222,7 @@ describe('Authentication Store (useAuthStore)', () => {
 
     it('[Partisi 4 - Timeout Error] Menangani error "ECONNABORTED"', async () => {
       const mockTimeoutError = { code: 'ECONNABORTED' };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockRejectedValueOnce(mockTimeoutError);
 
       await store.login({});
@@ -232,7 +232,7 @@ describe('Authentication Store (useAuthStore)', () => {
 
     it('[Partisi 5 - Network Error tanpa response] Menampilkan pesan error dari error.message', async () => {
       const mockNetworkError = new Error('Network Error');
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockRejectedValueOnce(mockNetworkError);
 
       await store.login({});
@@ -242,7 +242,7 @@ describe('Authentication Store (useAuthStore)', () => {
 
     it('[Partisi 6 - Generic Server Error] Menampilkan generic server error', async () => {
       const mock500Error = { response: { status: 500 } };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockRejectedValueOnce(mock500Error);
 
       await store.login({});
@@ -264,12 +264,12 @@ describe('Authentication Store (useAuthStore)', () => {
         } 
       });
 
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login)
         .mockRejectedValueOnce(mock419Error)
         .mockResolvedValueOnce(mockLoginResponse);
       
-      vi.mocked(authApi.refreshCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.refreshCsrfCookie).mockResolvedValue(undefined);
 
       const result = await store.login({});
 
@@ -282,7 +282,7 @@ describe('Authentication Store (useAuthStore)', () => {
     it('[Edge Case - Retry 419 Gagal] Gagal total jika refresh CSRF juga gagal', async () => {
       const mock419Error = { response: { status: 419 } };
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockRejectedValueOnce(mock419Error);
       vi.mocked(authApi.refreshCsrfCookie).mockRejectedValueOnce(new Error('Refresh Failed'));
 
@@ -325,7 +325,7 @@ describe('Authentication Store (useAuthStore)', () => {
     it('[Happy Path - Logout] Sukses logout dan redirect', async () => {
       store.user = createMockUser();
       
-      vi.mocked(authApi.logout).mockResolvedValue({} as any);
+      vi.mocked(authApi.logout).mockResolvedValue({} as unknown as Awaited<ReturnType<typeof authApi.logout>>);
 
       await store.logout();
 
@@ -347,7 +347,7 @@ describe('Authentication Store (useAuthStore)', () => {
         } 
       });
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockImplementationOnce(async () => {
         expect(store.isLoading).toBe(true);
         return mockLoginResponse;
@@ -381,7 +381,7 @@ describe('Authentication Store (useAuthStore)', () => {
         } 
       });
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockResolvedValueOnce(mockLoginResponse);
 
       await store.login({});
@@ -392,7 +392,7 @@ describe('Authentication Store (useAuthStore)', () => {
     it('errorMessage direset saat login dimulai', async () => {
       store.errorMessage = 'Previous error';
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.login).mockRejectedValueOnce(new Error('New error'));
 
       await store.login({});

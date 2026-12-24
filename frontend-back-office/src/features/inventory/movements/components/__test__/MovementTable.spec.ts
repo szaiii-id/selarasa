@@ -32,7 +32,7 @@ describe('MovementTable.vue (Component Testing)', () => {
       ...overrides,
     } as StockMovement);
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MovementTable, {
       props: {
         movements: [],
@@ -167,7 +167,7 @@ describe('MovementTable.vue (Component Testing)', () => {
       const wrapper = createWrapper({
         movements: [
           createMovement({
-            raw_material: { id: 1, name: 'Coffee Beans', sku: 'RM-001', unit: 'kg', category: { id: 1, name: 'Beverages' } } as any,
+            raw_material: { id: 1, name: 'Coffee Beans', sku: 'RM-001', unit: 'kg', category: { id: 1, name: 'Beverages' } } as unknown as never,
           }),
         ],
       });
@@ -179,7 +179,7 @@ describe('MovementTable.vue (Component Testing)', () => {
       const wrapper = createWrapper({
         movements: [
           createMovement({
-            raw_material: { id: 1, name: 'Coffee', sku: 'RM-TEST-001', unit: 'kg', category: { id: 1, name: 'Beverages' } } as any,
+            raw_material: { id: 1, name: 'Coffee', sku: 'RM-TEST-001', unit: 'kg', category: { id: 1, name: 'Beverages' } } as unknown as never,
           }),
         ],
       });
@@ -227,7 +227,7 @@ describe('MovementTable.vue (Component Testing)', () => {
 
     it('[Happy Path] created_at null → "-"', () => {
       const wrapper = createWrapper({
-        movements: [createMovement({ created_at: null as any })],
+        movements: [createMovement({ created_at: null as unknown as never })],
       });
 
       expect(wrapper.text()).toContain('-');
@@ -315,7 +315,7 @@ describe('MovementTable.vue (Component Testing)', () => {
           unit: 'ML',
           base_unit_id: 3,
           category: { id: 1, name: 'Dairy' },
-        } as any,
+        } as unknown as never,
         ...overrides,
       });
 
@@ -487,7 +487,7 @@ describe('MovementTable.vue (Component Testing)', () => {
 
     it('[Happy Path] quantity string → Number() coercion', () => {
       const wrapper = createWrapper({
-        movements: [createMovement({ movement_type: 'IN', quantity: '25.5' as any })],
+        movements: [createMovement({ movement_type: 'IN', quantity: '25.5' as unknown as never })],
       });
 
       expect(wrapper.text()).toContain('+25.50');
@@ -583,7 +583,7 @@ describe('MovementTable.vue (Component Testing)', () => {
     it('[Happy Path] menampilkan nama user', () => {
       const wrapper = createWrapper({
         movements: [
-          createMovement({ user: { id: '1', name: 'Jane Smith', role: 'admin' } as any }),
+          createMovement({ user: { id: '1', name: 'Jane Smith', role: 'admin' } as unknown as never }),
         ],
       });
 
@@ -593,7 +593,7 @@ describe('MovementTable.vue (Component Testing)', () => {
     it('[Happy Path] menampilkan initials user', () => {
       const wrapper = createWrapper({
         movements: [
-          createMovement({ user: { id: '1', name: 'John Doe', role: 'admin' } as any }),
+          createMovement({ user: { id: '1', name: 'John Doe', role: 'admin' } as unknown as never }),
         ],
       });
 
@@ -603,7 +603,7 @@ describe('MovementTable.vue (Component Testing)', () => {
     it('[Happy Path] initials dari 1 kata', () => {
       const wrapper = createWrapper({
         movements: [
-          createMovement({ user: { id: '1', name: 'John', role: 'admin' } as any }),
+          createMovement({ user: { id: '1', name: 'John', role: 'admin' } as unknown as never }),
         ],
       });
 
@@ -613,7 +613,7 @@ describe('MovementTable.vue (Component Testing)', () => {
     it('[Happy Path] initials dari 3 kata → 2 huruf pertama', () => {
       const wrapper = createWrapper({
         movements: [
-          createMovement({ user: { id: '1', name: 'John Michael Doe', role: 'admin' } as any }),
+          createMovement({ user: { id: '1', name: 'John Michael Doe', role: 'admin' } as unknown as never }),
         ],
       });
 
@@ -623,7 +623,7 @@ describe('MovementTable.vue (Component Testing)', () => {
     it('[Happy Path] avatar punya bg-primary/10 atau warna lain dari array', () => {
       const wrapper = createWrapper({
         movements: [
-          createMovement({ user: { id: '1', name: 'Test User', role: 'admin' } as any }),
+          createMovement({ user: { id: '1', name: 'Test User', role: 'admin' } as unknown as never }),
         ],
       });
 
@@ -635,7 +635,7 @@ describe('MovementTable.vue (Component Testing)', () => {
   describe('User Info — without user', () => {
     it('[Happy Path] user null → "System"', () => {
       const wrapper = createWrapper({
-        movements: [createMovement({ user: null as any })],
+        movements: [createMovement({ user: null as unknown as never })],
       });
 
       expect(wrapper.text()).toContain('System');
@@ -643,7 +643,7 @@ describe('MovementTable.vue (Component Testing)', () => {
 
     it('[Happy Path] user null → icon info (bg-info/10)', () => {
       const wrapper = createWrapper({
-        movements: [createMovement({ user: null as any })],
+        movements: [createMovement({ user: null as unknown as never })],
       });
 
       expect(wrapper.find('.bg-info\\/10').exists()).toBe(true);
@@ -794,7 +794,7 @@ describe('MovementTable.vue (Component Testing)', () => {
   describe('Edge Cases & Corner Cases', () => {
     it('[Edge Case] material null → "Unknown Material"', () => {
       const wrapper = createWrapper({
-        movements: [createMovement({ raw_material: null as any })],
+        movements: [createMovement({ raw_material: null as unknown as never })],
       });
 
       expect(wrapper.text()).toContain('Unknown Material');
@@ -804,7 +804,7 @@ describe('MovementTable.vue (Component Testing)', () => {
       const wrapper = createWrapper({
         movements: [
           createMovement({
-            raw_material: { id: 1, name: 'Test', sku: null, unit: 'kg', category: null } as any,
+            raw_material: { id: 1, name: 'Test', sku: null, unit: 'kg', category: null } as unknown as never,
           }),
         ],
       });
@@ -815,7 +815,7 @@ describe('MovementTable.vue (Component Testing)', () => {
     it('[Corner Case] user name kosong → "??"', () => {
       const wrapper = createWrapper({
         movements: [
-          createMovement({ user: { id: '1', name: '', role: 'admin' } as any }),
+          createMovement({ user: { id: '1', name: '', role: 'admin' } as unknown as never }),
         ],
       });
 
@@ -875,7 +875,7 @@ describe('MovementTable.vue (Component Testing)', () => {
     it('[Corner Case] avatar size w-6 h-6', () => {
       const wrapper = createWrapper({
         movements: [
-          createMovement({ user: { id: '1', name: 'Test User', role: 'admin' } as any }),
+          createMovement({ user: { id: '1', name: 'Test User', role: 'admin' } as unknown as never }),
         ],
       });
 
@@ -902,7 +902,7 @@ describe('MovementTable.vue (Component Testing)', () => {
           <span data-testid="viewed">{{ viewed ? 'yes' : 'no' }}</span>
         `,
         // ✅ FIX: explicit return type
-        data(): { viewed: boolean; movements: any[] } {
+        data(): { viewed: boolean; movements: unknown[] } {
           return {
             viewed: false,
             movements: [
@@ -935,7 +935,7 @@ describe('MovementTable.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
 
       expect(wrapper.find('[data-testid="viewed"]').text()).toBe('no');
 

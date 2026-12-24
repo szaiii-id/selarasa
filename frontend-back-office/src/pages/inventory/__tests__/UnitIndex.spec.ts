@@ -11,7 +11,7 @@ import type { MaterialOption } from '@/features/inventory/materials/composables/
 const mockUnits = ref<Unit[]>([]);
 const mockGlobalConversions = ref<UnitConversion[]>([]);
 const mockIngredientConversions = ref<UnitConversion[]>([]);
-const mockMaterialUnits = ref<any[]>([]);
+const mockMaterialUnits = ref<unknown[]>([]);
 const mockIsLoading = ref(false);
 const mockErrorMessage = ref<string | null>(null);
 const mockValidationErrors = ref<Record<string, string[]>>({});

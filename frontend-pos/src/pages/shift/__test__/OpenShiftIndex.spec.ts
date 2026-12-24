@@ -4,7 +4,7 @@ import { mount, flushPromises, VueWrapper, DOMWrapper } from '@vue/test-utils';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useAuthStore } from '@/shared/stores/authStore';
 import OpenShiftIndex from '@/pages/shift/OpenShiftIndex.vue';
-import type { MasterShift } from '@/features/shift/types/shift';
+import type { MasterShift, StartShiftPayload } from '@/features/shift/types/shift';
 
 // Mock router
 const mockPush = vi.fn();
@@ -66,9 +66,31 @@ vi.mock('@/shared/components/common/AlertBanner.vue', () => ({
   },
 }));
 
+type MockShiftStore = {
+  currentShift: unknown;
+  masterShifts: MasterShift[];
+  errorMessage: string | null;
+  validationErrors: Record<string, string[]>;
+  isLoading: boolean;
+  isCheckingSession: boolean;
+  clearErrors: ReturnType<typeof vi.fn>;
+  fetchCurrentShift: ReturnType<typeof vi.fn>;
+  fetchMasterShifts: ReturnType<typeof vi.fn>;
+  startShift: ReturnType<typeof vi.fn>;
+};
+
+type MockAuthStore = {
+  isLoading: boolean;
+  user: unknown;
+  accessibleOutlets: Array<{ id: number; code: string; name: string }>;
+  defaultOutletId: number | null;
+  fetchUser: ReturnType<typeof vi.fn>;
+  logout: ReturnType<typeof vi.fn>;
+};
+
 describe('OpenShiftIndex Component', () => {
-  let mockShiftStore: any;
-  let mockAuthStore: any;
+  let mockShiftStore: MockShiftStore;
+  let mockAuthStore: MockAuthStore;
 
   const mockMasterShifts: MasterShift[] = [
     { id: 1, name: 'Morning Shift', start_time: '08:00:00', end_time: '16:00:00', is_active: true },
@@ -100,8 +122,8 @@ describe('OpenShiftIndex Component', () => {
       logout: vi.fn(),
     };
 
-    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore);
-    vi.mocked(useAuthStore).mockReturnValue(mockAuthStore);
+    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore as unknown as ReturnType<typeof useShiftStore>);
+    vi.mocked(useAuthStore).mockReturnValue(mockAuthStore as unknown as ReturnType<typeof useAuthStore>);
   });
 
   afterEach(() => {
@@ -201,7 +223,7 @@ describe('OpenShiftIndex Component', () => {
       mockShiftStore.masterShifts = mockMasterShifts;
       const wrapper = mountOpenShiftIndex();
       await flushPromises();
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: StartShiftPayload };
       expect(vm.form.shift_id).not.toBe(0);
     });
 
@@ -212,7 +234,7 @@ describe('OpenShiftIndex Component', () => {
       ];
       const wrapper = mountOpenShiftIndex();
       await flushPromises();
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: StartShiftPayload };
       expect(vm.form.shift_id).toBe(99);
     });
   });
@@ -240,7 +262,7 @@ describe('OpenShiftIndex Component', () => {
 
     it('[Happy Path] Mereset pin_code saat pindah ke step 2', async () => {
       const wrapper = mountOpenShiftIndex();
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: StartShiftPayload };
       vm.form.pin_code = '123';
 
       await goToStep2(wrapper);
@@ -261,7 +283,7 @@ describe('OpenShiftIndex Component', () => {
       await goToStep2(wrapper);
 
       // Set PIN 6 digit
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: StartShiftPayload };
       vm.form.pin_code = '123456';
       vm.form.shift_id = 1;
       await flushPromises();
@@ -282,7 +304,7 @@ describe('OpenShiftIndex Component', () => {
       
       await goToStep2(wrapper);
 
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: StartShiftPayload };
       vm.form.pin_code = '123456';
       vm.form.shift_id = 1;
       await flushPromises();
@@ -299,7 +321,7 @@ describe('OpenShiftIndex Component', () => {
       
       await goToStep2(wrapper);
 
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: StartShiftPayload };
       vm.form.pin_code = '123';
       await flushPromises();
 
@@ -316,7 +338,7 @@ describe('OpenShiftIndex Component', () => {
       
       await goToStep2(wrapper);
 
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: StartShiftPayload };
       vm.form.pin_code = '123456';
       await flushPromises();
 
@@ -391,7 +413,7 @@ describe('OpenShiftIndex Component', () => {
       mockShiftStore.masterShifts = [];
       const wrapper = mountOpenShiftIndex();
       await flushPromises();
-      const vm = wrapper.vm as any;
+      const vm = wrapper.vm as unknown as { form: StartShiftPayload };
       expect(vm.form.shift_id).toBe(0);
     });
 

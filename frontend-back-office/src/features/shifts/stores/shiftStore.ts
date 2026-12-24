@@ -84,7 +84,7 @@ export const useShiftStore = defineStore('shift', () => {
     errorMessage.value = getErrorMessage(error, defaultMessage);
   };
 
-  const fetchCashierShifts = async (params: Record<string, any> = {}): Promise<boolean> => {
+  const fetchCashierShifts = async (params: Record<string, unknown> = {}): Promise<boolean> => {
     isLoading.value = true;
     errorMessage.value = null;
 

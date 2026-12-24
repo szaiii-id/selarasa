@@ -328,7 +328,7 @@ export const useShiftStore = defineStore('shift', () => {
       currentShift.value = null;
       systemMessage.value = null;
       return true;
-    } catch (error) {
+    } catch {
       return false;
     } finally {
       isLoading.value = false;

@@ -31,7 +31,7 @@ describe('MovementFilterBar.vue (Component Testing)', () => {
     },
   ];
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MovementFilterBar, {
       props: {
         rawMaterialId: '' as number | '',
@@ -682,7 +682,7 @@ describe('MovementFilterBar.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
       const selects = wrapper.findAll('select');
       const dateInputs = wrapper.findAll('input[type="date"]');
 

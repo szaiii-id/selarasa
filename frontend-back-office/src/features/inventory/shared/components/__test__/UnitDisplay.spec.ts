@@ -6,7 +6,7 @@ describe('UnitDisplay.vue (Component Testing)', () => {
   // ==========================================================
   // HELPER
   // ==========================================================
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(UnitDisplay, {
       props: {
         value: 100,
@@ -372,7 +372,7 @@ describe('UnitDisplay.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
 
       expect(wrapper.find('.font-mono').text()).toBe('25.500');
       expect(wrapper.text()).toContain('kg');
@@ -391,7 +391,7 @@ describe('UnitDisplay.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
       expect(wrapper.find('.font-mono').text()).toBe('100');
 
       await wrapper.find('[data-testid="zero"]').trigger('click');

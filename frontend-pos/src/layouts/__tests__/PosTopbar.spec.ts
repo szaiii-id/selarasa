@@ -58,10 +58,32 @@ vi.mock('@/shared/components/common/BrandLogo.vue', () => ({
   },
 }));
 
+type MockAuthStore = {
+  logout: ReturnType<typeof vi.fn>;
+};
+
+type MockShiftStore = {
+  masterShifts: Array<{ id: number; name: string; start_time: string; end_time: string; is_active: boolean }>;
+  shiftStatus: string;
+  hasUsedGracePeriod: boolean;
+  isFinishingOvertimeTransaction: boolean;
+  currentShift: { status: string } | null;
+  activeMasterShift: { name: string; start_time: string; end_time: string } | null;
+  timeRemainingText: string;
+  fetchMasterShifts: ReturnType<typeof vi.fn>;
+  fetchCurrentShift: ReturnType<typeof vi.fn>;
+};
+
+type MockSessionStore = {
+  isLocked: boolean;
+  lockScreen: ReturnType<typeof vi.fn>;
+  clearRateLimit: ReturnType<typeof vi.fn>;
+};
+
 describe('PosTopbar Component', () => {
-  let mockAuthStore: any;
-  let mockShiftStore: any;
-  let mockSessionStore: any;
+  let mockAuthStore: MockAuthStore;
+  let mockShiftStore: MockShiftStore;
+  let mockSessionStore: MockSessionStore;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -94,9 +116,9 @@ describe('PosTopbar Component', () => {
       clearRateLimit: vi.fn(),
     };
 
-    vi.mocked(useAuthStore).mockReturnValue(mockAuthStore);
-    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore);
-    vi.mocked(useSessionStore).mockReturnValue(mockSessionStore);
+    vi.mocked(useAuthStore).mockReturnValue(mockAuthStore as unknown as ReturnType<typeof useAuthStore>);
+    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore as unknown as ReturnType<typeof useShiftStore>);
+    vi.mocked(useSessionStore).mockReturnValue(mockSessionStore as unknown as ReturnType<typeof useSessionStore>);
   });
 
   afterEach(() => {

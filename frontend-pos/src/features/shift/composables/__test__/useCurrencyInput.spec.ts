@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ref, nextTick } from 'vue';
 import { useCurrencyInput } from '@/features/shift/composables/useCurrencyInput';
 

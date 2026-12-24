@@ -146,7 +146,7 @@ it('memaksa logout & redirect ke /login secara sistemik jika pengguna mengedit k
       expect(successModal.props('message')).toContain('your session will end');
 
       // 3. Panggil langsung method handleSuccessModalClose
-      await (wrapper.vm as any).handleSuccessModalClose();
+      await (wrapper.vm as unknown as { handleSuccessModalClose: () => Promise<void> }).handleSuccessModalClose();
 
       expect(authStore.logout).toHaveBeenCalledTimes(1);
       

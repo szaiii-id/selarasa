@@ -1,5 +1,5 @@
 // e2e/3-order-checkout.spec.ts
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
  * Golden journey POS: login -> (shift bila perlu) -> pilih menu + modifier
@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
  * Prasyarat: backend berjalan dengan DemoCatalogSeeder (dine_in aktif).
  */
 
-async function loginAs(page: any, username: string = 'cashier') {
+async function loginAs(page: Page, username: string = 'cashier') {
   await page.context().clearCookies();
   await page.goto('/login');
   await page.waitForSelector('input[placeholder="Enter your username"]', { timeout: 15000 });
@@ -20,13 +20,13 @@ async function loginAs(page: any, username: string = 'cashier') {
   await page.waitForURL(/\/(home|shift\/open)/, { timeout: 15000 });
 }
 
-async function enterPin(page: any, pin: string = '123456') {
+async function enterPin(page: Page, pin: string = '123456') {
   for (const digit of pin) {
     await page.click(`button:has-text("${digit}")`);
   }
 }
 
-async function ensureShift(page: any) {
+async function ensureShift(page: Page) {
   if (!page.url().includes('/shift/open')) return;
 
   await page.waitForSelector('button:has-text("Morning Shift")', { timeout: 15000 });

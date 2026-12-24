@@ -232,7 +232,7 @@ describe('Authentication API Service (authApi.ts)', () => {
   describe('Return Values', () => {
     it('[Happy Path] login() mengembalikan promise dari api.post', async () => {
       const mockResponse = { data: { token: 'abc123' } };
-      (api.post as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.post).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.post>>);
       
       const result = await authApi.login({ username: 'test', password: 'pass' });
       
@@ -241,7 +241,7 @@ describe('Authentication API Service (authApi.ts)', () => {
 
     it('[Happy Path] getUser() mengembalikan promise dari api.get', async () => {
       const mockUser = { data: { id: 1, name: 'John' } };
-      (api.get as any).mockResolvedValue(mockUser);
+      vi.mocked(api.get).mockResolvedValue(mockUser as unknown as Awaited<ReturnType<typeof api.get>>);
       
       const result = await authApi.getUser();
       
@@ -250,7 +250,7 @@ describe('Authentication API Service (authApi.ts)', () => {
 
     it('[Happy Path] verifyPin() mengembalikan promise dari api.post', async () => {
       const mockResponse = { data: { success: true } };
-      (api.post as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.post).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.post>>);
       
       const result = await authApi.verifyPin({ pin_code: '123456' });
       
@@ -259,7 +259,7 @@ describe('Authentication API Service (authApi.ts)', () => {
 
     it('[Happy Path] logout() mengembalikan promise dari api.post', async () => {
       const mockResponse = { data: { success: true } };
-      (api.post as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.post).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.post>>);
       
       const result = await authApi.logout();
       

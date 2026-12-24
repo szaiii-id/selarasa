@@ -385,7 +385,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
   describe('Return Values', () => {
     it('[Happy Path] getCurrentPosShift() mengembalikan promise dari api.get', async () => {
       const mockResponse = { data: { data: { id: 1, status: 'open' } as CashierShift } };
-      (api.get as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.get).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.get>>);
       
       const result = await shiftApi.getCurrentPosShift();
       
@@ -394,7 +394,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
 
     it('[Happy Path] startPosShift() mengembalikan promise dari api.post', async () => {
       const mockResponse = { data: { data: { id: 1, status: 'open' } as CashierShift } };
-      (api.post as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.post).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.post>>);
       
       const result = await shiftApi.startPosShift({ 
         shift_id: 1, 
@@ -407,7 +407,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
 
     it('[Happy Path] closePosShift() mengembalikan promise dari api.post', async () => {
       const mockResponse = { data: { data: { id: 1, status: 'closed' } as CashierShift } };
-      (api.post as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.post).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.post>>);
       
       const result = await shiftApi.closePosShift(1, { 
         expected_version: 0,
@@ -420,7 +420,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
 
     it('[Happy Path] handoverPosShift() mengembalikan promise dari api.post', async () => {
       const mockResponse = { data: { data: { id: 1, status: 'open' } as CashierShift } };
-      (api.post as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.post).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.post>>);
       
       const result = await shiftApi.handoverPosShift(1, { 
         to_user_id: 'uuid-123',
@@ -437,7 +437,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
         { id: 1, name: 'Morning', start_time: '08:00', end_time: '16:00', is_active: true }
       ];
       const mockResponse = { data: { data: mockShifts } };
-      (api.get as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.get).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.get>>);
       
       const result = await shiftApi.getActiveMasterShifts();
       
@@ -449,7 +449,7 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
         { id: 'uuid-1', name: 'John', username: 'john' }
       ];
       const mockResponse = { data: { data: mockUsers } };
-      (api.get as any).mockResolvedValue(mockResponse);
+      vi.mocked(api.get).mockResolvedValue(mockResponse as unknown as Awaited<ReturnType<typeof api.get>>);
       
       const result = await shiftApi.getActiveCashiers();
       
@@ -487,14 +487,14 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
       await shiftApi.getActiveMasterShifts();
       await shiftApi.getActiveCashiers();
 
-      const getCalls = (api.get as any).mock.calls;
-      const postCalls = (api.post as any).mock.calls;
+      const getCalls = vi.mocked(api.get).mock.calls;
+      const postCalls = vi.mocked(api.post).mock.calls;
 
-      getCalls.forEach((call: any[]) => {
+      getCalls.forEach((call) => {
         expect(call[0]).toMatch(/^\/pos\//);
       });
 
-      postCalls.forEach((call: any[]) => {
+      postCalls.forEach((call) => {
         expect(call[0]).toMatch(/^\/pos\//);
       });
     });

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mount, VueWrapper } from '@vue/test-utils';
 import CashierShiftTable from '../CashierShiftTable.vue';
 import type { CashierShift } from '@/features/shifts/types/shift';
@@ -125,7 +125,7 @@ type EmittedEventMap = {
   'force-close': CashierShift;
   'retry': void;
   'page-change': number;
-  'filter-change': Record<string, any>;
+  'filter-change': Record<string, unknown>;
 };
 
 /**

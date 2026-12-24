@@ -6,7 +6,7 @@ describe('MaterialSummaryCards.vue (Component Testing)', () => {
   // ==========================================================
   // HELPER
   // ==========================================================
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MaterialSummaryCards, {
       props: {
         total: 0,
@@ -496,7 +496,7 @@ describe('MaterialSummaryCards.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
 
       const numbers = wrapper.findAll('p.text-2xl.font-extrabold');
       expect(numbers[0]!.text()).toBe('100');  // ✅ FIX

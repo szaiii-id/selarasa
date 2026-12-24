@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
 
 const backendContainer = process.env.BACKEND_CONTAINER || 'selarasa_backend';
@@ -15,7 +15,7 @@ echo 'ok';
   execSync(`docker exec -i ${backendContainer} sh -lc 'cd /app && php artisan tinker --execute="$(cat)"'`, { input: script, stdio: ['pipe', 'ignore', 'ignore'] });
 }
 
-async function loginAsAdmin(page: any) {
+async function loginAsAdmin(page: Page) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
   await page.waitForSelector('input[placeholder="Enter your username"]', { timeout: 10000 });
