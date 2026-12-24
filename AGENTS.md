@@ -60,6 +60,15 @@ SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue S
 - HTTP goes through `src/shared/api/axios.ts` (built on `frontend-shared/src/http/createApiClient.ts`); unit tests mock it (`vi.mock` / axios-mock-adapter) and never need a backend. Tests live in `__tests__/` directories next to the source.
 - POS `/home` uses the real catalog (channels, categories, products, modifiers) and the live order engine: split payment & rounding, Open Bill & dining tables, shift/Z-Report, dashboard & reports are all active. There is no master-data module for `supplier` (suppliers are only referenced as free-text reasons in stock movements).
 
+## Multi-Outlet (PRD-SR-MLT-001)
+
+- Akses user per cabang: tabel `user_outlets` (Issue #50). `admin` global; non-admin wajib assignment.
+- Master `shifts` per outlet (Issue #51): `shifts.outlet_id` NOT NULL, unique per outlet.
+- BO: header `X-Outlet-Id` tervalidasi server (`ResolveOutletContext` middleware, scoped); fallback admin → default outlet, non-admin → primary/first assigned atau 403 `no_assigned_outlet`.
+- POS: `cashier_shifts.outlet_id` otoritatif saat shift open; `startShift` terima `outlet_id` opsional.
+- Create user non-admin oleh manager: 2 langkah (POST /users → PUT /users/{id}/outlets); `POST /users` melarang `outlet_ids`.
+- Lock order: outlets → user_outlets → users → shifts → cashier_shifts → ...
+
 ## CI
 
 - One workflow per app in `.github/workflows/`, path-filtered (`backend/**`, `frontend-pos/**`, `frontend-back-office/**`) on pushes/PRs to `main`.
