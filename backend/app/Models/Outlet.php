@@ -19,11 +19,15 @@ class Outlet extends Model
         'code',
         'name',
         'timezone',
+        'address',
+        'phone',
         'is_active',
+        'version',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'version' => 'integer',
     ];
 
     // ==========================================
@@ -44,6 +48,22 @@ class Outlet extends Model
     public function settings(): HasOne
     {
         return $this->hasOne(InventorySetting::class);
+    }
+
+    /**
+     * @return HasMany<Shift, $this>
+     */
+    public function shifts(): HasMany
+    {
+        return $this->hasMany(Shift::class);
+    }
+
+    /**
+     * @return HasMany<UserOutlet, $this>
+     */
+    public function userOutlets(): HasMany
+    {
+        return $this->hasMany(UserOutlet::class);
     }
 
     /**

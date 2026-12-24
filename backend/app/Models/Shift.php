@@ -7,7 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Shift extends Model
@@ -15,14 +15,18 @@ class Shift extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'outlet_id',
         'name',
         'start_time',
         'end_time',
         'is_active',
+        'version',
     ];
 
     protected $casts = [
+        'outlet_id' => 'integer',
         'is_active' => 'boolean',
+        'version' => 'integer',
     ];
 
     // ==========================================
@@ -30,11 +34,11 @@ class Shift extends Model
     // ==========================================
 
     /**
-     * Get the cashier sessions associated with this master shift.
+     * Get the outlet this master shift belongs to.
      */
-    public function cashierShifts(): HasMany
+    public function outlet(): BelongsTo
     {
-        return $this->hasMany(CashierShift::class);
+        return $this->belongsTo(Outlet::class);
     }
 
     // ==========================================

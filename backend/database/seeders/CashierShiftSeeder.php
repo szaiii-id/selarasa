@@ -43,9 +43,9 @@ class CashierShiftSeeder extends Seeder
         }
 
         // Get shifts
-        $morningShift = Shift::where('name', 'Morning Shift')->first();
-        $eveningShift = Shift::where('name', 'Evening Shift')->first();
-        $nightShift = Shift::where('name', 'Night Shift')->first();
+        $morningShift = Shift::where('outlet_id', $outletId)->where('name', 'Morning Shift')->first();
+        $eveningShift = Shift::where('outlet_id', $outletId)->where('name', 'Evening Shift')->first();
+        $nightShift = Shift::where('outlet_id', $outletId)->where('name', 'Night Shift')->first();
 
         if (! $morningShift || ! $eveningShift || ! $nightShift) {
             $this->command->error('Shifts not found. Run ShiftSeeder first.');
