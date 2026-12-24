@@ -79,6 +79,16 @@ export const useAuthStore = defineStore('auth', () => {
 
       user.value = userData;
       isSessionChecked.value = true;
+
+      const accessible = response.data?.data?.accessible_outlets;
+      const defaultId = response.data?.data?.default_outlet_id;
+      if (Array.isArray(accessible)) {
+        const store = useActiveOutletStore();
+        store.setOutlets(accessible);
+        if (defaultId !== undefined && defaultId !== null) {
+          store.setActiveOutlet(Number(defaultId));
+        }
+      }
       
       return true;
     } catch (error: unknown) {
