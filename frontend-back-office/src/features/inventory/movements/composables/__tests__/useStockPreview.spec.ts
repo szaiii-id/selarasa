@@ -162,7 +162,7 @@ describe('useStockPreview Composable (Function-Level Unit Testing)', () => {
       const { preview } = useStockPreview(
         ref(createMaterial({ current_stock: 10 })),
         ref<MovementType>('IN'),
-        ref<number | ''>('5' as any)
+        ref<number | ''>('5' as unknown as never)
       );
 
       expect(preview.value!.delta).toBe(5);
@@ -279,7 +279,7 @@ describe('useStockPreview Composable (Function-Level Unit Testing)', () => {
       const { preview } = useStockPreview(
         ref(createMaterial()),
         ref<MovementType>('IN'),
-        ref<number | ''>('abc' as any)
+        ref<number | ''>('abc' as unknown as never)
       );
 
       expect(preview.value).toBeNull();
@@ -287,7 +287,7 @@ describe('useStockPreview Composable (Function-Level Unit Testing)', () => {
 
     it('[BVA - NaN current_stock] preview null', () => {
       const { preview } = useStockPreview(
-        ref(createMaterial({ current_stock: 'abc' as any })),
+        ref(createMaterial({ current_stock: 'abc' as unknown as never })),
         ref<MovementType>('IN'),
         ref(5)
       );
@@ -297,7 +297,7 @@ describe('useStockPreview Composable (Function-Level Unit Testing)', () => {
 
     it('[BVA - NaN minimum_stock] preview null', () => {
       const { preview } = useStockPreview(
-        ref(createMaterial({ minimum_stock: 'abc' as any })),
+        ref(createMaterial({ minimum_stock: 'abc' as unknown as never })),
         ref<MovementType>('IN'),
         ref(5)
       );
@@ -383,7 +383,7 @@ describe('useStockPreview Composable (Function-Level Unit Testing)', () => {
     it('[Edge Case - movementType invalid → null]', () => {
       const { preview } = useStockPreview(
         ref(createMaterial()),
-        ref<MovementType>('INVALID' as any),
+        ref<MovementType>('INVALID' as unknown as never),
         ref(5)
       );
 
@@ -445,7 +445,7 @@ describe('useStockPreview Composable (Function-Level Unit Testing)', () => {
 
     it('[Corner Case - current_stock string] Number() coercion', () => {
       const { preview } = useStockPreview(
-        ref(createMaterial({ current_stock: '10.5' as any })),
+        ref(createMaterial({ current_stock: '10.5' as unknown as never })),
         ref<MovementType>('IN'),
         ref(2)
       );
@@ -456,7 +456,7 @@ describe('useStockPreview Composable (Function-Level Unit Testing)', () => {
 
     it('[Corner Case - minimum_stock string] Number() coercion', () => {
       const { preview } = useStockPreview(
-        ref(createMaterial({ current_stock: 10, minimum_stock: '5' as any })),
+        ref(createMaterial({ current_stock: 10, minimum_stock: '5' as unknown as never })),
         ref<MovementType>('OUT'),
         ref(5.01)
       );

@@ -29,7 +29,7 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
     ...overrides,
   } as RawMaterial);
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MaterialFormModal, {
       props: {
         isOpen: true,
@@ -289,7 +289,7 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       await buttons[buttons.length - 1]!.trigger('click');
 
       const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).sku).toBe('RM-001');
+      expect((emitted![0]![0] as unknown as Record<string, unknown>).sku).toBe('RM-001');
     });
 
     it('[Happy Path] name di-trim', async () => {
@@ -305,7 +305,7 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       await buttons[buttons.length - 1]!.trigger('click');
 
       const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).name).toBe('Milk');
+      expect((emitted![0]![0] as unknown as Record<string, unknown>).name).toBe('Milk');
     });
 
     it('[Happy Path] category_id dikonversi ke number', async () => {
@@ -321,8 +321,8 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       await buttons[buttons.length - 1]!.trigger('click');
 
       const emitted = wrapper.emitted('submit');
-      expect(typeof (emitted![0]![0] as any).category_id).toBe('number');
-      expect((emitted![0]![0] as any).category_id).toBe(3);
+      expect(typeof (emitted![0]![0] as unknown as Record<string, unknown>).category_id).toBe('number');
+      expect((emitted![0]![0] as unknown as Record<string, unknown>).category_id).toBe(3);
     });
 
     it('[Happy Path] minimum_stock dikonversi ke number', async () => {
@@ -338,8 +338,8 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       await buttons[buttons.length - 1]!.trigger('click');
 
       const emitted = wrapper.emitted('submit');
-      expect(typeof (emitted![0]![0] as any).minimum_stock).toBe('number');
-      expect((emitted![0]![0] as any).minimum_stock).toBe(25.5);
+      expect(typeof (emitted![0]![0] as unknown as Record<string, unknown>).minimum_stock).toBe('number');
+      expect((emitted![0]![0] as unknown as Record<string, unknown>).minimum_stock).toBe(25.5);
     });
 
     it('[Negative Path] tidak emit saat form invalid', async () => {
@@ -410,7 +410,7 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       await buttons[buttons.length - 1]!.trigger('click');
 
       const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).is_active).toBe(false);
+      expect((emitted![0]![0] as unknown as Record<string, unknown>).is_active).toBe(false);
     });
   });
 
@@ -646,7 +646,7 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       await buttons[buttons.length - 1]!.trigger('click');
 
       const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).sku).toBe('ABC-123');
+      expect((emitted![0]![0] as unknown as Record<string, unknown>).sku).toBe('ABC-123');
     });
 
     it('[Corner Case] submit saat create mode mengirim is_active default true', async () => {
@@ -662,7 +662,7 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       await buttons[buttons.length - 1]!.trigger('click');
 
       const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).is_active).toBe(true);
+      expect((emitted![0]![0] as unknown as Record<string, unknown>).is_active).toBe(true);
     });
 
     it('[Edge Case] loading spinner tampil saat isLoading=true', () => {
@@ -706,7 +706,7 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
       { id: 2, code: 'G', name: 'Gram', dimension: 'mass', is_active: true, created_at: null, updated_at: null },
       { id: 3, code: 'ML', name: 'Mililiter', dimension: 'volume', is_active: true, created_at: null, updated_at: null },
       { id: 4, code: 'OLD', name: 'Satuan Lama', dimension: 'count', is_active: false, created_at: null, updated_at: null },
-    ] as any[];
+    ] as unknown[];
 
     const createMaterialUnitOptions = () => [
       {
@@ -731,7 +731,7 @@ describe('MaterialFormModal.vue (Component Testing)', () => {
         is_default_recipe_unit: false,
         factor_to_base: '0.001',
       },
-    ] as any[];
+    ] as unknown[];
 
     const baseUnitSelect = (wrapper: ReturnType<typeof createWrapper>) =>
       wrapper.findAll('select')[2]!;

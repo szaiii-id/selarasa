@@ -28,7 +28,7 @@ describe('UserViewModal.vue (Presentation & Fallback Testing)', () => {
     last_login_ip: null
   };
 
-  const mountModal = (propsData: any = {}) => {
+  const mountModal = (propsData: unknown = {}) => {
     return mount(UserViewModal, {
       props: {
         isOpen: true,

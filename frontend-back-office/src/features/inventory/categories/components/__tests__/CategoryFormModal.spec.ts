@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { mount, VueWrapper } from '@vue/test-utils';
+import { describe, it, expect } from 'vitest';
+import { mount } from '@vue/test-utils';
 import CategoryFormModal from '../CategoryFormModal.vue';
 import type { RawMaterialCategory } from '@/features/inventory/types/inventory';
 
@@ -19,7 +19,7 @@ describe('CategoryFormModal.vue (Component Testing)', () => {
     ...overrides,
   } as RawMaterialCategory);
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(CategoryFormModal, {
       props: {
         isOpen: true,
@@ -134,7 +134,7 @@ describe('CategoryFormModal.vue (Component Testing)', () => {
     });
 
     it('[Happy Path] description null di-render sebagai string kosong', () => {
-      const category = createCategory({ description: null as any });
+      const category = createCategory({ description: null as unknown as never });
       const wrapper = createWrapper({
         isOpen: true,
         categoryToEdit: category,
@@ -565,7 +565,7 @@ describe('CategoryFormModal.vue (Component Testing)', () => {
       await buttons[buttons.length - 1].trigger('click');
 
       const emitted = wrapper.emitted('submit');
-      expect((emitted![0]![0] as any).description).toBeNull();
+      expect((emitted![0]![0] as unknown as never).description).toBeNull();
     });
 
     it('[Edge Case] loading spinner tampil saat isLoading=true', () => {
@@ -600,8 +600,6 @@ describe('CategoryFormModal.vue (Component Testing)', () => {
     it('[Edge Case] type="button" pada tombol submit (bukan submit form)', () => {
       const wrapper = createWrapper({ isOpen: true });
 
-      const buttons = wrapper.findAll('button');
-      const submitBtn = buttons[buttons.length - 1];
       // Pastikan tombol tidak submit form (karena bukan di dalam <form>)
       // Vue Test Utils: button default type adalah "submit" di HTML,
       // tapi di sini kita cek bahwa tidak ada <form> yang di-wrap

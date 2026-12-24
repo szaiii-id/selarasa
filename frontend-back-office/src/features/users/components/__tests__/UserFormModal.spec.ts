@@ -25,12 +25,12 @@ describe('UserFormModal.vue (Complex Form & Logic Testing)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Default Mock: Login sebagai Admin
-    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '99', role: 'admin' } } as any);
+    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '99', role: 'admin' } } as unknown as never);
   });
 
   // --- PERBAIKAN DI SINI ---
   // Jadikan async agar kita bisa menunggu setProps selesai
-  const mountModal = async (propsData: any = {}) => {
+  const mountModal = async (propsData: unknown = {}) => {
     const wrapper = mount(UserFormModal, {
       props: {
         isOpen: false, // MULAI DARI FALSE (Tertutup)
@@ -111,7 +111,7 @@ describe('UserFormModal.vue (Complex Form & Logic Testing)', () => {
     const emitted = wrapper.emitted('submit');
     expect(emitted).toBeTruthy();
     
-    const payload = emitted![0][0] as any;
+    const payload = emitted![0][0] as unknown as never;
     expect(payload.password).toBeUndefined(); // Tidak boleh ada agar tidak ke-reset
     expect(payload.pin_code).toBeUndefined();
     expect(payload.name).toBe('John Doe'); // Data lain tetap ada
@@ -122,7 +122,7 @@ describe('UserFormModal.vue (Complex Form & Logic Testing)', () => {
   // =========================================================================
   it('[RBAC] Opsi Admin tidak muncul di dropdown jika user yang login BUKAN Admin', async () => {
     // Mock login sebagai Manager
-    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '55', role: 'manager' } } as any);
+    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '55', role: 'manager' } } as unknown as never);
     
     const wrapper = await mountModal(); // Tambahkan await
     const select = wrapper.find('select');

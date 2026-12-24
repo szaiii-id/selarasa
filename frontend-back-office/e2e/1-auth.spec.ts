@@ -7,7 +7,7 @@ test.describe('Alur Autentikasi Back Office (E2E) - Real UI & User Journey', () 
     try {
       const containerName = process.env.BACKEND_CONTAINER || 'selarasa_backend';
       execSync(`docker exec ${containerName} php artisan cache:clear`, { stdio: 'ignore' });
-    } catch (error) {
+    } catch {
       
     }
   });

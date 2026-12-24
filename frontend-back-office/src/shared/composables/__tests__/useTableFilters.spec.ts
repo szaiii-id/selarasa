@@ -34,7 +34,7 @@ describe('useTableFilters Composable (Function-Level Unit Testing)', () => {
 
   // Gunakan objek mutable + getter supaya reassign `mockRouteQuery`
   // di dalam test tetap terbaca oleh mock useRoute().
-  let mockRouteQuery: Record<string, any> = {};
+  let mockRouteQuery: Record<string, unknown> = {};
   const routeMock = {
     get query() {
       return mockRouteQuery;
@@ -47,8 +47,8 @@ describe('useTableFilters Composable (Function-Level Unit Testing)', () => {
 
     mockRouteQuery = {};
 
-    vi.mocked(useRouter).mockReturnValue({ replace: mockRouterReplace } as any);
-    vi.mocked(useRoute).mockReturnValue(routeMock as any);
+    vi.mocked(useRouter).mockReturnValue({ replace: mockRouterReplace } as unknown as never);
+    vi.mocked(useRoute).mockReturnValue(routeMock as unknown as never);
   });
 
   afterEach(() => {
@@ -147,7 +147,7 @@ describe('useTableFilters Composable (Function-Level Unit Testing)', () => {
       const { filters, syncToUrl } = useTableFilters(defaultFilters, mockFetchCallback);
 
       filters.search = '';
-      filters.role = null as any;
+      filters.role = null as unknown as never;
 
       syncToUrl();
 

@@ -1,5 +1,5 @@
 // e2e/4-split-payment.spec.ts
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'child_process';
 
 /**
@@ -79,7 +79,7 @@ const closeDedicatedShift = () => {
   `);
 };
 
-async function loginAs(page: any, username: string) {
+async function loginAs(page: Page, username: string) {
   await page.context().clearCookies();
   await page.goto('/login');
   await page.waitForSelector('input[placeholder="Enter your username"]', { timeout: 15000 });

@@ -6,7 +6,7 @@ describe('MaterialPageHeader.vue (Component Testing)', () => {
   // ==========================================================
   // HELPER
   // ==========================================================
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MaterialPageHeader, {
       props: {
         lowStockCount: 0,
@@ -383,7 +383,7 @@ describe('MaterialPageHeader.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
       const button = wrapper.find('button');
 
       expect(wrapper.find('[data-testid="clicked"]').text()).toBe('no');
@@ -406,7 +406,7 @@ describe('MaterialPageHeader.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
 
       expect(wrapper.text()).toContain('5 Low Stock');
 

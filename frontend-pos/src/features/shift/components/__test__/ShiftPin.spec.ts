@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import ShiftPin from '@/features/shift/components/ShiftPin.vue';
-import type { StartShiftPayload, CloseShiftPayload, HandoverShiftPayload } from '@/features/shift/types/shift';
+import type { StartShiftPayload, CloseShiftPayload, HandoverShiftPayload, MasterShift } from '@/features/shift/types/shift';
 
 // Mock shiftStore
 vi.mock('@/features/shift/stores/shiftStore', () => ({
@@ -15,8 +15,14 @@ vi.mock('@/features/shift/composables/usePinKeyboard', () => ({
   usePinKeyboard: vi.fn(),
 }));
 
+type MockShiftStore = {
+  isLoading: boolean;
+  masterShifts: MasterShift[];
+  clearErrors: ReturnType<typeof vi.fn>;
+};
+
 describe('ShiftPin Component', () => {
-  let mockShiftStore: any;
+  let mockShiftStore: MockShiftStore;
 
   const createStartForm = (): StartShiftPayload => ({
     shift_id: 1,
@@ -50,7 +56,7 @@ describe('ShiftPin Component', () => {
       clearErrors: vi.fn(),
     };
 
-    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore);
+    vi.mocked(useShiftStore).mockReturnValue(mockShiftStore as unknown as ReturnType<typeof useShiftStore>);
   });
 
   afterEach(() => {
@@ -62,8 +68,15 @@ describe('ShiftPin Component', () => {
     isClosing?: boolean;
     isHandover?: boolean;
   }) => {
+    const { form } = props;
     return mount(ShiftPin, {
-      props,
+      props: {
+        ...props,
+        pinCode: form.pin_code,
+        'onUpdate:pinCode': (value: string) => {
+          form.pin_code = value;
+        },
+      },
       global: {
         stubs: {
           Transition: false,

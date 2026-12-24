@@ -373,7 +373,7 @@ describe('SuccessModal Component', () => {
       vi.restoreAllMocks();
     });
 
-    const mountModal = async (propsData: any = {}) => {
+    const mountModal = async (propsData: Record<string, unknown> = {}) => {
       const wrapper = mount(SuccessModal, {
         props: { isOpen: false, ...propsData },
         global: { stubs: { Teleport: true, Transition: true } }

@@ -45,7 +45,7 @@ describe('UserTable.vue (UI Logic & RBAC Testing)', () => {
   // =========================================================================
   it('[Event] Tombol View, Edit, dan Actions memancarkan event dengan payload yang benar', async () => {
     // Pura-puranya kita login sebagai Admin (ID: 99) agar semua tombol terbuka
-    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '99', role: 'admin' } } as any);
+    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '99', role: 'admin' } } as unknown as never);
 
     const wrapper = mount(UserTable, {
       props: { users: mockUsers, isLoading: false, errorMessage: null }
@@ -71,7 +71,7 @@ describe('UserTable.vue (UI Logic & RBAC Testing)', () => {
   // =========================================================================
   it('[RBAC] Menampilkan lencana "You" dan menyembunyikan tombol Edit/Delete pada akun sendiri', () => {
     // Pura-puranya kita login sebagai "Super Admin" (ID: 1)
-    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '1', role: 'admin' } } as any);
+    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '1', role: 'admin' } } as unknown as never);
 
     const wrapper = mount(UserTable, {
       props: { users: mockUsers, isLoading: false, errorMessage: null }
@@ -86,7 +86,7 @@ describe('UserTable.vue (UI Logic & RBAC Testing)', () => {
 
   it('[RBAC] Menampilkan status "Locked" saat Manager melihat baris data Admin', () => {
     // Pura-puranya kita login sebagai "Manager" (ID: 55)
-    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '55', role: 'manager' } } as any);
+    vi.mocked(useAuthStore).mockReturnValue({ user: { id: '55', role: 'manager' } } as unknown as never);
 
     const wrapper = mount(UserTable, {
       props: { users: mockUsers, isLoading: false, errorMessage: null }

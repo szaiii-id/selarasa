@@ -1,5 +1,5 @@
 // e2e/6-multi-outlet.spec.ts
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'child_process';
 
 const backendContainer = process.env.BACKEND_CONTAINER || 'selarasa_backend';
@@ -27,7 +27,7 @@ echo 'ok';
   }
 }
 
-async function loginAs(page: any, username: string = 'cashier') {
+async function loginAs(page: Page, username: string = 'cashier') {
   await page.context().clearCookies();
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
@@ -38,7 +38,7 @@ async function loginAs(page: any, username: string = 'cashier') {
   await page.waitForURL(/\/(home|shift\/open)/, { timeout: 15000 });
 }
 
-async function enterPin(page: any, pin: string = '123456') {
+async function enterPin(page: Page, pin: string = '123456') {
   for (const digit of pin) {
     await page.click(`[data-testid="pin-pad"] button:has-text("${digit}")`);
   }

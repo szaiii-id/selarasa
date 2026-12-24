@@ -24,7 +24,7 @@ const mockFetchMaterials = vi.fn();
 const mockCreateMaterial = vi.fn();
 const mockUpdateMaterial = vi.fn();
 const mockClearErrors = vi.fn();
-const mockValuationSummary = ref<any>(null);
+const mockValuationSummary = ref<unknown>(null);
 const mockIsLoadingValuation = ref(false);
 const mockFetchValuationSummary = vi.fn();
 
@@ -48,10 +48,10 @@ vi.mock('@/features/inventory/materials/stores/rawMaterialStore', () => ({
 // ============================================================
 // MOCK UNIT STORE (form bahan memakai satuan & konversi)
 // ============================================================
-const mockUnits = ref<any[]>([]);
-const mockMaterialUnits = ref<any[]>([]);
+const mockUnits = ref<unknown[]>([]);
+const mockMaterialUnits = ref<unknown[]>([]);
 const mockMaterialHasMovements = ref(false);
-const mockGlobalConversions = ref<any[]>([]);
+const mockGlobalConversions = ref<unknown[]>([]);
 const mockFetchUnits = vi.fn();
 const mockFetchMaterialContext = vi.fn();
 const mockFetchGlobalConversions = vi.fn();
@@ -97,7 +97,7 @@ vi.mock('@/shared/composables/useTableFilters', () => ({
 }));
 
 vi.mock('@/shared/composables/useModal', () => ({
-  useModal: vi.fn((initialData: any) => ({
+  useModal: vi.fn((initialData: unknown) => ({
     isOpen: ref(false),
     data: ref(initialData),
     open: vi.fn(),
@@ -715,8 +715,8 @@ describe('MaterialIndex.vue (Page Integration Testing)', () => {
         createMaterial({
           id: 1,
           is_active: true,
-          current_stock: '5' as any,
-          minimum_stock: '10' as any,
+          current_stock: '5' as unknown as never,
+          minimum_stock: '10' as unknown as never,
         }),
       ];
       const wrapper = createWrapper();

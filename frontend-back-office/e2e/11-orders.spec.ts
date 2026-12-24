@@ -1,5 +1,5 @@
 // e2e/11-orders.spec.ts
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
  * Golden journey Back Office: monitoring pesanan lalu Void Order.
@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
  * dulu) dan backend dengan DemoCatalogSeeder.
  */
 
-async function loginAs(page: any, username: string = 'manager') {
+async function loginAs(page: Page, username: string = 'manager') {
   await page.context().clearCookies();
   await page.goto('/login');
   await page.waitForSelector('input[placeholder="Enter your username"]', { timeout: 15000 });

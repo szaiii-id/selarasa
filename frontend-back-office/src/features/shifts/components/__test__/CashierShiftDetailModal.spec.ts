@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mount, VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import CashierShiftDetailModal from '../CashierShiftDetailModal.vue';
@@ -47,12 +47,6 @@ const mockUser2 = {
   id: 'uuid-2',
   name: 'Jane Smith',
   username: 'janesmith'
-};
-
-const mockUser3 = {
-  id: 'uuid-3',
-  name: 'Bob Wilson',
-  username: 'bobwilson'
 };
 
 const mockAdmin = {
@@ -416,7 +410,7 @@ describe('CashierShiftDetailModal Component', () => {
         ...mockOpenShift,
         shift: {
           ...mockOpenShift.shift!,
-          name: null as any // Force null untuk test
+          name: null as unknown as never // Force null untuk test
         }
       };
       const wrapper = createWrapper({ shift: shiftWithoutName });

@@ -30,7 +30,7 @@ describe('Axios Global Interceptor Logic (axios.ts)', () => {
   });
 
   // Helper function untuk mengambil error dengan type assertion
-  const getAxiosError = async (request: Promise<any>): Promise<AxiosError & { userMessage?: string }> => {
+  const getAxiosError = async (request: Promise<unknown>): Promise<AxiosError & { userMessage?: string }> => {
     try {
       await request;
       throw new Error('Request should have failed');

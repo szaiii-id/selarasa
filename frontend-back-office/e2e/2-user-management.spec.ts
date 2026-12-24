@@ -14,7 +14,7 @@ test.describe('Alur Manajemen Pengguna (User Management E2E - Full Journey)', ()
     try {
       const containerName = process.env.BACKEND_CONTAINER || 'selarasa_backend';
       execSync(`docker exec ${containerName} php artisan cache:clear`, { stdio: 'ignore' });
-    } catch (error) {
+    } catch {
       
     }
   });

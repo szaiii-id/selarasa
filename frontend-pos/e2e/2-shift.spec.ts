@@ -1,5 +1,5 @@
 // e2e/2-shift.spec.ts
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'child_process';
 
 /**
@@ -12,7 +12,7 @@ function resetShifts() {
       \\App\\Models\\CashierShift::query()->where('status', 'open')->delete();
       echo 'Open shifts cleared';
     "`, { stdio: 'ignore' });
-  } catch (error) {
+  } catch {
     // Ignore
   }
 }
@@ -20,7 +20,7 @@ function resetShifts() {
 /**
  * Helper: Login sebagai user tertentu
  */
-async function loginAs(page: any, username: string = 'admin') {
+async function loginAs(page: Page, username: string = 'admin') {
   await page.context().clearCookies();
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
@@ -35,7 +35,10 @@ async function loginAs(page: any, username: string = 'admin') {
   // Disable idle timeout (matikan auto-lock 3 menit)
   await page.evaluate(() => {
     const originalSetTimeout = window.setTimeout.bind(window);
-    (window as any).setTimeout = function(callback: any, delay?: number, ...args: any[]) {
+    const patchedWindow = window as unknown as {
+      setTimeout: (callback: TimerHandler, delay?: number, ...args: unknown[]) => number;
+    };
+    patchedWindow.setTimeout = function(callback, delay, ...args) {
       if (delay && delay > 60000) {
         return originalSetTimeout(callback, 999999999, ...args);
       }
@@ -47,7 +50,7 @@ async function loginAs(page: any, username: string = 'admin') {
 /**
  * Helper: Masukkan PIN 6 digit
  */
-async function enterPin(page: any, pin: string = '123456') {
+async function enterPin(page: Page, pin: string = '123456') {
   for (const digit of pin) {
     await page.click(`[data-testid="pin-pad"] button:has-text("${digit}")`);
   }
@@ -56,7 +59,7 @@ async function enterPin(page: any, pin: string = '123456') {
 /**
  * Helper: Buat shift sampai berhasil
  */
-async function createShift(page: any) {
+async function createShift(page: Page) {
   // Pilih shift Morning Shift
   await page.click('button:has-text("Morning Shift")');
   
@@ -82,7 +85,7 @@ async function createShift(page: any) {
 /**
  * Helper: Login dan pastikan di /shift/open
  */
-async function goToOpenShift(page: any) {
+async function goToOpenShift(page: Page) {
   await loginAs(page, 'admin');
   
   if (page.url().includes('/home')) {
@@ -96,7 +99,7 @@ async function goToOpenShift(page: any) {
 /**
  * Helper: Login dan buat shift jika perlu
  */
-async function loginAndEnsureShift(page: any) {
+async function loginAndEnsureShift(page: Page) {
   await loginAs(page, 'admin');
   
   if (page.url().includes('/shift/open')) {
@@ -116,7 +119,7 @@ test.describe('Alur POS Shift (E2E - Full Journey)', () => {
     try {
       const containerName = process.env.BACKEND_CONTAINER || 'selarasa_backend';
       execSync(`docker exec ${containerName} php artisan cache:clear`, { stdio: 'ignore' });
-    } catch (error) {
+    } catch {
       // Ignore
     }
   });

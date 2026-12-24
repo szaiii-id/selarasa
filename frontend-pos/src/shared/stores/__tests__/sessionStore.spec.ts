@@ -38,10 +38,10 @@ describe('Session Store (useSessionStore)', () => {
       store.lockScreen();
       expect(store.isLocked).toBe(true);
 
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockResolvedValue({
         data: { success: true, message: 'PIN verified successfully.' }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof authApi.verifyPin>>);
 
       const result = await store.unlockScreen('123456');
 
@@ -55,13 +55,13 @@ describe('Session Store (useSessionStore)', () => {
     it('[Negative Path] Gagal unlock dengan PIN yang salah (success: false)', async () => {
       store.lockScreen();
 
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockResolvedValue({
         data: { 
           success: false, 
           message: 'Incorrect PIN.' 
         }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof authApi.verifyPin>>);
 
       const result = await store.unlockScreen('999999');
 
@@ -74,10 +74,10 @@ describe('Session Store (useSessionStore)', () => {
     it('[Negative Path] Response success:false tanpa message menggunakan default', async () => {
       store.lockScreen();
 
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockResolvedValue({
         data: { success: false }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof authApi.verifyPin>>);
 
       const result = await store.unlockScreen('999999');
 
@@ -117,7 +117,7 @@ describe('Session Store (useSessionStore)', () => {
           data: { message: 'Incorrect PIN.' } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock400Error);
 
       const result = await store.unlockScreen('999999');
@@ -134,7 +134,7 @@ describe('Session Store (useSessionStore)', () => {
           data: { message: 'Your account has been deactivated.' } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock403Error);
 
       await store.unlockScreen('123456');
@@ -150,7 +150,7 @@ describe('Session Store (useSessionStore)', () => {
           data: {} 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock403Error);
 
       await store.unlockScreen('123456');
@@ -163,7 +163,7 @@ describe('Session Store (useSessionStore)', () => {
         response: { status: 500 },
         userMessage: 'Server is currently unavailable. Please try again later.'
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock500Error);
 
       await store.unlockScreen('123456');
@@ -175,7 +175,7 @@ describe('Session Store (useSessionStore)', () => {
       const mock500Error = {
         response: { status: 500 }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock500Error);
 
       await store.unlockScreen('123456');
@@ -185,7 +185,7 @@ describe('Session Store (useSessionStore)', () => {
 
     it('[Partisi 6 - Generic Error] Menampilkan pesan system error', async () => {
       const mockGenericError = new Error('Network Error');
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mockGenericError);
 
       await store.unlockScreen('123456');
@@ -205,7 +205,7 @@ describe('Session Store (useSessionStore)', () => {
           headers: { 'retry-after': '5' } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock429Error);
 
       await store.unlockScreen('000000');
@@ -224,7 +224,7 @@ describe('Session Store (useSessionStore)', () => {
           headers: {} 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock429Error);
 
       await store.unlockScreen('000000');
@@ -239,7 +239,7 @@ describe('Session Store (useSessionStore)', () => {
           headers: { 'retry-after': 'invalid' } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock429Error);
 
       await store.unlockScreen('000000');
@@ -254,7 +254,7 @@ describe('Session Store (useSessionStore)', () => {
           headers: { 'retry-after': '3' } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock429Error);
 
       await store.unlockScreen('000000');
@@ -301,14 +301,14 @@ describe('Session Store (useSessionStore)', () => {
     it('[Edge Case - Retry 419] Otomatis retry jika CSRF expired', async () => {
       const mock419Error = { response: { status: 419 } };
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin)
         .mockRejectedValueOnce(mock419Error)
         .mockResolvedValueOnce({
           data: { success: true, message: 'PIN verified successfully.' }
-        } as any);
+        } as unknown as Awaited<ReturnType<typeof authApi.verifyPin>>);
       
-      vi.mocked(authApi.refreshCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.refreshCsrfCookie).mockResolvedValue(undefined);
 
       const result = await store.unlockScreen('123456');
 
@@ -321,7 +321,7 @@ describe('Session Store (useSessionStore)', () => {
     it('[Edge Case - Retry 419 Gagal] Gagal total jika refresh CSRF gagal', async () => {
       const mock419Error = { response: { status: 419 } };
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock419Error);
       vi.mocked(authApi.refreshCsrfCookie).mockRejectedValueOnce(new Error('Refresh Failed'));
 
@@ -358,10 +358,10 @@ describe('Session Store (useSessionStore)', () => {
     it('isUnlocking berubah true saat proses dan false setelah selesai', async () => {
       store.lockScreen();
       
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockImplementationOnce(async () => {
         expect(store.isUnlocking).toBe(true);
-        return { data: { success: true } } as any;
+        return { data: { success: true } } as unknown as Awaited<ReturnType<typeof authApi.verifyPin>>;
       });
 
       await store.unlockScreen('123456');
@@ -374,10 +374,10 @@ describe('Session Store (useSessionStore)', () => {
       store.unlockError = true;
       store.unlockErrorMessage = 'Previous error';
 
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockResolvedValue({
         data: { success: true }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof authApi.verifyPin>>);
 
       await store.unlockScreen('123456');
 
@@ -392,7 +392,7 @@ describe('Session Store (useSessionStore)', () => {
           headers: { 'retry-after': '5' } 
         }
       };
-      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined as any);
+      vi.mocked(authApi.ensureCsrfCookie).mockResolvedValue(undefined);
       vi.mocked(authApi.verifyPin).mockRejectedValueOnce(mock429Error);
 
       await store.unlockScreen('000000');

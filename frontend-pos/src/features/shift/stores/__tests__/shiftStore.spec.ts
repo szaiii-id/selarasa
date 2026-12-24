@@ -95,7 +95,7 @@ describe('Shift Store (useShiftStore)', () => {
       const mockShift = createMockCashierShift();
       vi.mocked(shiftApi.getCurrentPosShift).mockResolvedValue({
         data: { data: mockShift }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof shiftApi.getCurrentPosShift>>);
 
       const result = await store.fetchCurrentShift();
 
@@ -123,7 +123,7 @@ describe('Shift Store (useShiftStore)', () => {
       vi.mocked(shiftApi.getCurrentPosShift).mockRejectedValueOnce(mock404Error);
 
       const mockLogout = vi.fn();
-      vi.mocked(useAuthStore).mockReturnValue({ logout: mockLogout } as any);
+      vi.mocked(useAuthStore).mockReturnValue({ logout: mockLogout } as unknown as ReturnType<typeof useAuthStore>);
 
       await store.fetchCurrentShift();
 
@@ -141,7 +141,7 @@ describe('Shift Store (useShiftStore)', () => {
       const mockShift = createMockCashierShift();
       vi.mocked(shiftApi.getCurrentPosShift).mockResolvedValue({
         data: { data: mockShift },
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof shiftApi.getCurrentPosShift>>);
 
       await store.fetchCurrentShift();
 
@@ -154,7 +154,7 @@ describe('Shift Store (useShiftStore)', () => {
       const mockShift = createMockCashierShift();
       vi.mocked(shiftApi.startPosShift).mockResolvedValue({
         data: { data: mockShift },
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof shiftApi.startPosShift>>);
 
       await store.startShift({ shift_id: 1, opening_balance: 500000, pin_code: '123456' });
 
@@ -181,7 +181,7 @@ describe('Shift Store (useShiftStore)', () => {
       const mockShifts = [createMockMasterShift()];
       vi.mocked(shiftApi.getActiveMasterShifts).mockResolvedValue({
         data: { data: mockShifts }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof shiftApi.getActiveMasterShifts>>);
 
       const result = await store.fetchMasterShifts();
 
@@ -203,7 +203,7 @@ describe('Shift Store (useShiftStore)', () => {
       const mockUsers = [createMockUser()];
       vi.mocked(shiftApi.getActiveCashiers).mockResolvedValue({
         data: { data: mockUsers }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof shiftApi.getActiveCashiers>>);
 
       const result = await store.fetchActiveCashiers();
 
@@ -232,7 +232,7 @@ describe('Shift Store (useShiftStore)', () => {
       
       vi.mocked(shiftApi.startPosShift).mockResolvedValue({
         data: { data: mockShift }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof shiftApi.startPosShift>>);
 
       const result = await store.startShift(payload);
 
@@ -260,7 +260,7 @@ describe('Shift Store (useShiftStore)', () => {
       store.currentShift = createMockCashierShift();
       const payload = { expected_version: 0, closing_balance: '1000000.00', pin_code: '123456' };
       
-      vi.mocked(shiftApi.closePosShift).mockResolvedValue({} as any);
+      vi.mocked(shiftApi.closePosShift).mockResolvedValue({} as unknown as Awaited<ReturnType<typeof shiftApi.closePosShift>>);
 
       const result = await store.closeShift(payload);
 
@@ -289,7 +289,7 @@ describe('Shift Store (useShiftStore)', () => {
       
       vi.mocked(shiftApi.handoverPosShift).mockResolvedValue({
         data: { data: mockNewShift }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof shiftApi.handoverPosShift>>);
 
       const result = await store.handoverShift(payload);
 
@@ -479,7 +479,7 @@ describe('Shift Store (useShiftStore)', () => {
       
       vi.mocked(shiftApi.startPosShift).mockImplementationOnce(async () => {
         expect(store.isLoading).toBe(true);
-        return { data: { data: mockShift } } as any;
+        return { data: { data: mockShift } } as unknown as Awaited<ReturnType<typeof shiftApi.startPosShift>>;
       });
 
       await store.startShift(payload);
@@ -492,7 +492,7 @@ describe('Shift Store (useShiftStore)', () => {
       
       vi.mocked(shiftApi.getCurrentPosShift).mockImplementationOnce(async () => {
         expect(store.isCheckingSession).toBe(true);
-        return { data: { data: mockShift } } as any;
+        return { data: { data: mockShift } } as unknown as Awaited<ReturnType<typeof shiftApi.getCurrentPosShift>>;
       });
 
       await store.fetchCurrentShift();
@@ -509,7 +509,7 @@ describe('Shift Store (useShiftStore)', () => {
       
       vi.mocked(shiftApi.startPosShift).mockResolvedValue({
         data: { data: mockShift }
-      } as any);
+      } as unknown as Awaited<ReturnType<typeof shiftApi.startPosShift>>);
 
       await store.startShift(payload);
 

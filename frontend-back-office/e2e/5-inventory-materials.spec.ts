@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'child_process';
 
 test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
@@ -7,7 +7,7 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
     try {
       const containerName = process.env.BACKEND_CONTAINER || 'selarasa_backend';
       execSync(`docker exec ${containerName} php artisan cache:clear`, { stdio: 'ignore' });
-    } catch (error) {
+    } catch {
       // Ignore
     }
   });
@@ -16,7 +16,7 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
   // HELPER: Tunggu kategori load & select yang valid
   // ⚠️ Scope ke modal, karena ada select di filter bar
   // ==========================================================
-  const selectValidCategory = async (page: any): Promise<string> => {
+  const selectValidCategory = async (page: Page): Promise<string> => {
     // Scope ke modal (bukan select di filter bar di belakang)
     const modal = page.locator('.fixed.inset-0.z-50').first();
     await expect(modal).toBeVisible({ timeout: 5000 });
@@ -34,10 +34,10 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
     }).toPass({ timeout: 5000 });
 
     // Ambil value opsi valid pertama
-    const validValue = await categorySelect.evaluate((el: any) => {
-      const options = Array.from(el.options) as any[];
+    const validValue = await categorySelect.evaluate((el: HTMLSelectElement) => {
+      const options = Array.from(el.options);
       const valid = options.find(
-        (o: any) => o.value && o.value !== '' && !o.disabled
+        (o) => o.value && o.value !== '' && !o.disabled
       );
       return valid ? valid.value : null;
     });
@@ -47,7 +47,7 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
     }
 
     // Set value + dispatch events manual
-    await categorySelect.evaluate((el: any, val: string) => {
+    await categorySelect.evaluate((el: HTMLSelectElement, val: string) => {
       el.value = val;
       el.dispatchEvent(new Event('change', { bubbles: true }));
       el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -66,7 +66,7 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
   // HELPER: Pilih Base Unit valid (wajib sejak bahan punya
   // satuan & konversi)
   // ==========================================================
-  const selectBaseUnit = async (page: any): Promise<string> => {
+  const selectBaseUnit = async (page: Page): Promise<string> => {
     const modal = page.locator('.fixed.inset-0.z-50').first();
     await expect(modal).toBeVisible({ timeout: 5000 });
 
@@ -79,9 +79,9 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
       expect(optionsCount).toBeGreaterThan(1);
     }).toPass({ timeout: 5000 });
 
-    const validValue = await baseUnitSelect.evaluate((el: any) => {
-      const options = Array.from(el.options) as any[];
-      const valid = options.find((o: any) => o.value && o.value !== '' && !o.disabled);
+    const validValue = await baseUnitSelect.evaluate((el: HTMLSelectElement) => {
+      const options = Array.from(el.options);
+      const valid = options.find((o) => o.value && o.value !== '' && !o.disabled);
       return valid ? valid.value : null;
     });
 

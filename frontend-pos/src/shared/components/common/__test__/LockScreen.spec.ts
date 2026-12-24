@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
-import { createPinia, setActivePinia } from 'pinia';
 import { useSessionStore } from '@/shared/stores/sessionStore';
 import { useAuthStore } from '@/shared/stores/authStore';
 import LockScreen from '@/shared/components/common/LockScreen.vue';
@@ -24,9 +23,23 @@ vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: vi.fn(),
 }));
 
+type MockSessionStore = {
+  isLocked: boolean;
+  isUnlocking: boolean;
+  unlockError: boolean;
+  unlockErrorMessage: string;
+  isRateLimited: boolean;
+  rateLimitSeconds: number;
+  unlockScreen: ReturnType<typeof vi.fn>;
+};
+
+type MockAuthStore = {
+  user: { id: string; name: string; username: string; role: string; is_active: boolean; joined_at: string | null } | null;
+};
+
 describe('LockScreen Component', () => {
-  let mockSessionStore: any;
-  let mockAuthStore: any;
+  let mockSessionStore: MockSessionStore;
+  let mockAuthStore: MockAuthStore;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -54,8 +67,8 @@ describe('LockScreen Component', () => {
       },
     };
 
-    vi.mocked(useSessionStore).mockReturnValue(mockSessionStore);
-    vi.mocked(useAuthStore).mockReturnValue(mockAuthStore);
+    vi.mocked(useSessionStore).mockReturnValue(mockSessionStore as unknown as ReturnType<typeof useSessionStore>);
+    vi.mocked(useAuthStore).mockReturnValue(mockAuthStore as unknown as ReturnType<typeof useAuthStore>);
   });
 
   afterEach(() => {

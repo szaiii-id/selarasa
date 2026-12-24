@@ -1,5 +1,5 @@
 // e2e/12-reports.spec.ts
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
  * Golden journey Dashboard & Laporan.
@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
  * (DemoCatalogSeeder + DemoOrderSeeder).
  */
 
-async function loginAs(page: any, username: string = 'admin') {
+async function loginAs(page: Page, username: string = 'admin') {
   await page.context().clearCookies();
   await page.goto('/login');
   await page.waitForSelector('input[placeholder="Enter your username"]', { timeout: 15000 });

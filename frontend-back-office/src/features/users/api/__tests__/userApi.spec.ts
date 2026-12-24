@@ -117,7 +117,7 @@ describe('userApi Service (Fokus Logika Parameter & API Wrapper)', () => {
       // Terkadang router/vue mengirimkan undefined untuk state yang belum terisi
       const cornerFilters = { search: undefined, role: 'admin' };
       
-      userApi.getUsers(cornerFilters as any);
+      userApi.getUsers(cornerFilters as unknown as never);
 
       // Memastikan object dengan undefined diteruskan persis apa adanya.
       // (Nantinya Axios secara otomatis membuang key bernilai undefined saat membuat Query String).

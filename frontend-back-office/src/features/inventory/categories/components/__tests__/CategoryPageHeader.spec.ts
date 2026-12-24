@@ -226,7 +226,7 @@ describe('CategoryHeader.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
 
       expect(wrapper.find('[data-testid="count"]').text()).toBe('0');
 
@@ -249,7 +249,7 @@ describe('CategoryHeader.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
 
       expect(wrapper.find('[data-testid="modal"]').text()).toBe('closed');
 

@@ -4,7 +4,6 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import OpenBillPanel from '../OpenBillPanel.vue';
 import { useDiningStore } from '@/features/dining/stores/diningStore';
-import { useCatalogStore } from '@/features/cashier/stores/catalogStore';
 import type { OpenBill } from '@shared/types/dining';
 
 const makeBill = (overrides: Partial<OpenBill> = {}): OpenBill => ({

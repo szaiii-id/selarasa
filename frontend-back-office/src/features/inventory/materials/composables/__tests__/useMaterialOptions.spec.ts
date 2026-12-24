@@ -70,7 +70,7 @@ describe('useMaterialOptions Composable (Function-Level Unit Testing)', () => {
       fetchMaterials: mockFetchMaterials,
     };
 
-    vi.mocked(useRawMaterialStore).mockReturnValue(storeMock as any);
+    vi.mocked(useRawMaterialStore).mockReturnValue(storeMock as unknown as never);
   });
 
   // =========================================================================

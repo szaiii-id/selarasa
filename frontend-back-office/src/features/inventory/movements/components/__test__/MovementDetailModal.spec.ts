@@ -32,7 +32,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
       ...overrides,
     } as StockMovement);
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MovementDetailModal, {
       props: {
         isOpen: true,
@@ -85,7 +85,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
             sku: 'RM-001',
             unit: 'kg',
             category: { id: 1, name: 'Beverages' },
-          } as any,
+          } as unknown as never,
         }),
       });
 
@@ -101,7 +101,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
             sku: 'RM-UNIQUE-001',
             unit: 'kg',
             category: { id: 1, name: 'Beverages' },
-          } as any,
+          } as unknown as never,
         }),
       });
 
@@ -117,7 +117,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
             sku: 'RM-001',
             unit: 'kg',
             category: { id: 1, name: 'Beverages' },
-          } as any,
+          } as unknown as never,
         }),
       });
 
@@ -284,7 +284,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
             sku: 'RM-001',
             unit: 'L',
             category: { id: 1, name: 'Dairy' },
-          } as any,
+          } as unknown as never,
         }),
       });
 
@@ -413,7 +413,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
     it('[Happy Path] menampilkan nama user', () => {
       const wrapper = createWrapper({
         movement: createMovement({
-          user: { id: '1', name: 'John Doe', role: 'admin' } as any,
+          user: { id: '1', name: 'John Doe', role: 'admin' } as unknown as never,
         }),
       });
 
@@ -423,7 +423,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
     it('[Happy Path] menampilkan role user uppercase', () => {
       const wrapper = createWrapper({
         movement: createMovement({
-          user: { id: '1', name: 'John Doe', role: 'admin' } as any,
+          user: { id: '1', name: 'John Doe', role: 'admin' } as unknown as never,
         }),
       });
 
@@ -434,7 +434,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
     it('[Happy Path] menampilkan initials user', () => {
       const wrapper = createWrapper({
         movement: createMovement({
-          user: { id: '1', name: 'John Doe', role: 'admin' } as any,
+          user: { id: '1', name: 'John Doe', role: 'admin' } as unknown as never,
         }),
       });
 
@@ -444,7 +444,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
     it('[Happy Path] initials dari 1 kata → 1 huruf', () => {
       const wrapper = createWrapper({
         movement: createMovement({
-          user: { id: '1', name: 'John', role: 'admin' } as any,
+          user: { id: '1', name: 'John', role: 'admin' } as unknown as never,
         }),
       });
 
@@ -454,7 +454,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
     it('[Happy Path] initials dari 3 kata → 2 huruf pertama', () => {
       const wrapper = createWrapper({
         movement: createMovement({
-          user: { id: '1', name: 'John Michael Doe', role: 'admin' } as any,
+          user: { id: '1', name: 'John Michael Doe', role: 'admin' } as unknown as never,
         }),
       });
 
@@ -465,7 +465,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
   describe('User Info — without user', () => {
     it('[Happy Path] user null → tampil "System"', () => {
       const wrapper = createWrapper({
-        movement: createMovement({ user: null as any }),
+        movement: createMovement({ user: null as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('System');
@@ -473,7 +473,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
 
     it('[Happy Path] user null → tampil "Automated (POS)"', () => {
       const wrapper = createWrapper({
-        movement: createMovement({ user: null as any }),
+        movement: createMovement({ user: null as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('Automated (POS)');
@@ -481,7 +481,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
 
     it('[Happy Path] user null → icon info (bg-info/10)', () => {
       const wrapper = createWrapper({
-        movement: createMovement({ user: null as any }),
+        movement: createMovement({ user: null as unknown as never }),
       });
 
       expect(wrapper.find('.bg-info\\/10').exists()).toBe(true);
@@ -517,7 +517,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
 
     it('[Happy Path] created_at null → "-"', () => {
       const wrapper = createWrapper({
-        movement: createMovement({ created_at: null as any }),
+        movement: createMovement({ created_at: null as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('-');
@@ -667,7 +667,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
   describe('Edge Cases & Corner Cases', () => {
     it('[Edge Case] material null → "Unknown Material"', () => {
       const wrapper = createWrapper({
-        movement: createMovement({ raw_material: null as any }),
+        movement: createMovement({ raw_material: null as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('Unknown Material');
@@ -682,7 +682,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
             sku: 'RM-001',
             unit: 'kg',
             category: null,
-          } as any,
+          } as unknown as never,
         }),
       });
 
@@ -692,7 +692,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
     it('[Corner Case] user name kosong → initials "??"', () => {
       const wrapper = createWrapper({
         movement: createMovement({
-          user: { id: '1', name: '', role: 'admin' } as any,
+          user: { id: '1', name: '', role: 'admin' } as unknown as never,
         }),
       });
 
@@ -702,7 +702,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
     it('[Corner Case] user name dengan multiple spasi → initials benar', () => {
       const wrapper = createWrapper({
         movement: createMovement({
-          user: { id: '1', name: '  John   Doe  ', role: 'admin' } as any,
+          user: { id: '1', name: '  John   Doe  ', role: 'admin' } as unknown as never,
         }),
       });
 
@@ -731,7 +731,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
 
     it('[Edge Case] quantity string → Number() coercion', () => {
       const wrapper = createWrapper({
-        movement: createMovement({ quantity: '25.5' as any }),
+        movement: createMovement({ quantity: '25.5' as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('+25.50');
@@ -740,8 +740,8 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
     it('[Corner Case] balance string → Number() coercion', () => {
       const wrapper = createWrapper({
         movement: createMovement({
-          balance_before: '100.5' as any,
-          balance_after: '150.5' as any,
+          balance_before: '100.5' as unknown as never,
+          balance_after: '150.5' as unknown as never,
         }),
       });
 
@@ -798,7 +798,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any, {
+      const wrapper = mount(Parent as unknown as never, {
         global: {
           stubs: {
             Teleport: true,
@@ -838,7 +838,7 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
           unit: 'ML',
           base_unit_id: 3,
           category: { id: 1, name: 'Dairy' },
-        } as any,
+        } as unknown as never,
         ...overrides,
       });
 

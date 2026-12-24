@@ -155,7 +155,7 @@ describe('ShiftManagementPage.vue (System/Integration UI Behavior)', () => {
   // =========================================================================
   describe('State Transition & Component Wiring', () => {
     it('memanggil fetchMasterShifts dari shiftStore saat komponen pertama kali dirender (onMounted)', () => {
-      const wrapper = mountPage();
+      mountPage();
       const shiftStore = useShiftStore();
       
       expect(shiftStore.fetchMasterShifts).toHaveBeenCalledTimes(1);
@@ -620,7 +620,7 @@ describe('ShiftManagementPage.vue (System/Integration UI Behavior)', () => {
     });
 
     it('hanya memanggil fetchMasterShifts sekali saat onMounted', () => {
-      const wrapper = mountPage();
+      mountPage();
       const shiftStore = useShiftStore();
       
       expect(shiftStore.fetchMasterShifts).toHaveBeenCalledTimes(1);

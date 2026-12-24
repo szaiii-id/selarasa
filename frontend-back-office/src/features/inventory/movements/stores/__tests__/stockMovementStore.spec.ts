@@ -45,7 +45,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({
         data: { data: mockMovements, meta: mockMeta },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMovements({ page: 2 });
 
@@ -64,7 +64,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMovements();
 
@@ -82,7 +82,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
         data: { data: { id: 1, ...payload } },
-      } as any);
+      } as unknown as never);
 
       const success = await store.createMovement(payload);
 
@@ -103,7 +103,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
         data: { data: { id: 2 } },
-      } as any);
+      } as unknown as never);
 
       await store.createMovement(payload, 'stable-key');
 
@@ -116,7 +116,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
       vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
         status: 201,
         data: { data: { id: 7 } },
-      } as any);
+      } as unknown as never);
 
       await store.createMovement({
         raw_material_id: 1,
@@ -134,7 +134,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
       vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({
         status: 202,
         data: { data: { id: 42 } },
-      } as any);
+      } as unknown as never);
 
       await store.createMovement({
         raw_material_id: 1,
@@ -154,7 +154,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         quantity: 20,
       };
 
-      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as unknown as never);
 
       const success = await store.createMovement(payload);
 
@@ -231,7 +231,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         material_id: 0,
         type: 'in',
         quantity: -1,
-      } as any);
+      } as unknown as never);
 
       expect(success).toBe(false);
       expect(store.validationErrors).toEqual(mockErrors);
@@ -286,7 +286,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({
         data: { data: [] }, // tanpa meta
-      } as any);
+      } as unknown as never);
 
       await store.fetchMovements();
 
@@ -301,7 +301,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMovements();
 
@@ -317,7 +317,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         notes: 'Zero quantity test',
       };
 
-      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as unknown as never);
 
       await store.createMovement(payload);
 
@@ -327,7 +327,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
     it('[BVA - material_id = 0] createMovement() tetap memanggil API dengan ID 0', async () => {
       const store = useStockMovementStore();
 
-      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as unknown as never);
 
       await store.createMovement({ material_id: 0, type: 'in', quantity: 10 });
 
@@ -346,7 +346,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         quantity: 1_000_000,
       };
 
-      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as unknown as never);
 
       await store.createMovement(payload);
 
@@ -361,7 +361,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         quantity: 50,
       };
 
-      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as unknown as never);
 
       await store.createMovement(minimalPayload);
 
@@ -391,7 +391,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMovements();
 
@@ -406,7 +406,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMovements).mockImplementationOnce(async () => {
         loadingDuringRequest = store.isLoading;
-        return { data: { data: [], meta: {} } } as any;
+        return { data: { data: [], meta: {} } } as unknown as never;
       });
 
       await store.fetchMovements();
@@ -471,7 +471,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
       const store = useStockMovementStore();
       store.validationErrors = { quantity: ['Old validation'] };
 
-      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as unknown as never);
 
       await store.createMovement({ material_id: 1, type: 'in', quantity: 10 });
 
@@ -483,7 +483,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMovements).mockResolvedValue({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMovements();
       expect(store.isLoading).toBe(false);
@@ -505,7 +505,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMovements(filters);
 
@@ -519,13 +519,13 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         response: { status: 422, data: { errors: { quantity: ['Required'] } } },
       });
 
-      await store.createMovement({ material_id: 1, type: 'in', quantity: -1 } as any);
+      await store.createMovement({ material_id: 1, type: 'in', quantity: -1 } as unknown as never);
       expect(store.validationErrors).toEqual({ quantity: ['Required'] });
 
       // Action berikutnya yang sukses harus clear
       vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMovements();
       expect(store.validationErrors).toEqual({});
@@ -534,7 +534,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
     it('[Edge Case - notes opsional] createMovement() sukses tanpa notes', async () => {
       const store = useStockMovementStore();
 
-      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as unknown as never);
 
       const success = await store.createMovement({
         material_id: 1,
@@ -559,7 +559,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
         notes: '',
       };
 
-      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.createMovement).mockResolvedValueOnce({} as unknown as never);
 
       await store.createMovement(payload);
 
@@ -589,7 +589,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.reverseMovement).mockResolvedValueOnce({
         data: { data: reversal, meta: { wac_recalculated: false } },
-      } as any);
+      } as unknown as never);
 
       const result = await store.reverseMovement(7, 'Salah input', 'key-123');
 
@@ -605,7 +605,7 @@ describe('useStockMovementStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.reverseMovement).mockResolvedValueOnce({
         data: { data: { id: 99 }, meta: { wac_recalculated: true } },
-      } as any);
+      } as unknown as never);
 
       const result = await store.reverseMovement(7, 'Koreksi WAC', 'key-1');
 

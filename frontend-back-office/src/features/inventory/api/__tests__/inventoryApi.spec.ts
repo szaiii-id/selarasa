@@ -364,7 +364,7 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
   // =========================================================================
   describe('Edge Cases & Corner Cases', () => {
     it('Edge Case: getCategories() menerima filter dengan nilai undefined', () => {
-      const cornerFilters = { search: undefined, is_active: true } as any;
+      const cornerFilters = { search: undefined, is_active: true } as unknown as never;
 
       inventoryApi.getCategories(cornerFilters);
 
@@ -377,7 +377,7 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
     it('Edge Case: getMovements() dengan params empty string pada semua filter', () => {
       const emptyParams = { type: '', date_from: '', date_to: '' };
 
-      inventoryApi.getMovements(emptyParams as any);
+      inventoryApi.getMovements(emptyParams as unknown as never);
 
       expect(api.get).toHaveBeenCalledWith('/backoffice/inventory/movements', {
         params: emptyParams,
@@ -410,7 +410,7 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
     });
 
     it('Corner Case: updateMaterial() dengan payload yang mengandung null', () => {
-      const payload = { name: null, minimum_stock: null } as any;
+      const payload = { name: null, minimum_stock: null } as unknown as never;
 
       inventoryApi.updateMaterial(15, payload);
 
@@ -418,7 +418,7 @@ describe('inventoryApi Service (Fokus Logika Parameter & API Wrapper)', () => {
     });
 
     it('Corner Case: createCategory() dengan payload bernilai 0 pada field numerik', () => {
-      const payload = { name: 'Zero Category', sort_order: 0 } as any;
+      const payload = { name: 'Zero Category', sort_order: 0 } as unknown as never;
 
       inventoryApi.createCategory(payload);
 

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { execSync } from 'child_process';
 
 test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
@@ -7,7 +7,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
     try {
       const containerName = process.env.BACKEND_CONTAINER || 'selarasa_backend';
       execSync(`docker exec ${containerName} php artisan cache:clear`, { stdio: 'ignore' });
-    } catch (error) {
+    } catch {
       // Ignore
     }
   });
@@ -15,7 +15,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
   // ==========================================================
   // HELPER: Login robust dengan wait & timeout lebih longgar
   // ==========================================================
-  const loginAs = async (page: any, username: string, password = 'selarasa01') => {
+  const loginAs = async (page: Page, username: string, password = 'selarasa01') => {
     await page.context().clearCookies();
     await page.goto('/login', { waitUntil: 'networkidle', timeout: 30000 });
 
@@ -36,7 +36,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
   // ==========================================================
   // HELPER: Pilih material di modal (bukan filter bar)
   // ==========================================================
-  const selectMaterialInModal = async (page: any, preferredSku = 'RM-ST-001'): Promise<string> => {
+  const selectMaterialInModal = async (page: Page, preferredSku = 'RM-ST-001'): Promise<string> => {
     const modal = page.locator('.fixed.inset-0.z-50').first();
     await expect(modal).toBeVisible({ timeout: 5000 });
 
@@ -52,12 +52,12 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
 
     // Utamakan bahan seeder yang stoknya cukup untuk IN/OUT/ADJUSTMENT,
     // supaya test tidak bergantung pada bahan 0 stok hasil test lain.
-    const validValue = await materialSelect.evaluate((el: any, sku: string) => {
-      const options = Array.from(el.options) as any[];
+    const validValue = await materialSelect.evaluate((el: HTMLSelectElement, sku: string) => {
+      const options = Array.from(el.options);
       const valid = options.filter(
-        (o: any) => o.value && o.value !== '' && !o.disabled
+        (o) => o.value && o.value !== '' && !o.disabled
       );
-      const preferred = valid.find((o: any) => (o.textContent ?? '').includes(sku));
+      const preferred = valid.find((o) => (o.textContent ?? '').includes(sku));
       return (preferred ?? valid[0])?.value ?? null;
     }, preferredSku);
 
@@ -73,7 +73,7 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
   // HELPER: Pilih kategori movement + jenis spesifik DI DALAM modal
   // ==========================================================
   const chooseMovementType = async (
-    page: any,
+    page: Page,
     category: 'Masuk' | 'Keluar' | 'Penyesuaian',
     type?: 'IN' | 'OUT' | 'ADJUSTMENT'
   ) => {
@@ -103,10 +103,10 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
   // ==========================================================
   // HELPER: Field & tombol form movement
   // ==========================================================
-  const quantityInput = (modal: any) => modal.locator('input[inputmode="decimal"]').first();
-  const reasonInput = (modal: any) => modal.locator('input[maxlength="255"]');
-  const submitMovement = (modal: any) => modal.locator('button:has-text("Simpan Movement")');
-  const cancelMovement = (modal: any) => modal.locator('button:has-text("Batal")');
+  const quantityInput = (modal: Locator) => modal.locator('input[inputmode="decimal"]').first();
+  const reasonInput = (modal: Locator) => modal.locator('input[maxlength="255"]');
+  const submitMovement = (modal: Locator) => modal.locator('button:has-text("Simpan Movement")');
+  const cancelMovement = (modal: Locator) => modal.locator('button:has-text("Batal")');
 
   test.describe('A. ADMIN ROLE JOURNEY (Full Access)', () => {
 

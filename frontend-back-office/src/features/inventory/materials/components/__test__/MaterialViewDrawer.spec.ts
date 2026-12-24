@@ -24,7 +24,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
       ...overrides,
     } as RawMaterial);
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(MaterialViewDrawer, {
       props: {
         isOpen: true,
@@ -77,7 +77,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
     it('[Happy Path] menampilkan nama kategori di header', () => {
       const wrapper = createWrapper({
         material: createMaterial({
-          category: { id: 1, name: 'Dairy' } as any,
+          category: { id: 1, name: 'Dairy' } as unknown as never,
         }),
       });
       expect(wrapper.text()).toContain('Dairy');
@@ -85,7 +85,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
 
     it('[Happy Path] tidak menampilkan "·" saat category null', () => {
       const wrapper = createWrapper({
-        material: createMaterial({ category: null as any }),
+        material: createMaterial({ category: null as unknown as never }),
       });
       const headerText = wrapper.find('h3').element.parentElement?.textContent;
       expect(headerText).not.toContain('·');
@@ -299,7 +299,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
 
     it('[Happy Path] created_at null → "-"', () => {
       const wrapper = createWrapper({
-        material: createMaterial({ created_at: null as any }),
+        material: createMaterial({ created_at: null as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('-');
@@ -307,7 +307,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
 
     it('[Happy Path] updated_at null → "-"', () => {
       const wrapper = createWrapper({
-        material: createMaterial({ updated_at: null as any }),
+        material: createMaterial({ updated_at: null as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('-');
@@ -559,7 +559,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
 
     it('[Edge Case] current_stock string → Number() coercion', () => {
       const wrapper = createWrapper({
-        material: createMaterial({ current_stock: '50.5' as any }),
+        material: createMaterial({ current_stock: '50.5' as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('50.50');
@@ -567,7 +567,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
 
     it('[Edge Case] minimum_stock string → Number() coercion', () => {
       const wrapper = createWrapper({
-        material: createMaterial({ minimum_stock: '15' as any }),
+        material: createMaterial({ minimum_stock: '15' as unknown as never }),
       });
 
       expect(wrapper.text()).toContain('15.00');
@@ -629,7 +629,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
       const wrapper = createWrapper({
         material: createMaterial({
           category_id: 5,
-          category: null as any,
+          category: null as unknown as never,
         }),
       });
 
@@ -657,7 +657,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
           <span data-testid="open">{{ isOpen }}</span>
           <span data-testid="edited">{{ edited ? 'yes' : 'no' }}</span>
         `,
-        data(): { isOpen: boolean; edited: boolean; material: any } {
+        data(): { isOpen: boolean; edited: boolean; material: unknown } {
           // ✅ FIX: explicit return type
           return {
             isOpen: true,
@@ -687,7 +687,7 @@ describe('MaterialViewDrawer.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any, {
+      const wrapper = mount(Parent as unknown as never, {
         global: {
           stubs: {
             Teleport: true,

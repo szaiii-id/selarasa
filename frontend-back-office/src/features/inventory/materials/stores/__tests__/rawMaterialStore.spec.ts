@@ -34,7 +34,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: mockMaterials, meta: mockMeta },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterials({ page: 2 });
 
@@ -53,7 +53,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterials();
 
@@ -66,7 +66,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterialById).mockResolvedValueOnce({
         data: { data: mockMaterial },
-      } as any);
+      } as unknown as never);
 
       const result = await store.fetchMaterialById(7);
 
@@ -88,7 +88,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createMaterial).mockResolvedValueOnce({
         data: { data: responseData },
-      } as any);
+      } as unknown as never);
 
       const result = await store.createMaterial(payload);
 
@@ -102,7 +102,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
       const store = useRawMaterialStore();
       const payload: RawMaterialPayload = { name: 'Updated', minimum_stock: 20 };
 
-      vi.mocked(inventoryApi.updateMaterial).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.updateMaterial).mockResolvedValueOnce({} as unknown as never);
 
       const success = await store.updateMaterial(7, payload);
 
@@ -114,7 +114,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
     it('[Happy Path] updateMaterial() dengan is_active=false (soft-deactivate) tetap sukses via PUT', async () => {
       const store = useRawMaterialStore();
 
-      vi.mocked(inventoryApi.updateMaterial).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.updateMaterial).mockResolvedValueOnce({} as unknown as never);
 
       const success = await store.updateMaterial(7, { is_active: false } as RawMaterialPayload);
 
@@ -134,7 +134,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getValuationSummary).mockResolvedValueOnce({
         data: { data: summary },
-      } as any);
+      } as unknown as never);
 
       await store.fetchValuationSummary();
 
@@ -261,7 +261,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
         response: { status: 422, data: { errors: mockErrors } },
       });
 
-      const success = await store.updateMaterial(7, { minimum_stock: -1 } as any);
+      const success = await store.updateMaterial(7, { minimum_stock: -1 } as unknown as never);
 
       expect(success).toBe(false);
       expect(store.validationErrors).toEqual(mockErrors);
@@ -373,7 +373,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: [] }, // tanpa meta
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterials();
 
@@ -388,7 +388,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterials();
 
@@ -400,7 +400,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterialById).mockResolvedValueOnce({
         data: { data: { id: 0, name: 'Zero' } },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterialById(0);
 
@@ -410,7 +410,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
     it('[BVA - ID 0] updateMaterial() dengan ID 0 tetap memanggil API', async () => {
       const store = useRawMaterialStore();
 
-      vi.mocked(inventoryApi.updateMaterial).mockResolvedValueOnce({} as any);
+      vi.mocked(inventoryApi.updateMaterial).mockResolvedValueOnce({} as unknown as never);
 
       await store.updateMaterial(0, { name: 'Zero Update' });
 
@@ -422,7 +422,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createMaterial).mockResolvedValueOnce({
         data: { data: { id: 1 } },
-      } as any);
+      } as unknown as never);
 
       await store.createMaterial({} as RawMaterialPayload);
 
@@ -440,7 +440,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createMaterial).mockResolvedValueOnce({
         data: { data: { id: 1, ...payload } },
-      } as any);
+      } as unknown as never);
 
       const result = await store.createMaterial(payload);
 
@@ -454,7 +454,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterialById).mockResolvedValueOnce({
         data: { data: { id: maxId, name: 'Max' } },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterialById(maxId);
 
@@ -484,7 +484,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterials();
 
@@ -500,7 +500,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockImplementationOnce(async () => {
         loadingDuringRequest = store.isLoading;
-        return { data: { data: [], meta: {} } } as any;
+        return { data: { data: [], meta: {} } } as unknown as never;
       });
 
       await store.fetchMaterials();
@@ -563,7 +563,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createMaterial).mockResolvedValueOnce({
         data: { data: { id: 99, name: 'New' } },
-      } as any);
+      } as unknown as never);
 
       await store.createMaterial({ name: 'New' } as RawMaterialPayload);
 
@@ -575,7 +575,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.createMaterial).mockResolvedValueOnce({
         data: {},
-      } as any);
+      } as unknown as never);
 
       const result = await store.createMaterial({ name: 'Test' } as RawMaterialPayload);
 
@@ -587,7 +587,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValue({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterials();
       expect(store.isLoading).toBe(false);
@@ -620,7 +620,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterials(filters);
 
@@ -639,7 +639,7 @@ describe('useRawMaterialStore (Function-Level Unit Testing)', () => {
 
       vi.mocked(inventoryApi.getMaterials).mockResolvedValueOnce({
         data: { data: [], meta: {} },
-      } as any);
+      } as unknown as never);
 
       // A list refresh does not own the form state.
       await store.fetchMaterials();

@@ -43,10 +43,8 @@ const VARIANT_B_SKU = `${PRODUCT_SKU}-B`;
 const MATERIAL_YIELD = 75; // %
 const PURCHASE_QTY = 100; // G
 const PURCHASE_TOTAL = 75_000; // Rp -> WAC 750 / G
-const WAC_PER_G = PURCHASE_TOTAL / PURCHASE_QTY;
 const RECIPE_NET_QTY = 15; // G
 const RECIPE_GROSS_QTY = RECIPE_NET_QTY / (MATERIAL_YIELD / 100); // 20 G
-const RECIPE_HPP = RECIPE_GROSS_QTY * WAC_PER_G; // Rp 15.000
 const VARIANT_A_PRICE = 50_000;
 const VARIANT_B_PRICE = 60_000;
 
@@ -372,7 +370,7 @@ const openBuilder = async (page: Page, variantId: number): Promise<void> => {
     await expect(page.getByRole('heading', { level: 1, name: PRODUCT_NAME })).toBeVisible({
       timeout: 15000,
     });
-  } catch (error) {
+  } catch {
     // Jejak diagnostik untuk CI (tanpa akses artifact): URL akhir dan isi
     // halaman yang benar-benar tampil saat h1 tidak muncul.
     const body = (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600);
@@ -609,7 +607,6 @@ test.describe('Alur Resep & HPP (E2E - Full Journey)', () => {
   // 3. KONFLIK expected_version (409)
   // ==========================================
   test('Konflik expected_version: dua context menyimpan versi sama, context kedua dapat 409 dan "Muat Ulang Versi Terbaru" memuat versi terbaru', async ({
-    page,
     browser,
   }) => {
     const baseURL = test.info().project.use.baseURL as string;

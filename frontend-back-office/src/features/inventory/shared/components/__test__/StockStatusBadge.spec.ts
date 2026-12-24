@@ -6,7 +6,7 @@ describe('StockStatusBadge.vue (Component Testing)', () => {
   // ==========================================================
   // HELPER
   // ==========================================================
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(StockStatusBadge, {
       props: {
         isActive: true,
@@ -567,7 +567,7 @@ describe('StockStatusBadge.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
 
       expect(wrapper.text()).toContain('Low');
     });
@@ -592,7 +592,7 @@ describe('StockStatusBadge.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
 
       expect(wrapper.text()).toContain('Active');
 

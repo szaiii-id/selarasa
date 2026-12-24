@@ -392,12 +392,12 @@ describe('CategoryFilterBar.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
       const input = wrapper.find('input');
 
       await input.setValue('gula');
 
-      expect((wrapper.vm as any).keyword).toBe('gula');
+      expect((wrapper.vm as unknown as never).keyword).toBe('gula');
       expect((input.element as HTMLInputElement).value).toBe('gula');
     });
 
@@ -416,13 +416,13 @@ describe('CategoryFilterBar.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any);
+      const wrapper = mount(Parent as unknown as never);
       const input = wrapper.find('input');
 
       expect((input.element as HTMLInputElement).value).toBe('initial');
 
       await input.setValue('from-child');
-      expect((wrapper.vm as any).keyword).toBe('from-child');
+      expect((wrapper.vm as unknown as never).keyword).toBe('from-child');
 
       await wrapper.find('button').trigger('click');
       expect((input.element as HTMLInputElement).value).toBe('from-parent');

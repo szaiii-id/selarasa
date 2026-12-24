@@ -19,7 +19,7 @@ describe('CategoryViewModal.vue (Component Testing)', () => {
     ...overrides,
   } as RawMaterialCategory);
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(CategoryViewModal, {
       props: {
         isOpen: true,
@@ -88,7 +88,7 @@ describe('CategoryViewModal.vue (Component Testing)', () => {
 
     it('[Happy Path] menampilkan "—" jika description kosong', () => {
       const wrapper = createWrapper({
-        category: createCategory({ description: null as any }),
+        category: createCategory({ description: null as unknown as never }),
       });
       expect(wrapper.text()).toContain('—');
     });
@@ -136,14 +136,14 @@ describe('CategoryViewModal.vue (Component Testing)', () => {
 
     it('[Happy Path] format created_at null → "-"', () => {
       const wrapper = createWrapper({
-        category: createCategory({ created_at: null as any }),
+        category: createCategory({ created_at: null as unknown as never }),
       });
       expect(wrapper.text()).toContain('Created');
     });
 
     it('[Happy Path] format updated_at null → "-"', () => {
       const wrapper = createWrapper({
-        category: createCategory({ updated_at: null as any }),
+        category: createCategory({ updated_at: null as unknown as never }),
       });
       expect(wrapper.text()).toContain('Last Update');
     });
@@ -419,7 +419,7 @@ describe('CategoryViewModal.vue (Component Testing)', () => {
 
     it('[Corner Case] description undefined → "—"', () => {
       const wrapper = createWrapper({
-        category: createCategory({ description: undefined as any }),
+        category: createCategory({ description: undefined as unknown as never }),
       });
       expect(wrapper.text()).toContain('—');
     });
@@ -476,7 +476,7 @@ describe('CategoryViewModal.vue (Component Testing)', () => {
       };
 
       // ⚠️ WAJIB: stub Teleport agar modal render inline
-      const wrapper = mount(Parent as any, {
+      const wrapper = mount(Parent as unknown as never, {
         global: {
           stubs: {
             Teleport: true,
@@ -521,7 +521,7 @@ describe('CategoryViewModal.vue (Component Testing)', () => {
         },
       };
 
-      const wrapper = mount(Parent as any, {
+      const wrapper = mount(Parent as unknown as never, {
         global: {
           stubs: {
             Teleport: true,

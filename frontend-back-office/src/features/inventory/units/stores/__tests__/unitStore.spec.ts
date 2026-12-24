@@ -68,7 +68,7 @@ describe('useUnitStore', () => {
       const store = useUnitStore();
       vi.mocked(unitApi.getUnits).mockResolvedValueOnce({
         data: { data: [unit(), unit({ id: 2, code: 'G' })] },
-      } as any);
+      } as unknown as never);
 
       await store.fetchUnits({ all: 'true' });
 
@@ -82,7 +82,7 @@ describe('useUnitStore', () => {
       const store = useUnitStore();
       vi.mocked(unitApi.getUnits).mockResolvedValueOnce({
         data: { data: [unit(), unit({ id: 2, is_active: false })] },
-      } as any);
+      } as unknown as never);
 
       await store.fetchUnits();
 
@@ -105,7 +105,7 @@ describe('useUnitStore', () => {
     it('[Happy Path] createUnit() mengembalikan unit baru', async () => {
       const store = useUnitStore();
       const payload = { code: 'DUS', name: 'Dus', dimension: 'packaging' as const };
-      vi.mocked(unitApi.createUnit).mockResolvedValueOnce({ data: { data: unit({ id: 9, code: 'DUS' }) } } as any);
+      vi.mocked(unitApi.createUnit).mockResolvedValueOnce({ data: { data: unit({ id: 9, code: 'DUS' }) } } as unknown as never);
 
       const result = await store.createUnit(payload);
 
@@ -184,7 +184,7 @@ describe('useUnitStore', () => {
 
     it('[Happy Path] deleteUnit() sukses', async () => {
       const store = useUnitStore();
-      vi.mocked(unitApi.deleteUnit).mockResolvedValueOnce({} as any);
+      vi.mocked(unitApi.deleteUnit).mockResolvedValueOnce({} as unknown as never);
 
       await expect(store.deleteUnit(1)).resolves.toBe(true);
     });
@@ -196,7 +196,7 @@ describe('useUnitStore', () => {
   describe('Conversions', () => {
     it('[Happy Path] fetchGlobalConversions() mengirim scope=global & all=true', async () => {
       const store = useUnitStore();
-      vi.mocked(unitApi.getConversions).mockResolvedValueOnce({ data: { data: [conversion()] } } as any);
+      vi.mocked(unitApi.getConversions).mockResolvedValueOnce({ data: { data: [conversion()] } } as unknown as never);
 
       await store.fetchGlobalConversions();
 
@@ -208,7 +208,7 @@ describe('useUnitStore', () => {
       const store = useUnitStore();
       vi.mocked(unitApi.getConversions).mockResolvedValueOnce({
         data: { data: [conversion({ ingredient_id: 7, scope: 'ingredient' })] },
-      } as any);
+      } as unknown as never);
 
       await store.fetchIngredientConversions(7);
 
@@ -230,7 +230,7 @@ describe('useUnitStore', () => {
     it('[Happy Path] createConversion() mengembalikan konversi baru', async () => {
       const store = useUnitStore();
       const payload = { ingredient_id: null, from_unit_id: 1, to_unit_id: 2, multiplier: 1000 };
-      vi.mocked(unitApi.createConversion).mockResolvedValueOnce({ data: { data: conversion() } } as any);
+      vi.mocked(unitApi.createConversion).mockResolvedValueOnce({ data: { data: conversion() } } as unknown as never);
 
       const result = await store.createConversion(payload);
 
@@ -253,8 +253,8 @@ describe('useUnitStore', () => {
 
     it('[Happy Path] updateConversion() dan deleteConversion() sukses', async () => {
       const store = useUnitStore();
-      vi.mocked(unitApi.updateConversion).mockResolvedValueOnce({} as any);
-      vi.mocked(unitApi.deleteConversion).mockResolvedValueOnce({} as any);
+      vi.mocked(unitApi.updateConversion).mockResolvedValueOnce({} as unknown as never);
+      vi.mocked(unitApi.deleteConversion).mockResolvedValueOnce({} as unknown as never);
 
       await expect(store.updateConversion(1, { from_unit_id: 1, to_unit_id: 2, multiplier: 12 })).resolves.toBe(true);
       await expect(store.deleteConversion(1)).resolves.toBe(true);
@@ -283,10 +283,10 @@ describe('useUnitStore', () => {
             },
           ],
         },
-      } as any);
+      } as unknown as never);
       vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({
         data: { data: [], meta: { total: 3 } },
-      } as any);
+      } as unknown as never);
 
       await store.fetchMaterialContext(5);
 
@@ -299,7 +299,7 @@ describe('useUnitStore', () => {
 
     it('[Edge Case] movement gagal dicek → base unit tidak dikunci', async () => {
       const store = useUnitStore();
-      vi.mocked(unitApi.getMaterialUnits).mockResolvedValueOnce({ data: { data: [] } } as any);
+      vi.mocked(unitApi.getMaterialUnits).mockResolvedValueOnce({ data: { data: [] } } as unknown as never);
       vi.mocked(inventoryApi.getMovements).mockRejectedValueOnce(new Error('network'));
 
       await store.fetchMaterialContext(5);
@@ -313,7 +313,7 @@ describe('useUnitStore', () => {
       vi.mocked(unitApi.getMaterialUnits).mockRejectedValueOnce({
         response: { data: { message: 'Material not found' } },
       });
-      vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({ data: { data: [], meta: { total: 0 } } } as any);
+      vi.mocked(inventoryApi.getMovements).mockResolvedValueOnce({ data: { data: [], meta: { total: 0 } } } as unknown as never);
 
       await store.fetchMaterialContext(5);
 
@@ -323,7 +323,7 @@ describe('useUnitStore', () => {
 
     it('[Happy Path] clearMaterialContext() mereset konteks', async () => {
       const store = useUnitStore();
-      store.materialUnits = [{ id: 1 } as any];
+      store.materialUnits = [{ id: 1 } as unknown as never];
       store.materialHasMovements = true;
 
       store.clearMaterialContext();

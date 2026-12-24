@@ -30,7 +30,7 @@ describe('MovementReversalModal.vue (Component Testing)', () => {
       ...overrides,
     } as StockMovement);
 
-  const createWrapper = (props: Record<string, any> = {}) =>
+  const createWrapper = (props: Record<string, unknown> = {}) =>
     mount(MovementReversalModal, {
       props: {
         isOpen: true,

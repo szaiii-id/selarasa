@@ -16,7 +16,7 @@ describe('CategoryTable.vue (Component Testing)', () => {
     ...overrides,
   } as RawMaterialCategory);
 
-  const createWrapper = (props: Record<string, any> = {}) => {
+  const createWrapper = (props: Record<string, unknown> = {}) => {
     return mount(CategoryTable, {
       props: {
         categories: [],
@@ -211,7 +211,7 @@ describe('CategoryTable.vue (Component Testing)', () => {
 
     it('[Happy Path] menampilkan "—" jika description kosong', () => {
       const wrapper = createWrapper({
-        categories: [createCategory({ description: null as any })],
+        categories: [createCategory({ description: null as unknown as never })],
       });
 
       expect(wrapper.text()).toContain('—');
@@ -257,7 +257,7 @@ describe('CategoryTable.vue (Component Testing)', () => {
 
     it('[Happy Path] format tanggal null → "-"', () => {
       const wrapper = createWrapper({
-        categories: [createCategory({ created_at: null as any })],
+        categories: [createCategory({ created_at: null as unknown as never })],
       });
 
       const rows = wrapper.findAll('tbody tr');

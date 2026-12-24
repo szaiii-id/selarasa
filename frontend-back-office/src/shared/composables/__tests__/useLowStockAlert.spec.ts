@@ -43,7 +43,7 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
 
-    mockGet.mockResolvedValue({ data: { meta: { total: 1 } } } as any);
+    mockGet.mockResolvedValue({ data: { meta: { total: 1 } } } as unknown as never);
   });
 
   afterEach(() => {
@@ -60,7 +60,7 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
   // =========================================================================
   describe('Happy & Negative Path', () => {
     it('[Happy Path] refresh() memanggil API dengan params low-stock yang benar & mengisi count', async () => {
-      mockGet.mockResolvedValueOnce({ data: { meta: { total: 7 } } } as any);
+      mockGet.mockResolvedValueOnce({ data: { meta: { total: 7 } } } as unknown as never);
 
       const { count, lastRefreshedAt, refresh } = useLowStockAlert({ immediate: false });
       await refresh();
@@ -98,7 +98,7 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
     });
 
     it('[Negative Path] refresh() saat response tidak punya meta.total → fallback ke 0', async () => {
-      mockGet.mockResolvedValueOnce({ data: {} } as any);
+      mockGet.mockResolvedValueOnce({ data: {} } as unknown as never);
 
       const { count, refresh } = useLowStockAlert({ immediate: false });
       await refresh();
@@ -155,9 +155,9 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
     });
 
     it('[Partisi 4 - refresh() dipanggil dua kali paralel] guard isRefreshing mencegah duplicate fetch', async () => {
-      let resolveFetch: (v: any) => void = () => {};
+      let resolveFetch: (v: unknown) => void = () => {};
       mockGet.mockReturnValueOnce(
-        new Promise((res) => { resolveFetch = res; }) as any
+        new Promise((res) => { resolveFetch = res; }) as unknown as never
       );
 
       const { refresh } = useLowStockAlert({ immediate: false });
@@ -196,18 +196,18 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
     });
 
     it('[BVA - meta.total = 0] count diisi 0 (bukan fallback default yang lama)', async () => {
-      mockGet.mockResolvedValueOnce({ data: { meta: { total: 99 } } } as any);
+      mockGet.mockResolvedValueOnce({ data: { meta: { total: 99 } } } as unknown as never);
       const { count, refresh } = useLowStockAlert({ immediate: false });
       await refresh();
       expect(count.value).toBe(99);
 
-      mockGet.mockResolvedValueOnce({ data: { meta: { total: 0 } } } as any);
+      mockGet.mockResolvedValueOnce({ data: { meta: { total: 0 } } } as unknown as never);
       await refresh();
       expect(count.value).toBe(0);
     });
 
     it('[BVA - meta.total = undefined] fallback ke 0', async () => {
-      mockGet.mockResolvedValueOnce({ data: { meta: {} } } as any);
+      mockGet.mockResolvedValueOnce({ data: { meta: {} } } as unknown as never);
 
       const { count, refresh } = useLowStockAlert({ immediate: false });
       await refresh();
@@ -296,9 +296,9 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
     });
 
     it('[Edge Case - isRefreshing State] true selama request, false setelah selesai', async () => {
-      let resolveFetch: (v: any) => void = () => {};
+      let resolveFetch: (v: unknown) => void = () => {};
       mockGet.mockReturnValueOnce(
-        new Promise((res) => { resolveFetch = res; }) as any
+        new Promise((res) => { resolveFetch = res; }) as unknown as never
       );
 
       const { refresh, isRefreshing } = useLowStockAlert({ immediate: false });
@@ -321,7 +321,7 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
     });
 
     it('[Edge Case - lastRefreshedAt] null sebelum refresh, Date setelah refresh sukses', async () => {
-      mockGet.mockResolvedValueOnce({ data: { meta: { total: 1 } } } as any);
+      mockGet.mockResolvedValueOnce({ data: { meta: { total: 1 } } } as unknown as never);
 
       const { refresh, lastRefreshedAt } = useLowStockAlert({ immediate: false });
       expect(lastRefreshedAt.value).toBeNull();
@@ -355,9 +355,9 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
 
       // @ts-expect-error — sengaja test immutability
       count.value = 999;
-      // @ts-expect-error
+      // @ts-expect-error - readonly ref is intentionally mutated in this test
       isRefreshing.value = true;
-      // @ts-expect-error
+      // @ts-expect-error - readonly ref is intentionally mutated in this test
       lastRefreshedAt.value = new Date();
 
       expect(count.value).toBe(initialCount);
@@ -366,9 +366,9 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
     });
 
     it('[Corner Case - Concurrent refresh via interval] interval tidak overlap karena guard isRefreshing', async () => {
-      let resolveFetch: (v: any) => void = () => {};
+      let resolveFetch: (v: unknown) => void = () => {};
       mockGet.mockReturnValue(
-        new Promise((res) => { resolveFetch = res; }) as any
+        new Promise((res) => { resolveFetch = res; }) as unknown as never
       );
 
       const { startPolling, stopPolling } = useLowStockAlert({
@@ -425,7 +425,7 @@ describe('useLowStockAlert Composable (Function-Level Unit Testing)', () => {
     });
 
     it('[Corner Case - Endpoint URL] menggunakan path yang benar', async () => {
-      mockGet.mockResolvedValueOnce({ data: { meta: { total: 1 } } } as any);
+      mockGet.mockResolvedValueOnce({ data: { meta: { total: 1 } } } as unknown as never);
 
       const { refresh } = useLowStockAlert({ immediate: false });
       await refresh();

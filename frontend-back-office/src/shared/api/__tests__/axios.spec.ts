@@ -12,11 +12,11 @@ describe('api (Axios Response Interceptors)', () => {
   beforeEach(() => {
     mock.reset();
     // Mocking window.location.pathname dan fungsi replace agar bisa dipantau (spy) oleh vitest
-    delete (window as any).location;
+    delete (window as unknown as never).location;
     window.location = {
       pathname: '/dashboard',
       replace: vi.fn(), // Menggunakan vi.fn() agar kita bisa mengecek apakah fungsi ini dipanggil
-    } as any;
+    } as unknown as never;
   });
 
   afterEach(() => {

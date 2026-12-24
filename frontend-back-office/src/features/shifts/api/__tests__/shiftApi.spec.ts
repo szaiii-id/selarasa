@@ -239,13 +239,13 @@ describe('shiftApi Service (Fokus Logika Parameter & API Wrapper)', () => {
     it('Corner Case: getCashierShifts() menerima nilai undefined pada properti filternya', () => {
       const cornerFilters = { status: undefined, date: '2024-01-15' };
       
-      shiftApi.getCashierShifts(cornerFilters as any);
+      shiftApi.getCashierShifts(cornerFilters as unknown as never);
 
       expect(api.get).toHaveBeenCalledWith('/backoffice/cashier-shifts', { params: cornerFilters });
     });
 
     it('Corner Case: createShift() dengan payload yang mengandung null', () => {
-      const payload = { name: null, start_time: '08:00' } as any;
+      const payload = { name: null, start_time: '08:00' } as unknown as never;
       
       shiftApi.createShift(payload);
 

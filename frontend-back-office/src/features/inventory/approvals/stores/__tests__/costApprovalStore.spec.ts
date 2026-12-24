@@ -74,7 +74,7 @@ describe('useCostApprovalStore', () => {
           data: [request(), request({ id: 2 })],
           meta: { current_page: 1, last_page: 2, per_page: 15, total: 16 },
         },
-      } as any);
+      } as unknown as never);
 
       await store.fetchRequests({ status: 'pending', page: 1 });
 
@@ -101,7 +101,7 @@ describe('useCostApprovalStore', () => {
       const store = useCostApprovalStore();
       vi.mocked(approvalApi.getRequests).mockResolvedValueOnce({
         data: { data: [], meta: { total: 7 } },
-      } as any);
+      } as unknown as never);
 
       await store.refreshPendingCount();
 
@@ -131,10 +131,10 @@ describe('useCostApprovalStore', () => {
   describe('Approve / Reject', () => {
     it('[Happy Path] approveRequest() mengirim catatan dan refresh badge', async () => {
       const store = useCostApprovalStore();
-      vi.mocked(approvalApi.approveRequest).mockResolvedValueOnce({ data: { data: request({ status: 'approved' }) } } as any);
+      vi.mocked(approvalApi.approveRequest).mockResolvedValueOnce({ data: { data: request({ status: 'approved' }) } } as unknown as never);
       vi.mocked(approvalApi.getRequests).mockResolvedValueOnce({
         data: { data: [], meta: { total: 0 } },
-      } as any);
+      } as unknown as never);
 
       const success = await store.approveRequest(1, '  Sesuai nota.  ');
 
@@ -146,8 +146,8 @@ describe('useCostApprovalStore', () => {
 
     it('[Edge Case] approveRequest() tanpa catatan mengirim object kosong', async () => {
       const store = useCostApprovalStore();
-      vi.mocked(approvalApi.approveRequest).mockResolvedValueOnce({} as any);
-      vi.mocked(approvalApi.getRequests).mockResolvedValueOnce({ data: { meta: { total: 1 } } } as any);
+      vi.mocked(approvalApi.approveRequest).mockResolvedValueOnce({} as unknown as never);
+      vi.mocked(approvalApi.getRequests).mockResolvedValueOnce({ data: { meta: { total: 1 } } } as unknown as never);
 
       await store.approveRequest(1, '   ');
 
@@ -185,8 +185,8 @@ describe('useCostApprovalStore', () => {
 
     it('[Happy Path] rejectRequest() mengirim catatan yang di-trim', async () => {
       const store = useCostApprovalStore();
-      vi.mocked(approvalApi.rejectRequest).mockResolvedValueOnce({} as any);
-      vi.mocked(approvalApi.getRequests).mockResolvedValueOnce({ data: { meta: { total: 2 } } } as any);
+      vi.mocked(approvalApi.rejectRequest).mockResolvedValueOnce({} as unknown as never);
+      vi.mocked(approvalApi.getRequests).mockResolvedValueOnce({ data: { meta: { total: 2 } } } as unknown as never);
 
       const success = await store.rejectRequest(4, '  Harga tidak wajar.  ');
 
@@ -202,7 +202,7 @@ describe('useCostApprovalStore', () => {
   describe('Settings', () => {
     it('[Happy Path] fetchSettings() mengisi setting', async () => {
       const store = useCostApprovalStore();
-      vi.mocked(approvalApi.getSettings).mockResolvedValueOnce({ data: { data: setting() } } as any);
+      vi.mocked(approvalApi.getSettings).mockResolvedValueOnce({ data: { data: setting() } } as unknown as never);
 
       await store.fetchSettings();
 
@@ -225,7 +225,7 @@ describe('useCostApprovalStore', () => {
       const store = useCostApprovalStore();
       vi.mocked(approvalApi.updateSettings).mockResolvedValueOnce({
         data: { data: setting({ cost_variance_threshold_percent: '25.00' }) },
-      } as any);
+      } as unknown as never);
 
       const success = await store.updateSettings(25);
 
