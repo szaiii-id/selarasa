@@ -25683,6 +25683,9 @@
                             "boolean",
                             "null"
                         ]
+                    },
+                    "outlet_ids": {
+                        "type": "string"
                     }
                 },
                 "required": [
