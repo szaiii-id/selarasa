@@ -40,18 +40,20 @@ class OrderRepository implements OrderRepositoryInterface
     /**
      * @param  array<string, mixed>  $filters
      */
-    public function paginateForBackOffice(array $filters, int $perPage): LengthAwarePaginator
+    public function paginateForBackOffice(array $filters, int $perPage, ?int $outletId = null): LengthAwarePaginator
     {
         return $this->filtered($filters)
+            ->when($outletId !== null, fn (Builder $query) => $query->where('outlet_id', $outletId))
             ->with(['salesChannel', 'payments', 'cashier', 'outlet', 'cashierShift.shift'])
             ->withCount('items')
             ->paginate($perPage);
     }
 
-    public function findForBackOffice(int $orderId): ?Order
+    public function findForBackOffice(int $orderId, ?int $outletId = null): ?Order
     {
         return Order::query()
             ->whereKey($orderId)
+            ->when($outletId !== null, fn (Builder $query) => $query->where('outlet_id', $outletId))
             ->with([
                 ...$this->detailRelations(),
                 'cashier',

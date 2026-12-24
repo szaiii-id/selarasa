@@ -163,6 +163,19 @@ class UserService
     public function createUser(CreateUserData $data): User
     {
         $payload = $data->toArray();
+        $currentUser = auth()->user();
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $role = $payload['role'] ?? null;
+            if (! in_array($role, ['cashier', 'inventory'], true)) {
+                throw new AuthorizationException('Managers may only create cashier or inventory users.');
+            }
+
+            $outletId = $this->activeOutletId();
+            if ($outletId === null) {
+                throw new ConflictHttpException('no_assigned_outlet');
+            }
+        }
 
         if (isset($payload['password'])) {
             $payload['password'] = Hash::make($payload['password']);
@@ -175,7 +188,21 @@ class UserService
         $payload['pin_code'] = Hash::make($rawPin);
 
         try {
-            $user = DB::transaction(fn () => $this->userRepository->create($payload));
+            $user = DB::transaction(function () use ($payload, $currentUser) {
+                $user = $this->userRepository->create($payload);
+
+                if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+                    $outletId = $this->activeOutletId();
+                    if ($outletId !== null) {
+                        UserOutlet::query()->firstOrCreate(
+                            ['user_id' => $user->id, 'outlet_id' => $outletId],
+                            ['is_primary' => true, 'assigned_by' => $currentUser->id]
+                        );
+                    }
+                }
+
+                return $user;
+            });
 
             $user->pin_code = $rawPin;
 
@@ -206,6 +233,16 @@ class UserService
 
         if (isset($payload['role']) && $payload['role'] === Role::Admin->value && $currentUser?->role !== Role::Admin) {
             throw new AuthorizationException('Unauthorized action: Only administrators can assign the admin role.');
+        }
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $this->assertManagerCanManageTarget($user, $currentUser);
+
+            if (isset($payload['role']) && ! in_array($payload['role'], ['cashier', 'inventory'], true)) {
+                throw new AuthorizationException('Managers may only assign cashier or inventory roles.');
+            }
+
+            $this->assertManagerNotMutatingMultiOutletUser($user);
         }
 
         if (! empty($payload['password'])) {
@@ -261,6 +298,11 @@ class UserService
 
         if ($currentUser && $currentUser->role !== Role::Admin && $user->role === Role::Admin) {
             throw new AuthorizationException('Unauthorized action: You do not have permission to modify an administrator account.');
+        }
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $this->assertManagerCanManageTarget($user, $currentUser);
+            $this->assertManagerNotMutatingMultiOutletUser($user);
         }
 
         if ($user->role === Role::Admin) {
@@ -342,6 +384,31 @@ class UserService
         });
     }
 
+    private function assertManagerCanManageTarget(User $target, User $manager): void
+    {
+        if (! in_array($target->roleValue(), ['cashier', 'inventory'], true)) {
+            throw new AuthorizationException('Managers may only manage cashier or inventory users.');
+        }
+
+        $outletId = $this->activeOutletId();
+        if ($outletId === null) {
+            throw new ConflictHttpException('no_assigned_outlet');
+        }
+
+        $assigned = UserOutlet::query()->where('user_id', $target->id)->where('outlet_id', $outletId)->exists();
+        if (! $assigned) {
+            throw new AuthorizationException('Unauthorized action: target user is outside the active outlet.');
+        }
+    }
+
+    private function assertManagerNotMutatingMultiOutletUser(User $target): void
+    {
+        $count = UserOutlet::query()->where('user_id', $target->id)->count();
+        if ($count > 1) {
+            throw new ConflictHttpException('user_assigned_to_multiple_outlets');
+        }
+    }
+
     public function activateUser(string $id): bool
     {
         $user = $this->getFreshUser($id);
@@ -349,6 +416,11 @@ class UserService
 
         if ($currentUser && $currentUser->role !== Role::Admin && $user->role === Role::Admin) {
             throw new AuthorizationException('Unauthorized action: You do not have permission to modify an administrator account.');
+        }
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $this->assertManagerCanManageTarget($user, $currentUser);
+            $this->assertManagerNotMutatingMultiOutletUser($user);
         }
 
         try {

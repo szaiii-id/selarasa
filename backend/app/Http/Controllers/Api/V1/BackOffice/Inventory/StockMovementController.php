@@ -15,6 +15,7 @@ use App\Http\Resources\StockMovementResource;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Support\OutletContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -44,6 +45,7 @@ class StockMovementController extends Controller
             ->reject(fn ($value) => $value === null || $value === '')
             ->all();
 
+        $filters['outlet_id'] = app(OutletContext::class)->id();
         $movements = $this->inventoryService->getPaginatedMovements($perPage, $filters);
 
         return StockMovementResource::collection($movements);
@@ -141,6 +143,11 @@ class StockMovementController extends Controller
     public function reverse(ReverseStockMovementRequest $request, int $id): JsonResponse
     {
         $original = $this->inventoryService->getMovementById($id);
+
+        if ((int) $original->outlet_id !== app(OutletContext::class)->id()) {
+            abort(404);
+        }
+
         $this->authorize('reverse', $original);
 
         /** @var User $actor */

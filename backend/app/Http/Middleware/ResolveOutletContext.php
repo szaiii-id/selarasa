@@ -49,6 +49,10 @@ final class ResolveOutletContext
 
             $this->outletContext->useOutlet($outlet);
 
+            if (! $outlet->is_active && ! $this->isAllowedOnInactiveOutlet($request, $user)) {
+                abort(409, 'outlet_inactive');
+            }
+
             return $next($request);
         }
 
@@ -78,11 +82,33 @@ final class ResolveOutletContext
         }
 
         if ($outlet === null) {
-            abort(403, 'no_assigned_outlet');
+            // Backward-compat: legacy users with no assignments fall back to default outlet.
+            $hasAnyAssignment = $user->userOutlets()->exists();
+            if (! $hasAnyAssignment) {
+                $outlet = \App\Models\Outlet::query()->where('code', \App\Models\Outlet::DEFAULT_CODE)->first()
+                    ?? \App\Models\Outlet::query()->where('is_active', true)->orderBy('code')->first();
+            }
+
+            if ($outlet === null) {
+                abort(403, 'no_assigned_outlet');
+            }
         }
 
         $this->outletContext->useOutlet($outlet);
 
+        if (! $outlet->is_active && ! $this->isAllowedOnInactiveOutlet($request, $user)) {
+            abort(409, 'outlet_inactive');
+        }
+
         return $next($request);
+    }
+
+    private function isAllowedOnInactiveOutlet(Request $request, $user): bool
+    {
+        if ($request->isMethod('GET') && $user->roleValue() === 'admin') {
+            return true;
+        }
+
+        return $request->is('api/v1/backoffice/outlets') || $request->is('api/v1/backoffice/outlets/*') || $request->is('api-test/v1/backoffice/outlets') || $request->is('api-test/v1/backoffice/outlets/*');
     }
 }

@@ -32,10 +32,10 @@ interface OrderRepositoryInterface
      *
      * @param  array<string, mixed>  $filters
      */
-    public function paginateForBackOffice(array $filters, int $perPage): LengthAwarePaginator;
+    public function paginateForBackOffice(array $filters, int $perPage, ?int $outletId = null): LengthAwarePaginator;
 
     /**
      * Find one order with its full Back Office detail.
      */
-    public function findForBackOffice(int $orderId): ?Order;
+    public function findForBackOffice(int $orderId, ?int $outletId = null): ?Order;
 }

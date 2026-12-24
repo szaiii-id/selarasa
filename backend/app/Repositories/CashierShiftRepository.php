@@ -50,6 +50,10 @@ class CashierShiftRepository implements CashierShiftRepositoryInterface
             $query->where('status', $filters['status']);
         }
 
+        if (! empty($filters['outlet_id'])) {
+            $query->where('outlet_id', $filters['outlet_id']);
+        }
+
         if (! empty($filters['user_id'])) {
             $query->where('user_id', $filters['user_id']);
         }

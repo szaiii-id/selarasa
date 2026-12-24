@@ -12,6 +12,7 @@ use App\Http\Resources\StockMovementRequestResource;
 use App\Models\StockMovementRequest;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Support\OutletContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,6 +39,8 @@ class StockMovementRequestController extends Controller
             ->reject(fn ($value) => $value === null || $value === '')
             ->all();
 
+        $filters['outlet_id'] = app(OutletContext::class)->id();
+
         return StockMovementRequestResource::collection(
             $this->inventoryService->getPaginatedMovementRequests($perPage, $filters)
         );
@@ -46,6 +49,9 @@ class StockMovementRequestController extends Controller
     public function approve(StockMovementRequestApproveRequest $request, int $id): JsonResponse
     {
         $movementRequest = $this->inventoryService->getMovementRequestById($id);
+        if ((int) $movementRequest->outlet_id !== app(OutletContext::class)->id()) {
+            abort(404);
+        }
         $this->authorize('review', $movementRequest);
 
         /** @var User $reviewer */
@@ -66,6 +72,9 @@ class StockMovementRequestController extends Controller
     public function reject(StockMovementRequestRejectRequest $request, int $id): JsonResponse
     {
         $movementRequest = $this->inventoryService->getMovementRequestById($id);
+        if ((int) $movementRequest->outlet_id !== app(OutletContext::class)->id()) {
+            abort(404);
+        }
         $this->authorize('review', $movementRequest);
 
         /** @var User $reviewer */

@@ -134,7 +134,7 @@ class CashierShiftService
             }
         }
 
-        $outlet = Outlet::query()->find($outletId);
+        $outlet = \App\Models\Outlet::query()->find($outletId);
 
         if ($outlet !== null && ! $outlet->is_active) {
             throw new ConflictHttpException('outlet_inactive');
@@ -142,7 +142,7 @@ class CashierShiftService
 
         // Validate master shift belongs to outlet (if provided).
         if ($data->shiftId > 0) {
-            $masterShift = Shift::query()->find($data->shiftId);
+            $masterShift = \App\Models\Shift::query()->find($data->shiftId);
 
             if ($masterShift !== null && ! $masterShift->is_active) {
                 throw new ConflictHttpException('shift_inactive');
