@@ -37,6 +37,7 @@ test.describe('Multi-Outlet Back Office', () => {
     await expect(switcher).toBeVisible({ timeout: 10000 });
     await switcher.selectOption('OUTLET-02 — Outlet Jakarta');
 
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('text=OUTLET-02')).toBeVisible({ timeout: 10000 });
   });
 });

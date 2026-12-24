@@ -80,6 +80,9 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = userData;
       isSessionChecked.value = true;
 
+      // Hydrate accessible outlets from /auth/me (login response only carries user).
+      await fetchUser();
+
       const accessible = response.data?.data?.accessible_outlets;
       const defaultId = response.data?.data?.default_outlet_id;
       if (Array.isArray(accessible)) {
