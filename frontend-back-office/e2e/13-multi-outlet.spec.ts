@@ -1,11 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { execSync } from 'node:child_process';
-import * as fs from 'fs';
 
 const backendContainer = process.env.BACKEND_CONTAINER || 'selarasa_backend';
 
 function setupMultiOutlet() {
-  const php = `<?php
+  const script = `
 $outlet1 = \\App\\Models\\Outlet::where('code','OUTLET-01')->firstOrFail();
 $outlet2 = \\App\\Models\\Outlet::firstOrCreate(['code'=>'OUTLET-02'], ['name'=>'Outlet Jakarta','timezone'=>'Asia/Jakarta','is_active'=>true]);
 foreach ([\\App\\Models\\OutletCatalogSetting::class,\\App\\Models\\OutletReconciliationSetting::class,\\App\\Models\\OutletPaymentSetting::class,\\App\\Models\\OutletDiningSetting::class] as $m) { $m::query()->firstOrCreate(['outlet_id'=>$outlet2->id]); }
@@ -13,9 +12,7 @@ foreach (\\App\\Models\\SalesChannel::where('is_active',true)->get() as $ch) { \
 \\App\\Models\\Shift::firstOrCreate(['outlet_id'=>$outlet2->id,'name'=>'Jakarta Morning'], ['start_time'=>'08:00:00','end_time'=>'16:00:00','is_active'=>true,'version'=>0]);
 echo 'ok';
 `;
-  fs.writeFileSync('/tmp/setup_mo_bo.php', php);
-  execSync(`docker cp /tmp/setup_mo_bo.php ${backendContainer}:/tmp/setup_mo_bo.php`, { stdio: 'ignore' });
-  execSync(`docker exec ${backendContainer} php /tmp/setup_mo_bo.php`, { stdio: 'ignore' });
+  execSync(`docker exec -i ${backendContainer} sh -c "cd /app && php artisan tinker"`, { input: script, stdio: ['pipe', 'ignore', 'ignore'] });
 }
 
 async function loginAsAdmin(page: any) {
