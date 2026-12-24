@@ -158,9 +158,9 @@ export const useShiftStore = defineStore('shift', () => {
     }
   };
 
-  const fetchMasterShifts = async (): Promise<boolean> => {
+  const fetchMasterShifts = async (outletId?: number): Promise<boolean> => {
     try {
-      const response = await shiftApi.getActiveMasterShifts();
+      const response = await shiftApi.getActiveMasterShifts(outletId);
       masterShifts.value = response.data.data;
       return true;
     } catch (error) {

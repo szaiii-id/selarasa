@@ -2,11 +2,13 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { authApi } from '@/shared/api/authApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
-import type { User } from '@shared/types/auth';
+import type { User, OutletSummary } from '@shared/types/auth';
 import router from '@/router';
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null);
+  const accessibleOutlets = ref<OutletSummary[]>([]);
+  const defaultOutletId = ref<number | null>(null);
   const isLoading = ref<boolean>(false);
   const isSessionChecked = ref<boolean>(false);
 
@@ -31,6 +33,12 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       user.value = userData;
+
+      const accessible = response.data?.data?.accessible_outlets;
+      const defaultId = response.data?.data?.default_outlet_id;
+      if (Array.isArray(accessible)) accessibleOutlets.value = accessible;
+      if (defaultId !== undefined && defaultId !== null) defaultOutletId.value = Number(defaultId);
+
       return true;
     } catch (error) {
       user.value = null;
@@ -63,7 +71,12 @@ export const useAuthStore = defineStore('auth', () => {
 
       user.value = userData;
       isSessionChecked.value = true;
-      
+
+      const accessible = response.data?.data?.accessible_outlets;
+      const defaultId = response.data?.data?.default_outlet_id;
+      if (Array.isArray(accessible)) accessibleOutlets.value = accessible;
+      if (defaultId !== undefined && defaultId !== null) defaultOutletId.value = Number(defaultId);
+
       return true;
     } catch (error: unknown) {
       if (isApiError(error)) {
@@ -152,6 +165,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   return { 
     user,
+    accessibleOutlets,
+    defaultOutletId,
     isAuthenticated,
     isLoading, 
     isSessionChecked,

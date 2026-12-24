@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useAuthStore } from '@/shared/stores/authStore';
+import OutletSwitcher from '@/shared/components/OutletSwitcher.vue';
 import LogoutModal from '@/shared/components/common/LogoutModal.vue';
 
 const authStore = useAuthStore();
@@ -43,6 +44,7 @@ const handleLogoutConfirm = async () => {
 
     <!-- KANAN: Profil & Logout -->
     <div class="flex items-center gap-4 ml-4">
+      <OutletSwitcher />
       <div class="text-sm text-right hidden sm:block">
         <p class="font-semibold text-text-primary">{{ authStore.user?.name || 'Administrator' }}</p>
         <p class="text-[11px] font-medium tracking-wider text-text-secondary uppercase mt-0.5">{{ authStore.user?.role || 'Role' }}</p>

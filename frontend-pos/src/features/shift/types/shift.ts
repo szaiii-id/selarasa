@@ -71,6 +71,7 @@ export interface StartShiftPayload {
   opening_balance: number;
   pin_code: string;
   notes?: string;
+  outlet_id?: number;
 }
 
 export interface CloseShiftPayload {

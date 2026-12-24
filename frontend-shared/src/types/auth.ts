@@ -15,11 +15,19 @@ export interface User {
   joined_at: string | null;
 }
 
-/**
- * Represents the authentication data payload containing the user details.
- */
+export interface OutletSummary {
+  id: number;
+  code: string;
+  name: string;
+  timezone: string;
+  is_active: boolean;
+  is_primary: boolean;
+}
+
 export interface AuthDataPayload {
   user: User;
+  accessible_outlets?: OutletSummary[];
+  default_outlet_id?: number | null;
 }
 
 /**
