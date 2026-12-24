@@ -12,7 +12,7 @@ foreach (\\App\\Models\\SalesChannel::where('is_active',true)->get() as $ch) { \
 \\App\\Models\\Shift::firstOrCreate(['outlet_id'=>$outlet2->id,'name'=>'Jakarta Morning'], ['start_time'=>'08:00:00','end_time'=>'16:00:00','is_active'=>true,'version'=>0]);
 echo 'ok';
 `;
-  execSync(`docker exec -i ${backendContainer} sh -c "cd /app && php artisan tinker"`, { input: script, stdio: ['pipe', 'ignore', 'ignore'] });
+  execSync(`docker exec -i ${backendContainer} sh -lc 'cd /app && php artisan tinker --execute="$(cat)"'`, { input: script, stdio: ['pipe', 'ignore', 'ignore'] });
 }
 
 async function loginAsAdmin(page: any) {
@@ -33,7 +33,7 @@ test.describe('Multi-Outlet Back Office', () => {
   test('admin dapat melihat OUTLET-02 di switcher dan berpindah konteks', async ({ page }) => {
     await loginAsAdmin(page);
 
-    const switcher = page.locator('select').first();
+    const switcher = page.getByLabel('Pilih outlet');
     await expect(switcher).toBeVisible({ timeout: 10000 });
     await switcher.selectOption('OUTLET-02 — Outlet Jakarta');
 
@@ -44,6 +44,6 @@ test.describe('Multi-Outlet Back Office', () => {
     }
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1000);
-    await expect(page.locator('select').first()).toHaveValue('2');
+    await expect(page.getByLabel('Pilih outlet')).toHaveValue('2');
   });
 });

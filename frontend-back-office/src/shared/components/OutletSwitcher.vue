@@ -10,6 +10,7 @@
       </span>
       <select
         v-if="outlets.length > 1"
+        aria-label="Pilih outlet"
         class="rounded-xl border border-custom-border bg-surface px-2 py-1 text-xs"
         :value="activeOutletId"
         @change="handleChange"
@@ -73,7 +74,3 @@ onBeforeUnmount(() => {
   window.removeEventListener('storage', onStorage);
 });
 </script>
-EOF
-echo done
-EOF
-echo done

@@ -18,10 +18,13 @@ if (!$only1) { $only1 = \\App\\Models\\User::factory()->create(['name'=>'Cashier
 \\App\\Models\\UserOutlet::query()->updateOrCreate(['user_id'=>$cashier->id,'outlet_id'=>$outlet2->id],['is_primary'=>false]);
 \\App\\Models\\UserOutlet::query()->where('user_id',$only1->id)->delete();
 \\App\\Models\\UserOutlet::query()->updateOrCreate(['user_id'=>$only1->id,'outlet_id'=>$outlet1->id],['is_primary'=>true]);
-\\App\\Models\\CashierShift::query()->where('status','open')->delete();
+\\App\\Models\\CashierShift::query()->where('status','open')->update(['status'=>'closed','ended_at'=>now()]);
 echo 'ok';
 `;
-  execSync(`docker exec -i ${backendContainer} sh -c "cd /app && php artisan tinker"`, { input: script, stdio: ['pipe', 'ignore', 'ignore'] });
+  const output = execSync(`docker exec -i ${backendContainer} sh -lc 'cd /app && php artisan tinker --execute="$(cat)"'`, { input: script });
+  if (!String(output).includes('ok')) {
+    throw new Error('setupMultiOutlet failed: ' + output);
+  }
 }
 
 async function loginAs(page: any, username: string = 'cashier') {
@@ -50,10 +53,10 @@ test.describe('Multi-Outlet POS', () => {
     await loginAs(page, 'cashier');
 
     // Outlet picker harus tampil
-    await expect(page.locator('select')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#shift-outlet')).toBeVisible({ timeout: 10000 });
 
     // Pilih OUTLET-02
-    await page.selectOption('select', 'OUTLET-02 — Outlet Jakarta');
+    await page.selectOption('#shift-outlet', 'OUTLET-02 — Outlet Jakarta');
 
     // Hanya shift Jakarta Morning yang muncul
     await expect(page.locator('button:has-text("Jakarta Morning")')).toBeVisible({ timeout: 10000 });

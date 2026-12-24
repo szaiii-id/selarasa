@@ -292,7 +292,7 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
     // 9. FILTER — Category
     // ==========================================
     test('Filter kategori mengubah URL', async ({ page }) => {
-      const categorySelect = page.locator('select').first();
+      const categorySelect = page.locator('main select').first();
 
       await expect(async () => {
         const count = await categorySelect.locator('option').count();
@@ -315,14 +315,14 @@ test.describe('Alur Manajemen Raw Materials (E2E - Full Journey)', () => {
     // 10. FILTER — Stock
     // ==========================================
     test('Filter stock "Low Stock Only" mengubah URL', async ({ page }) => {
-      const stockSelect = page.locator('select').last();
+      const stockSelect = page.locator('main select').last();
       await stockSelect.selectOption('low_stock');
       await page.waitForTimeout(800);
       expect(page.url()).toContain('is_low_stock=true');
     });
 
     test('Filter stock "Out of Stock" mengubah URL', async ({ page }) => {
-      const stockSelect = page.locator('select').last();
+      const stockSelect = page.locator('main select').last();
       await stockSelect.selectOption('out_of_stock');
       await page.waitForTimeout(800);
       expect(page.url()).toContain('is_out_of_stock=true');

@@ -38,9 +38,13 @@ export const useAuthStore = defineStore('auth', () => {
 
       if (Array.isArray(accessible)) {
         const store = useActiveOutletStore();
+        const previouslyActive = store.activeOutletId;
+        const keepSelection =
+          previouslyActive !== null && accessible.some((outlet) => outlet.id === previouslyActive);
+
         store.setOutlets(accessible);
 
-        if (defaultId !== undefined && defaultId !== null) {
+        if (! keepSelection && defaultId !== undefined && defaultId !== null) {
           store.setActiveOutlet(Number(defaultId));
         }
       }
@@ -82,16 +86,6 @@ export const useAuthStore = defineStore('auth', () => {
 
       // Hydrate accessible outlets from /auth/me (login response only carries user).
       await fetchUser();
-
-      const accessible = response.data?.data?.accessible_outlets;
-      const defaultId = response.data?.data?.default_outlet_id;
-      if (Array.isArray(accessible)) {
-        const store = useActiveOutletStore();
-        store.setOutlets(accessible);
-        if (defaultId !== undefined && defaultId !== null) {
-          store.setActiveOutlet(Number(defaultId));
-        }
-      }
       
       return true;
     } catch (error: unknown) {

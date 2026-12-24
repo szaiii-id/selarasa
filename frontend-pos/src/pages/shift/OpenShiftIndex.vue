@@ -135,6 +135,7 @@ const handleLogout = async () => {
       <div v-if="authStore.accessibleOutlets.length > 1" class="mb-6 w-full max-w-md">
         <label class="mb-1 block text-xs font-semibold text-text-secondary">Cabang</label>
         <select
+          id="shift-outlet"
           class="w-full rounded-xl border border-custom-border bg-surface px-3 py-2 text-sm"
           :value="selectedOutletId"
           @change="onOutletChange(Number(($event.target as HTMLSelectElement).value))"

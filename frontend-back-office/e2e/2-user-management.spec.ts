@@ -40,7 +40,7 @@ test.describe('Alur Manajemen Pengguna (User Management E2E - Full Journey)', ()
 
     test('Filter pencarian mengubah URL Query Param secara dinamis (State URL Sync)', async ({ page }) => {
       const searchInput = page.locator('input[placeholder="Search name or username..."]');
-      const roleSelect = page.locator('select').first();
+      const roleSelect = page.locator('main select').first();
 
       await searchInput.fill('manager');
       await page.waitForTimeout(500); 
@@ -149,40 +149,30 @@ test.describe('Alur Manajemen Pengguna (User Management E2E - Full Journey)', ()
       await page.waitForLoadState('networkidle');
     });
 
-    test('UI memproteksi akun Admin agar tidak bisa diedit/dihapus oleh Manager (Badge Locked)', async ({ page }) => {
+    test('Manager tidak melihat akun Admin (hanya staf outlet aktif)', async ({ page }) => {
       const searchInput = page.locator('input[placeholder="Search name or username..."]');
-      await searchInput.fill('admin');
+      await searchInput.fill('Super Admin SelaRasa');
       await page.waitForTimeout(500);
 
-      const adminRow = page.locator('tbody tr').first();
-      await expect(adminRow).toBeVisible();
-
-      const viewBtn = adminRow.locator('button:has-text("View")');
-      await expect(viewBtn).toBeVisible();
-
-      await expect(adminRow.locator('button:has-text("Edit")')).toHaveCount(0);
-      await expect(adminRow.locator('button:has-text("Deactivate")')).toHaveCount(0);
-      await expect(adminRow.locator('button:has-text("Delete")')).toHaveCount(0);
-
-      const lockedBadge = adminRow.locator('span:has-text("Locked")');
-      await expect(lockedBadge).toBeVisible();
+      await expect(page.locator('tbody')).toContainText('No users found.');
+      await expect(page.locator('tbody tr').filter({ hasText: 'Super Admin SelaRasa' })).toHaveCount(0);
     });
 
-    test('UI melindungi akun milik sendiri (Self-Protection) dari tombol Deactivate/Delete', async ({ page }) => {
-      // 1. Ketik username persis untuk memunculkan akun manager asli ke halaman pertama
+    test('Manager tidak melihat akun sendiri dan hanya melihat staf outlet aktif', async ({ page }) => {
       const searchInput = page.locator('input[placeholder="Search name or username..."]');
       await searchInput.fill('Manager SelaRasa');
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout(500);
 
-      // 2. Sekarang baris akun Anda dijamin muncul di halaman pertama tabel
-      const selfRow = page.locator('tbody tr').filter({ hasText: 'Manager SelaRasa' }).first();
-      
-      await expect(selfRow).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('tbody')).toContainText('No users found.');
+      await expect(page.locator('tbody button:has-text("Deactivate")')).toHaveCount(0);
+      await expect(page.locator('tbody button:has-text("Delete")')).toHaveCount(0);
 
-      // 3. Verifikasi proteksi mandiri (punya tombol Edit, tapi tidak punya Deactivate/Delete)
-      await expect(selfRow.locator('button:has-text("Edit")')).toBeVisible();
-      await expect(selfRow.locator('button:has-text("Deactivate")')).toHaveCount(0);
-      await expect(selfRow.locator('button:has-text("Delete")')).toHaveCount(0);
+      await searchInput.fill('Cashier SelaRasa');
+      await page.waitForTimeout(500);
+
+      const cashierRow = page.locator('tbody tr').filter({ hasText: 'Cashier SelaRasa' }).first();
+      await expect(cashierRow).toBeVisible({ timeout: 10000 });
+      await expect(cashierRow.locator('button:has-text("Edit")')).toBeVisible();
     });
   });
 

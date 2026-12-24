@@ -403,6 +403,9 @@ test.beforeAll(async ({ browser }) => {
   // Hook timeout tidak mengikuti test.describe.configure; beri ruang untuk
   // menyiapkan bahan, pembelian, produk, dan dua varian lewat UI.
   test.setTimeout(240_000);
+  // CI memakai CACHE_STORE=redis: bersihkan sisa rate limiter spec sebelumnya
+  // sebelum rangkaian request setup panjang di bawah ini.
+  clearBackendCache();
 
   const baseURL = test.info().project.use.baseURL as string;
   const context = await browser.newContext({ baseURL });
