@@ -46,8 +46,15 @@ const timezoneLabel = (tz: string): string => {
 
 const handleChange = (event: Event): void => {
   const target = event.target as HTMLSelectElement;
-  store.setActiveOutlet(Number(target.value));
-  window.location.reload();
+  const id = Number(target.value);
+  if (!Number.isNaN(id)) {
+    store.setActiveOutlet(id);
+    // persist even if not in current list
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(STORAGE_KEY, String(id));
+    }
+    window.location.reload();
+  }
 };
 
 const onStorage = (event: StorageEvent): void => {
