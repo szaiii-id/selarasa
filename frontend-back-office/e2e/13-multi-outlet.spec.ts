@@ -35,7 +35,7 @@ test.describe('Multi-Outlet Back Office', () => {
 
     const switcher = page.locator('select').first();
     await expect(switcher).toBeVisible({ timeout: 10000 });
-    await switcher.selectOption({ label: /OUTLET-02/ } as any);
+    await switcher.selectOption('OUTLET-02 — Outlet Jakarta');
 
     await expect(page.locator('text=OUTLET-02')).toBeVisible({ timeout: 10000 });
   });

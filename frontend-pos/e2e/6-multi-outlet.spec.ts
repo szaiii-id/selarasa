@@ -53,7 +53,7 @@ test.describe('Multi-Outlet POS', () => {
     await expect(page.locator('select')).toBeVisible({ timeout: 10000 });
 
     // Pilih OUTLET-02
-    await page.selectOption('select', { label: /OUTLET-02/ } as any);
+    await page.selectOption('select', 'OUTLET-02 — Outlet Jakarta');
 
     // Hanya shift Jakarta Morning yang muncul
     await expect(page.locator('button:has-text("Jakarta Morning")')).toBeVisible({ timeout: 10000 });
