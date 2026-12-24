@@ -93,7 +93,7 @@ Route::prefix('v1')->group(function () {
     | Main Back-Office Gateway tanpa throttle.
     | Role guard tetap dipertahankan untuk memastikan otorisasi berjalan normal.
     */
-    Route::middleware(['auth:sanctum', 'active', 'role:admin,manager,inventory'])
+    Route::middleware(['auth:sanctum', 'active', 'role:admin,manager,inventory', 'outlet.context'])
         ->prefix('backoffice')
         ->group(function () {
 

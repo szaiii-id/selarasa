@@ -92,7 +92,7 @@ Route::prefix('v1')->group(function () {
     | Only Admin, Manager, and Inventory roles can enter this area.
     | Cashiers will be automatically denied access (403 Forbidden).
     */
-    Route::middleware(['auth:sanctum', 'active', 'throttle:api', 'role:admin,manager,inventory'])
+    Route::middleware(['auth:sanctum', 'active', 'throttle:api', 'role:admin,manager,inventory', 'outlet.context'])
         ->prefix('backoffice')
         ->group(function () {
 
