@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -465,7 +466,9 @@ class UserService
 
         try {
             return DB::transaction(function () use ($user) {
-                UserOutlet::query()->where('user_id', $user->id)->delete();
+                if (Str::isUuid((string) $user->id)) {
+                    UserOutlet::query()->where('user_id', $user->id)->delete();
+                }
 
                 return $this->userRepository->delete($user);
             });
