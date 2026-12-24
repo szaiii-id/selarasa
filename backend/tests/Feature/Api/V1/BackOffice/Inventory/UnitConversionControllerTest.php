@@ -24,12 +24,14 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'inventory_conversions',
     ]);
+    assignOutlet($this->inventory);
 
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_conversions',
     ]);
+    assignOutlet($this->cashier);
 
     $this->gram = Unit::factory()->create(['code' => 'G', 'dimension' => 'mass']);
     $this->kilogram = Unit::factory()->create(['code' => 'KG', 'dimension' => 'mass']);

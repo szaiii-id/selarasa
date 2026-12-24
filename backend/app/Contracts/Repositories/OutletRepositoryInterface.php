@@ -9,6 +9,10 @@ use App\Models\Outlet;
 
 interface OutletRepositoryInterface
 {
+    public function findById(int $id): ?Outlet;
+
+    public function findByIdForShare(int $id): ?Outlet;
+
     /**
      * The outlet inventory is currently operated from (defaults to OUTLET-01).
      */

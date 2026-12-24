@@ -2,6 +2,7 @@
 
 use App\Enums\Role;
 use App\Models\CashierShift;
+use App\Models\Outlet;
 use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,10 +15,12 @@ use Symfony\Component\HttpFoundation\Response;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $outlet = Outlet::query()->firstOrCreate(['code' => 'OUTLET-01'], ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]);
+
     $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]);
-    $this->manager = User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]);
-    $this->cashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]);
-    $this->inventory = User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]);
+    $this->manager = assignOutlet(User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]), $outlet);
+    $this->cashier = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]), $outlet);
+    $this->inventory = assignOutlet(User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true, 'pin_code' => Hash::make('123456')]), $outlet);
 
     $this->masterShift = Shift::factory()->create(['name' => 'Morning', 'start_time' => '08:00', 'end_time' => '16:00', 'is_active' => true]);
     $this->openShift = CashierShift::factory()->create([
@@ -87,7 +90,7 @@ it('denies forceClose at the gate for forbidden roles', function (callable $acto
 })->with('bo_cashier_shift_forbidden');
 
 it('only lets the owner or a monitor view a shift at the gate', function () {
-    $otherCashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+    $otherCashier = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]));
 
     expect(Gate::forUser($this->cashier)->allows('view', $this->openShift))->toBeTrue()
         ->and(Gate::forUser($otherCashier)->allows('view', $this->openShift))->toBeFalse()

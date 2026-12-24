@@ -13,6 +13,7 @@ final readonly class StartShiftData
         public string $openingBalance,
         public string $pinCode,
         public ?string $notes = null,
+        public ?int $outletId = null,
     ) {}
 
     /**
@@ -31,6 +32,7 @@ final readonly class StartShiftData
             openingBalance: trim((string) $data['opening_balance']),
             pinCode: $data['pin_code'],
             notes: $data['notes'] ?? null,
+            outletId: isset($data['outlet_id']) ? (int) $data['outlet_id'] : null,
         );
     }
 }

@@ -330,19 +330,19 @@ test.describe('Alur Manajemen Stock Movements (E2E - Full Journey)', () => {
     // 10-17. FILTER & DATE PRESETS
     // ==========================================
     test('Filter type IN mengubah URL', async ({ page }) => {
-      await page.locator('select').first().selectOption('IN');
+      await page.locator('main select').first().selectOption('IN');
       await page.waitForTimeout(600);
       expect(page.url()).toContain('movement_type=IN');
     });
 
     test('Filter type OUT mengubah URL', async ({ page }) => {
-      await page.locator('select').first().selectOption('OUT');
+      await page.locator('main select').first().selectOption('OUT');
       await page.waitForTimeout(600);
       expect(page.url()).toContain('movement_type=OUT');
     });
 
     test('Filter type ADJUSTMENT mengubah URL', async ({ page }) => {
-      await page.locator('select').first().selectOption('ADJUSTMENT');
+      await page.locator('main select').first().selectOption('ADJUSTMENT');
       await page.waitForTimeout(600);
       expect(page.url()).toContain('movement_type=ADJUSTMENT');
     });

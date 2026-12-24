@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Models\UserOutlet;
 use App\Support\OutletContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,6 +37,10 @@ beforeEach(function () {
 
     // The migration seeds OUTLET-01; the resolver is the only way to reach it.
     $this->outlet = app(OutletContext::class)->outlet();
+
+    foreach ([$this->manager, $this->inventory, $this->cashier] as $u) {
+        UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]);
+    }
 
     $this->settingsUrl = "/api/v1/backoffice/catalog/variants/{$this->variant->id}/outlet-settings";
 });

@@ -18,12 +18,22 @@ class ShiftRepository implements ShiftRepositoryInterface
         return Shift::orderBy('start_time')->get();
     }
 
+    public function getAllByOutlet(int $outletId): Collection
+    {
+        return Shift::where('outlet_id', $outletId)->orderBy('start_time')->get();
+    }
+
     /**
      * Get all active shifts (for POS auto-suggestion).
      */
     public function getActiveShifts(): Collection
     {
         return Shift::active()->orderBy('start_time')->get();
+    }
+
+    public function getActiveShiftsByOutlet(int $outletId): Collection
+    {
+        return Shift::active()->where('outlet_id', $outletId)->orderBy('start_time')->get();
     }
 
     /**

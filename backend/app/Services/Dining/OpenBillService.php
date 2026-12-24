@@ -552,7 +552,7 @@ final class OpenBillService
                 throw OpenBillConflictException::itemAlreadyFired();
             }
 
-            $approver = $this->supervisorFor($actor, $approvalUsername, $approvalPin);
+            $approver = $this->supervisorFor($actor, $approvalUsername, $approvalPin, (int) $lockedBill->outlet_id);
 
             $locked->update([
                 'status' => OpenBillItem::STATUS_VOIDED,
@@ -712,7 +712,7 @@ final class OpenBillService
             $approver = null;
 
             if ($lockedTarget->bill_printed_at !== null || $lockedSource->bill_printed_at !== null) {
-                $approver = $this->supervisorFor($actor, $approvalUsername, $approvalPin);
+                $approver = $this->supervisorFor($actor, $approvalUsername, $approvalPin, (int) $lockedTarget->outlet_id);
             }
 
             // Items move with their modifiers and material reservations.
@@ -760,7 +760,7 @@ final class OpenBillService
             $settings = $this->settings((int) $lockedShift->outlet_id);
 
             if ($isReprint && $settings->require_pin_for_reprint) {
-                $approver = $this->supervisorFor($actor, $approvalUsername, $approvalPin, force: true);
+                $approver = $this->supervisorFor($actor, $approvalUsername, $approvalPin, (int) $lockedShift->outlet_id, force: true);
             }
 
             $lockedBill->update([
@@ -821,7 +821,7 @@ final class OpenBillService
                 ->exists();
 
             $approver = ($hasFired || $lockedBill->bill_printed_at !== null)
-                ? $this->supervisorFor($actor, $approvalUsername, $approvalPin)
+                ? $this->supervisorFor($actor, $approvalUsername, $approvalPin, $outletId)
                 : null;
 
             $this->reservations->releaseForBill($lockedBill, OpenBillItemMaterial::RELEASE_BILL_CANCELLED);
@@ -1179,13 +1179,13 @@ final class OpenBillService
         }
     }
 
-    private function supervisorFor(User $actor, ?string $username, ?string $pin, bool $force = false): ?User
+    private function supervisorFor(User $actor, ?string $username, ?string $pin, int $outletId, bool $force = false): ?User
     {
         if ($actor->roleValue() !== 'cashier' && ! $force) {
             return null;
         }
 
-        return $this->supervisorPins->verify($username, $pin);
+        return $this->supervisorPins->verify($username, $pin, $outletId);
     }
 
     /**

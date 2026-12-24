@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { authApi } from '../api/authApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
+import { useActiveOutletStore } from './activeOutletStore';
 import type { User } from '@shared/types/auth';
 import router from '@/router';
 
@@ -31,6 +32,23 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       user.value = userData;
+
+      const accessible = response.data?.data?.accessible_outlets;
+      const defaultId = response.data?.data?.default_outlet_id;
+
+      if (Array.isArray(accessible)) {
+        const store = useActiveOutletStore();
+        const previouslyActive = store.activeOutletId;
+        const keepSelection =
+          previouslyActive !== null && accessible.some((outlet) => outlet.id === previouslyActive);
+
+        store.setOutlets(accessible);
+
+        if (! keepSelection && defaultId !== undefined && defaultId !== null) {
+          store.setActiveOutlet(Number(defaultId));
+        }
+      }
+
       return true;
     } catch (error) {
       user.value = null;
@@ -65,6 +83,9 @@ export const useAuthStore = defineStore('auth', () => {
 
       user.value = userData;
       isSessionChecked.value = true;
+
+      // Hydrate accessible outlets from /auth/me (login response only carries user).
+      await fetchUser();
       
       return true;
     } catch (error: unknown) {
@@ -149,6 +170,9 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null;
       isSessionChecked.value = true;
       isLoading.value = false;
+
+      const activeOutletStore = useActiveOutletStore();
+      activeOutletStore.clear();
 
       router.replace({ name: 'Login' });
     }

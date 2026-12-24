@@ -30,13 +30,18 @@ const ensureDedicatedShift = () => {
         'is_active' => true,
       ],
     );
+    $outletId = \\App\\Models\\Outlet::where('code', config('outlet.default_code'))->value('id');
+    \\App\\Models\\UserOutlet::query()->updateOrCreate(
+      ['user_id' => $user->id, 'outlet_id' => $outletId],
+      ['is_primary' => true],
+    );
     $master = \\App\\Models\\Shift::firstOrCreate(
-      ['name' => 'E2E 24H'],
+      ['outlet_id' => $outletId, 'name' => 'E2E 24H'],
       ['start_time' => '00:00:00', 'end_time' => '23:59:59', 'is_active' => true],
     );
     if (! \\App\\Models\\CashierShift::where('user_id', $user->id)->where('status', 'open')->exists()) {
       \\App\\Models\\CashierShift::create([
-        'outlet_id' => \\App\\Models\\Outlet::where('code', config('outlet.default_code'))->value('id'),
+        'outlet_id' => $outletId,
         'user_id' => $user->id,
         'shift_id' => $master->id,
         'opening_balance' => '500000.00',

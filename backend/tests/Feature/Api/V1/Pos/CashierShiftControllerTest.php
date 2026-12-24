@@ -3,8 +3,10 @@
 use App\Enums\Role;
 use App\Models\CashierShift;
 use App\Models\CashierShiftCashMovement;
+use App\Models\Outlet;
 use App\Models\Shift;
 use App\Models\User;
+use App\Models\UserOutlet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -14,6 +16,11 @@ use Symfony\Component\HttpFoundation\Response;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $this->outlet = Outlet::query()->firstOrCreate(
+        ['code' => 'OUTLET-01'],
+        ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]
+    );
+
     $this->admin = User::factory()->create([
         'role' => Role::Admin->value,
         'is_active' => true,
@@ -26,6 +33,12 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'manager_test',
         'pin_code' => Hash::make('123456'),
+    ]);
+
+    UserOutlet::factory()->create([
+        'user_id' => $this->manager->id,
+        'outlet_id' => $this->outlet->id,
+        'is_primary' => true,
     ]);
 
     $this->cashier = User::factory()->create([
@@ -42,6 +55,12 @@ beforeEach(function () {
         'pin_code' => Hash::make('567890'),
     ]);
 
+    UserOutlet::factory()->create([
+        'user_id' => $this->cashier2->id,
+        'outlet_id' => $this->outlet->id,
+        'is_primary' => true,
+    ]);
+
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
@@ -54,6 +73,7 @@ beforeEach(function () {
         'start_time' => '08:00:00',
         'end_time' => '16:00:00',
         'is_active' => true,
+        'outlet_id' => $this->outlet->id,
     ]);
 
     $this->eveningShift = Shift::factory()->create([
@@ -61,6 +81,7 @@ beforeEach(function () {
         'start_time' => '16:00:00',
         'end_time' => '23:59:00',
         'is_active' => true,
+        'outlet_id' => $this->outlet->id,
     ]);
 
     $this->openCashierShift = CashierShift::factory()->create([
@@ -69,6 +90,7 @@ beforeEach(function () {
         'opening_balance' => '100000.00',
         'status' => CashierShift::STATUS_OPEN,
         'started_at' => now()->subHours(4),
+        'outlet_id' => $this->outlet->id,
     ]);
 
     $this->idempotencyKey = fn (): string => (string) Str::uuid();

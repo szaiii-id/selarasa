@@ -21,6 +21,7 @@ class StartShiftRequest extends FormRequest
             'opening_balance' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
             'pin_code' => ['required', 'string', 'size:6', 'regex:/^[0-9]+$/'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'outlet_id' => ['nullable', 'integer', 'exists:outlets,id'],
         ];
     }
 

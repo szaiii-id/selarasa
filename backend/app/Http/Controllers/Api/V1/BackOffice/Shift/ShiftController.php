@@ -10,51 +10,44 @@ use App\Http\Requests\Shift\UpdateShiftRequest;
 use App\Http\Resources\ShiftResource;
 use App\Models\Shift;
 use App\Services\ShiftService;
+use App\Support\OutletContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
 
 class ShiftController extends Controller
 {
-    /**
-     * Inject the ShiftService.
-     */
     public function __construct(
-        protected ShiftService $shiftService
+        protected ShiftService $shiftService,
+        protected OutletContext $outletContext,
     ) {}
 
-    /**
-     * Display a listing of all master shifts.
-     */
     public function index(): AnonymousResourceCollection
     {
         $this->authorize('viewAny', Shift::class);
 
-        $shifts = $this->shiftService->getAllShifts();
+        $shifts = $this->shiftService->getAllShifts($this->outletContext->id());
 
         return ShiftResource::collection($shifts);
     }
 
-    /**
-     * Display a listing of only active shifts (for Dropdowns).
-     */
     public function active(): AnonymousResourceCollection
     {
         $this->authorize('viewAny', Shift::class);
 
-        $shifts = $this->shiftService->getActiveShifts();
+        $shifts = $this->shiftService->getActiveShifts($this->outletContext->id());
 
         return ShiftResource::collection($shifts);
     }
 
-    /**
-     * Store a newly created master shift in storage.
-     */
     public function store(StoreShiftRequest $request): JsonResponse
     {
         $this->authorize('create', Shift::class);
 
-        $shift = $this->shiftService->createShift($request->validated());
+        $data = $request->validated();
+        $data['outlet_id'] = $this->outletContext->id();
+
+        $shift = $this->shiftService->createShift($data);
 
         return response()->json([
             'message' => 'Shift schedule created successfully.',
@@ -62,15 +55,19 @@ class ShiftController extends Controller
         ], Response::HTTP_CREATED);
     }
 
-    /**
-     * Update the specified master shift in storage.
-     */
     public function update(UpdateShiftRequest $request, int $id): JsonResponse
     {
         $shift = Shift::query()->findOrFail($id);
         $this->authorize('update', $shift);
 
-        $shift = $this->shiftService->updateShift($id, $request->validated());
+        if ((int) $shift->outlet_id !== $this->outletContext->id()) {
+            abort(404);
+        }
+
+        $data = $request->validated();
+        $data['outlet_id'] = $this->outletContext->id();
+
+        $shift = $this->shiftService->updateShift($id, $data);
 
         return response()->json([
             'message' => 'Shift schedule updated successfully.',
@@ -78,13 +75,14 @@ class ShiftController extends Controller
         ], Response::HTTP_OK);
     }
 
-    /**
-     * Remove the specified master shift from storage.
-     */
     public function destroy(int $id): JsonResponse
     {
         $shift = Shift::query()->findOrFail($id);
         $this->authorize('delete', $shift);
+
+        if ((int) $shift->outlet_id !== $this->outletContext->id()) {
+            abort(404);
+        }
 
         $this->shiftService->deleteShift($id);
 

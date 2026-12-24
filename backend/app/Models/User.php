@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\Role;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -77,10 +78,34 @@ class User extends Authenticatable
     }
 
     /**
-     * Get the stock movements performed by the user.
+     * Get the outlet assignments for this user.
      */
-    public function stockMovements(): HasMany
+    public function userOutlets(): HasMany
     {
-        return $this->hasMany(StockMovement::class);
+        return $this->hasMany(UserOutlet::class, 'user_id');
+    }
+
+    /**
+     * Get the outlets this user is assigned to.
+     */
+    public function outlets(): BelongsToMany
+    {
+        return $this->belongsToMany(Outlet::class, 'user_outlets', 'user_id', 'outlet_id')
+            ->withPivot('is_primary', 'assigned_by')
+            ->withTimestamps();
+    }
+
+    /**
+     * Whether the user has access to the given outlet.
+     *
+     * Admins always have global access.
+     */
+    public function hasOutletAccess(int $outletId): bool
+    {
+        if ($this->roleValue() === 'admin') {
+            return true;
+        }
+
+        return $this->userOutlets()->where('outlet_id', $outletId)->exists();
     }
 }

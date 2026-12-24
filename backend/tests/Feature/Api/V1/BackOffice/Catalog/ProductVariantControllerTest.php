@@ -24,9 +24,9 @@ beforeEach(function () {
     $this->productsUrl = '/api/v1/backoffice/catalog/products';
 
     $this->admin = User::factory()->create(['role' => Role::Admin->value]);
-    $this->manager = User::factory()->create(['role' => Role::Manager->value]);
-    $this->inventory = User::factory()->create(['role' => Role::Inventory->value]);
-    $this->cashier = User::factory()->create(['role' => Role::Cashier->value]);
+    $this->manager = assignOutlet(User::factory()->create(['role' => Role::Manager->value]));
+    $this->inventory = assignOutlet(User::factory()->create(['role' => Role::Inventory->value]));
+    $this->cashier = assignOutlet(User::factory()->create(['role' => Role::Cashier->value]));
 
     $this->product = Product::factory()->create();
     $this->defaultVariant = ProductVariant::factory()->create([

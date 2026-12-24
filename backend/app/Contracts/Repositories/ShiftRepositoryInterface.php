@@ -15,9 +15,19 @@ interface ShiftRepositoryInterface
     public function getAll(): Collection;
 
     /**
+     * Get all master shifts for an outlet.
+     */
+    public function getAllByOutlet(int $outletId): Collection;
+
+    /**
      * Get all active shifts (for POS auto-suggestion).
      */
     public function getActiveShifts(): Collection;
+
+    /**
+     * Get all active shifts for an outlet.
+     */
+    public function getActiveShiftsByOutlet(int $outletId): Collection;
 
     /**
      * Find a shift by its ID.

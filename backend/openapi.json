@@ -5714,7 +5714,6 @@
         "/v1/auth/me": {
             "get": {
                 "operationId": "v1.auth.me",
-                "summary": "Handle the incoming request to get the authenticated user",
                 "tags": [
                     "Me"
                 ],
@@ -5735,10 +5734,52 @@
                                             "properties": {
                                                 "user": {
                                                     "$ref": "#/components/schemas/UserResource"
+                                                },
+                                                "accessible_outlets": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "timezone": {
+                                                                "type": "string"
+                                                            },
+                                                            "is_active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "is_primary": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "code",
+                                                            "name",
+                                                            "timezone",
+                                                            "is_active",
+                                                            "is_primary"
+                                                        ]
+                                                    }
+                                                },
+                                                "default_outlet_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
-                                                "user"
+                                                "user",
+                                                "accessible_outlets",
+                                                "default_outlet_id"
                                             ]
                                         }
                                     },
@@ -8218,6 +8259,280 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/outlets": {
+            "get": {
+                "operationId": "v1.backoffice.outlets.index",
+                "tags": [
+                    "Outlet"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Array of `OutletResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/OutletResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1.backoffice.outlets.store",
+                "tags": [
+                    "Outlet"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreOutletRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Outlet created successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/OutletResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/outlets/{outlet}": {
+            "get": {
+                "operationId": "v1.backoffice.outlets.show",
+                "tags": [
+                    "Outlet"
+                ],
+                "parameters": [
+                    {
+                        "name": "outlet",
+                        "in": "path",
+                        "required": true,
+                        "description": "The outlet ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Outlet retrieved successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/OutletResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "v1.backoffice.outlets.update",
+                "tags": [
+                    "Outlet"
+                ],
+                "parameters": [
+                    {
+                        "name": "outlet",
+                        "in": "path",
+                        "required": true,
+                        "description": "The outlet ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateOutletRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Outlet updated successfully."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/OutletResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -15121,7 +15436,6 @@
         "/v1/backoffice/shifts/active": {
             "get": {
                 "operationId": "v1.backoffice.shifts.active",
-                "summary": "Display a listing of only active shifts (for Dropdowns)",
                 "tags": [
                     "Shift"
                 ],
@@ -15178,7 +15492,6 @@
         "/v1/backoffice/shifts": {
             "get": {
                 "operationId": "v1.backoffice.shifts.index",
-                "summary": "Display a listing of all master shifts",
                 "tags": [
                     "Shift"
                 ],
@@ -15233,7 +15546,6 @@
             },
             "post": {
                 "operationId": "v1.backoffice.shifts.store",
-                "summary": "Store a newly created master shift in storage",
                 "tags": [
                     "Shift"
                 ],
@@ -15305,7 +15617,6 @@
         "/v1/backoffice/shifts/{id}": {
             "put": {
                 "operationId": "v1.backoffice.shifts.update",
-                "summary": "Update the specified master shift in storage",
                 "tags": [
                     "Shift"
                 ],
@@ -15388,7 +15699,6 @@
             },
             "delete": {
                 "operationId": "v1.backoffice.shifts.destroy",
-                "summary": "Remove the specified master shift from storage",
                 "tags": [
                     "Shift"
                 ],
@@ -15440,9 +15750,17 @@
         "/v1/pos/master-shifts": {
             "get": {
                 "operationId": "v1.pos.master-shifts.active",
-                "summary": "Get all active master shifts for POS dropdown",
                 "tags": [
                     "Shift"
+                ],
+                "parameters": [
+                    {
+                        "name": "outlet_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
                 ],
                 "responses": {
                     "200": {
@@ -15802,11 +16120,11 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -16288,11 +16606,11 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -16391,11 +16709,11 @@
                             }
                         }
                     },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -18043,6 +18361,173 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/users/{id}/outlets": {
+            "get": {
+                "operationId": "v1.backoffice.users.outlets.show",
+                "summary": "Get the outlet assignments of a user",
+                "tags": [
+                    "User"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "User outlets retrieved successfully."
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "outlet_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "is_primary": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "outlet": {
+                                                        "$ref": "#/components/schemas/Outlet"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "outlet_id",
+                                                    "is_primary",
+                                                    "outlet"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "v1.backoffice.users.outlets.update",
+                "summary": "Replace the outlet assignments of a user",
+                "tags": [
+                    "User"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateUserOutletsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "User outlets updated successfully."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
                     }
                 }
             }
@@ -21718,6 +22203,68 @@
                 ],
                 "title": "OrderPosResource"
             },
+            "Outlet": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "address": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "version": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "id",
+                    "code",
+                    "name",
+                    "timezone",
+                    "is_active",
+                    "created_at",
+                    "updated_at",
+                    "address",
+                    "phone",
+                    "version"
+                ],
+                "title": "Outlet"
+            },
             "OutletDiningSetting": {
                 "type": "object",
                 "properties": {
@@ -22007,6 +22554,68 @@
                     "updated_at"
                 ],
                 "title": "OutletReconciliationSettingResource"
+            },
+            "OutletResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "code",
+                    "name",
+                    "timezone",
+                    "address",
+                    "phone",
+                    "is_active",
+                    "version",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "OutletResource"
             },
             "OutletSalesChannelResource": {
                 "type": "object",
@@ -23980,6 +24589,12 @@
                             "null"
                         ],
                         "maxLength": 500
+                    },
+                    "outlet_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -24720,6 +25335,55 @@
                 ],
                 "title": "StoreOrderRequest"
             },
+            "StoreOutletRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9-]+$",
+                        "maxLength": 20
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 32
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "copy_from_outlet_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "copy_channel_prices": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "code",
+                    "name",
+                    "timezone"
+                ],
+                "title": "StoreOutletRequest"
+            },
             "StoreProductCategoryRequest": {
                 "type": "object",
                 "properties": {
@@ -25019,6 +25683,9 @@
                             "boolean",
                             "null"
                         ]
+                    },
+                    "outlet_ids": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -25402,6 +26069,48 @@
                     "price"
                 ],
                 "title": "UpdateOutletProductVariantRequest"
+            },
+            "UpdateOutletRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z0-9-]+$",
+                        "maxLength": 20
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 32
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "expected_version"
+                ],
+                "title": "UpdateOutletRequest"
             },
             "UpdateOutletSalesChannelRequest": {
                 "type": "object",
@@ -25792,6 +26501,28 @@
                     "dimension"
                 ],
                 "title": "UpdateUnitRequest"
+            },
+            "UpdateUserOutletsRequest": {
+                "type": "object",
+                "properties": {
+                    "outlet_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "minItems": 1
+                    },
+                    "primary_outlet_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "outlet_ids"
+                ],
+                "title": "UpdateUserOutletsRequest"
             },
             "UpdateUserRequest": {
                 "type": "object",

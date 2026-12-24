@@ -29,6 +29,7 @@ class StoreUserRequest extends FormRequest
             'pin_code' => ['nullable', 'string', 'size:6', 'regex:/^[0-9]+$/'],
             'role' => ['required', Rule::enum(Role::class)],
             'is_active' => ['nullable', 'boolean'],
+            'outlet_ids' => ['prohibited'],
         ];
     }
 

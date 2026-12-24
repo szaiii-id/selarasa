@@ -17,6 +17,10 @@ beforeEach(function () {
     $this->cashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true, 'username' => 'cashier_settings']);
 
     $this->outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
+
+    assignOutlet($this->manager, $this->outlet);
+    assignOutlet($this->inventory, $this->outlet);
+    assignOutlet($this->cashier, $this->outlet);
 });
 
 describe('reading inventory settings', function () {

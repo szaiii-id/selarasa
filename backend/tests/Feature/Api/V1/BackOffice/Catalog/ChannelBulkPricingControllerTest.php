@@ -20,8 +20,8 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->admin = User::factory()->create(['role' => Role::Admin->value]);
-    $this->manager = User::factory()->create(['role' => Role::Manager->value]);
-    $this->inventory = User::factory()->create(['role' => Role::Inventory->value]);
+    $this->manager = assignOutlet(User::factory()->create(['role' => Role::Manager->value]));
+    $this->inventory = assignOutlet(User::factory()->create(['role' => Role::Inventory->value]));
 
     $this->outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
     $this->target = SalesChannel::factory()->create(['code' => 'gofood_test']);

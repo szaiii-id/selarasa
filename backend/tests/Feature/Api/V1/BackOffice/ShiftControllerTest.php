@@ -22,18 +22,21 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'manager_test',
     ]);
+    assignOutlet($this->manager);
 
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_test',
     ]);
+    assignOutlet($this->cashier);
 
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_test',
     ]);
+    assignOutlet($this->inventory);
 
     // Clear cache before each test
     Cache::flush();
@@ -529,7 +532,7 @@ it('clears cache after shift creation', function () {
     $this->getJson('/api/v1/backoffice/shifts')->assertStatus(Response::HTTP_OK);
 
     // Verify cache exists
-    expect(Cache::has('shifts:all'))->toBeTrue();
+    expect(Cache::has('shifts:all:outlet:1'))->toBeTrue();
 
     // Create new shift
     $this->postJson('/api/v1/backoffice/shifts', [
@@ -539,7 +542,7 @@ it('clears cache after shift creation', function () {
     ])->assertStatus(Response::HTTP_CREATED);
 
     // Verify cache was cleared
-    expect(Cache::has('shifts:all'))->toBeFalse();
+    expect(Cache::has('shifts:all:outlet:1'))->toBeFalse();
 
     // Fetch again - should include new shift
     $response = $this->getJson('/api/v1/backoffice/shifts');
@@ -556,7 +559,7 @@ it('clears cache after shift update', function () {
     // Clear cache and populate
     Cache::flush();
     $this->getJson('/api/v1/backoffice/shifts')->assertStatus(Response::HTTP_OK);
-    expect(Cache::has('shifts:all'))->toBeTrue();
+    expect(Cache::has('shifts:all:outlet:1'))->toBeTrue();
 
     // Update shift
     $this->putJson("/api/v1/backoffice/shifts/{$this->morningShift->id}", [
@@ -567,7 +570,7 @@ it('clears cache after shift update', function () {
     ])->assertStatus(Response::HTTP_OK);
 
     // Verify cache was cleared
-    expect(Cache::has('shifts:all'))->toBeFalse();
+    expect(Cache::has('shifts:all:outlet:1'))->toBeFalse();
 });
 
 it('clears cache after shift deletion', function () {
@@ -576,14 +579,14 @@ it('clears cache after shift deletion', function () {
     // Clear cache and populate
     Cache::flush();
     $this->getJson('/api/v1/backoffice/shifts')->assertStatus(Response::HTTP_OK);
-    expect(Cache::has('shifts:all'))->toBeTrue();
+    expect(Cache::has('shifts:all:outlet:1'))->toBeTrue();
 
     // Delete shift
     $this->deleteJson("/api/v1/backoffice/shifts/{$this->morningShift->id}")
         ->assertStatus(Response::HTTP_NO_CONTENT);
 
     // Verify cache was cleared
-    expect(Cache::has('shifts:all'))->toBeFalse();
+    expect(Cache::has('shifts:all:outlet:1'))->toBeFalse();
 });
 
 // ==========================================

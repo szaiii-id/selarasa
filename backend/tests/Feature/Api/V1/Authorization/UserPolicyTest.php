@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\Role;
+use App\Models\Outlet;
 use App\Models\User;
+use App\Models\UserOutlet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\Sanctum;
@@ -10,11 +12,20 @@ use Symfony\Component\HttpFoundation\Response;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $outlet = Outlet::query()->firstOrCreate(
+        ['code' => 'OUTLET-01'],
+        ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]
+    );
+
     $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true]);
     $this->manager = User::factory()->create(['role' => Role::Manager->value, 'is_active' => true]);
     $this->cashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
     $this->inventory = User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true]);
     $this->target = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+
+    foreach ([$this->manager, $this->cashier, $this->inventory, $this->target] as $u) {
+        UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $outlet->id, 'is_primary' => true]);
+    }
 });
 
 dataset('user_management_allowed', [
@@ -87,7 +98,7 @@ it('forbids user update for forbidden roles', function (callable $actor) {
 
 it('allows user deactivate for allowed roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
-    $target = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+    $target = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]));
     $this->patchJson("/api/v1/backoffice/users/{$target->id}/deactivate")->assertStatus(Response::HTTP_OK);
 })->with('user_management_allowed');
 
@@ -98,7 +109,7 @@ it('forbids user deactivate for forbidden roles', function (callable $actor) {
 
 it('allows user activate for allowed roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
-    $target = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => false]);
+    $target = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => false]));
     $this->patchJson("/api/v1/backoffice/users/{$target->id}/activate")->assertStatus(Response::HTTP_OK);
 })->with('user_management_allowed');
 
@@ -110,7 +121,7 @@ it('forbids user activate for forbidden roles', function (callable $actor) {
 
 it('allows user delete for allowed roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
-    $target = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+    $target = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]));
     $this->deleteJson("/api/v1/backoffice/users/{$target->id}")->assertStatus(Response::HTTP_NO_CONTENT);
 })->with('user_management_allowed');
 

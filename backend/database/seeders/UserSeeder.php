@@ -3,7 +3,9 @@
 namespace Database\Seeders;
 
 use App\Enums\Role;
+use App\Models\Outlet;
 use App\Models\User;
+use App\Models\UserOutlet;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -49,7 +51,7 @@ class UserSeeder extends Seeder
             $roleExists = User::where('role', $userData['role'])->exists();
 
             if (! $roleExists) {
-                User::create([
+                $user = User::create([
                     'name' => $userData['name'],
                     'username' => $userData['username'],
                     'password' => Hash::make('selarasa01'),
@@ -57,6 +59,17 @@ class UserSeeder extends Seeder
                     'role' => $userData['role'],
                     'is_active' => true,
                 ]);
+
+                if ($userData['role'] !== Role::Admin) {
+                    $outletId = Outlet::query()->where('code', 'OUTLET-01')->value('id');
+
+                    if ($outletId !== null) {
+                        UserOutlet::query()->firstOrCreate(
+                            ['user_id' => $user->id, 'outlet_id' => $outletId],
+                            ['is_primary' => true]
+                        );
+                    }
+                }
 
                 $this->command->info("Account with role '{$userData['role']->value}' created successfully.");
             } else {

@@ -16,12 +16,14 @@ const authStore = useAuthStore();
 
 const currentStep = ref<1 | 2>(1);
 const isLogoutModalOpen = ref<boolean>(false);
+const selectedOutletId = ref<number | null>(null);
 
 const form = ref<StartShiftPayload>({
   shift_id: 0,
   opening_balance: 0,
   pin_code: '',
-  notes: ''
+  notes: '',
+  outlet_id: undefined,
 });
 
 onMounted(async () => {
@@ -32,7 +34,20 @@ onMounted(async () => {
     return;
   }
 
-  await shiftStore.fetchMasterShifts();
+  await authStore.fetchUser();
+
+  if (authStore.accessibleOutlets.length <= 1) {
+    selectedOutletId.value = authStore.accessibleOutlets[0]?.id ?? authStore.defaultOutletId ?? null;
+  } else {
+    selectedOutletId.value = authStore.defaultOutletId ?? authStore.accessibleOutlets[0]?.id ?? null;
+  }
+
+  if (selectedOutletId.value !== null) {
+    form.value.outlet_id = selectedOutletId.value;
+    await shiftStore.fetchMasterShifts(selectedOutletId.value);
+  } else {
+    await shiftStore.fetchMasterShifts();
+  }
   
   if (shiftStore.masterShifts.length > 0) {
     const now = new Date();
@@ -50,6 +65,16 @@ onMounted(async () => {
     form.value.shift_id = matchedShift?.id || shiftStore.masterShifts[0]?.id || 0;
   }
 });
+
+const onOutletChange = async (id: number): Promise<void> => {
+  selectedOutletId.value = id;
+  form.value.outlet_id = id;
+  await shiftStore.fetchMasterShifts(id);
+
+  if (shiftStore.masterShifts.length > 0) {
+    form.value.shift_id = shiftStore.masterShifts[0]?.id || 0;
+  }
+};
 
 const submitShift = async () => {
   if (form.value.pin_code.length !== 6) return;
@@ -106,6 +131,24 @@ const handleLogout = async () => {
         :message="shiftStore.errorMessage" 
         type="error" 
       />
+
+      <div v-if="authStore.accessibleOutlets.length > 1" class="mb-6 w-full max-w-md">
+        <label class="mb-1 block text-xs font-semibold text-text-secondary">Cabang</label>
+        <select
+          id="shift-outlet"
+          class="w-full rounded-xl border border-custom-border bg-surface px-3 py-2 text-sm"
+          :value="selectedOutletId"
+          @change="onOutletChange(Number(($event.target as HTMLSelectElement).value))"
+        >
+          <option v-for="o in authStore.accessibleOutlets" :key="o.id" :value="o.id">
+            {{ o.code }} — {{ o.name }}
+          </option>
+        </select>
+      </div>
+
+      <div v-else-if="authStore.accessibleOutlets.length === 0 && authStore.user?.role !== 'admin'" class="mb-6 w-full max-w-md rounded-xl border border-error/30 bg-error/5 p-4 text-sm text-error">
+        Anda belum ditugaskan ke cabang manapun. Hubungi administrator.
+      </div>
 
       <ShiftSetup 
         v-if="currentStep === 1" 

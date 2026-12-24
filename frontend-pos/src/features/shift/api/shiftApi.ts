@@ -56,8 +56,11 @@ export const shiftApi = {
     return api.post(`/pos/shifts/${shiftId}/closing-note`, { closing_note: closingNote });
   },
 
-  getActiveMasterShifts() {
-    return api.get<{ data: MasterShift[] }>('/pos/master-shifts');
+  getActiveMasterShifts(outletId?: number) {
+    if (outletId === undefined) {
+      return api.get<{ data: MasterShift[] }>('/pos/master-shifts');
+    }
+    return api.get<{ data: MasterShift[] }>('/pos/master-shifts', { params: { outlet_id: outletId } });
   },
 
   getActiveCashiers() {

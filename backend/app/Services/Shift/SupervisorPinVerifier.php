@@ -9,6 +9,7 @@ use App\Enums\Role;
 use App\Exceptions\InvalidSupervisorCredentialsException;
 use App\Exceptions\SupervisorApprovalRequiredException;
 use App\Models\User;
+use App\Models\UserOutlet;
 use Illuminate\Support\Facades\Hash;
 use SensitiveParameter;
 
@@ -29,7 +30,7 @@ final class SupervisorPinVerifier
      * @throws SupervisorApprovalRequiredException
      * @throws InvalidSupervisorCredentialsException
      */
-    public function verify(?string $username, #[SensitiveParameter] ?string $pin): User
+    public function verify(?string $username, #[SensitiveParameter] ?string $pin, int $outletId): User
     {
         $username = trim((string) $username);
 
@@ -46,14 +47,22 @@ final class SupervisorPinVerifier
             throw InvalidSupervisorCredentialsException::make();
         }
 
+        // Outlet access: admin global; manager must be assigned to the outlet.
+        if ($user->role === Role::Manager) {
+            $assigned = UserOutlet::query()
+                ->where('user_id', $user->id)
+                ->where('outlet_id', $outletId)
+                ->exists();
+
+            if (! $assigned) {
+                throw InvalidSupervisorCredentialsException::make();
+            }
+        }
+
         return $user;
     }
 
-    /**
-     * Cheap re-check after a lock: the approver may have been deactivated or
-     * demoted while this request was waiting.
-     */
-    public function assertStillAuthorized(User $user): void
+    public function assertStillAuthorized(User $user, int $outletId): void
     {
         $fresh = $this->users->findById((string) $user->id);
 
@@ -61,6 +70,17 @@ final class SupervisorPinVerifier
             || ! $fresh->is_active
             || ! in_array($fresh->role, [Role::Admin, Role::Manager], true)) {
             throw InvalidSupervisorCredentialsException::make();
+        }
+
+        if ($fresh->role === Role::Manager) {
+            $assigned = UserOutlet::query()
+                ->where('user_id', $fresh->id)
+                ->where('outlet_id', $outletId)
+                ->exists();
+
+            if (! $assigned) {
+                throw InvalidSupervisorCredentialsException::make();
+            }
         }
     }
 }

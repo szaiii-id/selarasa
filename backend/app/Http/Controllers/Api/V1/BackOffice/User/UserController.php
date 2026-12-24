@@ -7,14 +7,17 @@ namespace App\Http\Controllers\Api\V1\BackOffice\User;
 use App\DTOs\CreateUserData;
 use App\DTOs\UpdateUserData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Outlet\UpdateUserOutletsRequest;
 use App\Http\Requests\User\IndexUserRequest;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\UserDetailResource;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Models\UserOutlet;
 use App\Services\UserService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -73,6 +76,11 @@ class UserController extends Controller
         $user = $this->userService->getUserDetailsForDashboard($id);
         $this->authorize('view', $user);
 
+        $current = request()->user();
+        if ($current !== null && $current->roleValue() === 'manager') {
+            $this->userService->assertManagerCanManageTargetPublic($user, $current);
+        }
+
         return response()->json([
             'message' => 'User retrieved successfully.',
             'data' => UserDetailResource::make($user),
@@ -129,11 +137,60 @@ class UserController extends Controller
      */
     public function destroy(string $id): JsonResponse
     {
-        $this->authorize('delete', User::query()->findOrFail($id));
+        $user = User::query()->findOrFail($id);
+        $this->authorize('delete', $user);
+
+        $current = request()->user();
+        if ($current !== null && $current->roleValue() === 'manager') {
+            $this->userService->assertManagerCanManageTargetPublic($user, $current);
+        }
 
         $this->userService->deleteUser($id);
 
         return response()->json(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * Get the outlet assignments of a user.
+     */
+    public function showOutlets(string $id): JsonResponse
+    {
+        $this->authorize('view', User::query()->findOrFail($id));
+
+        $user = $this->userService->getUserDetailsForDashboard($id);
+
+        /** @var Collection<int, UserOutlet> $assignments */
+        $assignments = $user->userOutlets()->with('outlet')->get();
+
+        $outlets = $assignments->map(function (UserOutlet $assignment) {
+            return [
+                'outlet_id' => $assignment->outlet_id,
+                'is_primary' => $assignment->is_primary,
+                'outlet' => $assignment->outlet,
+            ];
+        });
+
+        return response()->json([
+            'message' => 'User outlets retrieved successfully.',
+            'data' => $outlets,
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Replace the outlet assignments of a user.
+     */
+    public function updateOutlets(UpdateUserOutletsRequest $request, string $id): JsonResponse
+    {
+        $this->userService->replaceUserOutlets(
+            $id,
+            $request->validated('outlet_ids'),
+            $request->validated('primary_outlet_id'),
+            $request->user(),
+        );
+
+        return response()->json([
+            'message' => 'User outlets updated successfully.',
+        ], Response::HTTP_OK);
     }
 
     /**

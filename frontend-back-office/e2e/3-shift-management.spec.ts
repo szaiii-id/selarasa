@@ -129,7 +129,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
       
       await expect(page.locator('th')).toContainText(['Cashier', 'Shift', 'Opening', 'Closing', 'Status', 'Started', 'Actions']);
       
-      await expect(page.locator('select')).toBeVisible();
+      await expect(page.locator('main select')).toBeVisible();
       await expect(page.locator('button:has-text("Today")')).toBeVisible();
       await expect(page.locator('button:has-text("7 Days")')).toBeVisible();
       await expect(page.locator('button:has-text("30 Days")')).toBeVisible();
@@ -138,7 +138,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
     test('Filter status Open pada Cashier Shifts', async ({ page }) => {
       await page.click('button:has-text("Cashier Shifts")');
       
-      await page.selectOption('select', 'open');
+      await page.selectOption('main select', 'open');
       await page.waitForTimeout(1000);
       
       const statusBadges = page.locator('tbody span:has-text("Open")');
@@ -161,7 +161,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
     test('Menampilkan Force Close modal untuk shift yang open', async ({ page }) => {
       await page.click('button:has-text("Cashier Shifts")');
       
-      await page.selectOption('select', 'open');
+      await page.selectOption('main select', 'open');
       await page.waitForTimeout(1000);
       
       const forceCloseButton = page.locator('button[title="Force Close Shift"]').first();
@@ -183,7 +183,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
     test('Tombol force close disabled tanpa notes', async ({ page }) => {
       await page.click('button:has-text("Cashier Shifts")');
       
-      await page.selectOption('select', 'open');
+      await page.selectOption('main select', 'open');
       await page.waitForTimeout(1000);
       
       const forceCloseButton = page.locator('button[title="Force Close Shift"]').first();
@@ -246,7 +246,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
     test('Admin berhasil melakukan Force Close dan melihat badge audit trail', async ({ page }) => {
       await page.click('button:has-text("Cashier Shifts")');
       
-      await page.selectOption('select', 'open');
+      await page.selectOption('main select', 'open');
       await page.waitForTimeout(1000);
       
       const forceCloseButton = page.locator('button[title="Force Close Shift"]').first();
@@ -306,7 +306,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
     test('Admin dapat melihat detail shift open (menampilkan "Session is still active")', async ({ page }) => {
       await page.click('button:has-text("Cashier Shifts")');
       
-      await page.selectOption('select', 'open');
+      await page.selectOption('main select', 'open');
       await page.waitForTimeout(1000);
       
       const viewButton = page.locator('button[title="View Details"]').first();
@@ -328,7 +328,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
     test('Admin dapat melihat detail shift closed (menampilkan audit trail lengkap)', async ({ page }) => {
       await page.click('button:has-text("Cashier Shifts")');
       
-      await page.selectOption('select', 'closed');
+      await page.selectOption('main select', 'closed');
       await page.waitForTimeout(1000);
       
       const viewButton = page.locator('button[title="View Details"]').first();
@@ -375,10 +375,10 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
       
       await page.click('button:has-text("Cashier Shifts")');
       
-      await expect(page.locator('select')).toBeVisible();
+      await expect(page.locator('main select')).toBeVisible();
       await expect(page.locator('button:has-text("7 Days")')).toBeVisible();
       
-      await page.selectOption('select', 'open');
+      await page.selectOption('main select', 'open');
       await page.waitForTimeout(1000);
       
       await expect(page.locator('table')).toBeVisible();
@@ -389,7 +389,7 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
       
       await page.click('button:has-text("Cashier Shifts")');
       
-      await page.selectOption('select', 'open');
+      await page.selectOption('main select', 'open');
       await page.waitForTimeout(1000);
       
       const forceCloseButton = page.locator('button[title="Force Close Shift"]').first();

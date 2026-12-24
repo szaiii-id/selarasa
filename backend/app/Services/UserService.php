@@ -9,7 +9,10 @@ use App\DTOs\CreateUserData;
 use App\DTOs\UpdateUserData;
 use App\Enums\Role;
 use App\Exceptions\LastAdminException;
+use App\Models\CashierShift;
 use App\Models\User;
+use App\Models\UserOutlet;
+use App\Support\OutletContext;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -20,7 +23,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class UserService
 {
@@ -34,14 +39,48 @@ class UserService
      * Inject the UserRepositoryInterface.
      */
     public function __construct(
-        protected UserRepositoryInterface $userRepository
+        protected UserRepositoryInterface $userRepository,
+        protected ?OutletContext $outletContext = null,
+        protected ?OutletAccessService $outletAccess = null,
     ) {}
 
     /**
      * Get a paginated list of users based on provided filters.
      */
+    protected function activeOutletId(): ?int
+    {
+        $context = $this->outletContext;
+
+        if ($context !== null) {
+            try {
+                return $context->id();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     public function getPaginatedUsers(int $perPage = 15, array $filters = []): LengthAwarePaginator
     {
+        $currentUser = auth()->user();
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $outletId = $this->activeOutletId();
+
+            if ($outletId !== null) {
+                $assignedUserIds = UserOutlet::query()
+                    ->where('outlet_id', $outletId)
+                    ->pluck('user_id')
+                    ->all();
+
+                // Manager only sees cashier/inventory assigned to the active outlet.
+                $filters['id_in'] = $assignedUserIds;
+                $filters['role_in'] = ['cashier', 'inventory'];
+            }
+        }
+
         return $this->userRepository->paginate($perPage, $filters);
     }
 
@@ -126,6 +165,19 @@ class UserService
     public function createUser(CreateUserData $data): User
     {
         $payload = $data->toArray();
+        $currentUser = auth()->user();
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $role = $payload['role'] ?? null;
+            if (! in_array($role, ['cashier', 'inventory'], true)) {
+                throw new AuthorizationException('Managers may only create cashier or inventory users.');
+            }
+
+            $outletId = $this->activeOutletId();
+            if ($outletId === null) {
+                throw new HttpException(403, 'no_assigned_outlet');
+            }
+        }
 
         if (isset($payload['password'])) {
             $payload['password'] = Hash::make($payload['password']);
@@ -138,7 +190,21 @@ class UserService
         $payload['pin_code'] = Hash::make($rawPin);
 
         try {
-            $user = DB::transaction(fn () => $this->userRepository->create($payload));
+            $user = DB::transaction(function () use ($payload, $currentUser) {
+                $user = $this->userRepository->create($payload);
+
+                if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+                    $outletId = $this->activeOutletId();
+                    if ($outletId !== null) {
+                        UserOutlet::query()->firstOrCreate(
+                            ['user_id' => $user->id, 'outlet_id' => $outletId],
+                            ['is_primary' => true, 'assigned_by' => $currentUser->id]
+                        );
+                    }
+                }
+
+                return $user;
+            });
 
             $user->pin_code = $rawPin;
 
@@ -169,6 +235,16 @@ class UserService
 
         if (isset($payload['role']) && $payload['role'] === Role::Admin->value && $currentUser?->role !== Role::Admin) {
             throw new AuthorizationException('Unauthorized action: Only administrators can assign the admin role.');
+        }
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $this->assertManagerCanManageTarget($user, $currentUser);
+
+            if (isset($payload['role']) && ! in_array($payload['role'], ['cashier', 'inventory'], true)) {
+                throw new AuthorizationException('Managers may only assign cashier or inventory roles.');
+            }
+
+            $this->assertManagerNotMutatingMultiOutletUser($user);
         }
 
         if (! empty($payload['password'])) {
@@ -226,6 +302,11 @@ class UserService
             throw new AuthorizationException('Unauthorized action: You do not have permission to modify an administrator account.');
         }
 
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $this->assertManagerCanManageTarget($user, $currentUser);
+            $this->assertManagerNotMutatingMultiOutletUser($user);
+        }
+
         if ($user->role === Role::Admin) {
             $activeAdminCount = $this->userRepository->countActiveByRole(Role::Admin);
 
@@ -247,6 +328,94 @@ class UserService
      *
      * @throws Exception
      */
+    public function replaceUserOutlets(string $userId, array $outletIds, ?int $primaryOutletId, User $actor): void
+    {
+        if ($actor->roleValue() !== 'admin') {
+            throw new AuthorizationException('Only administrators can manage outlet assignments.');
+        }
+
+        $user = $this->getFreshUser($userId);
+
+        if ($primaryOutletId !== null && ! in_array($primaryOutletId, $outletIds, true)) {
+            throw new \InvalidArgumentException('primary_outlet_id must be a member of outlet_ids.');
+        }
+
+        DB::transaction(function () use ($user, $outletIds, $primaryOutletId, $actor): void {
+            // Lock the user row to serialize with handover.
+            $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            // Guard: cannot remove an outlet where the user holds an open shift.
+            $currentOutletIds = UserOutlet::query()
+                ->where('user_id', $locked->id)
+                ->pluck('outlet_id')
+                ->all();
+
+            $removed = array_diff($currentOutletIds, $outletIds);
+
+            if ($removed !== []) {
+                $hasOpen = CashierShift::query()
+                    ->where('user_id', $locked->id)
+                    ->where('status', CashierShift::STATUS_OPEN)
+                    ->whereIn('outlet_id', $removed)
+                    ->exists();
+
+                if ($hasOpen) {
+                    throw new ConflictHttpException('user_has_open_shift_in_outlet');
+                }
+            }
+
+            // Guard: if user is assigned to multiple outlets, only admin may mutate (already enforced by role).
+            // Replace assignments.
+            UserOutlet::query()->where('user_id', $locked->id)->delete();
+
+            foreach ($outletIds as $oid) {
+                UserOutlet::query()->create([
+                    'user_id' => $locked->id,
+                    'outlet_id' => $oid,
+                    'is_primary' => $primaryOutletId !== null ? $oid === $primaryOutletId : false,
+                    'assigned_by' => $actor->id,
+                ]);
+            }
+
+            if ($primaryOutletId === null && count($outletIds) === 1) {
+                UserOutlet::query()
+                    ->where('user_id', $locked->id)
+                    ->where('outlet_id', $outletIds[0])
+                    ->update(['is_primary' => true]);
+            }
+        });
+    }
+
+    public function assertManagerCanManageTargetPublic(User $target, User $manager): void
+    {
+        $this->assertManagerCanManageTarget($target, $manager);
+    }
+
+    private function assertManagerCanManageTarget(User $target, User $manager): void
+    {
+        if (! in_array($target->roleValue(), ['cashier', 'inventory'], true)) {
+            throw new AuthorizationException('Managers may only manage cashier or inventory users.');
+        }
+
+        $outletId = $this->activeOutletId();
+        if ($outletId === null) {
+            throw new HttpException(403, 'no_assigned_outlet');
+        }
+
+        $assigned = UserOutlet::query()->where('user_id', $target->id)->where('outlet_id', $outletId)->exists();
+        if (! $assigned) {
+            throw (new ModelNotFoundException)->setModel(User::class, [$target->id]);
+        }
+    }
+
+    private function assertManagerNotMutatingMultiOutletUser(User $target): void
+    {
+        $count = UserOutlet::query()->where('user_id', $target->id)->count();
+        if ($count > 1) {
+            throw new ConflictHttpException('user_assigned_to_multiple_outlets');
+        }
+    }
+
     public function activateUser(string $id): bool
     {
         $user = $this->getFreshUser($id);
@@ -254,6 +423,11 @@ class UserService
 
         if ($currentUser && $currentUser->role !== Role::Admin && $user->role === Role::Admin) {
             throw new AuthorizationException('Unauthorized action: You do not have permission to modify an administrator account.');
+        }
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $this->assertManagerCanManageTarget($user, $currentUser);
+            $this->assertManagerNotMutatingMultiOutletUser($user);
         }
 
         try {
@@ -291,7 +465,13 @@ class UserService
         }
 
         try {
-            return $this->userRepository->delete($user);
+            return DB::transaction(function () use ($user) {
+                if (Str::isUuid((string) $user->id)) {
+                    UserOutlet::query()->where('user_id', $user->id)->delete();
+                }
+
+                return $this->userRepository->delete($user);
+            });
         } catch (QueryException $e) {
             Log::error("Database error while deleting user ID {$id}: ".$e->getMessage());
 

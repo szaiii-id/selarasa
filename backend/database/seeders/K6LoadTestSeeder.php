@@ -33,10 +33,12 @@ class K6LoadTestSeeder extends Seeder
         // 1. BUAT MASTER SHIFT DATA
         // ==========================================
         $this->command->info('⏳ Creating Master Shifts...');
+        $outletId = Outlet::query()->where('code', 'OUTLET-01')->value('id');
+
         $shifts = [
-            ['id' => 1, 'name' => 'Morning Shift', 'start_time' => '08:00:00', 'end_time' => '16:00:00', 'is_active' => true],
-            ['id' => 2, 'name' => 'Evening Shift', 'start_time' => '16:00:00', 'end_time' => '23:59:00', 'is_active' => true],
-            ['id' => 3, 'name' => 'Night Shift', 'start_time' => '00:00:00', 'end_time' => '07:59:00', 'is_active' => true],
+            ['id' => 1, 'name' => 'Morning Shift', 'outlet_id' => $outletId, 'start_time' => '08:00:00', 'end_time' => '16:00:00', 'is_active' => true],
+            ['id' => 2, 'name' => 'Evening Shift', 'outlet_id' => $outletId, 'start_time' => '16:00:00', 'end_time' => '23:59:00', 'is_active' => true],
+            ['id' => 3, 'name' => 'Night Shift', 'outlet_id' => $outletId, 'start_time' => '00:00:00', 'end_time' => '07:59:00', 'is_active' => true],
         ];
 
         foreach ($shifts as $shift) {

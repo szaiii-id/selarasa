@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Contracts\Repositories\ShiftRepositoryInterface;
 use App\Models\Shift;
+use App\Support\OutletContext;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -27,24 +28,26 @@ class ShiftService
      * Inject the ShiftRepositoryInterface.
      */
     public function __construct(
-        protected ShiftRepositoryInterface $shiftRepository
+        protected ShiftRepositoryInterface $shiftRepository,
+        protected ?OutletContext $outletContext = null,
     ) {}
 
     /**
      * Get all master shifts with enterprise-grade caching and rehydration.
      */
-    public function getAllShifts(): Collection
+    public function getAllShifts(?int $outletId = null): Collection
     {
-        $cacheKey = 'shifts:all';
+        $cacheKey = $outletId !== null ? "shifts:all:outlet:{$outletId}" : 'shifts:all';
 
         /** @var array<int, array<string, mixed>> $cachedShiftsData */
-        $cachedShiftsData = Cache::remember($cacheKey, self::CACHE_TTL, function (): array {
-            $shifts = $this->shiftRepository->getAll();
+        $cachedShiftsData = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($outletId): array {
+            $shifts = $outletId !== null
+                ? $this->shiftRepository->getAllByOutlet($outletId)
+                : $this->shiftRepository->getAll();
 
             return $shifts->map->toArray()->all();
         });
 
-        // Gunakan constructor Eloquent Collection secara langsung
         $rehydratedShifts = array_map(function (array $shiftData): Shift {
             $shift = new Shift;
             $shift->setRawAttributes($shiftData, true);
@@ -57,16 +60,17 @@ class ShiftService
         return new Collection($rehydratedShifts);
     }
 
-    /**
-     * Get all active shifts (useful for dropdowns) with safe caching.
-     */
-    public function getActiveShifts(): Collection
+    public function getActiveShifts(?int $outletId = null): Collection
     {
-        $cacheKey = 'shifts:active';
+        $cacheKey = $outletId !== null ? "shifts:active:outlet:{$outletId}" : 'shifts:active';
 
         /** @var array<int, array<string, mixed>> $cachedShiftsData */
-        $cachedShiftsData = Cache::remember($cacheKey, self::CACHE_TTL, function (): array {
-            $shifts = $this->shiftRepository->getActiveShifts();
+        $cachedShiftsData = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($outletId): array {
+            if ($outletId !== null) {
+                $shifts = $this->shiftRepository->getActiveShiftsByOutlet($outletId);
+            } else {
+                $shifts = $this->shiftRepository->getActiveShifts();
+            }
 
             return $shifts->map->toArray()->all();
         });
@@ -108,6 +112,11 @@ class ShiftService
      */
     public function createShift(array $data): Shift
     {
+        if (! isset($data['outlet_id'])) {
+            $context = $this->outletContext ?? null;
+            $data['outlet_id'] = $context !== null ? $context->id() : 1;
+        }
+
         try {
             return DB::transaction(fn () => $this->shiftRepository->create($data));
         } catch (Exception $e) {
@@ -125,6 +134,12 @@ class ShiftService
     public function updateShift(int $id, array $data): Shift
     {
         $shift = $this->getFreshShift($id);
+
+        $context = $this->outletContext;
+
+        if ($context !== null && (int) $shift->outlet_id !== $context->id()) {
+            throw new ConflictHttpException('outlet_context_mismatch');
+        }
 
         try {
             return DB::transaction(function () use ($shift, $data) {
@@ -147,6 +162,12 @@ class ShiftService
     public function deleteShift(int $id): bool
     {
         $shift = $this->getFreshShift($id);
+
+        $context = $this->outletContext;
+
+        if ($context !== null && (int) $shift->outlet_id !== $context->id()) {
+            throw new ConflictHttpException('outlet_context_mismatch');
+        }
 
         try {
             return $this->shiftRepository->delete($shift);

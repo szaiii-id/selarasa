@@ -23,6 +23,8 @@ interface UserRepositoryInterface
      */
     public function findById(string $id): ?User;
 
+    public function findByIdForShare(string $id): ?User;
+
     /**
      * Find a user by their username.
      */

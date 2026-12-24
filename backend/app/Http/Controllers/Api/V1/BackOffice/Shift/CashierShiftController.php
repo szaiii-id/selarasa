@@ -42,6 +42,13 @@ class CashierShiftController extends Controller
         private readonly OutletContext $outletContext,
     ) {}
 
+    private function assertOutlet(CashierShift $shift): void
+    {
+        if ((int) $shift->outlet_id !== $this->outletContext->id()) {
+            abort(404);
+        }
+    }
+
     public function index(IndexCashierShiftRequest $request): AnonymousResourceCollection
     {
         $validated = $request->validated();
@@ -50,6 +57,8 @@ class CashierShiftController extends Controller
             ->except(['page', 'per_page'])
             ->reject(fn ($value) => $value === null || $value === '')
             ->all();
+
+        $filters['outlet_id'] = $this->outletContext->id();
 
         return CashierShiftResource::collection(
             $this->cashierShiftService->getPaginatedHistory((int) ($validated['per_page'] ?? 15), $filters)
@@ -61,6 +70,8 @@ class CashierShiftController extends Controller
      */
     public function forceClose(ForceCloseShiftRequest $request, int $id): JsonResponse
     {
+        $shift = $this->cashierShiftService->findShift($id);
+        $this->assertOutlet($shift);
         $result = $this->cashierShiftService->forceClose(
             $id,
             (string) Auth::id(),
@@ -76,6 +87,7 @@ class CashierShiftController extends Controller
     public function reconcile(ReconcileShiftRequest $request, int $id): JsonResponse
     {
         $shift = $this->cashierShiftService->findShift($id);
+        $this->assertOutlet($shift);
         $this->authorize('reconcile', $shift);
 
         $result = $this->cashierShiftService->reconcile(
@@ -90,6 +102,7 @@ class CashierShiftController extends Controller
     public function cashMovements(int $id): JsonResponse
     {
         $shift = $this->cashierShiftService->findShift($id);
+        $this->assertOutlet($shift);
         $this->authorize('recordCashMovement', $shift);
 
         return response()->json([
@@ -100,6 +113,7 @@ class CashierShiftController extends Controller
     public function storeCashMovement(CashMovementRequest $request, int $id): JsonResponse
     {
         $shift = $this->cashierShiftService->findShift($id);
+        $this->assertOutlet($shift);
         $this->authorize('recordCashMovement', $shift);
 
         $movement = $this->cashMovements->record(
@@ -118,6 +132,7 @@ class CashierShiftController extends Controller
     public function xReport(int $id): JsonResponse
     {
         $shift = $this->cashierShiftService->findShift($id);
+        $this->assertOutlet($shift);
         $this->authorize('viewXReport', $shift);
 
         return response()->json(['data' => new XReportResource($this->reconciliation->xReport($shift))]);
@@ -126,6 +141,7 @@ class CashierShiftController extends Controller
     public function zReport(int $id): JsonResponse
     {
         $shift = $this->cashierShiftService->findShift($id);
+        $this->assertOutlet($shift);
         $this->authorize('viewZReport', $shift);
 
         $reconciliation = $shift->reconciliation;
@@ -146,6 +162,7 @@ class CashierShiftController extends Controller
     public function closingNote(ClosingNoteRequest $request, int $id): JsonResponse
     {
         $shift = $this->cashierShiftService->findShift($id);
+        $this->assertOutlet($shift);
         $this->authorize('closingNote', $shift);
 
         $note = $this->cashierShiftService->submitClosingNote(

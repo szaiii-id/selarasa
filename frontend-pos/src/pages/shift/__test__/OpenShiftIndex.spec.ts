@@ -93,6 +93,10 @@ describe('OpenShiftIndex Component', () => {
 
     mockAuthStore = {
       isLoading: false,
+      user: null,
+      accessibleOutlets: [],
+      defaultOutletId: null,
+      fetchUser: vi.fn(),
       logout: vi.fn(),
     };
 

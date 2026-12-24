@@ -5,6 +5,7 @@ use App\Models\CashierShift;
 use App\Models\Outlet;
 use App\Models\Shift;
 use App\Models\User;
+use App\Models\UserOutlet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -21,18 +22,38 @@ beforeEach(function () {
     $this->cashierB = User::factory()->create(['role' => Role::Cashier->value, 'pin_code' => $pin]);
     $this->receiver = User::factory()->create(['role' => Role::Cashier->value, 'pin_code' => $pin]);
 
+    foreach ([$this->cashierA, $this->cashierB, $this->receiver] as $u) {
+        // assigned later per outlet in tests; default to outletA below
+    }
+
     $this->outletA = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
     $this->outletB = Outlet::factory()->create(['code' => 'OUTLET-02']);
 
-    $this->shift = Shift::factory()->create(['is_active' => true]);
+    foreach ([$this->cashierA, $this->cashierB, $this->receiver] as $u) {
+        UserOutlet::factory()->create([
+            'user_id' => $u->id,
+            'outlet_id' => $this->outletA->id,
+            'is_primary' => true,
+        ]);
+        UserOutlet::factory()->create([
+            'user_id' => $u->id,
+            'outlet_id' => $this->outletB->id,
+            'is_primary' => false,
+        ]);
+    }
+
+    $this->shiftA = Shift::factory()->create(['outlet_id' => $this->outletA->id, 'is_active' => true]);
+    $this->shiftB = Shift::factory()->create(['outlet_id' => $this->outletB->id, 'is_active' => true]);
+
+    $this->shift = $this->shiftA;
 
     $this->useOutlet = function (Outlet $outlet): void {
         config(['outlet.default_code' => $outlet->code]);
         $this->app->forgetScopedInstances();
     };
 
-    $this->startShift = fn (User $user) => $this->postJson('/api/v1/pos/shifts/start', [
-        'shift_id' => $this->shift->id,
+    $this->startShift = fn (User $user, ?Shift $shift = null) => $this->postJson('/api/v1/pos/shifts/start', [
+        'shift_id' => ($shift ?? $this->shift)->id,
         'opening_balance' => 100000,
         'pin_code' => '123456',
     ]);
@@ -44,7 +65,8 @@ it('records the outlet of the current context when a shift starts', function (st
     Sanctum::actingAs($this->cashierA);
     ($this->useOutlet)($outlet);
 
-    ($this->startShift)($this->cashierA)->assertCreated();
+    $shift = $outlet === $this->outletA ? $this->shiftA : $this->shiftB;
+    ($this->startShift)($this->cashierA, $shift)->assertCreated();
 
     $this->assertDatabaseHas('cashier_shifts', [
         'user_id' => $this->cashierA->id,
@@ -122,6 +144,7 @@ it('preserves the outlet on a force close', function () {
     ]);
 
     Sanctum::actingAs($this->admin);
+    ($this->useOutlet)($this->outletB);
 
     $this->withHeader('Idempotency-Key', (string) Str::uuid())
         ->postJson("/api/v1/backoffice/cashier-shifts/{$shift->id}/force-close", [

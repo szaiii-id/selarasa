@@ -171,7 +171,7 @@ describe('Edge Cases - Extreme Values', function () {
 
         $this->shiftRepositoryMock
             ->shouldReceive('create')
-            ->with($emptyData)
+            ->with(['outlet_id' => 1])
             ->andReturn($this->shiftModelMock);
 
         $result = $this->shiftService->createShift($emptyData);
@@ -212,9 +212,12 @@ describe('Edge Cases - Extreme Values', function () {
     test('handles very large data array for create', function () {
         $largeData = array_fill(0, 1000, 'test_data');
 
+        $expectedData = $largeData;
+        $expectedData['outlet_id'] = 1;
+
         $this->shiftRepositoryMock
             ->shouldReceive('create')
-            ->with($largeData)
+            ->with($expectedData)
             ->andReturn($this->shiftModelMock);
 
         $result = $this->shiftService->createShift($largeData);
@@ -282,9 +285,11 @@ describe('Happy Path - Successful Operations', function () {
             'end_time' => '16:00:00',
         ];
 
+        $expectedData = array_merge($data, ['outlet_id' => 1]);
+
         $this->shiftRepositoryMock
             ->shouldReceive('create')
-            ->with($data)
+            ->with($expectedData)
             ->andReturn($this->shiftModelMock);
 
         $result = $this->shiftService->createShift($data);
@@ -300,13 +305,15 @@ describe('Negative Path - Exception Handling', function () {
         $data = ['name' => 'Test Shift'];
         $exception = new Exception('Database connection failed');
 
+        $expectedData = array_merge($data, ['outlet_id' => 1]);
+
         Log::shouldReceive('error')
             ->once()
             ->with('Failed to create shift schedule: Database connection failed');
 
         $this->shiftRepositoryMock
             ->shouldReceive('create')
-            ->with($data)
+            ->with($expectedData)
             ->andThrow($exception);
 
         expect(fn () => $this->shiftService->createShift($data))

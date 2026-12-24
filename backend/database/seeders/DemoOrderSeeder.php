@@ -116,9 +116,11 @@ class DemoOrderSeeder extends Seeder
         $this->masterShift = Shift::query()->orderBy('id')->first()
             ?? Shift::query()->create([
                 'name' => 'Demo Shift',
+                'outlet_id' => $this->outlet->id,
                 'start_time' => '08:00:00',
                 'end_time' => '20:00:00',
                 'is_active' => true,
+                'version' => 0,
             ]);
         $this->demoMaterial = RawMaterial::query()->where('sku', 'RM-DEMO-RICE')->firstOrFail();
 

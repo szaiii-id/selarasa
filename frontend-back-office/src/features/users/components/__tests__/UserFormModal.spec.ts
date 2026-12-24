@@ -8,6 +8,17 @@ vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: vi.fn(),
 }));
 
+vi.mock('@/shared/stores/activeOutletStore', () => ({
+  useActiveOutletStore: vi.fn(() => ({
+    accessibleOutlets: [],
+    activeOutletId: null,
+    activeOutlet: null,
+    setOutlets: vi.fn(),
+    setActiveOutlet: vi.fn(),
+    clear: vi.fn(),
+  })),
+}));
+
 describe('UserFormModal.vue (Complex Form & Logic Testing)', () => {
   const defaultErrors = {};
   

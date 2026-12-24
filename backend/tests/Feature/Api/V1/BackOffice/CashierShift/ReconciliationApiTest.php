@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\CashierShift;
 use App\Models\Order;
 use App\Models\OrderPayment;
+use App\Models\Outlet;
 use App\Models\SalesChannel;
 use App\Models\Shift;
 use App\Models\User;
@@ -18,9 +19,11 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     Carbon::setTestNow('2026-06-15 12:00:00');
 
+    $outlet = Outlet::query()->firstOrCreate(['code' => 'OUTLET-01'], ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]);
+
     $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true, 'username' => 'admin_test', 'pin_code' => bcrypt('123456')]);
-    $this->manager = User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'username' => 'manager_test', 'pin_code' => bcrypt('123456')]);
-    $this->cashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true, 'username' => 'cashier_test']);
+    $this->manager = assignOutlet(User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'username' => 'manager_test', 'pin_code' => bcrypt('123456')]), $outlet);
+    $this->cashier = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true, 'username' => 'cashier_test']), $outlet);
 
     $this->masterShift = Shift::factory()->create(['is_active' => true]);
 
@@ -81,7 +84,7 @@ describe('reconciliation settings', function () {
             $this->getJson('/api/v1/backoffice/cashier-shifts/reconciliation-settings')->assertForbidden();
         }
 
-        $inventory = User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true]);
+        $inventory = assignOutlet(User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true]));
         Sanctum::actingAs($inventory);
         $this->getJson('/api/v1/backoffice/cashier-shifts/reconciliation-settings')->assertForbidden();
     });

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Outlet;
 use App\Models\Shift;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -10,11 +11,6 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class ShiftFactory extends Factory
 {
-    /**
-     * The name of the factory's corresponding model.
-     *
-     * @var string
-     */
     protected $model = Shift::class;
 
     /**
@@ -28,13 +24,23 @@ class ShiftFactory extends Factory
 
         $endHour = $this->faker->numberBetween(12, 23);
 
+        $outletId = Outlet::query()->where('code', 'OUTLET-01')->value('id');
+
+        if ($outletId === null) {
+            $outlet = Outlet::factory()->create(['code' => 'OUTLET-01', 'name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar']);
+            $outletId = $outlet->id;
+        }
+
         return [
-            'name' => ucfirst($this->faker->unique()->word()).' Shift',
+            'outlet_id' => $outletId,
+
+            'name' => ucfirst($this->faker->unique()->word()).' Shift '.$this->faker->unique()->numerify('###'),
 
             'start_time' => sprintf('%02d:00:00', $startHour),
             'end_time' => sprintf('%02d:00:00', $endHour),
 
             'is_active' => true,
+            'version' => 0,
         ];
     }
 

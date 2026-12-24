@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Contracts\Repositories\OutletReconciliationSettingRepositoryInterface;
+use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\DTOs\CloseShiftData;
 use App\DTOs\ForceCloseShiftData;
@@ -22,6 +23,9 @@ use App\Exceptions\ShiftVersionConflictException;
 use App\Models\CashierShift;
 use App\Models\CashierShiftReconciliation;
 use App\Models\CashierShiftReconciliationNote;
+use App\Models\Outlet;
+use App\Models\Shift;
+use App\Models\User;
 use App\Services\Shift\ShiftReconciliationService;
 use App\Services\Shift\SupervisorPinVerifier;
 use App\Support\BcMath;
@@ -38,6 +42,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class CashierShiftService
 {
@@ -48,7 +53,14 @@ class CashierShiftService
         protected ShiftReconciliationService $reconciliation,
         protected SupervisorPinVerifier $supervisorPins,
         protected OutletReconciliationSettingRepositoryInterface $reconciliationSettings,
+        protected ?OutletAccessService $outletAccess = null,
+        protected ?OutletRepositoryInterface $outletRepository = null,
     ) {}
+
+    protected function outletAccess(): OutletAccessService
+    {
+        return $this->outletAccess ?? new OutletAccessService;
+    }
 
     /**
      * @param  array<string, mixed>  $filters
@@ -90,18 +102,81 @@ class CashierShiftService
             throw new ShiftAlreadyOpenException('You already have an active shift session. Please close it before starting a new one.');
         }
 
-        $shiftPayload = [
-            'outlet_id' => $this->outletContext->id(),
-            'user_id' => $userId,
-            'shift_id' => $data->shiftId,
-            'opening_balance' => $data->openingBalance,
-            'status' => CashierShift::STATUS_OPEN,
-            'started_at' => now(),
-            'notes' => $data->notes,
-        ];
+        // Resolve outlet (backward-compatible: optional).
+        $outletId = $data->outletId;
+
+        $user = null;
+
+        if ($outletId === null) {
+            try {
+                $outletId = $this->outletContext->id();
+            } catch (\Throwable) {
+                $user = $this->userRepository->findById($userId);
+
+                if ($user === null || ! $user->is_active) {
+                    throw new ConflictHttpException('no_assigned_outlet');
+                }
+
+                $outletId = $this->outletAccess()->defaultOutletId($user);
+            }
+        }
+
+        if ($outletId === null) {
+            throw new HttpException(403, 'no_assigned_outlet');
+        }
 
         try {
-            return DB::transaction(fn () => $this->cashierShiftRepository->create($shiftPayload));
+            return DB::transaction(function () use ($userId, $data, $outletId): CashierShift {
+                // Lock order (PRD §10): outlets -> users -> shifts -> cashier_shifts.
+                $outlet = $this->outletRepository !== null
+                    ? $this->outletRepository->findByIdForShare($outletId)
+                    : Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+
+                if ($outlet === null) {
+                    throw new ConflictHttpException('outlet_inactive');
+                }
+
+                if (! $outlet->is_active) {
+                    throw new ConflictHttpException('outlet_inactive');
+                }
+
+                $lockedUser = $this->userRepository->findByIdForShare($userId);
+
+                if ($lockedUser === null || ! $lockedUser->is_active) {
+                    throw new HttpException(403, 'no_assigned_outlet');
+                }
+
+                if (! $this->outletAccess()->hasAccess($lockedUser, $outletId, true)) {
+                    throw new ConflictHttpException('outlet_access_denied');
+                }
+
+                // Validate master shift belongs to outlet (if provided).
+                if ($data->shiftId > 0) {
+                    $masterShift = Shift::query()->whereKey($data->shiftId)->lockForUpdate()->first();
+
+                    if ($masterShift !== null && ! $masterShift->is_active) {
+                        throw new ConflictHttpException('shift_inactive');
+                    }
+
+                    if ($masterShift !== null && (int) $masterShift->outlet_id !== $outletId) {
+                        throw new ConflictHttpException('shift_outlet_mismatch');
+                    }
+                }
+
+                $this->outletContext->useOutlet($outlet);
+
+                $shiftPayload = [
+                    'outlet_id' => $outletId,
+                    'user_id' => $userId,
+                    'shift_id' => $data->shiftId,
+                    'opening_balance' => $data->openingBalance,
+                    'status' => CashierShift::STATUS_OPEN,
+                    'started_at' => now(),
+                    'notes' => $data->notes,
+                ];
+
+                return $this->cashierShiftRepository->create($shiftPayload);
+            });
         } catch (Exception $e) {
             Log::error("Failed to start shift for user {$userId}: ".$e->getMessage());
 
@@ -176,6 +251,9 @@ class CashierShiftService
 
         try {
             return DB::transaction(function () use ($shiftSessionId, $fromUserId, $data): CashierShift {
+                // Lock receiver user first (anti AB-BA with replaceUserOutlets).
+                $receiverLocked = User::query()->whereKey($data->toUserId)->lockForUpdate()->first();
+
                 $cashierShift = $this->cashierShiftRepository->findOpenShiftByIdWithLock($shiftSessionId);
 
                 if (! $cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN || $cashierShift->user_id !== $fromUserId) {
@@ -188,11 +266,16 @@ class CashierShiftService
 
                 $this->assertActiveUser($fromUserId);
 
-                $receiver = $this->userRepository->findById($data->toUserId);
+                $receiver = $receiverLocked ?? $this->userRepository->findById($data->toUserId);
 
                 if (! $receiver || ! $receiver->is_active
                     || ! in_array($receiver->roleValue(), ['admin', 'manager', 'cashier'], true)) {
                     throw new ConflictHttpException('Handover failed: the receiving user is not an active POS user.');
+                }
+
+                // Outlet access: admin global; others must be assigned to this outlet.
+                if (! $this->outletAccess()->hasAccess($receiver, (int) $cashierShift->outlet_id, true)) {
+                    throw new ConflictHttpException('handover_user_not_in_outlet');
                 }
 
                 if ($this->getActiveShiftForUser($data->toUserId) !== null) {

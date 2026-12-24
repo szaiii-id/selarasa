@@ -11,6 +11,7 @@ use App\Models\CashierShift;
 use App\Models\Order;
 use App\Models\StockMovement;
 use App\Support\OrderStockReference;
+use App\Support\OutletContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -24,6 +25,7 @@ final class OrderQueryService
     public function __construct(
         private readonly OrderRepositoryInterface $orders,
         private readonly CashierShiftRepositoryInterface $cashierShifts,
+        private readonly ?OutletContext $outletContext = null,
     ) {}
 
     /**
@@ -50,12 +52,15 @@ final class OrderQueryService
      */
     public function paginateForBackOffice(array $filters, int $perPage): LengthAwarePaginator
     {
-        return $this->orders->paginateForBackOffice($filters, $perPage);
+        $outletId = $this->outletContext?->id();
+
+        return $this->orders->paginateForBackOffice($filters, $perPage, $outletId);
     }
 
     public function findForBackOffice(int $orderId): Order
     {
-        $order = $this->orders->findForBackOffice($orderId);
+        $outletId = $this->outletContext?->id();
+        $order = $this->orders->findForBackOffice($orderId, $outletId);
 
         if ($order === null) {
             throw (new ModelNotFoundException)->setModel(Order::class, [$orderId]);
