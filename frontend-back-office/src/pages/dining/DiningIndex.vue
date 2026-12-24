@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useDiningStore } from '@/features/dining/stores/diningStore';
-import { useAuthStore } from '@/shared/stores/authStore';
 import { useDateFormat } from '@/shared/composables/useDateFormat';
 
-type Tab = 'bills' | 'audit' | 'master' | 'settings';
+type Tab = 'bills' | 'audit' | 'master';
 
 const diningStore = useDiningStore();
-const authStore = useAuthStore();
 const { formatDateTime } = useDateFormat();
 
 const activeTab = ref<Tab>('bills');
@@ -19,28 +18,10 @@ const forceCancelReason = ref('');
 const areaName = ref('');
 const tableForm = ref({ dining_area_id: '', code: '', name: '', capacity: 4 });
 
-const settingForm = ref({
-  enforce_stock_soft_check: true,
-  require_pin_for_reprint: false,
-  allow_hold_without_table: true,
-});
-
-const isAdmin = (): boolean => authStore.user?.role === 'admin';
-
 const loadTab = async (): Promise<void> => {
   if (activeTab.value === 'bills') await diningStore.loadBills();
   else if (activeTab.value === 'audit') await diningStore.loadEvents({ event_type: eventType.value || undefined });
-  else if (activeTab.value === 'master') await diningStore.loadMaster();
-  else {
-    await diningStore.loadSettings();
-    if (diningStore.setting) {
-      settingForm.value = {
-        enforce_stock_soft_check: diningStore.setting.enforce_stock_soft_check,
-        require_pin_for_reprint: diningStore.setting.require_pin_for_reprint,
-        allow_hold_without_table: diningStore.setting.allow_hold_without_table,
-      };
-    }
-  }
+  else await diningStore.loadMaster();
 };
 
 onMounted(loadTab);
@@ -80,10 +61,6 @@ const createTable = async (): Promise<void> => {
   }
 };
 
-const saveSettings = async (): Promise<void> => {
-  await diningStore.updateSettings(settingForm.value);
-};
-
 const eventTypes = [
   'ITEM_VOIDED', 'BILL_CANCELLED', 'BILL_FORCE_CANCELLED', 'BILL_MERGED_OUT',
   'BILL_MERGED_IN', 'PROFORMA_PRINTED', 'PROFORMA_REPRINTED', 'ROUND_FIRED',
@@ -93,14 +70,22 @@ const eventTypes = [
 
 <template>
   <div class="space-y-5">
-    <header>
-      <h1 class="text-2xl font-black tracking-tight">Meja &amp; Tagihan Terbuka</h1>
-      <p class="mt-1 text-xs text-text-secondary">Monitoring open bill, audit pembatalan/reprint, master meja, dan pengaturan.</p>
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-black tracking-tight">Meja &amp; Tagihan Terbuka</h1>
+        <p class="mt-1 text-xs text-text-secondary">Monitoring open bill, audit pembatalan/reprint, dan master meja.</p>
+      </div>
+      <RouterLink
+        to="/settings/outlet?tab=dining"
+        class="rounded-xl border border-custom-border bg-surface px-4 py-2 text-xs font-semibold text-primary hover:bg-white/70"
+      >
+        Pengaturan Open Bill →
+      </RouterLink>
     </header>
 
     <nav class="flex flex-wrap gap-2">
       <button
-        v-for="tab in ([['bills', 'Tagihan Aktif'], ['audit', 'Audit Pembatalan & Reprint'], ['master', 'Master Area & Meja'], ['settings', 'Pengaturan Open Bill']] as Array<[Tab, string]>)"
+        v-for="tab in ([['bills', 'Tagihan Aktif'], ['audit', 'Audit Pembatalan & Reprint'], ['master', 'Master Area & Meja']] as Array<[Tab, string]>)"
         :key="tab[0]"
         type="button"
         :data-tab="tab[0]"
@@ -249,34 +234,5 @@ const eventTypes = [
       </div>
     </template>
 
-    <!-- ========================================== -->
-    <!-- SETTINGS                                    -->
-    <!-- ========================================== -->
-    <template v-else-if="activeTab === 'settings' && diningStore.setting">
-      <section class="max-w-xl space-y-3 rounded-2xl border border-white/60 bg-white/40 p-5">
-        <h2 class="text-sm font-bold">Pengaturan Open Bill</h2>
-
-        <label class="flex items-center gap-2 text-xs">
-          <input v-model="settingForm.enforce_stock_soft_check" type="checkbox" :disabled="!isAdmin()" />
-          <span class="font-semibold">Soft-check stok saat fire</span>
-        </label>
-        <label class="flex items-center gap-2 text-xs">
-          <input v-model="settingForm.require_pin_for_reprint" type="checkbox" :disabled="!isAdmin()" />
-          <span class="font-semibold">Wajib PIN supervisor saat reprint bill</span>
-        </label>
-        <label class="flex items-center gap-2 text-xs">
-          <input v-model="settingForm.allow_hold_without_table" type="checkbox" :disabled="!isAdmin()" />
-          <span class="font-semibold">Izinkan Hold Order tanpa meja</span>
-        </label>
-
-        <div class="flex items-center gap-3">
-          <button type="button" class="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-surface disabled:opacity-40" :disabled="!isAdmin() || diningStore.isLoading" @click="saveSettings">
-            Simpan Pengaturan
-          </button>
-          <span v-if="!isAdmin()" class="text-[11px] text-text-secondary">Hanya admin dapat mengubah.</span>
-          <span class="text-[11px] text-text-secondary">Versi: {{ diningStore.setting.version }}</span>
-        </div>
-      </section>
-    </template>
   </div>
 </template>

@@ -10,8 +10,6 @@ import CashierShiftTable from '@/features/shifts/components/CashierShiftTable.vu
 import MasterShiftFormModal from '@/features/shifts/components/MasterShiftFormModal.vue';
 import ForceCloseModal from '@/features/shifts/components/ForceCloseModal.vue';
 import CashierShiftDetailModal from '@/features/shifts/components/CashierShiftDetailModal.vue';
-import ReconciliationSettingsCard from '@/features/shifts/components/ReconciliationSettingsCard.vue';
-import PaymentSettingsCard from '@/features/shifts/components/PaymentSettingsCard.vue';
 import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
 
@@ -247,8 +245,28 @@ onMounted(() => {
         @filter-change="(filters) => shiftStore.fetchCashierShifts(filters)"
       />
 
-      <PaymentSettingsCard />
-      <ReconciliationSettingsCard />
+      <div class="grid gap-3 border-t border-custom-border p-4 md:grid-cols-2">
+        <RouterLink
+          to="/settings/outlet?tab=rekonsiliasi"
+          class="rounded-2xl border border-custom-border bg-surface/60 p-4 text-left transition-colors hover:border-primary/40 hover:bg-white/70"
+        >
+          <p class="text-xs font-bold uppercase tracking-wider">Pengaturan Rekonsiliasi Kas</p>
+          <p class="mt-1 text-[11px] text-text-secondary">
+            Ambang otorisasi supervisor, selisih, blind close, dan guard saldo laci.
+          </p>
+          <p class="mt-2 text-[11px] font-semibold text-primary">Buka Pengaturan Outlet → Rekonsiliasi</p>
+        </RouterLink>
+        <RouterLink
+          to="/settings/outlet?tab=pembayaran"
+          class="rounded-2xl border border-custom-border bg-surface/60 p-4 text-left transition-colors hover:border-primary/40 hover:bg-white/70"
+        >
+          <p class="text-xs font-bold uppercase tracking-wider">Pengaturan Pembayaran</p>
+          <p class="mt-1 text-[11px] text-text-secondary">
+            Pembulatan tunai, metode aktif, kewajiban referensi, dan batas split.
+          </p>
+          <p class="mt-2 text-[11px] font-semibold text-primary">Buka Pengaturan Outlet → Pembayaran</p>
+        </RouterLink>
+      </div>
     </div>
 
     <!-- ========================================== -->

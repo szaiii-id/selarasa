@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { reactive } from 'vue';
 import RecipeIndex from '../RecipeIndex.vue';
@@ -90,20 +90,13 @@ const setting = {
   updated_at: '2026-12-20T10:00:00+00:00',
 };
 
-const FoodCostTargetModalStub = {
-  name: 'FoodCostTargetModal',
-  props: ['isOpen', 'canEdit', 'setting'],
-  emits: ['close', 'submit'],
-  template: '<div data-test="target-modal" />',
-};
-
 const mountPage = () =>
   mount(RecipeIndex, {
     global: {
       stubs: {
         RecipeFilterBar: true,
         RecipeTable: true,
-        FoodCostTargetModal: FoodCostTargetModalStub,
+        RouterLink: RouterLinkStub,
         SuccessModal: true,
         Teleport: true,
       },
@@ -234,27 +227,16 @@ describe('RecipeIndex.vue', () => {
   });
 
   // =========================================================================
-  // FOOD COST TARGET
+  // FOOD COST TARGET SHORTCUT
   // =========================================================================
-  it('opens the target dialog and saves a new value', async () => {
+  it('links the target food cost chip to the unified outlet settings page', async () => {
     const wrapper = mountPage();
     await flushPromises();
 
-    await wrapper.find('button[aria-haspopup="dialog"]').trigger('click');
-    await flushPromises();
-
-    // Re-read while the dialog is open, keeping the last known value.
-    expect(recipeApi.getCatalogSetting).toHaveBeenCalledTimes(2);
-
-    wrapper
-      .findComponent({ name: 'FoodCostTargetModal' })
-      .vm.$emit('submit', { target_food_cost_percent: '20.00' });
-    await flushPromises();
-
-    expect(recipeApi.updateCatalogSetting).toHaveBeenCalledWith({
-      target_food_cost_percent: '20.00',
-    });
-    // The overview and the summary are recomputed with the new target.
-    expect(recipeApi.getOverview).toHaveBeenCalledTimes(1 + 4 + 1 + 4);
+    const link = wrapper.findComponent(RouterLinkStub);
+    expect(link.exists()).toBe(true);
+    expect(link.props('to')).toEqual({ path: '/settings/outlet', query: { tab: 'katalog' } });
+    expect(link.text()).toContain('35,00%');
+    expect(recipeApi.updateCatalogSetting).not.toHaveBeenCalled();
   });
 });
