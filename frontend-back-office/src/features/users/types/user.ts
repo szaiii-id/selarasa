@@ -31,6 +31,9 @@ export interface UserPayload {
   password?: string;
   role: UserRole;
   is_active?: boolean;
+  /** Admin-only outlet assignment (applied in a second step after create). */
+  outlet_ids?: number[];
+  primary_outlet_id?: number | null;
 }
 
 /**

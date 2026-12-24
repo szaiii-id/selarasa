@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useAuthStore } from '@/shared/stores/authStore';
+import { useActiveOutletStore } from '@/shared/stores/activeOutletStore';
 import type { User, UserRole, UserPayload } from '@/features/users/types/user';
 
 const props = defineProps<{
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const authStore = useAuthStore();
+const outletStore = useActiveOutletStore();
 
 // --- STATE FORM ---
 const formData = ref<UserPayload & { pin_code?: string }>({
@@ -24,14 +26,21 @@ const formData = ref<UserPayload & { pin_code?: string }>({
   password: '',
   role: 'cashier',
   is_active: true,
-  pin_code: '', // Tambahan state untuk PIN baru
+  pin_code: '',
+  outlet_ids: [],
+  primary_outlet_id: null,
 });
+
+const selectedOutletIds = ref<number[]>([]);
+const primaryOutletId = ref<number | null>(null);
 
 const showPassword = ref(false);
 const showConfirmClose = ref(false);
 const showConfirmPin = ref(false); // State untuk konfirmasi Reset PIN
 
 const initialDataString = ref('');
+
+const isAdmin = computed(() => authStore.user?.role === 'admin');
 
 // --- COMPUTED PROPERTIES ---
 const isEditMode = computed(() => !!props.userToEdit);
@@ -58,7 +67,13 @@ const availableRoles = computed(() => {
   return roles;
 });
 
-// --- WATCHERS ---
+watch(selectedOutletIds, (val) => {
+  formData.value.outlet_ids = val;
+});
+watch(primaryOutletId, (val) => {
+  formData.value.primary_outlet_id = val;
+});
+
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
     if (props.userToEdit) {
@@ -67,8 +82,10 @@ watch(() => props.isOpen, (newVal) => {
         username: props.userToEdit.username,
         role: props.userToEdit.role,
         is_active: props.userToEdit.is_active,
-        password: '', 
-        pin_code: '', // Kosongkan saat awal dibuka
+        password: '',
+        pin_code: '',
+        outlet_ids: [],
+        primary_outlet_id: null,
       };
     } else {
       formData.value = {
@@ -78,8 +95,12 @@ watch(() => props.isOpen, (newVal) => {
         role: 'cashier',
         is_active: true,
         pin_code: '',
+        outlet_ids: [],
+        primary_outlet_id: null,
       };
     }
+    selectedOutletIds.value = [];
+    primaryOutletId.value = null;
     showPassword.value = false;
     showConfirmClose.value = false;
     showConfirmPin.value = false;
@@ -120,6 +141,14 @@ const handleSubmit = () => {
   // Hapus pin_code dari payload jika tidak ada reset PIN
   if (!payload.pin_code) {
     delete payload.pin_code;
+  }
+
+  if (isAdmin.value) {
+    payload.outlet_ids = selectedOutletIds.value;
+    payload.primary_outlet_id = primaryOutletId.value;
+  } else {
+    delete payload.outlet_ids;
+    delete payload.primary_outlet_id;
   }
 
   emit('submit', payload);
@@ -277,6 +306,26 @@ onUnmounted(() => {
                     <p class="text-xs text-text-secondary">Users can log in and use the system</p>
                   </div>
                 </label>
+              </div>
+
+              <!-- Outlet assignment (admin only) -->
+              <div v-if="isAdmin" class="pt-2 border-t border-white/10 space-y-2">
+                <p class="text-xs font-bold text-text-secondary uppercase tracking-wider">Penugasan Outlet</p>
+                <p class="text-[11px] text-text-secondary">Akses otomatis ke semua outlet untuk role Admin. Untuk role lain, pilih cabang.</p>
+                <div v-if="formData.role !== 'admin'" class="space-y-1 max-h-40 overflow-y-auto">
+                  <label v-for="o in outletStore.accessibleOutlets" :key="o.id" class="flex items-center gap-2 text-xs">
+                    <input type="checkbox" :value="o.id" v-model="selectedOutletIds" class="rounded" />
+                    <span>{{ o.code }} — {{ o.name }}</span>
+                    <span v-if="o.is_primary" class="text-[9px] text-primary">(utama)</span>
+                  </label>
+                </div>
+                <div v-if="formData.role !== 'admin' && selectedOutletIds.length > 1" class="mt-2">
+                  <label class="text-[11px] text-text-secondary">Outlet Utama (is_primary)</label>
+                  <select v-model="primaryOutletId" class="w-full rounded-xl border border-custom-border bg-surface px-3 py-2 text-xs">
+                    <option :value="null">-- pilih --</option>
+                    <option v-for="id in selectedOutletIds" :key="id" :value="id">{{ id }}</option>
+                  </select>
+                </div>
               </div>
 
             </div>

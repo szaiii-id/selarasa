@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, watch, computed } from 'vue';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useSessionStore } from '@/shared/stores/sessionStore';
@@ -12,6 +12,16 @@ import BrandLogo from '@/shared/components/common/BrandLogo.vue';
 const authStore = useAuthStore();
 const shiftStore = useShiftStore();
 const sessionStore = useSessionStore();
+
+const branchLabel = computed(() => {
+  const shift = shiftStore.currentShift;
+  if (!shift?.outlet_id) return null;
+  const outlet = authStore.accessibleOutlets.find((o) => o.id === shift.outlet_id);
+  const code = outlet?.code ?? `OUTLET-${shift.outlet_id}`;
+  const tz = outlet?.timezone ?? '';
+  const zone = tz === 'Asia/Makassar' ? 'WITA' : tz === 'Asia/Jakarta' ? 'WIB' : tz === 'Asia/Jayapura' ? 'WIT' : tz;
+  return zone ? `${code} • ${zone}` : code;
+});
 
 // Modal State
 const isCloseShiftModalOpen = ref<boolean>(false);
@@ -75,8 +85,10 @@ const handleHandoverFromLockScreen = () => {
         <BrandLogo class="h-12 w-auto lg:h-14" />
       </div>
       
-      <!-- Divider -->
-      <div class="hidden sm:block w-px h-10 bg-custom-border/50 shrink-0"></div>
+      <!-- Branch badge (read-only during active shift) -->
+      <div v-if="branchLabel" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full border bg-primary/5 backdrop-blur-sm shadow-sm">
+        <span class="text-xs font-bold text-primary">{{ branchLabel }}</span>
+      </div>
       
       <!-- Shift Info (Like in Dashboard) -->
       <div class="hidden md:flex items-center gap-2 lg:gap-3 shrink-0">

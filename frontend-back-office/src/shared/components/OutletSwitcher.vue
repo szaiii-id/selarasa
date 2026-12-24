@@ -12,20 +12,26 @@
     >
       <option v-for="o in outlets" :key="o.id" :value="o.id">{{ o.code }} — {{ o.name }}</option>
     </select>
+    <div v-if="staleBanner" class="ml-2 rounded bg-warning/10 px-2 py-1 text-[10px] text-warning">
+      Outlet aktif berubah di tab lain — muat ulang halaman
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useActiveOutletStore } from '@/shared/stores/activeOutletStore';
-import type { OutletSummary } from '@shared/types/outlet';
 
 const store = useActiveOutletStore();
 const { outlets, activeOutletId, activeOutlet } = storeToRefs(store);
 
+const staleBanner = ref(false);
+
 const timezoneLabel = (tz: string): string => {
-  if (tz === 'Asia/Makassar' || tz === 'Asia/Jayapura') return tz === 'Asia/Makassar' ? 'WITA' : 'WIT';
+  if (tz === 'Asia/Makassar') return 'WITA';
   if (tz === 'Asia/Jakarta') return 'WIB';
+  if (tz === 'Asia/Jayapura') return 'WIT';
   return tz;
 };
 
@@ -34,6 +40,22 @@ const handleChange = (event: Event): void => {
   store.setActiveOutlet(Number(target.value));
   window.location.reload();
 };
+
+const onStorage = (event: StorageEvent): void => {
+  if (event.key === 'selarasa.activeOutletId' && event.newValue && event.newValue !== String(activeOutletId.value)) {
+    staleBanner.value = true;
+  }
+};
+
+onMounted(() => {
+  window.addEventListener('storage', onStorage);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', onStorage);
+});
 </script>
+EOF
+echo done
 EOF
 echo done

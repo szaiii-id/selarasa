@@ -3,6 +3,7 @@ import { ref, onMounted, watch, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useUserStore } from '@/features/users/stores/userStore';
 import { useAuthStore } from '@/shared/stores/authStore';
+import { outletApi } from '@/features/outlet/api/outletApi';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
 import type { UserRole, User, UserPayload, UserFilterState } from '@/features/users/types/user';
@@ -19,6 +20,7 @@ import UserViewModal from '@/features/users/components/UserViewModal.vue';
 
 const userStore = useUserStore();
 const authStore = useAuthStore();
+const isAdminUser = computed(() => authStore.user?.role === 'admin');
 const router = useRouter();
 
 // ==========================================
@@ -147,8 +149,26 @@ const handleModalSubmit = async (payload: UserPayload & { pin_code?: string }) =
   if (isEditing) {
     success = await userStore.updateUser(formModal.data.value!.id, payload);
   } else {
-    responseData = await userStore.createUser(payload);
+    const createPayload = { ...payload };
+    const outletIds = createPayload.outlet_ids;
+    const primaryId = createPayload.primary_outlet_id;
+    delete createPayload.outlet_ids;
+    delete createPayload.primary_outlet_id;
+
+    responseData = await userStore.createUser(createPayload);
     success = !!responseData;
+
+    if (success && responseData && isAdminUser.value && outletIds && outletIds.length > 0) {
+      try {
+        await outletApi.updateUserOutlets(responseData.id, {
+          outlet_ids: outletIds,
+          primary_outlet_id: primaryId ?? null,
+        });
+      } catch (e) {
+        // partial failure: user created but not assigned
+        userStore.errorMessage = 'User dibuat, tetapi penugasan outlet gagal. Silakan edit penugasan outlet.';
+      }
+    }
   }
 
   if (success) {
