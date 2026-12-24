@@ -24,7 +24,7 @@ SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue S
 ### Frontends (`frontend-pos/`, `frontend-back-office/`) — identical scripts
 
 - `npm run dev`, `npm run build` (runs `vue-tsc` type-check and Vite build in parallel).
-- `npm run lint` runs oxlint then eslint, both with `--fix` — it rewrites files.
+- `npm run lint` is the read-only gate: oxlint (`--deny-warnings`) then eslint (`--max-warnings=0`) over the app and `frontend-shared/src`, with no `--fix` and no `--cache`. `npm run lint:fix` runs the auto-fixing variants (`--fix`). Both frontend CI workflows run `npm run lint` before Vitest/build.
 - `npm test` is Vitest in **watch mode**; use `npx vitest run` for one-shot, `npx vitest run <path>` for one file, `npm run test:coverage` for coverage.
 - `npm run test:e2e` is Playwright, headed. It needs the full Docker stack up and seeded. It clears backend cache via `docker exec selarasa_backend ...` (CI sets `BACKEND_CONTAINER`). Locally it launches Brave from `/usr/bin/brave`; CI uses Chromium.
 - Node engine: `^22.18.0 || >=24.12.0`.
@@ -40,6 +40,7 @@ SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue S
 
 ## Scope Pengaturan Outlet (empat tabel terpisah)
 
+- Catatan: pemindahan keempat form ke halaman BO `/settings/outlet?tab=katalog|rekonsiliasi|pembayaran|dining` direncanakan di PR berikutnya (`feat/unified-outlet-settings`); untuk sementara lokasinya masih seperti di bawah.
 - `outlet_sales_channels` → pajak, service charge, komisi, tax-inclusive (di katalog/channel).
 - `outlet_reconciliation_settings` → kebijakan blind close & ambang variance/approval kas keluar (di Shift Management).
 - `outlet_payment_settings` → metode bayar aktif, pembulatan tunai, aturan referensi & batas split (di Shift Management).
@@ -54,24 +55,24 @@ SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue S
 ## Frontend notes
 
 - Both apps: Vue 3 + TS + Vite 8 + Tailwind 4 + Pinia + vue-router; `@` aliases `src/`, `@shared` aliases `frontend-shared/src/`.
-- `frontend-shared/` holds cross-app code (utils, types, composables, identical SFCs). There is no build step: each app compiles it through the alias, and only app-agnostic code belongs there (direction: app → shared). Because it has no own `node_modules`, bare imports inside it resolve through `resolve.dedupe` in each Vite config plus the app tsconfig `paths` entries.
+- `frontend-shared/` holds cross-app code (utils, types, composables, identical SFCs). There is no build step: each app compiles it through the alias, and only app-agnostic code belongs there (direction: app → shared). Because it has no own `node_modules`, bare imports inside it resolve through `resolve.dedupe` in each Vite config plus the app tsconfig `paths` entries. Each app's `npm run lint` resolves the shared source directory relative to the app package (no machine-specific paths) and lints `frontend-shared/src` with the same oxlint/eslint rules as the app.
 - Folder convention (Hybrid): route entries stay in `src/pages/`, domain code in `src/features/<domain>/<layer>/`, cross-feature code in `src/shared/`. Keep folders ≤4 levels under `features/`, create only layers that are used, no barrel `index.ts`, and keep tests colocated. POS and back office use the same convention; `frontend-shared` specs run from both apps' Vitest configs. Auth API/store (and POS `sessionStore`) live in each app's `src/shared/` so shared layouts/components do not import `features/`.
-- `.env` files are local, not committed: set `VITE_API_BASE_URL` (e.g. `http://selarasa:8000/api/v1`) and `VITE_APP_NAME`. The dev server only allows host `selarasa` (`allowedHosts`).
+- `.env` files are local, not committed: set `VITE_API_BASE_URL` (e.g. `http://selarasa:8000/api/v1`) and `VITE_APP_NAME`. Root `.gitignore` ignores `.env` everywhere plus `.vite/` and generated `backend/openapi.*.json` (not the tracked `backend/openapi.json`); personal local tooling (`.serena/`, `docs/superpowers/`, `opencode.json`) belongs in `.git/info/exclude`. The dev server only allows host `selarasa` (`allowedHosts`).
 - HTTP goes through `src/shared/api/axios.ts` (built on `frontend-shared/src/http/createApiClient.ts`); unit tests mock it (`vi.mock` / axios-mock-adapter) and never need a backend. Tests live in `__tests__/` directories next to the source.
 - POS `/home` uses the real catalog (channels, categories, products, modifiers) and the live order engine: split payment & rounding, Open Bill & dining tables, shift/Z-Report, dashboard & reports are all active. There is no master-data module for `supplier` (suppliers are only referenced as free-text reasons in stock movements).
 
 ## Multi-Outlet (PRD-SR-MLT-001)
 
-- Akses user per cabang: tabel `user_outlets` (Issue #50). `admin` global; non-admin wajib assignment.
+- Akses user per cabang: tabel `user_outlets` (Issue #50). `admin` global; non-admin wajib assignment ke outlet aktif (`OutletAccessService::hasAccess(..., requireActive: true)`).
 - Master `shifts` per outlet (Issue #51): `shifts.outlet_id` NOT NULL, unique per outlet.
-- BO: header `X-Outlet-Id` tervalidasi server (`ResolveOutletContext` middleware, scoped); fallback admin → default outlet, non-admin → primary/first assigned atau 403 `no_assigned_outlet`.
-- POS: `cashier_shifts.outlet_id` otoritatif saat shift open; `startShift` terima `outlet_id` opsional.
-- Create user non-admin oleh manager: 2 langkah (POST /users → PUT /users/{id}/outlets); `POST /users` melarang `outlet_ids`.
+- BO: header `X-Outlet-Id` opsional, divalidasi dan di-scope oleh `ResolveOutletContext` middleware. Nilai invalid → `422 invalid_outlet_header`; outlet tidak ada → `404 outlet_not_found`; tanpa akses → `403 outlet_access_denied`. Fallback: admin → default outlet (`outlet.default_code`, lalu outlet aktif pertama); non-admin → `user_outlets.is_primary` yang aktif, lalu assignment aktif pertama, atau `403 no_assigned_outlet`. Outlet nonaktif: GET oleh admin diizinkan (audit read-only), `/backoffice/outlets*` tetap boleh dikelola admin, tetapi semua mutasi non-outlet → `409 outlet_inactive`.
+- POS: `cashier_shifts.outlet_id` otoritatif saat shift open; `startShift` menerima `outlet_id` opsional dan fallback ke `OutletContext` / default outlet user. Outlet nonaktif atau akses gagal → `409 outlet_inactive` / `409 outlet_access_denied`; tidak ada outlet → `403 no_assigned_outlet`.
+- Create user non-admin oleh manager: 2 langkah (POST /users → PUT /users/{id}/outlets); `POST /users` melarang `outlet_ids`. Hanya admin boleh memanggil `PUT /users/{id}/outlets`; manager yang mencoba memutasi user yang punya assignment ganda mendapat `409 user_assigned_to_multiple_outlets`.
 - Lock order: outlets → user_outlets → users → shifts → cashier_shifts → ...
 
 ## CI
 
-- One workflow per app in `.github/workflows/`, path-filtered (`backend/**`, `frontend-pos/**`, `frontend-back-office/**`) on pushes/PRs to `main`.
+- One workflow per app in `.github/workflows/`, path-filtered (`backend/**`, `frontend-pos/**`, `frontend-back-office/**`, including `frontend-shared/**` for both frontend workflows) on pushes/PRs to `main`.
 - Backend CI mencakup gate **Scramble OpenAPI diff** (`openapi.json` vs `openapi.ci.json`).
-- Frontend workflows boot the `backend_test` container, run `npx vitest run`, build, then **Playwright E2E** (POS & BO).
+- Frontend workflows run the mandatory read-only `npm run lint` gate (covering `frontend-shared/src` too), then boot the `backend_test` container, run `npx vitest run`, build, then **Playwright E2E** (POS & BO).
 - k6 load tests run only via manual `workflow_dispatch`; scripts are in `backend/tests/Load/`.
