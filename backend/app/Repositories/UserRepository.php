@@ -35,6 +35,14 @@ class UserRepository implements UserRepositoryInterface
             }
         }
 
+        if (! empty($filters['role_in']) && is_array($filters['role_in'])) {
+            $query->whereIn('role', $filters['role_in']);
+        }
+
+        if (! empty($filters['id_in']) && is_array($filters['id_in'])) {
+            $query->whereIn('id', $filters['id_in']);
+        }
+
         if (isset($filters['is_active']) && $filters['is_active'] !== '') {
             $isActiveBool = filter_var($filters['is_active'], FILTER_VALIDATE_BOOLEAN);
             $query->where('is_active', $isActiveBool);

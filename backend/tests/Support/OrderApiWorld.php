@@ -19,6 +19,7 @@ use App\Models\SalesChannel;
 use App\Models\Shift;
 use App\Models\Unit;
 use App\Models\User;
+use App\Models\UserOutlet;
 use App\Models\VariantRecipe;
 use App\Support\OrderChannelConfigHash;
 use Illuminate\Support\Str;
@@ -71,6 +72,12 @@ trait OrderApiWorld
         $this->manager = User::factory()->create(['role' => Role::Manager->value]);
         $this->admin = User::factory()->create(['role' => Role::Admin->value]);
         $this->inventory = User::factory()->create(['role' => Role::Inventory->value]);
+
+        UserOutlet::factory()->create([
+            'user_id' => $this->manager->id,
+            'outlet_id' => $this->outlet->id,
+            'is_primary' => true,
+        ]);
 
         $this->masterShift = Shift::factory()->create([
             'start_time' => '00:00:00',

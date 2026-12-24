@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Contracts\Repositories\ShiftRepositoryInterface;
 use App\Models\Shift;
+use App\Support\OutletContext;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -27,7 +28,8 @@ class ShiftService
      * Inject the ShiftRepositoryInterface.
      */
     public function __construct(
-        protected ShiftRepositoryInterface $shiftRepository
+        protected ShiftRepositoryInterface $shiftRepository,
+        protected ?OutletContext $outletContext = null,
     ) {}
 
     /**
@@ -108,6 +110,11 @@ class ShiftService
      */
     public function createShift(array $data): Shift
     {
+        if (! isset($data['outlet_id'])) {
+            $context = $this->outletContext ?? null;
+            $data['outlet_id'] = $context !== null ? $context->id() : 1;
+        }
+
         try {
             return DB::transaction(fn () => $this->shiftRepository->create($data));
         } catch (Exception $e) {
@@ -125,6 +132,12 @@ class ShiftService
     public function updateShift(int $id, array $data): Shift
     {
         $shift = $this->getFreshShift($id);
+
+        $context = $this->outletContext;
+
+        if ($context !== null && (int) $shift->outlet_id !== $context->id()) {
+            throw new ConflictHttpException('outlet_context_mismatch');
+        }
 
         try {
             return DB::transaction(function () use ($shift, $data) {
@@ -147,6 +160,12 @@ class ShiftService
     public function deleteShift(int $id): bool
     {
         $shift = $this->getFreshShift($id);
+
+        $context = $this->outletContext;
+
+        if ($context !== null && (int) $shift->outlet_id !== $context->id()) {
+            throw new ConflictHttpException('outlet_context_mismatch');
+        }
 
         try {
             return $this->shiftRepository->delete($shift);

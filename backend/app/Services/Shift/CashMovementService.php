@@ -76,7 +76,7 @@ final class CashMovementService
 
         $settings = $this->settings->forOutlet((int) $shift->outlet_id);
         $approver = $this->requiresApproval($settings, $data->type, $data->amount, $actor)
-            ? $this->supervisorPins->verify($data->approvalUsername, $data->approvalPin)
+            ? $this->supervisorPins->verify($data->approvalUsername, $data->approvalPin, (int) $shift->outlet_id)
             : null;
 
         try {
@@ -88,7 +88,7 @@ final class CashMovementService
                 }
 
                 if ($approver !== null) {
-                    $this->supervisorPins->assertStillAuthorized($approver);
+                    $this->supervisorPins->assertStillAuthorized($approver, (int) $shift->outlet_id);
                 }
 
                 $t = now();
@@ -97,7 +97,7 @@ final class CashMovementService
                 // Re-check after the lock: a threshold change must not let a
                 // large cash-out through without approval.
                 if ($approver === null && $this->requiresApproval($settings, $data->type, $data->amount, $actor)) {
-                    $this->supervisorPins->verify($data->approvalUsername, $data->approvalPin);
+                    $this->supervisorPins->verify($data->approvalUsername, $data->approvalPin, (int) $locked->outlet_id);
                 }
 
                 if ($data->type === CashierShiftCashMovement::TYPE_CASH_OUT && (bool) $settings->enforce_cash_out_balance_guard) {
@@ -155,7 +155,7 @@ final class CashMovementService
         $settings = $this->settings->forOutlet((int) $original->outlet_id);
         $needsApproval = $this->reversalRequiresApproval($settings, $original, $actor);
         $approver = $needsApproval
-            ? $this->supervisorPins->verify($approvalUsername, $approvalPin)
+            ? $this->supervisorPins->verify($approvalUsername, $approvalPin, (int) $original->outlet_id)
             : null;
 
         try {
@@ -179,7 +179,7 @@ final class CashMovementService
                 }
 
                 if ($approver !== null) {
-                    $this->supervisorPins->assertStillAuthorized($approver);
+                    $this->supervisorPins->assertStillAuthorized($approver, (int) $shift->outlet_id);
                 }
 
                 $t = now();

@@ -9,7 +9,10 @@ use App\DTOs\CreateUserData;
 use App\DTOs\UpdateUserData;
 use App\Enums\Role;
 use App\Exceptions\LastAdminException;
+use App\Models\CashierShift;
 use App\Models\User;
+use App\Models\UserOutlet;
+use App\Support\OutletContext;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -34,14 +37,48 @@ class UserService
      * Inject the UserRepositoryInterface.
      */
     public function __construct(
-        protected UserRepositoryInterface $userRepository
+        protected UserRepositoryInterface $userRepository,
+        protected ?OutletContext $outletContext = null,
+        protected ?OutletAccessService $outletAccess = null,
     ) {}
 
     /**
      * Get a paginated list of users based on provided filters.
      */
+    protected function activeOutletId(): ?int
+    {
+        $context = $this->outletContext;
+
+        if ($context !== null) {
+            try {
+                return $context->id();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     public function getPaginatedUsers(int $perPage = 15, array $filters = []): LengthAwarePaginator
     {
+        $currentUser = auth()->user();
+
+        if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
+            $outletId = $this->activeOutletId();
+
+            if ($outletId !== null) {
+                $assignedUserIds = UserOutlet::query()
+                    ->where('outlet_id', $outletId)
+                    ->pluck('user_id')
+                    ->all();
+
+                // Manager only sees cashier/inventory assigned to the active outlet.
+                $filters['id_in'] = $assignedUserIds;
+                $filters['role_in'] = ['cashier', 'inventory'];
+            }
+        }
+
         return $this->userRepository->paginate($perPage, $filters);
     }
 
@@ -247,6 +284,64 @@ class UserService
      *
      * @throws Exception
      */
+    public function replaceUserOutlets(string $userId, array $outletIds, ?int $primaryOutletId, User $actor): void
+    {
+        if ($actor->roleValue() !== 'admin') {
+            throw new AuthorizationException('Only administrators can manage outlet assignments.');
+        }
+
+        $user = $this->getFreshUser($userId);
+
+        if ($primaryOutletId !== null && ! in_array($primaryOutletId, $outletIds, true)) {
+            throw new \InvalidArgumentException('primary_outlet_id must be a member of outlet_ids.');
+        }
+
+        DB::transaction(function () use ($user, $outletIds, $primaryOutletId, $actor): void {
+            // Lock the user row to serialize with handover.
+            $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            // Guard: cannot remove an outlet where the user holds an open shift.
+            $currentOutletIds = UserOutlet::query()
+                ->where('user_id', $locked->id)
+                ->pluck('outlet_id')
+                ->all();
+
+            $removed = array_diff($currentOutletIds, $outletIds);
+
+            if ($removed !== []) {
+                $hasOpen = CashierShift::query()
+                    ->where('user_id', $locked->id)
+                    ->where('status', CashierShift::STATUS_OPEN)
+                    ->whereIn('outlet_id', $removed)
+                    ->exists();
+
+                if ($hasOpen) {
+                    throw new ConflictHttpException('user_has_open_shift_in_outlet');
+                }
+            }
+
+            // Guard: if user is assigned to multiple outlets, only admin may mutate (already enforced by role).
+            // Replace assignments.
+            UserOutlet::query()->where('user_id', $locked->id)->delete();
+
+            foreach ($outletIds as $oid) {
+                UserOutlet::query()->create([
+                    'user_id' => $locked->id,
+                    'outlet_id' => $oid,
+                    'is_primary' => $primaryOutletId !== null ? $oid === $primaryOutletId : false,
+                    'assigned_by' => $actor->id,
+                ]);
+            }
+
+            if ($primaryOutletId === null && count($outletIds) === 1) {
+                UserOutlet::query()
+                    ->where('user_id', $locked->id)
+                    ->where('outlet_id', $outletIds[0])
+                    ->update(['is_primary' => true]);
+            }
+        });
+    }
+
     public function activateUser(string $id): bool
     {
         $user = $this->getFreshUser($id);

@@ -4,6 +4,7 @@ use App\Exceptions\DomainException;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\RequestId;
+use App\Http\Middleware\ResolveOutletContext;
 use App\Http\Middleware\ResolvePosOutlet;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -54,6 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'role' => CheckRole::class,
             'pos.shift' => ResolvePosOutlet::class,
+            'outlet.context' => ResolveOutletContext::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

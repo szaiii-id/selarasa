@@ -230,6 +230,7 @@ class CashierShiftController extends Controller
             $this->supervisorPins->verify(
                 $request->validated('approval_username'),
                 $request->validated('approval_pin'),
+                (int) $shift->outlet_id,
             );
         }
 
