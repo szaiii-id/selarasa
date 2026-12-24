@@ -42,6 +42,11 @@ const userRole = computed(() => authStore.user?.role ?? null);
 const canReverse = computed(
   () => userRole.value === 'admin' || userRole.value === 'manager'
 );
+// DL-01: inventory receives quantity-only movement rows; the cost_source
+// field and its client-side filter must not be offered to that role.
+const canViewCostSource = computed(
+  () => userRole.value === 'admin' || userRole.value === 'manager'
+);
 
 const {
   movements,
@@ -141,7 +146,7 @@ const { filters, applyFilters, changePage, syncToUrl } = useTableFilters<StockMo
 // Endpoint index belum menerima cost_source, jadi filter ini hanya
 // menyaring baris yang sudah dimuat pada halaman aktif.
 const visibleMovements = computed(() =>
-  filters.cost_source === ''
+  !canViewCostSource.value || filters.cost_source === ''
     ? movements.value
     : movements.value.filter((m) => m.cost_source === filters.cost_source)
 );
@@ -464,6 +469,7 @@ onMounted(() => {
       v-model:start-date="filters.start_date"
       v-model:end-date="filters.end_date"
       :material-options="materialOptions"
+      :show-cost-source="canViewCostSource"
       @preset-today="setDatePreset('today')"
       @preset-7d="setDatePreset('7d')"
       @preset-30d="setDatePreset('30d')"

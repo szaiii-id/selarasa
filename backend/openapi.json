@@ -15892,46 +15892,6 @@
                                                 "stock_after": {
                                                     "type": "string"
                                                 },
-                                                "unit_cost": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "gross_total_cost": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "discount_amount": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "allocated_extra_cost": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "net_total_cost": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ]
-                                                },
-                                                "cost_source": {
-                                                    "type": "string",
-                                                    "enum": [
-                                                        "purchase",
-                                                        "bonus",
-                                                        "legacy_unvalued",
-                                                        "manual",
-                                                        "wac"
-                                                    ]
-                                                },
                                                 "requires_approval": {
                                                     "type": "boolean"
                                                 },
@@ -15956,12 +15916,6 @@
                                                 "qty_delta",
                                                 "stock_before",
                                                 "stock_after",
-                                                "unit_cost",
-                                                "gross_total_cost",
-                                                "discount_amount",
-                                                "allocated_extra_cost",
-                                                "net_total_cost",
-                                                "cost_source",
                                                 "requires_approval",
                                                 "variance_percent"
                                             ]
@@ -24875,11 +24829,6 @@
                     "quantity",
                     "input_qty",
                     "input_unit_id",
-                    "cost_input_mode",
-                    "gross_total_cost",
-                    "unit_cost",
-                    "discount_amount",
-                    "allocated_extra_cost",
                     "reason",
                     "reference_id",
                     "variance_percent",
@@ -24939,7 +24888,8 @@
                         "type": [
                             "string",
                             "null"
-                        ]
+                        ],
+                        "description": "DL-01: the cost trail (input totals, unit cost, WAC and\nvaluation snapshots, cost source) is admin/manager only. The\ninventory role receives quantity fields without any Rp values."
                     },
                     "gross_total_cost": {
                         "type": [
@@ -24969,8 +24919,7 @@
                         "type": [
                             "string",
                             "null"
-                        ],
-                        "description": "DL-01: the cost trail (snapshot and WAC before/after) is\nvaluation data, visible to admin/manager only."
+                        ]
                     },
                     "wac_before": {
                         "type": [
@@ -25079,12 +25028,6 @@
                     "outlet_id",
                     "input_unit_id",
                     "input_qty",
-                    "cost_input_mode",
-                    "gross_total_cost",
-                    "discount_amount",
-                    "allocated_extra_cost",
-                    "net_total_cost",
-                    "cost_source",
                     "reference_movement_id",
                     "is_reversal",
                     "approved_by",

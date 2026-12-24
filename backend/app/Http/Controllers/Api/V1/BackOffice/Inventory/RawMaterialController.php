@@ -13,6 +13,7 @@ use App\Http\Resources\StockMovementResource;
 use App\Models\RawMaterial;
 use App\Services\InventoryService;
 use App\Services\UnitService;
+use App\Support\OutletContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\Response;
@@ -120,6 +121,8 @@ class RawMaterialController extends Controller
             ->except(['page', 'per_page'])
             ->reject(fn ($value) => $value === null || $value === '')
             ->all();
+
+        $filters['outlet_id'] = app(OutletContext::class)->id();
 
         return StockMovementResource::collection(
             $this->inventoryService->getMaterialCostHistory($material->id, $perPage, $filters)

@@ -317,7 +317,7 @@ const createdAt = computed(() =>
                     {{ baseUnitCode }}
                   </dd>
                 </div>
-                <div>
+                <div v-if="movement.cost_source !== null && movement.cost_source !== undefined">
                   <dt class="text-[10px] text-text-secondary">Sumber biaya</dt>
                   <dd class="mt-0.5">
                     <span

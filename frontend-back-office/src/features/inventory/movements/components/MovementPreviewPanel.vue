@@ -109,7 +109,7 @@ const onAckChange = (event: Event) => {
         {{ hasMaterial ? 'Lengkapi jumlah dan biaya' : 'Pilih bahan untuk mulai' }}
       </p>
       <p class="text-[10px] text-text-disabled mt-1">
-        Rantai konversi, saldo, dan WAC muncul di sini.
+        {{ canViewValuation ? 'Rantai konversi, saldo, dan WAC muncul di sini.' : 'Rantai konversi dan saldo muncul di sini.' }}
       </p>
     </div>
 
@@ -150,7 +150,7 @@ const onAckChange = (event: Event) => {
               <span class="font-mono font-bold">
                 {{ formatSignedApiPercent(preview.variance_percent) }}
               </span>
-              dari WAC acuan. Periksa kembali angka nota.
+              dari {{ canViewValuation ? 'WAC acuan' : 'harga acuan' }}. Periksa kembali angka nota.
             </p>
 
             <!-- Admin/manager: wajib verifikasi -->
@@ -252,14 +252,14 @@ const onAckChange = (event: Event) => {
           </dd>
         </div>
 
-        <div v-if="preview.unit_cost" class="flex items-baseline justify-between gap-3">
+        <div v-if="canViewValuation && preview.unit_cost" class="flex items-baseline justify-between gap-3">
           <dt class="text-text-secondary">Biaya efektif / satuan dasar</dt>
           <dd class="font-mono font-bold text-right">
             {{ formatApiCurrency(preview.unit_cost, 2) }}
           </dd>
         </div>
 
-        <div class="flex items-baseline justify-between gap-3">
+        <div v-if="canViewValuation" class="flex items-baseline justify-between gap-3">
           <dt class="text-text-secondary">WAC</dt>
           <dd class="font-mono font-bold text-right">
             <span class="text-text-secondary">{{ formatApiCurrency(preview.wac_before, 2) }}</span>
@@ -302,7 +302,7 @@ const onAckChange = (event: Event) => {
           </dd>
         </div>
 
-        <div v-if="preview.net_total_cost" class="flex items-baseline justify-between gap-3 pt-2 border-t border-gray-100">
+        <div v-if="canViewValuation && preview.net_total_cost" class="flex items-baseline justify-between gap-3 pt-2 border-t border-gray-100">
           <dt class="text-text-secondary font-semibold">Total nota bersih</dt>
           <dd class="font-mono font-extrabold text-right">
             {{ formatApiCurrency(preview.net_total_cost, 2) }}
@@ -311,7 +311,7 @@ const onAckChange = (event: Event) => {
       </dl>
 
       <p v-if="preview.variance_percent && !preview.requires_approval" class="text-[9px] text-text-disabled">
-        Selisih harga {{ formatApiPercent(preview.variance_percent) }} dari WAC acuan, masih dalam ambang batas.
+        Selisih harga {{ formatApiPercent(preview.variance_percent) }} dari {{ canViewValuation ? 'WAC acuan' : 'harga acuan' }}, masih dalam ambang batas.
       </p>
     </div>
   </section>

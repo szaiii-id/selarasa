@@ -18,14 +18,19 @@ export interface MaterialOption {
   isActive: boolean;
 }
 
-const props = defineProps<{
-  rawMaterialId: number | '';
-  movementType: MovementType | '';
-  costSource: CostSource | '';
-  startDate: string;
-  endDate: string;
-  materialOptions: MaterialOption[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    rawMaterialId: number | '';
+    movementType: MovementType | '';
+    costSource: CostSource | '';
+    startDate: string;
+    endDate: string;
+    materialOptions: MaterialOption[];
+    /** Inventory cannot see or filter by cost_source (hidden server-side). */
+    showCostSource?: boolean;
+  }>(),
+  { showCostSource: true },
+);
 
 const emit = defineEmits<{
   (e: 'update:rawMaterialId', value: number | ''): void;
@@ -172,7 +177,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
       </div>
 
       <!-- Cost Source -->
-      <div class="relative min-w-[180px]">
+      <div v-if="showCostSource" class="relative min-w-[180px]">
         <select
           v-model="costSourceSelectValue"
           aria-label="Filter by cost source"
@@ -201,6 +206,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
     <!-- Sumber biaya hanya menyaring baris halaman aktif (backend belum
          menerima parameter cost_source pada endpoint index). -->
     <p
+      v-if="showCostSource"
       id="cost-source-hint"
       class="text-[10px] text-text-secondary"
       :class="costSource ? '' : 'sr-only'"

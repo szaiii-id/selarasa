@@ -111,6 +111,14 @@ describe('MovementFilterBar.vue (Component Testing)', () => {
       expect(costSelect.text()).toContain('Legacy');
     });
 
+    it('[Happy Path] menyembunyikan filter sumber biaya untuk inventory', () => {
+      const wrapper = createWrapper({ showCostSource: false });
+
+      expect(wrapper.findAll('select')).toHaveLength(2);
+      expect(wrapper.text()).not.toContain('Semua Sumber Biaya');
+      expect(wrapper.text()).not.toContain('Sumber biaya menyaring');
+    });
+
     it('[Happy Path] merender opsi "All Materials" di select material', () => {
       const wrapper = createWrapper();
 

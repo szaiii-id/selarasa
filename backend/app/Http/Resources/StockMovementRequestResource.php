@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Models\StockMovementRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Arr;
 
 /** @mixin StockMovementRequest */
 class StockMovementRequestResource extends JsonResource
@@ -22,6 +23,16 @@ class StockMovementRequestResource extends JsonResource
         // DL-01: the cost trail of a submitted request is valuation data.
         $role = $request->user()?->roleValue();
         $canViewValuation = in_array($role, [Role::Admin->value, Role::Manager->value], true);
+        $payload = $this->payload;
+        $visiblePayload = $canViewValuation
+            ? $payload
+            : Arr::except($payload, [
+                'cost_input_mode',
+                'gross_total_cost',
+                'unit_cost',
+                'discount_amount',
+                'allocated_extra_cost',
+            ]);
 
         return [
             'id' => $this->id,
@@ -31,17 +42,17 @@ class StockMovementRequestResource extends JsonResource
             'movement_type' => $this->movement_type,
 
             // The submitted input, exactly as it will be replayed on approval.
-            'payload' => $this->payload,
-            'quantity' => $this->payload['quantity'] ?? null,
-            'input_qty' => $this->payload['input_qty'] ?? null,
-            'input_unit_id' => $this->payload['input_unit_id'] ?? null,
-            'cost_input_mode' => $this->payload['cost_input_mode'] ?? null,
-            'gross_total_cost' => $this->payload['gross_total_cost'] ?? null,
-            'unit_cost' => $this->payload['unit_cost'] ?? null,
-            'discount_amount' => $this->payload['discount_amount'] ?? null,
-            'allocated_extra_cost' => $this->payload['allocated_extra_cost'] ?? null,
-            'reason' => $this->payload['reason'] ?? null,
-            'reference_id' => $this->payload['reference_id'] ?? null,
+            'payload' => $visiblePayload,
+            'quantity' => $payload['quantity'] ?? null,
+            'input_qty' => $payload['input_qty'] ?? null,
+            'input_unit_id' => $payload['input_unit_id'] ?? null,
+            'cost_input_mode' => $this->when($canViewValuation, $payload['cost_input_mode'] ?? null),
+            'gross_total_cost' => $this->when($canViewValuation, $payload['gross_total_cost'] ?? null),
+            'unit_cost' => $this->when($canViewValuation, $payload['unit_cost'] ?? null),
+            'discount_amount' => $this->when($canViewValuation, $payload['discount_amount'] ?? null),
+            'allocated_extra_cost' => $this->when($canViewValuation, $payload['allocated_extra_cost'] ?? null),
+            'reason' => $payload['reason'] ?? null,
+            'reference_id' => $payload['reference_id'] ?? null,
 
             // Review context.
             'variance_percent' => $this->variance_percent,
