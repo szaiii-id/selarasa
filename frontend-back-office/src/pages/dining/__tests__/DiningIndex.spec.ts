@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import DiningIndex from '../DiningIndex.vue';
 import { useDiningStore } from '@/features/dining/stores/diningStore';
@@ -33,7 +33,7 @@ const mountDining = (initial: Record<string, unknown> = {}) =>
           },
         }),
       ],
-      stubs: { Teleport: true },
+      stubs: { Teleport: true, RouterLink: RouterLinkStub },
     },
   });
 
@@ -42,14 +42,18 @@ beforeEach(() => {
 });
 
 describe('DiningIndex (Back Office)', () => {
-  it('renders four tabs including audit', async () => {
+  it('renders three work tabs and links Open Bill settings to the unified page', async () => {
     const wrapper = mountDining();
     await flushPromises();
 
     expect(wrapper.find('[data-tab="bills"]').exists()).toBe(true);
     expect(wrapper.find('[data-tab="audit"]').exists()).toBe(true);
     expect(wrapper.find('[data-tab="master"]').exists()).toBe(true);
-    expect(wrapper.find('[data-tab="settings"]').exists()).toBe(true);
+    expect(wrapper.find('[data-tab="settings"]').exists()).toBe(false);
+
+    const link = wrapper.findComponent(RouterLinkStub);
+    expect(link.props('to')).toBe('/settings/outlet?tab=dining');
+    expect(link.text()).toContain('Pengaturan Open Bill');
   });
 
   it('switches to audit tab and renders event_type filter plus supervisor column', async () => {

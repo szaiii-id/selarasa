@@ -948,48 +948,38 @@ test.describe('Alur Resep & HPP (E2E - Full Journey)', () => {
   // ==========================================
   // 8. TARGET FOOD COST
   // ==========================================
-  test('Target food cost: admin bisa mengubah dan tersimpan setelah reload, manager hanya bisa membaca, lalu dikembalikan ke 35,00', async ({
+  test('Target food cost: chip menaut ke Pengaturan Outlet; admin ubah di tab katalog, manager baca, lalu dikembalikan ke 35,00', async ({
     page,
   }) => {
-    // --- Manager: buka modal, lihat nilai, tanpa aksi simpan.
+    // --- Manager: chip di Resep hanya link ke Pengaturan Outlet; form read-only.
     await loginAs(page, 'manager');
     await openRecipeOverview(page);
 
-    const managerChip = page.getByRole('button', { name: /Lihat target food cost/ });
+    const managerChip = page.getByRole('link', { name: /Lihat target food cost/ });
     await expect(managerChip).toBeVisible({ timeout: 15000 });
     await managerChip.click();
+    await expect(page).toHaveURL(/\/settings\/outlet\?tab=katalog/, { timeout: 15000 });
 
-    const dialog = dialogByTitle(page, 'Target food cost');
-    await expect(dialog).toBeVisible({ timeout: 10000 });
-
-    const targetInput = dialog.locator('#food-cost-target');
-    await expect(targetInput).toHaveValue('35');
-    await expect(targetInput).toBeDisabled();
-    await expect(dialog.getByRole('button', { name: 'Simpan target' })).toHaveCount(0);
-    await expect(dialog.getByText('Hanya admin yang dapat mengubah target food cost.')).toBeVisible();
-
-    await dialog.getByRole('button', { name: 'Tutup', exact: true }).click();
-    await expect(dialog).toBeHidden();
+    const managerInput = page.locator('#food-cost-target');
+    await expect(managerInput).toHaveValue('35', { timeout: 15000 });
+    await expect(managerInput).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Simpan target' })).toHaveCount(0);
+    await expect(page.getByText('Hanya admin yang dapat mengubah target food cost.')).toBeVisible();
 
     // --- Admin: ubah ke 30,00 lalu kembalikan 35,00 di finally.
     await loginAs(page, 'admin');
     await openRecipeOverview(page);
 
-    const adminChip = page.getByRole('button', { name: /Ubah target food cost/ });
+    const adminChip = page.getByRole('link', { name: /Ubah target food cost/ });
     await expect(adminChip).toBeVisible({ timeout: 15000 });
-
-    const openSettingDialog = async (): Promise<Locator> => {
-      await adminChip.click();
-      const modal = dialogByTitle(page, 'Target food cost');
-      await expect(modal).toBeVisible({ timeout: 10000 });
-      await expect(modal.locator('#food-cost-target')).not.toHaveValue('');
-      return modal;
-    };
+    await expect(adminChip).toContainText('35,00%');
 
     try {
-      const modal = await openSettingDialog();
-      const input = modal.locator('#food-cost-target');
-      await expect(input).toHaveValue('35');
+      await adminChip.click();
+      await expect(page).toHaveURL(/\/settings\/outlet\?tab=katalog/, { timeout: 15000 });
+
+      const input = page.locator('#food-cost-target');
+      await expect(input).toHaveValue('35', { timeout: 15000 });
       await expect(input).toBeEnabled();
       await input.fill('30');
 
@@ -998,29 +988,28 @@ test.describe('Alur Resep & HPP (E2E - Full Journey)', () => {
           new URL(r.url()).pathname.endsWith('/backoffice/catalog/settings') &&
           r.request().method() === 'PUT',
       );
-      await modal.getByRole('button', { name: 'Simpan target' }).click();
+      await page.getByRole('button', { name: 'Simpan target' }).click();
       expect((await saveResponse).status()).toBe(200);
-
-      await dismissSuccess(page, 'Target diperbarui');
+      await expect(page.getByText('Tersimpan.')).toBeVisible();
 
       await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.locator('#food-cost-target')).toHaveValue('30', { timeout: 15000 });
+
+      await openRecipeOverview(page);
       await expect(
-        page.getByRole('button', { name: /Ubah target food cost/ }),
-      ).toContainText('30,00%', { timeout: 15000 });
+        page.getByRole('link', { name: /Ubah target food cost/ }),
+      ).toContainText('30,00%');
     } finally {
       // Jangan tinggalkan target 30,00 untuk spec lain.
-      await page.goto('/catalog/recipes', { waitUntil: 'networkidle' });
+      await page.goto('/settings/outlet?tab=katalog', { waitUntil: 'networkidle' });
 
-      if ((await page.getByRole('button', { name: /Ubah target food cost/ }).count()) === 0) {
+      if ((await page.locator('#food-cost-target').count()) === 0) {
         await loginAs(page, 'admin');
-        await page.goto('/catalog/recipes', { waitUntil: 'networkidle' });
+        await page.goto('/settings/outlet?tab=katalog', { waitUntil: 'networkidle' });
       }
 
-      await page.getByRole('button', { name: /Ubah target food cost/ }).click();
-      const restoreModal = dialogByTitle(page, 'Target food cost');
-      await expect(restoreModal).toBeVisible({ timeout: 10000 });
-      const restoreInput = restoreModal.locator('#food-cost-target');
-      await expect(restoreInput).not.toHaveValue('');
+      const restoreInput = page.locator('#food-cost-target');
+      await expect(restoreInput).not.toHaveValue('', { timeout: 15000 });
       await expect(restoreInput).toBeEnabled();
       await restoreInput.fill('35');
 
@@ -1029,14 +1018,14 @@ test.describe('Alur Resep & HPP (E2E - Full Journey)', () => {
           new URL(r.url()).pathname.endsWith('/backoffice/catalog/settings') &&
           r.request().method() === 'PUT',
       );
-      await restoreModal.getByRole('button', { name: 'Simpan target' }).click();
+      await page.getByRole('button', { name: 'Simpan target' }).click();
       expect((await restoreResponse).status()).toBe(200);
+      await expect(page.getByText('Tersimpan.')).toBeVisible();
 
-      await dismissSuccess(page, 'Target diperbarui');
-      await page.reload({ waitUntil: 'networkidle' });
+      await openRecipeOverview(page);
       await expect(
-        page.getByRole('button', { name: /Ubah target food cost/ }),
-      ).toContainText('35,00%', { timeout: 15000 });
+        page.getByRole('link', { name: /Ubah target food cost/ }),
+      ).toContainText('35,00%');
     }
   });
 });

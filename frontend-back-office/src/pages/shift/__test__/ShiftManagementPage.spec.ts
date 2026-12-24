@@ -1,4 +1,4 @@
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestingPinia } from '@pinia/testing';
 import { ref } from 'vue';
@@ -143,6 +143,7 @@ describe('ShiftManagementPage.vue (System/Integration UI Behavior)', () => {
             props: ['isOpen', 'title', 'message'],
             emits: ['close']
           },
+          RouterLink: RouterLinkStub,
           Transition: true,
           Teleport: true
         }
@@ -902,6 +903,20 @@ describe('ShiftManagementPage.vue (System/Integration UI Behavior)', () => {
       
       expect(shiftStore.validationErrors).toEqual({});
       expect(shiftStore.errorMessage).toBeNull();
+    });
+
+    it('menyediakan tautan pintas ke Pengaturan Outlet untuk pembayaran dan rekonsiliasi', async () => {
+      const wrapper = mountPage();
+
+      const cashierTabButton = wrapper.findAll('button').find((btn) =>
+        btn.text().includes('Cashier Shifts')
+      );
+      await cashierTabButton!.trigger('click');
+      await flushPromises();
+
+      const targets = wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'));
+      expect(targets).toContain('/settings/outlet?tab=pembayaran');
+      expect(targets).toContain('/settings/outlet?tab=rekonsiliasi');
     });
   });
 });
