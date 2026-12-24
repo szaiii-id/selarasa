@@ -22,16 +22,19 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'manager_valuation',
     ]);
+    assignOutlet($this->manager);
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_valuation',
     ]);
+    assignOutlet($this->inventory);
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_valuation',
     ]);
+    assignOutlet($this->cashier);
 
     $this->outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
     $other = Outlet::factory()->create();

@@ -21,6 +21,7 @@ beforeEach(function () {
         'wac_before' => '10000',
         'wac_after' => '15000',
     ]);
+    assignOutlet($this->inventory);
 });
 
 describe('movement recap sanitization per role', function () {

@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class UserService
 {
@@ -173,7 +174,7 @@ class UserService
 
             $outletId = $this->activeOutletId();
             if ($outletId === null) {
-                throw new \Symfony\Component\HttpKernel\Exception\HttpException(403, 'no_assigned_outlet');
+                throw new HttpException(403, 'no_assigned_outlet');
             }
         }
 
@@ -392,12 +393,12 @@ class UserService
 
         $outletId = $this->activeOutletId();
         if ($outletId === null) {
-            throw new \Symfony\Component\HttpKernel\Exception\HttpException(403, 'no_assigned_outlet');
+            throw new HttpException(403, 'no_assigned_outlet');
         }
 
         $assigned = UserOutlet::query()->where('user_id', $target->id)->where('outlet_id', $outletId)->exists();
         if (! $assigned) {
-            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(User::class, [$target->id]);
+            throw (new ModelNotFoundException)->setModel(User::class, [$target->id]);
         }
     }
 

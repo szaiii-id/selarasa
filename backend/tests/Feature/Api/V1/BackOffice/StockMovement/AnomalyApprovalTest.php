@@ -27,16 +27,19 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'manager_anomaly',
     ]);
+    assignOutlet($this->manager);
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_anomaly',
     ]);
+    assignOutlet($this->inventory);
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_anomaly',
     ]);
+    assignOutlet($this->cashier);
 
     $this->category = RawMaterialCategory::factory()->create();
     $this->kg = Unit::firstOrCreate(['code' => 'KG'], ['name' => 'Kilogram', 'dimension' => 'mass']);

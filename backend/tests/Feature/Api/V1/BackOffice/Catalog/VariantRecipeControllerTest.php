@@ -11,6 +11,7 @@ use App\Models\RawMaterial;
 use App\Models\Unit;
 use App\Models\UnitConversion;
 use App\Models\User;
+use App\Models\UserOutlet;
 use App\Models\VariantRecipe;
 use App\Models\VariantRecipeRevision;
 use App\Support\OutletContext;
@@ -48,9 +49,9 @@ beforeEach(function () {
     $this->outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
 
     $this->admin = User::factory()->create(['role' => Role::Admin->value]);
-    $this->manager = User::factory()->create(['role' => Role::Manager->value])->tap(fn ($u) => \App\Models\UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
-    $this->inventory = User::factory()->create(['role' => Role::Inventory->value])->tap(fn ($u) => \App\Models\UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
-    $this->cashier = User::factory()->create(['role' => Role::Cashier->value])->tap(fn ($u) => \App\Models\UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
+    $this->manager = User::factory()->create(['role' => Role::Manager->value])->tap(fn ($u) => UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
+    $this->inventory = User::factory()->create(['role' => Role::Inventory->value])->tap(fn ($u) => UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
+    $this->cashier = User::factory()->create(['role' => Role::Cashier->value])->tap(fn ($u) => UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
 
     $this->gram = Unit::factory()->create(['code' => 'G', 'dimension' => 'mass']);
     $this->milliliter = Unit::factory()->create(['code' => 'ML', 'dimension' => 'volume']);

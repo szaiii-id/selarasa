@@ -27,6 +27,7 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'inventory_wac_visibility',
     ]);
+    assignOutlet($this->inventory);
 
     $this->category = RawMaterialCategory::factory()->create();
 

@@ -26,6 +26,7 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'cashier_costing',
     ]);
+    assignOutlet($this->cashier);
 
     $this->category = RawMaterialCategory::factory()->create();
 
@@ -112,6 +113,7 @@ describe('movement preview', function () {
             'is_active' => true,
             'username' => 'inventory_costing',
         ]);
+        assignOutlet($inventory);
 
         Sanctum::actingAs($inventory);
 

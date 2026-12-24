@@ -3,6 +3,9 @@
 namespace Database\Factories;
 
 use App\Enums\Role;
+use App\Models\Outlet;
+use App\Models\User;
+use App\Models\UserOutlet;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -37,12 +40,12 @@ class UserFactory extends Factory
     /**
      * Assign the created user to an outlet (opt-in, for single-outlet tests).
      */
-    public function assignedTo(\App\Models\Outlet|int $outlet, bool $isPrimary = true): static
+    public function assignedTo(Outlet|int $outlet, bool $isPrimary = true): static
     {
-        return $this->afterCreating(function (\App\Models\User $user) use ($outlet, $isPrimary) {
-            $outletId = $outlet instanceof \App\Models\Outlet ? $outlet->id : $outlet;
+        return $this->afterCreating(function (User $user) use ($outlet, $isPrimary) {
+            $outletId = $outlet instanceof Outlet ? $outlet->id : $outlet;
 
-            \App\Models\UserOutlet::query()->firstOrCreate(
+            UserOutlet::query()->firstOrCreate(
                 ['user_id' => $user->id, 'outlet_id' => $outletId],
                 ['is_primary' => $isPrimary]
             );

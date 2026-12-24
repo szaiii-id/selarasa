@@ -28,6 +28,7 @@ beforeEach(function () {
         'password' => Hash::make('password123'),
         'pin_code' => Hash::make('123456'),
     ]);
+    assignOutlet($this->manager);
 
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
@@ -36,6 +37,7 @@ beforeEach(function () {
         'password' => Hash::make('password123'),
         'pin_code' => Hash::make('123456'),
     ]);
+    assignOutlet($this->cashier);
 
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
@@ -44,6 +46,7 @@ beforeEach(function () {
         'password' => Hash::make('password123'),
         'pin_code' => Hash::make('123456'),
     ]);
+    assignOutlet($this->inventory);
 
     // Create additional users for pagination testing
     User::factory()->count(20)->create([

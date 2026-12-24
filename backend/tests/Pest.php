@@ -5,6 +5,7 @@ use App\Models\Outlet;
 use App\Models\OutletIngredient;
 use App\Models\RawMaterial;
 use App\Models\User;
+use App\Models\UserOutlet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -123,17 +124,17 @@ function mockCashierShift(array $attributes = [])
     return $shift;
 }
 
-function assignOutlet(\App\Models\User $user, \App\Models\Outlet|int|null $outlet = null, bool $isPrimary = true): \App\Models\User
+function assignOutlet(User $user, Outlet|int|null $outlet = null, bool $isPrimary = true): User
 {
-    $outletId = $outlet instanceof \App\Models\Outlet
+    $outletId = $outlet instanceof Outlet
         ? $outlet->id
-        : ($outlet ?? \App\Models\Outlet::query()->where('code', 'OUTLET-01')->value('id'));
+        : ($outlet ?? Outlet::query()->where('code', 'OUTLET-01')->value('id'));
 
     if ($outletId === null) {
-        $outletId = \App\Models\Outlet::factory()->create(['code' => 'OUTLET-01'])->id;
+        $outletId = Outlet::factory()->create(['code' => 'OUTLET-01'])->id;
     }
 
-    \App\Models\UserOutlet::query()->firstOrCreate(
+    UserOutlet::query()->firstOrCreate(
         ['user_id' => $user->id, 'outlet_id' => $outletId],
         ['is_primary' => $isPrimary]
     );

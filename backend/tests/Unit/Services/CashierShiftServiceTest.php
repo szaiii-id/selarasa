@@ -2,10 +2,13 @@
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Contracts\Repositories\OutletReconciliationSettingRepositoryInterface;
+use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\DTOs\HandoverShiftData;
 use App\DTOs\StartShiftData;
+use App\Enums\Role;
 use App\Models\CashierShift;
+use App\Models\Outlet;
 use App\Models\User;
 use App\Services\CashierShiftService;
 use App\Services\Shift\ShiftReconciliationService;
@@ -29,6 +32,23 @@ beforeEach(function () {
     $this->userModelMock = Mockery::mock(User::class);
     $this->outletContextMock = Mockery::mock(OutletContext::class);
     $this->outletContextMock->shouldReceive('id')->andReturn(1)->byDefault();
+    $this->outletContextMock->shouldReceive('useOutlet')->byDefault();
+
+    $this->outletRepositoryMock = Mockery::mock(OutletRepositoryInterface::class);
+    $defaultOutlet = new Outlet;
+    $defaultOutlet->id = 1;
+    $defaultOutlet->is_active = true;
+    $this->outletRepositoryMock->shouldReceive('findByIdForShare')->andReturn($defaultOutlet)->byDefault();
+
+    $this->lockedUserMock = new User();
+    $this->lockedUserMock->forceFill([
+        'name' => 'Test',
+        'username' => 'test',
+        'role' => Role::Admin,
+        'is_active' => true,
+    ]);
+    $this->lockedUserMock->id = 'user-1';
+    $this->userRepositoryMock->shouldReceive('findByIdForShare')->andReturn($this->lockedUserMock)->byDefault();
 
     $this->reconciliationMock = new ShiftReconciliationService;
     $this->supervisorPinsMock = new SupervisorPinVerifier($this->userRepositoryMock);
@@ -42,6 +62,8 @@ beforeEach(function () {
         $this->reconciliationMock,
         $this->supervisorPinsMock,
         $this->reconciliationSettingsMock,
+        null,
+        $this->outletRepositoryMock,
     );
 
     DB::shouldReceive('transaction')

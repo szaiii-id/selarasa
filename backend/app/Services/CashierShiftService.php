@@ -42,6 +42,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class CashierShiftService
 {
@@ -121,52 +122,61 @@ class CashierShiftService
         }
 
         if ($outletId === null) {
-            throw new ConflictHttpException('no_assigned_outlet');
+            throw new HttpException(403, 'no_assigned_outlet');
         }
-
-        if ($data->outletId !== null) {
-            $user = $this->userRepository->findById($userId);
-
-            if ($user === null || ! $user->is_active) {
-                throw new ConflictHttpException('outlet_access_denied');
-            }
-
-            if (! $this->outletAccess()->hasAccess($user, $outletId, true)) {
-                throw new ConflictHttpException('outlet_access_denied');
-            }
-        }
-
-        $outlet = Outlet::query()->find($outletId);
-
-        if ($outlet !== null && ! $outlet->is_active) {
-            throw new ConflictHttpException('outlet_inactive');
-        }
-
-        // Validate master shift belongs to outlet (if provided).
-        if ($data->shiftId > 0) {
-            $masterShift = Shift::query()->find($data->shiftId);
-
-            if ($masterShift !== null && ! $masterShift->is_active) {
-                throw new ConflictHttpException('shift_inactive');
-            }
-
-            if ($masterShift !== null && (int) $masterShift->outlet_id !== $outletId) {
-                throw new ConflictHttpException('shift_outlet_mismatch');
-            }
-        }
-
-        $shiftPayload = [
-            'outlet_id' => $outletId,
-            'user_id' => $userId,
-            'shift_id' => $data->shiftId,
-            'opening_balance' => $data->openingBalance,
-            'status' => CashierShift::STATUS_OPEN,
-            'started_at' => now(),
-            'notes' => $data->notes,
-        ];
 
         try {
-            return DB::transaction(fn () => $this->cashierShiftRepository->create($shiftPayload));
+            return DB::transaction(function () use ($userId, $data, $outletId): CashierShift {
+                // Lock order (PRD §10): outlets -> users -> shifts -> cashier_shifts.
+                $outlet = $this->outletRepository !== null
+                    ? $this->outletRepository->findByIdForShare($outletId)
+                    : Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+
+                if ($outlet === null) {
+                    throw new ConflictHttpException('outlet_inactive');
+                }
+
+                if (! $outlet->is_active) {
+                    throw new ConflictHttpException('outlet_inactive');
+                }
+
+                $lockedUser = $this->userRepository->findByIdForShare($userId);
+
+                if ($lockedUser === null || ! $lockedUser->is_active) {
+                    throw new HttpException(403, 'no_assigned_outlet');
+                }
+
+                if (! $this->outletAccess()->hasAccess($lockedUser, $outletId, true)) {
+                    throw new ConflictHttpException('outlet_access_denied');
+                }
+
+                // Validate master shift belongs to outlet (if provided).
+                if ($data->shiftId > 0) {
+                    $masterShift = Shift::query()->whereKey($data->shiftId)->lockForUpdate()->first();
+
+                    if ($masterShift !== null && ! $masterShift->is_active) {
+                        throw new ConflictHttpException('shift_inactive');
+                    }
+
+                    if ($masterShift !== null && (int) $masterShift->outlet_id !== $outletId) {
+                        throw new ConflictHttpException('shift_outlet_mismatch');
+                    }
+                }
+
+                $this->outletContext->useOutlet($outlet);
+
+                $shiftPayload = [
+                    'outlet_id' => $outletId,
+                    'user_id' => $userId,
+                    'shift_id' => $data->shiftId,
+                    'opening_balance' => $data->openingBalance,
+                    'status' => CashierShift::STATUS_OPEN,
+                    'started_at' => now(),
+                    'notes' => $data->notes,
+                ];
+
+                return $this->cashierShiftRepository->create($shiftPayload);
+            });
         } catch (Exception $e) {
             Log::error("Failed to start shift for user {$userId}: ".$e->getMessage());
 

@@ -23,16 +23,19 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'manager_cost_history',
     ]);
+    assignOutlet($this->manager);
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_cost_history',
     ]);
+    assignOutlet($this->inventory);
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_cost_history',
     ]);
+    assignOutlet($this->cashier);
 
     $this->material = RawMaterial::factory()->create([
         'category_id' => RawMaterialCategory::factory()->create()->id,

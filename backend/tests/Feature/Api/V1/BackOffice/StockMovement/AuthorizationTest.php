@@ -23,18 +23,21 @@ beforeEach(function () {
         'is_active' => true,
         'username' => 'manager_test',
     ]);
+    assignOutlet($this->manager);
 
     $this->cashier = User::factory()->create([
         'role' => Role::Cashier->value,
         'is_active' => true,
         'username' => 'cashier_test',
     ]);
+    assignOutlet($this->cashier);
 
     $this->inventory = User::factory()->create([
         'role' => Role::Inventory->value,
         'is_active' => true,
         'username' => 'inventory_test',
     ]);
+    assignOutlet($this->inventory);
 
     Cache::flush();
 
