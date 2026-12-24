@@ -1,31 +1,30 @@
 // e2e/6-multi-outlet.spec.ts
 import { test, expect } from '@playwright/test';
 import { execSync } from 'child_process';
+import * as fs from 'fs';
 
 const backendContainer = process.env.BACKEND_CONTAINER || 'selarasa_backend';
 
-function tinker(script: string) {
-  execSync(`docker exec ${backendContainer} php artisan tinker --execute="${script.replace(/"/g, '\\"')}"`, { stdio: 'ignore' });
-}
-
 function setupMultiOutlet() {
-  const script = `
-    $outlet1 = \\App\\Models\\Outlet::where('code','OUTLET-01')->firstOrFail();
-    $outlet2 = \\App\\Models\\Outlet::firstOrCreate(['code'=>'OUTLET-02'], ['name'=>'Outlet Jakarta','timezone'=>'Asia/Jakarta','is_active'=>true]);
-    foreach ([\\App\\Models\\OutletCatalogSetting::class,\\App\\Models\\OutletReconciliationSetting::class,\\App\\Models\\OutletPaymentSetting::class,\\App\\Models\\OutletDiningSetting::class] as $m) { $m::query()->firstOrCreate(['outlet_id'=>$outlet2->id]); }
-    foreach (\\App\\Models\\SalesChannel::where('is_active',true)->get() as $ch) { \\App\\Models\\OutletSalesChannel::query()->firstOrCreate(['outlet_id'=>$outlet2->id,'sales_channel_id'=>$ch->id], ['is_active'=>true,'tax_rate_percent'=>'0.00','service_charge_rate_percent'=>'0.00','commission_percent'=>'0.00','version'=>0]); }
-    $shift2 = \\App\\Models\\Shift::firstOrCreate(['outlet_id'=>$outlet2->id,'name'=>'Jakarta Morning'], ['start_time'=>'08:00:00','end_time'=>'16:00:00','is_active'=>true,'version'=>0]);
-    $cashier = \\App\\Models\\User::where('username','cashier')->firstOrFail();
-    $only1 = \\App\\Models\\User::where('username','cashier_only1')->first();
-    if (!$only1) { $only1 = \\App\\Models\\User::factory()->create(['name'=>'Cashier Only 1','username'=>'cashier_only1','role'=>'cashier','is_active'=>true,'password'=>\\Illuminate\\Support\\Facades\\Hash::make('selarasa01'),'pin_code'=>\\Illuminate\\Support\\Facades\\Hash::make('123456')]); }
-    \\App\\Models\\UserOutlet::query()->updateOrCreate(['user_id'=>$cashier->id,'outlet_id'=>$outlet1->id],['is_primary'=>true]);
-    \\App\\Models\\UserOutlet::query()->updateOrCreate(['user_id'=>$cashier->id,'outlet_id'=>$outlet2->id],['is_primary'=>false]);
-    \\App\\Models\\UserOutlet::query()->where('user_id',$only1->id)->delete();
-    \\App\\Models\\UserOutlet::query()->updateOrCreate(['user_id'=>$only1->id,'outlet_id'=>$outlet1->id],['is_primary'=>true]);
-    \\App\\Models\\CashierShift::query()->where('status','open')->delete();
-    echo 'ok';
-  `;
-  tinker(script);
+  const php = `<?php
+$outlet1 = \\App\\Models\\Outlet::where('code','OUTLET-01')->firstOrFail();
+$outlet2 = \\App\\Models\\Outlet::firstOrCreate(['code'=>'OUTLET-02'], ['name'=>'Outlet Jakarta','timezone'=>'Asia/Jakarta','is_active'=>true]);
+foreach ([\\App\\Models\\OutletCatalogSetting::class,\\App\\Models\\OutletReconciliationSetting::class,\\App\\Models\\OutletPaymentSetting::class,\\App\\Models\\OutletDiningSetting::class] as $m) { $m::query()->firstOrCreate(['outlet_id'=>$outlet2->id]); }
+foreach (\\App\\Models\\SalesChannel::where('is_active',true)->get() as $ch) { \\App\\Models\\OutletSalesChannel::query()->firstOrCreate(['outlet_id'=>$outlet2->id,'sales_channel_id'=>$ch->id], ['is_active'=>true,'tax_rate_percent'=>'0.00','service_charge_rate_percent'=>'0.00','commission_percent'=>'0.00','version'=>0]); }
+\\App\\Models\\Shift::firstOrCreate(['outlet_id'=>$outlet2->id,'name'=>'Jakarta Morning'], ['start_time'=>'08:00:00','end_time'=>'16:00:00','is_active'=>true,'version'=>0]);
+$cashier = \\App\\Models\\User::where('username','cashier')->firstOrFail();
+$only1 = \\App\\Models\\User::where('username','cashier_only1')->first();
+if (!$only1) { $only1 = \\App\\Models\\User::factory()->create(['name'=>'Cashier Only 1','username'=>'cashier_only1','role'=>'cashier','is_active'=>true,'password'=>\\Illuminate\\Support\\Facades\\Hash::make('selarasa01'),'pin_code'=>\\Illuminate\\Support\\Facades\\Hash::make('123456')]); }
+\\App\\Models\\UserOutlet::query()->updateOrCreate(['user_id'=>$cashier->id,'outlet_id'=>$outlet1->id],['is_primary'=>true]);
+\\App\\Models\\UserOutlet::query()->updateOrCreate(['user_id'=>$cashier->id,'outlet_id'=>$outlet2->id],['is_primary'=>false]);
+\\App\\Models\\UserOutlet::query()->where('user_id',$only1->id)->delete();
+\\App\\Models\\UserOutlet::query()->updateOrCreate(['user_id'=>$only1->id,'outlet_id'=>$outlet1->id],['is_primary'=>true]);
+\\App\\Models\\CashierShift::query()->where('status','open')->delete();
+echo 'ok';
+`;
+  fs.writeFileSync('/tmp/setup_mo.php', php);
+  execSync(`docker cp /tmp/setup_mo.php ${backendContainer}:/tmp/setup_mo.php`, { stdio: 'ignore' });
+  execSync(`docker exec ${backendContainer} php /tmp/setup_mo.php`, { stdio: 'ignore' });
 }
 
 async function loginAs(page: any, username: string = 'cashier') {
