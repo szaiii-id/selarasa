@@ -98,7 +98,7 @@ it('forbids user update for forbidden roles', function (callable $actor) {
 
 it('allows user deactivate for allowed roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
-    $target = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+    $target = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]));
     $this->patchJson("/api/v1/backoffice/users/{$target->id}/deactivate")->assertStatus(Response::HTTP_OK);
 })->with('user_management_allowed');
 
@@ -109,7 +109,7 @@ it('forbids user deactivate for forbidden roles', function (callable $actor) {
 
 it('allows user activate for allowed roles', function (callable $actor) {
     Sanctum::actingAs($this->{$actor()});
-    $target = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => false]);
+    $target = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => false]));
     $this->patchJson("/api/v1/backoffice/users/{$target->id}/activate")->assertStatus(Response::HTTP_OK);
 })->with('user_management_allowed');
 

@@ -49,9 +49,9 @@ beforeEach(function () {
     $this->outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
 
     $this->admin = User::factory()->create(['role' => Role::Admin->value]);
-    $this->manager = User::factory()->create(['role' => Role::Manager->value])->tap(fn ($u) => UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
-    $this->inventory = User::factory()->create(['role' => Role::Inventory->value])->tap(fn ($u) => UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
-    $this->cashier = User::factory()->create(['role' => Role::Cashier->value])->tap(fn ($u) => UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $this->outlet->id, 'is_primary' => true]));
+    $this->manager = assignOutlet(User::factory()->create(['role' => Role::Manager->value]), $this->outlet);
+    $this->inventory = assignOutlet(User::factory()->create(['role' => Role::Inventory->value]), $this->outlet);
+    $this->cashier = assignOutlet(User::factory()->create(['role' => Role::Cashier->value]), $this->outlet);
 
     $this->gram = Unit::factory()->create(['code' => 'G', 'dimension' => 'mass']);
     $this->milliliter = Unit::factory()->create(['code' => 'ML', 'dimension' => 'volume']);

@@ -13,11 +13,13 @@ use Symfony\Component\HttpFoundation\Response;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
+
     $this->users = [
         'admin' => User::factory()->create(['role' => Role::Admin->value, 'is_active' => true, 'username' => 'admin_valuation']),
-        'manager' => User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'username' => 'manager_valuation']),
-        'inventory' => User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true, 'username' => 'inventory_valuation']),
-        'cashier' => User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true, 'username' => 'cashier_valuation']),
+        'manager' => assignOutlet(User::factory()->create(['role' => Role::Manager->value, 'is_active' => true, 'username' => 'manager_valuation']), $outlet),
+        'inventory' => assignOutlet(User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true, 'username' => 'inventory_valuation']), $outlet),
+        'cashier' => assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true, 'username' => 'cashier_valuation']), $outlet),
     ];
 
     $this->category = RawMaterialCategory::factory()->create();
@@ -30,8 +32,6 @@ beforeEach(function () {
         'current_stock' => '10',
         'minimum_stock' => '5',
     ]);
-
-    $outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
 
     OutletIngredient::factory()->create([
         'outlet_id' => $outlet->id,
