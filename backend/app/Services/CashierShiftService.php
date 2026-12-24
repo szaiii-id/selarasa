@@ -24,6 +24,7 @@ use App\Models\CashierShiftReconciliation;
 use App\Models\CashierShiftReconciliationNote;
 use App\Models\Outlet;
 use App\Models\Shift;
+use App\Models\User;
 use App\Services\Shift\ShiftReconciliationService;
 use App\Services\Shift\SupervisorPinVerifier;
 use App\Support\BcMath;
@@ -238,6 +239,9 @@ class CashierShiftService
 
         try {
             return DB::transaction(function () use ($shiftSessionId, $fromUserId, $data): CashierShift {
+                // Lock receiver user first (anti AB-BA with replaceUserOutlets).
+                $receiverLocked = User::query()->whereKey($data->toUserId)->lockForUpdate()->first();
+
                 $cashierShift = $this->cashierShiftRepository->findOpenShiftByIdWithLock($shiftSessionId);
 
                 if (! $cashierShift || $cashierShift->status !== CashierShift::STATUS_OPEN || $cashierShift->user_id !== $fromUserId) {
@@ -250,7 +254,7 @@ class CashierShiftService
 
                 $this->assertActiveUser($fromUserId);
 
-                $receiver = $this->userRepository->findById($data->toUserId);
+                $receiver = $receiverLocked ?? $this->userRepository->findById($data->toUserId);
 
                 if (! $receiver || ! $receiver->is_active
                     || ! in_array($receiver->roleValue(), ['admin', 'manager', 'cashier'], true)) {
