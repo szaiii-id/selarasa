@@ -2,6 +2,7 @@
 import { onMounted, computed, ref } from 'vue';
 import { useShiftStore } from '@/features/shifts/stores/shiftStore';
 import { useModal } from '@/shared/composables/useModal';
+import { useActiveOutletStore } from '@/shared/stores/activeOutletStore';
 import type { MasterShift, CashierShift, ForceClosePayload } from '@/features/shifts/types/shift';
 
 import MasterShiftTable from '@/features/shifts/components/MasterShiftTable.vue';
@@ -15,6 +16,14 @@ import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 import ConfirmModal from '@shared/components/ConfirmModal.vue';
 
 const shiftStore = useShiftStore();
+const outletStore = useActiveOutletStore();
+
+const branchLabel = computed(() => {
+  const o = outletStore.activeOutlet;
+  if (!o) return '';
+  const zone = o.timezone === 'Asia/Makassar' ? 'WITA' : o.timezone === 'Asia/Jakarta' ? 'WIB' : o.timezone === 'Asia/Jayapura' ? 'WIT' : o.timezone;
+  return `${o.code} • ${zone}`;
+});
 
 const activeTab = ref<'master' | 'cashier'>('master');
 
@@ -153,6 +162,7 @@ onMounted(() => {
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-surface p-6 rounded-3xl border border-custom-border shadow-sm">
       <div>
         <h1 class="text-2xl font-bold text-text-primary">Shift Management</h1>
+        <span v-if="branchLabel" class="ml-3 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{{ branchLabel }}</span>
         <p class="text-sm text-text-secondary mt-1">Manage master shifts and monitor cashier shift sessions.</p>
       </div>
     </div>
