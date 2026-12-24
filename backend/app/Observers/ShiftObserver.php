@@ -9,54 +9,39 @@ use Illuminate\Support\Facades\Cache;
 
 class ShiftObserver
 {
-    /**
-     * Handle the Shift "created" event.
-     */
     public function created(Shift $shift): void
     {
-        $this->clearCache();
+        $this->clearCache($shift->outlet_id);
     }
 
-    /**
-     * Handle the Shift "updated" event.
-     */
     public function updated(Shift $shift): void
     {
-        $this->clearCache();
+        $this->clearCache($shift->outlet_id);
     }
 
-    /**
-     * Handle the Shift "deleted" event.
-     */
     public function deleted(Shift $shift): void
     {
-        $this->clearCache();
+        $this->clearCache($shift->outlet_id);
     }
 
-    /**
-     * Handle the Shift "restored" event.
-     */
     public function restored(Shift $shift): void
     {
-        $this->clearCache();
+        $this->clearCache($shift->outlet_id);
     }
 
-    /**
-     * Handle the Shift "force deleted" event.
-     */
     public function forceDeleted(Shift $shift): void
     {
-        $this->clearCache();
+        $this->clearCache($shift->outlet_id);
     }
 
-    /**
-     * Centralize cache clearing logic for Master Shifts.
-     * Since shifts are global master data, any change invalidates the global lists.
-     */
-    protected function clearCache(): void
+    protected function clearCache(?int $outletId = null): void
     {
-        // Clear all centralized master shift caches
         Cache::forget('shifts:all');
         Cache::forget('shifts:active');
+
+        if ($outletId !== null) {
+            Cache::forget("shifts:all:outlet:{$outletId}");
+            Cache::forget("shifts:active:outlet:{$outletId}");
+        }
     }
 }

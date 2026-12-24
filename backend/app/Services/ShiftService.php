@@ -35,18 +35,19 @@ class ShiftService
     /**
      * Get all master shifts with enterprise-grade caching and rehydration.
      */
-    public function getAllShifts(): Collection
+    public function getAllShifts(?int $outletId = null): Collection
     {
-        $cacheKey = 'shifts:all';
+        $cacheKey = $outletId !== null ? "shifts:all:outlet:{$outletId}" : 'shifts:all';
 
         /** @var array<int, array<string, mixed>> $cachedShiftsData */
-        $cachedShiftsData = Cache::remember($cacheKey, self::CACHE_TTL, function (): array {
-            $shifts = $this->shiftRepository->getAll();
+        $cachedShiftsData = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($outletId): array {
+            $shifts = $outletId !== null
+                ? $this->shiftRepository->getAllByOutlet($outletId)
+                : $this->shiftRepository->getAll();
 
             return $shifts->map->toArray()->all();
         });
 
-        // Gunakan constructor Eloquent Collection secara langsung
         $rehydratedShifts = array_map(function (array $shiftData): Shift {
             $shift = new Shift;
             $shift->setRawAttributes($shiftData, true);
@@ -59,16 +60,17 @@ class ShiftService
         return new Collection($rehydratedShifts);
     }
 
-    /**
-     * Get all active shifts (useful for dropdowns) with safe caching.
-     */
-    public function getActiveShifts(): Collection
+    public function getActiveShifts(?int $outletId = null): Collection
     {
-        $cacheKey = 'shifts:active';
+        $cacheKey = $outletId !== null ? "shifts:active:outlet:{$outletId}" : 'shifts:active';
 
         /** @var array<int, array<string, mixed>> $cachedShiftsData */
-        $cachedShiftsData = Cache::remember($cacheKey, self::CACHE_TTL, function (): array {
-            $shifts = $this->shiftRepository->getActiveShifts();
+        $cachedShiftsData = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($outletId): array {
+            if ($outletId !== null) {
+                $shifts = $this->shiftRepository->getActiveShiftsByOutlet($outletId);
+            } else {
+                $shifts = $this->shiftRepository->getActiveShifts();
+            }
 
             return $shifts->map->toArray()->all();
         });

@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestControl
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
+use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
@@ -115,6 +116,18 @@ Route::prefix('v1')->group(function () {
 
                 Route::apiResource('users', UserController::class)
                     ->names('test.v1.backoffice.users');
+
+                Route::prefix('users/{user}/outlets')->name('test.v1.backoffice.users.outlets.')->group(function () {
+                    Route::get('/', [UserController::class, 'showOutlets'])->name('show');
+                    Route::put('/', [UserController::class, 'updateOutlets'])->name('update');
+                });
+
+                Route::prefix('outlets')->name('test.v1.backoffice.outlets.')->group(function () {
+                    Route::get('/', [OutletController::class, 'index'])->name('index');
+                    Route::get('/{outlet}', [OutletController::class, 'show'])->whereNumber('outlet')->name('show');
+                    Route::post('/', [OutletController::class, 'store'])->middleware('role:admin')->name('store');
+                    Route::put('/{outlet}', [OutletController::class, 'update'])->whereNumber('outlet')->middleware('role:admin')->name('update');
+                });
 
                 // ==========================================
                 // SHIFT MANAGEMENT (MASTER DATA)
