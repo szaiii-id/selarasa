@@ -29,6 +29,8 @@ import { storeToRefs } from 'pinia';
 import { useActiveOutletStore } from '@/shared/stores/activeOutletStore';
 import { useAuthStore } from '@/shared/stores/authStore';
 
+const STORAGE_KEY = 'selarasa.activeOutletId';
+
 const store = useActiveOutletStore();
 const authStore = useAuthStore();
 const { outlets, activeOutletId, activeOutlet } = storeToRefs(store);
