@@ -51,8 +51,10 @@ vi.mock('@/shared/composables/useModal', () => ({
   })),
 }));
 
+const authState = vi.hoisted(() => ({ role: 'admin' }));
+
 vi.mock('@/shared/stores/authStore', () => ({
-  useAuthStore: () => ({ user: { role: 'admin' } }),
+  useAuthStore: () => ({ user: { role: authState.role } }),
 }));
 
 vi.mock('vue-router', () => ({
@@ -130,6 +132,7 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
+    authState.role = 'admin';
 
     // Reset filter state
     mockFilters.value = {
@@ -634,6 +637,26 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
       const shown = table.props('movements') as StockMovement[];
       expect(shown).toHaveLength(1);
       expect(shown[0]!.id).toBe(1);
+    });
+
+    it('[Happy Path] role inventory tidak menampilkan atau memakai filter sumber biaya', () => {
+      authState.role = 'inventory';
+      const movementStore = useStockMovementStore();
+      movementStore.movements = [
+        createMovement({ id: 1, cost_source: 'purchase' }),
+        createMovement({ id: 2, cost_source: 'wac' }),
+      ];
+      mockFilters.value.cost_source = 'purchase';
+
+      const wrapper = createWrapper();
+
+      expect(
+        wrapper.findComponent({ name: 'MovementFilterBar' }).props('showCostSource')
+      ).toBe(false);
+      const shown = wrapper
+        .findComponent({ name: 'MovementTable' })
+        .props('movements') as StockMovement[];
+      expect(shown).toHaveLength(2);
     });
 
     it('[Happy Path] update:start-date', async () => {

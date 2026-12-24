@@ -100,7 +100,7 @@ describe('WAC visibility for the inventory role', function () {
     it('omits the WAC trail from the preview but keeps variance and approval flags', function () {
         Sanctum::actingAs($this->inventory);
 
-        $this->postJson('/api/v1/backoffice/inventory/movements/preview', [
+        $response = $this->postJson('/api/v1/backoffice/inventory/movements/preview', [
             'raw_material_id' => $this->material->id,
             'movement_type' => 'PURCHASE_IN',
             'input_qty' => '1',
@@ -111,11 +111,30 @@ describe('WAC visibility for the inventory role', function () {
             ->assertStatus(Response::HTTP_OK)
             ->assertJsonMissingPath('data.wac_before')
             ->assertJsonMissingPath('data.wac_after')
+            ->assertJsonMissingPath('data.unit_cost')
+            ->assertJsonMissingPath('data.gross_total_cost')
+            ->assertJsonMissingPath('data.discount_amount')
+            ->assertJsonMissingPath('data.allocated_extra_cost')
+            ->assertJsonMissingPath('data.net_total_cost')
+            ->assertJsonMissingPath('data.cost_source')
             ->assertJsonMissingPath('data.value_before')
             ->assertJsonMissingPath('data.value_delta')
             ->assertJsonMissingPath('data.value_after')
             ->assertJsonPath('data.requires_approval', true)
             ->assertJsonPath('data.variance_percent', '100.00');
+
+        $preview = $response->json('data');
+        foreach ([
+            'wac_before', 'wac_after', 'unit_cost', 'gross_total_cost',
+            'discount_amount', 'allocated_extra_cost', 'net_total_cost',
+            'cost_source', 'value_before', 'value_delta', 'value_after',
+        ] as $field) {
+            expect($preview)->not->toHaveKey($field);
+        }
+        expect($preview)->toHaveKey('stock_before')
+            ->and($preview)->toHaveKey('stock_after')
+            ->and($preview)->toHaveKey('requires_approval')
+            ->and($preview)->toHaveKey('variance_percent');
     });
 
     it('omits the cost trail from a committed movement', function () {

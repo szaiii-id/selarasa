@@ -863,6 +863,25 @@ describe('MovementDetailModal.vue (Component Testing)', () => {
       expect(wrapper.text()).toContain('Nilai persediaan sesudah');
     });
 
+    it('[Happy Path] tidak menampilkan blok biaya bila field biaya tidak dikirim (inventory)', () => {
+      const wrapper = createWrapper({
+        movement: createMovement({
+          movement_type: 'PURCHASE_IN',
+          input_qty: '2.0000',
+          input_unit_id: 2,
+          qty_delta: '24000.0000',
+        }),
+        unitLabels: { 2: 'KARTON', 3: 'ML' },
+      });
+
+      const text = wrapper.text();
+      expect(text).not.toContain('Sumber biaya');
+      expect(text).not.toContain('WAC');
+      expect(text).not.toContain('Nilai persediaan');
+      expect(text).not.toContain('Total biaya bersih');
+      expect(text).toContain('Qty input');
+    });
+
     it('[Happy Path] tautan "Telah Dikoreksi" emit focus-movement', async () => {
       const wrapper = createWrapper({
         movement: ledgerMovement({ reversed_by_movement_id: 88 }),

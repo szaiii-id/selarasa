@@ -65,17 +65,24 @@ class StockMovementController extends Controller
 
         $payload = $preview->toArray();
 
-        // DL-01: valuation numbers and the WAC trail are for admin/manager
-        // only; stock, variance and approval flags stay visible to inventory.
+        // DL-01: the whole cost trail (input totals, effective unit cost,
+        // WAC and valuation snapshots, cost source) is admin/manager only;
+        // stock, variance and approval flags stay visible to inventory.
         $role = $request->user()?->roleValue();
 
         if (! in_array($role, [Role::Admin->value, Role::Manager->value], true)) {
             unset(
                 $payload['wac_before'],
                 $payload['wac_after'],
+                $payload['unit_cost'],
+                $payload['gross_total_cost'],
+                $payload['discount_amount'],
+                $payload['allocated_extra_cost'],
+                $payload['net_total_cost'],
                 $payload['value_before'],
                 $payload['value_delta'],
                 $payload['value_after'],
+                $payload['cost_source'],
             );
         }
 

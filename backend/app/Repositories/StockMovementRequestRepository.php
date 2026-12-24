@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\StockMovementRequestRepositoryInterface;
 use App\Models\StockMovementRequest;
+use App\Support\OutletContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -19,7 +20,8 @@ class StockMovementRequestRepository implements StockMovementRequestRepositoryIn
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
         $query = $this->model->newQuery()
-            ->with(['rawMaterial.category', 'rawMaterial.currentOutletIngredient', 'requestedBy', 'reviewedBy', 'resultingMovement']);
+            ->with(['rawMaterial.category', 'rawMaterial.currentOutletIngredient', 'requestedBy', 'reviewedBy', 'resultingMovement'])
+            ->where('outlet_id', (int) ($filters['outlet_id'] ?? app(OutletContext::class)->id()));
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);

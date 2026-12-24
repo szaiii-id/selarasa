@@ -38,20 +38,21 @@ class StockMovementResource extends JsonResource
             'outlet_id' => $this->outlet_id,
             'input_unit_id' => $this->input_unit_id,
             'input_qty' => $this->input_qty,
-            'cost_input_mode' => $this->cost_input_mode,
-            'gross_total_cost' => $this->gross_total_cost,
-            'discount_amount' => $this->discount_amount,
-            'allocated_extra_cost' => $this->allocated_extra_cost,
-            'net_total_cost' => $this->net_total_cost,
-            // DL-01: the cost trail (snapshot and WAC before/after) is
-            // valuation data, visible to admin/manager only.
+            // DL-01: the cost trail (input totals, unit cost, WAC and
+            // valuation snapshots, cost source) is admin/manager only. The
+            // inventory role receives quantity fields without any Rp values.
+            'cost_input_mode' => $this->when($canViewValuation, $this->cost_input_mode),
+            'gross_total_cost' => $this->when($canViewValuation, $this->gross_total_cost),
+            'discount_amount' => $this->when($canViewValuation, $this->discount_amount),
+            'allocated_extra_cost' => $this->when($canViewValuation, $this->allocated_extra_cost),
+            'net_total_cost' => $this->when($canViewValuation, $this->net_total_cost),
             'unit_cost_snapshot' => $this->when($canViewValuation, $this->unit_cost_snapshot),
             'wac_before' => $this->when($canViewValuation, $this->wac_before),
             'wac_after' => $this->when($canViewValuation, $this->wac_after),
             'value_before' => $this->when($canViewValuation, $this->value_before),
             'value_delta' => $this->when($canViewValuation, $this->value_delta),
             'value_after' => $this->when($canViewValuation, $this->value_after),
-            'cost_source' => $this->cost_source,
+            'cost_source' => $this->when($canViewValuation, $this->cost_source),
             'reference_movement_id' => $this->reference_movement_id,
             'is_reversal' => in_array($this->movement_type, ['REVERSAL', 'SALE_REVERSAL'], true),
             'reversed_by_movement_id' => $this->whenLoaded('reversal', fn () => $this->reversal?->id),

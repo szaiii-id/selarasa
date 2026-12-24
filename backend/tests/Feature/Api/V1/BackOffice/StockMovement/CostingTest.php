@@ -132,6 +132,12 @@ describe('movement preview', function () {
             ->assertJsonPath('data.requires_approval', false)
             ->assertJsonMissingPath('data.wac_before')
             ->assertJsonMissingPath('data.wac_after')
+            ->assertJsonMissingPath('data.unit_cost')
+            ->assertJsonMissingPath('data.gross_total_cost')
+            ->assertJsonMissingPath('data.discount_amount')
+            ->assertJsonMissingPath('data.allocated_extra_cost')
+            ->assertJsonMissingPath('data.net_total_cost')
+            ->assertJsonMissingPath('data.cost_source')
             ->assertJsonMissingPath('data.value_before')
             ->assertJsonMissingPath('data.value_delta')
             ->assertJsonMissingPath('data.value_after');
@@ -140,6 +146,12 @@ describe('movement preview', function () {
 
         expect($preview)->not->toHaveKey('wac_before')
             ->and($preview)->not->toHaveKey('wac_after')
+            ->and($preview)->not->toHaveKey('unit_cost')
+            ->and($preview)->not->toHaveKey('gross_total_cost')
+            ->and($preview)->not->toHaveKey('discount_amount')
+            ->and($preview)->not->toHaveKey('allocated_extra_cost')
+            ->and($preview)->not->toHaveKey('net_total_cost')
+            ->and($preview)->not->toHaveKey('cost_source')
             ->and($preview)->not->toHaveKey('value_before')
             ->and($preview)->not->toHaveKey('value_delta')
             ->and($preview)->not->toHaveKey('value_after');

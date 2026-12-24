@@ -186,13 +186,17 @@ describe('MovementPreviewPanel', () => {
     expect(wrapper.text()).toContain('masih dalam ambang batas');
   });
 
-  it('menyembunyikan nilai persediaan dari role inventory tetapi tetap menampilkan WAC', () => {
+  it('menyembunyikan seluruh angka biaya, WAC, dan nilai dari role inventory', () => {
     const wrapper = createWrapper({ preview: preview(), userRole: 'inventory' });
 
     const text = wrapper.text();
-    expect(text).toContain('Rp 12.500');
+    expect(text).not.toContain('Rp');
+    expect(text).not.toContain('Biaya efektif');
+    expect(text).not.toContain('WAC');
     expect(text).not.toContain('Nilai persediaan');
-    expect(text).not.toContain('Rp 350.000');
+    expect(text).not.toContain('Total nota bersih');
+    expect(text).toContain('2 KARTON');
+    expect(text).toContain('24 KG');
   });
 
   it('menampilkan error anomaly_acknowledged dari server', () => {

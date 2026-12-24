@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Contracts\Repositories\StockMovementRepositoryInterface;
 use App\Models\StockMovement;
+use App\Support\OutletContext;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -34,7 +35,8 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     {
         // Load relations to avoid N+1 issues. The nested material balance is
         // needed for its stock fields (the legacy columns are deprecated).
-        $query = $this->model->with(['rawMaterial.currentOutletIngredient', 'user', 'reversal:id,reference_movement_id,movement_type']);
+        $query = $this->model->with(['rawMaterial.currentOutletIngredient', 'user', 'reversal:id,reference_movement_id,movement_type'])
+            ->where('outlet_id', $this->resolveOutletId($filters));
 
         if (! empty($filters['raw_material_id'])) {
             $query->where('raw_material_id', $filters['raw_material_id']);
@@ -78,6 +80,7 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     public function getByRawMaterialId(int $rawMaterialId, ?int $perPage = null): Collection|LengthAwarePaginator
     {
         $query = $this->model->with('user')
+            ->where('outlet_id', app(OutletContext::class)->id())
             ->where('raw_material_id', $rawMaterialId)
             ->recent();
 
@@ -111,6 +114,7 @@ class StockMovementRepository implements StockMovementRepositoryInterface
     {
         $query = $this->model->newQuery()
             ->with(['user', 'inputUnit', 'reversal:id,reference_movement_id,movement_type'])
+            ->where('outlet_id', $this->resolveOutletId($filters))
             ->where('raw_material_id', $rawMaterialId);
 
         if (! empty($filters['start_date'])) {
@@ -156,5 +160,17 @@ class StockMovementRepository implements StockMovementRepositoryInterface
             ->value('unit_cost_snapshot');
 
         return $cost !== null ? (string) $cost : null;
+    }
+
+    /**
+     * Every movement query must be scoped to one outlet. Callers pass the
+     * resolved OutletContext id; fall back to it so a forgotten filter can
+     * never turn the audit trail into a cross-outlet query.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function resolveOutletId(array $filters): int
+    {
+        return (int) ($filters['outlet_id'] ?? app(OutletContext::class)->id());
     }
 }

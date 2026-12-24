@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Models\Outlet;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,6 +15,7 @@ beforeEach(function () {
     $this->inventory = User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true, 'username' => 'inventory_sanitize']);
 
     $this->movement = StockMovement::factory()->create([
+        'outlet_id' => Outlet::query()->where('code', Outlet::DEFAULT_CODE)->value('id'),
         'movement_type' => 'PURCHASE_IN',
         'value_before' => '100000',
         'value_delta' => '50000',
