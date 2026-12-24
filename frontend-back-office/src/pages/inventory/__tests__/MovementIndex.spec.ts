@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, RouterLinkStub } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import MovementIndex from '../MovementIndex.vue';
 import { useStockMovementStore } from '@/features/inventory/movements/stores/stockMovementStore';
@@ -57,10 +57,14 @@ vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: () => ({ user: { role: authState.role } }),
 }));
 
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ query: {} }),
-  useRouter: () => ({ replace: vi.fn() }),
-}));
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-router')>();
+  return {
+    ...actual,
+    useRoute: () => ({ query: {} }),
+    useRouter: () => ({ replace: vi.fn() }),
+  };
+});
 
 // ⚠️ TIDAK MOCK STORE — pakai store asli dari Pinia
 // Kita spy method-nya setelah setActivePinia
@@ -122,6 +126,7 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
           MovementDetailModal: true,
           MovementReversalModal: true,
           SuccessModal: true,
+          RouterLink: RouterLinkStub,
           Teleport: true,
           Transition: false,
         },
@@ -176,6 +181,15 @@ describe('MovementIndex.vue (Page Integration Testing)', () => {
       const wrapper = createWrapper();
 
       expect(wrapper.text()).toContain('REVERSAL');
+    });
+
+    it('[Happy Path] menyediakan link pintas ke Laporan Inventory', () => {
+      const wrapper = createWrapper();
+
+      const link = wrapper.findComponent(RouterLinkStub);
+      expect(link.exists()).toBe(true);
+      expect(link.props('to')).toBe('/reports/inventory');
+      expect(link.text()).toContain('Laporan Inventory');
     });
 
     it('[Happy Path] root punya class flex flex-col gap-6', () => {

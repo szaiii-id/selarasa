@@ -59,4 +59,25 @@ describe('BackofficeSidebar.vue — Pengaturan Outlet menu', () => {
     const wrapper = await mountSidebar();
     expect(wrapper.text()).not.toContain('Pengaturan Outlet');
   });
+
+  it('shows Laporan Inventory to inventory but not the financial Laporan link', async () => {
+    mockRole.value = 'inventory';
+    const wrapper = await mountSidebar();
+    const hrefs = wrapper.findAll('a').map((anchor) => anchor.attributes('href'));
+
+    expect(hrefs).toContain('/reports/inventory');
+    expect(hrefs).not.toContain('/reports');
+    expect(wrapper.text()).toContain('Laporan Inventory');
+  });
+
+  it('shows both Laporan and Laporan Inventory to admin and manager', async () => {
+    for (const role of ['admin', 'manager'] as const) {
+      mockRole.value = role;
+      const wrapper = await mountSidebar();
+      const hrefs = wrapper.findAll('a').map((anchor) => anchor.attributes('href'));
+
+      expect(hrefs).toContain('/reports');
+      expect(hrefs).toContain('/reports/inventory');
+    }
+  });
 });

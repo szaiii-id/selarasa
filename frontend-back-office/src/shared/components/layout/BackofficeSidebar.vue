@@ -35,6 +35,12 @@ const canManageOrders = computed(
   () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
 );
 
+// Laporan inventory adalah laporan operasional (bukan finansial): ketiga
+// role gudang boleh membukanya.
+const canAccessInventoryReports = computed(() =>
+  ['admin', 'manager', 'inventory'].includes(authStore.user?.role || '')
+);
+
 const canAccessInventory = computed(() =>
   ['admin', 'manager', 'inventory'].includes(authStore.user?.role || '')
 );
@@ -191,6 +197,30 @@ const { count: lowStockCount } = useLowStockAlert();
         >
           <path d="M3 3v18h18" />
           <path d="M7 14l4-4 3 3 5-6" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
+    <!-- Laporan Inventory (operasional, admin/manager/inventory) -->
+    <SidebarNavLink
+      v-if="canAccessInventoryReports"
+      to="/reports/inventory"
+      label="Laporan Inventory"
+    >
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+          <rect x="9" y="3" width="6" height="4" rx="1" />
+          <path d="M8 12h8M8 16h5" />
         </svg>
       </template>
     </SidebarNavLink>

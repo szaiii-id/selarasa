@@ -1,3 +1,5 @@
+import type { UserRole } from './auth';
+
 /**
  * Back Office report contracts shared with the BO app and its tests.
  * Mirrors PRD-SR-REP-001; money is always a 2-decimal bcmath string.
@@ -244,4 +246,278 @@ export interface InventoryOverview {
   movements_today_counts: Record<string, number>;
   active_products_count: number;
   active_variants_count: number;
+}
+
+// ==========================================
+// INVENTORY OPERATIONAL REPORTS (PRD-SR-REP-002)
+// ==========================================
+
+export type InventoryReportTab = 'ringkasan' | 'opname' | 'waste' | 'kartu-stok';
+
+export type InventoryReportExportType = 'summary' | 'adjustments' | 'waste' | 'stock-card';
+
+export type InventoryAdjustmentDirection = 'all' | 'surplus' | 'deficit';
+
+export interface InventoryReportFilters {
+  preset?: ReportPreset;
+  date_from?: string;
+  date_to?: string;
+  category_id?: number;
+  search?: string;
+  only_with_movements?: boolean;
+  raw_material_id?: number;
+  direction?: InventoryAdjustmentDirection;
+  include_reversed?: boolean;
+  movement_type?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export interface InventoryUnvaluedFields {
+  unvalued_movements_count?: number;
+  has_legacy_unvalued?: boolean;
+}
+
+export interface InventoryMovementUser {
+  id: string;
+  name: string;
+  role: UserRole;
+}
+
+export interface InventorySummaryRow extends InventoryUnvaluedFields {
+  raw_material_id: number;
+  sku: string;
+  name: string;
+  category_id: number | null;
+  category_name: string | null;
+  base_unit_code: string | null;
+  opening_qty: string;
+  inbound_qty: string;
+  sale_out_qty: string;
+  waste_out_qty: string;
+  manual_out_qty: string;
+  adjustment_qty: string;
+  reversal_qty: string;
+  net_change_qty: string;
+  closing_qty: string;
+  movement_count: number;
+  opening_value?: string | null;
+  value_delta?: string | null;
+  closing_value?: string | null;
+}
+
+export interface InventorySummaryTotals extends InventoryUnvaluedFields {
+  material_count: number;
+  movement_count: number;
+  opening_qty: string;
+  inbound_qty: string;
+  sale_out_qty: string;
+  waste_out_qty: string;
+  manual_out_qty: string;
+  adjustment_qty: string;
+  reversal_qty: string;
+  net_change_qty: string;
+  closing_qty: string;
+  opening_value?: string | null;
+  value_delta?: string | null;
+  closing_value?: string | null;
+}
+
+export interface InventorySummaryResponse {
+  period: ReportPeriod;
+  totals: InventorySummaryTotals;
+  summary?: InventorySummaryTotals;
+  data: InventorySummaryRow[];
+  meta: ReportMeta;
+}
+
+export interface InventoryCostSnapshotFields {
+  unit_cost_snapshot?: string | null;
+  value_before?: string | null;
+  value_delta?: string | null;
+  value_after?: string | null;
+  gross_total_cost?: string | null;
+  discount_amount?: string | null;
+  allocated_extra_cost?: string | null;
+  net_total_cost?: string | null;
+  wac_before?: string | null;
+  wac_after?: string | null;
+  cost_source?: string | null;
+  cost_input_mode?: string | null;
+  is_unvalued?: boolean;
+}
+
+export interface InventoryAdjustmentRow extends InventoryCostSnapshotFields {
+  id: number;
+  raw_material_id: number;
+  sku: string;
+  material_name: string;
+  category_id: number | null;
+  category_name: string | null;
+  movement_type: string;
+  qty_system: string;
+  qty_actual: string;
+  variance_qty: string;
+  direction: 'surplus' | 'deficit' | 'neutral';
+  reason: string;
+  reference_id: string | null;
+  is_reversed: boolean;
+  reversed_by_movement_id: number | null;
+  user_id: string | null;
+  user_name: string | null;
+  approved_by: string | null;
+  approver_name: string | null;
+  user: InventoryMovementUser | null;
+  approver: { id: string; name: string } | null;
+  created_at: string | null;
+  created_at_local: string | null;
+}
+
+export interface InventoryAdjustmentTotals extends InventoryUnvaluedFields {
+  adjustment_count: number;
+  surplus_count: number;
+  deficit_count: number;
+  total_surplus_qty: string;
+  total_deficit_qty: string;
+  net_variance_qty: string;
+  value_delta?: string | null;
+}
+
+export interface InventoryAdjustmentsResponse {
+  period: ReportPeriod;
+  totals: InventoryAdjustmentTotals;
+  summary?: InventoryAdjustmentTotals;
+  data: InventoryAdjustmentRow[];
+  meta: ReportMeta;
+}
+
+export interface InventoryWasteValueFields extends InventoryUnvaluedFields {
+  gross_waste_value?: string | null;
+  reversed_waste_value?: string | null;
+  net_waste_value?: string | null;
+}
+
+export interface InventoryWasteKpis extends InventoryWasteValueFields {
+  waste_count: number;
+  reversed_count: number;
+  gross_waste_qty: string;
+  reversed_waste_qty: string;
+  net_waste_qty: string;
+  net_sale_out_qty: string;
+  waste_rate_percent: string | null;
+}
+
+export interface InventoryWasteRow extends InventoryCostSnapshotFields {
+  id: number;
+  raw_material_id: number;
+  sku: string;
+  material_name: string;
+  category_id: number | null;
+  category_name: string | null;
+  movement_type: string;
+  waste_qty: string;
+  reversed_qty: string;
+  net_waste_qty: string;
+  is_reversed: boolean;
+  reversed_by_movement_id: number | null;
+  reason: string;
+  reference_id: string | null;
+  user_id: string | null;
+  user_name: string | null;
+  user: InventoryMovementUser | null;
+  created_at: string | null;
+  created_at_local: string | null;
+}
+
+export interface InventoryWasteDriverRow extends InventoryWasteValueFields {
+  raw_material_id: number;
+  sku: string;
+  material_name: string;
+  category_id: number | null;
+  category_name: string | null;
+  waste_count: number;
+  gross_waste_qty: string;
+  reversed_waste_qty: string;
+  net_waste_qty: string;
+}
+
+export interface InventoryWasteReasonRow extends InventoryWasteValueFields {
+  reason: string;
+  waste_count: number;
+  gross_waste_qty: string;
+  reversed_waste_qty: string;
+  net_waste_qty: string;
+}
+
+export interface InventoryWasteTrendRow extends InventoryWasteValueFields {
+  date: string;
+  label: string;
+  gross_waste_qty: string;
+  reversed_waste_qty: string;
+  net_waste_qty: string;
+  net_sale_out_qty: string;
+  waste_rate_percent: string | null;
+}
+
+export interface InventoryWasteResponse {
+  period: ReportPeriod;
+  kpis: InventoryWasteKpis;
+  summary?: InventoryWasteKpis;
+  top_waste_drivers: InventoryWasteDriverRow[];
+  top_drivers?: InventoryWasteDriverRow[];
+  by_reason: InventoryWasteReasonRow[];
+  reason_breakdown?: InventoryWasteReasonRow[];
+  trend: InventoryWasteTrendRow[];
+  data: InventoryWasteRow[];
+  meta: ReportMeta;
+}
+
+export interface InventoryStockCardMaterial {
+  raw_material_id: number;
+  sku: string;
+  name: string;
+  category_id: number | null;
+  category_name: string | null;
+  base_unit_code: string | null;
+}
+
+export interface InventoryStockCardRow extends InventoryCostSnapshotFields {
+  id: number;
+  created_at: string | null;
+  created_at_local: string | null;
+  movement_type: string;
+  raw_material_id: number;
+  sku: string;
+  material_name: string;
+  category_id: number | null;
+  category_name: string | null;
+  qty_delta: string;
+  balance_before: string;
+  balance_after: string;
+  reason: string;
+  reference_id: string | null;
+  reference_movement_id: number | null;
+  is_reversal: boolean;
+  reversed_by_movement_id: number | null;
+  user_id: string | null;
+  user_name: string | null;
+  user: InventoryMovementUser | null;
+}
+
+export interface InventoryStockCardResponse {
+  period: ReportPeriod;
+  material: InventoryStockCardMaterial;
+  period_opening_qty: string;
+  period_closing_qty: string;
+  opening_qty?: string;
+  closing_qty?: string;
+  period_opening_value?: string | null;
+  period_closing_value?: string | null;
+  opening_value?: string | null;
+  closing_value?: string | null;
+  value_delta?: string | null;
+  unvalued_movements_count?: number;
+  has_legacy_unvalued?: boolean;
+  data: InventoryStockCardRow[];
+  meta: ReportMeta;
 }

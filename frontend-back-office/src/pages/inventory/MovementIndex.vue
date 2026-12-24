@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, watch, computed, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useStockMovementStore } from '@/features/inventory/movements/stores/stockMovementStore';
 import { useCostApprovalStore } from '@/features/inventory/approvals/stores/costApprovalStore';
@@ -404,6 +405,16 @@ onMounted(() => {
     <!-- PAGE HEADER                                -->
     <!-- ========================================== -->
     <MovementPageHeader @add="handleAddMovement" />
+
+    <div class="-mt-3 flex justify-end">
+      <RouterLink
+        to="/reports/inventory"
+        data-testid="inventory-report-shortcut"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-custom-border bg-surface px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/5"
+      >
+        Laporan Inventory
+      </RouterLink>
+    </div>
 
     <!-- ========================================== -->
     <!-- IMMUTABLE BANNER                           -->

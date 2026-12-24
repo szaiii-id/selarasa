@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { reportApi } from '@/features/reports/api/reportApi';
+import {
+  getCsvExportErrorMessage,
+  resolveDownloadFilename,
+  triggerBlobDownload,
+} from '@/features/reports/utils/csvDownload';
 import { getErrorMessage } from '@shared/utils/getErrorMessage';
 import type {
   DashboardReport,
@@ -115,17 +120,11 @@ export const useReportStore = defineStore('report', () => {
     try {
       const response = await reportApi.exportCsv(type, filters.value);
       const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `laporan-${type}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      const filename = resolveDownloadFilename(response.headers, `laporan-${type}.csv`);
+      triggerBlobDownload(blob, filename);
       return true;
     } catch (error: unknown) {
-      errorMessage.value = getErrorMessage(error, 'Gagal mengekspor laporan.');
+      errorMessage.value = await getCsvExportErrorMessage(error, 'Gagal mengekspor laporan.');
       return false;
     }
   };
