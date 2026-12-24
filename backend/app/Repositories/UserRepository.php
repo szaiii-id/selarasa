@@ -59,6 +59,11 @@ class UserRepository implements UserRepositoryInterface
         return User::find($id);
     }
 
+    public function findByIdForShare(string $id): ?User
+    {
+        return User::query()->whereKey($id)->lockForUpdate()->first();
+    }
+
     /**
      * Find a user by their username.
      */

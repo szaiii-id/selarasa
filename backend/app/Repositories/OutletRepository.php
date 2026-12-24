@@ -14,6 +14,16 @@ class OutletRepository implements OutletRepositoryInterface
         protected Outlet $model
     ) {}
 
+    public function findById(int $id): ?Outlet
+    {
+        return $this->model->newQuery()->find($id);
+    }
+
+    public function findByIdForShare(int $id): ?Outlet
+    {
+        return $this->model->newQuery()->whereKey($id)->lockForUpdate()->first();
+    }
+
     public function default(): Outlet
     {
         return $this->model->newQuery()->firstOrCreate(

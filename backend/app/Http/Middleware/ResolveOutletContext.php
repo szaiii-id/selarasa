@@ -82,16 +82,7 @@ final class ResolveOutletContext
         }
 
         if ($outlet === null) {
-            // Backward-compat: legacy users with no assignments fall back to default outlet.
-            $hasAnyAssignment = $user->userOutlets()->exists();
-            if (! $hasAnyAssignment) {
-                $outlet = \App\Models\Outlet::query()->where('code', \App\Models\Outlet::DEFAULT_CODE)->first()
-                    ?? \App\Models\Outlet::query()->where('is_active', true)->orderBy('code')->first();
-            }
-
-            if ($outlet === null) {
-                abort(403, 'no_assigned_outlet');
-            }
+            abort(403, 'no_assigned_outlet');
         }
 
         $this->outletContext->useOutlet($outlet);

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Contracts\Repositories\CashierShiftRepositoryInterface;
 use App\Contracts\Repositories\OutletReconciliationSettingRepositoryInterface;
+use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\UserRepositoryInterface;
 use App\DTOs\CloseShiftData;
 use App\DTOs\ForceCloseShiftData;
@@ -52,6 +53,7 @@ class CashierShiftService
         protected SupervisorPinVerifier $supervisorPins,
         protected OutletReconciliationSettingRepositoryInterface $reconciliationSettings,
         protected ?OutletAccessService $outletAccess = null,
+        protected ?OutletRepositoryInterface $outletRepository = null,
     ) {}
 
     protected function outletAccess(): OutletAccessService
@@ -134,7 +136,7 @@ class CashierShiftService
             }
         }
 
-        $outlet = \App\Models\Outlet::query()->find($outletId);
+        $outlet = Outlet::query()->find($outletId);
 
         if ($outlet !== null && ! $outlet->is_active) {
             throw new ConflictHttpException('outlet_inactive');
@@ -142,7 +144,7 @@ class CashierShiftService
 
         // Validate master shift belongs to outlet (if provided).
         if ($data->shiftId > 0) {
-            $masterShift = \App\Models\Shift::query()->find($data->shiftId);
+            $masterShift = Shift::query()->find($data->shiftId);
 
             if ($masterShift !== null && ! $masterShift->is_active) {
                 throw new ConflictHttpException('shift_inactive');

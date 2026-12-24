@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\Role;
+use App\Models\Outlet;
 use App\Models\User;
+use App\Models\UserOutlet;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\Sanctum;
@@ -10,11 +12,20 @@ use Symfony\Component\HttpFoundation\Response;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $outlet = Outlet::query()->firstOrCreate(
+        ['code' => 'OUTLET-01'],
+        ['name' => 'Outlet Utama', 'timezone' => 'Asia/Makassar', 'is_active' => true]
+    );
+
     $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true]);
     $this->manager = User::factory()->create(['role' => Role::Manager->value, 'is_active' => true]);
     $this->cashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
     $this->inventory = User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true]);
     $this->target = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+
+    foreach ([$this->manager, $this->cashier, $this->inventory, $this->target] as $u) {
+        UserOutlet::factory()->create(['user_id' => $u->id, 'outlet_id' => $outlet->id, 'is_primary' => true]);
+    }
 });
 
 dataset('user_management_allowed', [
