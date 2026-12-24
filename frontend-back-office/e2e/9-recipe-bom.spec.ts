@@ -457,8 +457,13 @@ test.beforeAll(async ({ browser }) => {
 
     // The overview list can still serve the previous page while the search
     // request lands: re-apply the filter until both rows are really there.
+    // Clear the rate limiter bucket each attempt too: the long UI setup above
+    // shares admin's 60/min bucket with every page's initial data requests.
     await expect(async () => {
-      await recipeSearchInput(page).fill(PRODUCT_NAME);
+      clearBackendCache();
+      const search = recipeSearchInput(page);
+      await search.fill('');
+      await search.fill(PRODUCT_NAME);
       await expect(linkA).toBeVisible({ timeout: 5000 });
       await expect(linkB).toBeVisible({ timeout: 5000 });
     }).toPass({ timeout: 60000 });

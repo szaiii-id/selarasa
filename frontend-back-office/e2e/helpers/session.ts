@@ -13,7 +13,19 @@ export async function loginAs(
   password: string = DEMO_PASSWORD,
 ): Promise<void> {
   await page.context().clearCookies();
-  await page.goto('/login', { waitUntil: 'networkidle', timeout: 30000 });
+
+  // Clearing cookies can make an in-flight request from the previous page
+  // return 401, whose interceptor calls window.location.replace('/login')
+  // while goto() is still navigating. Retry the aborted navigation.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await page.goto('/login', { waitUntil: 'networkidle', timeout: 30000 });
+      break;
+    } catch (error) {
+      if (attempt >= 3) throw error;
+      await page.waitForLoadState('domcontentloaded').catch(() => undefined);
+    }
+  }
 
   const usernameInput = page.locator('input[placeholder="Enter your username"]');
   await expect(usernameInput).toBeVisible({ timeout: 15000 });
