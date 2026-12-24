@@ -168,7 +168,7 @@ const proforma = async (): Promise<void> => {
       </header>
 
       <div class="flex-1 overflow-y-auto p-5 space-y-5">
-        <p v-if="diningStore.error" class="rounded-xl border border-error/30 bg-error/5 p-3 text-[11px] font-semibold text-error">
+        <p v-if="diningStore.error" data-testid="dining-error" class="rounded-xl border border-error/30 bg-error/5 p-3 text-[11px] font-semibold text-error">
           {{ diningStore.error.message }}
         </p>
 
@@ -235,6 +235,7 @@ const proforma = async (): Promise<void> => {
 
           <button
             type="button"
+            data-testid="fire-submit"
             class="mt-3 w-full rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-surface disabled:opacity-40"
             :disabled="drafts.length === 0 || diningStore.isSubmitting"
             @click="fire"
@@ -257,6 +258,7 @@ const proforma = async (): Promise<void> => {
                 <button
                   v-if="item.status === 'fired'"
                   type="button"
+                  data-testid="void-item-trigger"
                   class="text-[10px] font-semibold text-error"
                   @click="voidingItemId = item.id"
                 >
@@ -274,7 +276,7 @@ const proforma = async (): Promise<void> => {
                   <input v-model="approvalPin" type="password" maxlength="6" placeholder="PIN" class="w-24 rounded-lg border border-custom-border px-2 py-1 text-[11px]" />
                 </div>
                 <div class="flex gap-2">
-                  <button type="button" class="rounded-lg bg-error px-3 py-1 text-[10px] font-bold text-white disabled:opacity-40" :disabled="voidReason.trim().length < 5" @click="submitVoid">Konfirmasi Void</button>
+                  <button type="button" data-testid="void-confirm" class="rounded-lg bg-error px-3 py-1 text-[10px] font-bold text-white disabled:opacity-40" :disabled="voidReason.trim().length < 5" @click="submitVoid">Konfirmasi Void</button>
                   <button type="button" class="rounded-lg border border-custom-border px-3 py-1 text-[10px]" @click="voidingItemId = null">Batal</button>
                 </div>
               </div>
@@ -290,7 +292,7 @@ const proforma = async (): Promise<void> => {
               <option :value="null">-- Hold / Takeaway --</option>
               <option v-for="table in availableTables" :key="table.id" :value="table.id">{{ table.name }}</option>
             </select>
-            <button type="button" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold" @click="move">Pindahkan</button>
+            <button type="button" data-testid="move-submit" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold" @click="move">Pindahkan</button>
           </div>
 
           <div class="space-y-2">
@@ -303,20 +305,20 @@ const proforma = async (): Promise<void> => {
               <input v-model="approvalUsername" placeholder="Supervisor (bila printed)" class="flex-1 rounded-lg border border-custom-border px-2 py-1 text-[11px]" />
               <input v-model="approvalPin" type="password" maxlength="6" placeholder="PIN" class="w-20 rounded-lg border border-custom-border px-2 py-1 text-[11px]" />
             </div>
-            <button type="button" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold" @click="merge">Gabungkan</button>
+            <button type="button" data-testid="merge-submit" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold" :disabled="drafts.length > 0" @click="merge">Gabungkan</button>
           </div>
         </section>
       </div>
 
       <footer class="flex flex-wrap gap-2 border-t border-custom-border p-4">
-        <button type="button" class="rounded-xl border border-custom-border px-3 py-2 text-[11px] font-semibold" @click="proforma">
+        <button type="button" data-testid="print-proforma" class="rounded-xl border border-custom-border px-3 py-2 text-[11px] font-semibold" :disabled="drafts.length > 0 || diningStore.isSubmitting" @click="proforma">
           Cetak Bill Sementara
           <span v-if="bill.proforma.needs_reprint" class="ml-1 rounded-full bg-warning/10 px-2 py-0.5 text-[9px] text-warning">Perlu Cetak Ulang</span>
         </button>
-        <button type="button" class="rounded-xl border border-error/30 px-3 py-2 text-[11px] font-semibold text-error" @click="cancelling = !cancelling">
+        <button type="button" data-testid="cancel-bill-trigger" class="rounded-xl border border-error/30 px-3 py-2 text-[11px] font-semibold text-error" @click="cancelling = !cancelling">
           Batal Bill
         </button>
-        <button type="button" class="ml-auto rounded-xl bg-primary px-5 py-2 text-xs font-bold text-surface" @click="emit('settle', bill.id)">
+        <button type="button" data-testid="settle-submit" class="ml-auto rounded-xl bg-primary px-5 py-2 text-xs font-bold text-surface disabled:opacity-40" :disabled="drafts.length > 0 || diningStore.isSubmitting" @click="emit('settle', bill.id)">
           Bayar / Settle
         </button>
 

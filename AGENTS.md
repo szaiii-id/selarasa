@@ -34,9 +34,21 @@ SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue S
 - All API routes are versioned under `/api/v1` in `routes/api.php`, split into shared auth, `/backoffice/*` (admin, manager, inventory) and `/pos/*` (admin, manager, cashier). Access uses the `role:` and `active` middleware aliases registered in `bootstrap/app.php`.
 - Layering is Controller -> Service -> Repository. Repositories implement interfaces in `app/Contracts/Repositories` and are bound in `app/Providers/RepositoryServiceProvider.php`; register new bindings there.
 - Auth is Sanctum **SPA cookie** auth (`statefulApi()`), not bearer tokens. Clients fetch `/sanctum/csrf-cookie` first; `src/api/authApi.ts` derives that URL by stripping `/api/v1` from `VITE_API_BASE_URL`.
-- Rate limiters live in `AppServiceProvider`: `auth-strict` 5/min, `api` 60/min, `pin-verification` 5/min. They are active in tests; auth tests call `RateLimiter::clear(...)` in `beforeEach`, so do the same for new ones.
+- Rate limiters live in `AppServiceProvider`: `auth-strict` (5/min per username+IP, plus 30/min per IP), `api` (60/min), `pos-catalog` & `catalog-preview` (120/min), `report-export` (10/min), and `pin-verification` (conditional dual cap: 5/min per actor+target supervisor, 10/min per actor). They are active in tests; auth tests call `RateLimiter::clear(...)` in `beforeEach`, so do the same for new ones.
 - `routes/api_testing.php` duplicates the API surface without throttling for k6; it is mounted at `/api-test/v1` only outside production (`bootstrap/app.php`). When adding an endpoint, update both route files.
 - Model observers (`User`, `Shift`, `RawMaterialCategory`) are registered in `AppServiceProvider`.
+
+## Scope Pengaturan Outlet (empat tabel terpisah)
+
+- `outlet_sales_channels` → pajak, service charge, komisi, tax-inclusive (di katalog/channel).
+- `outlet_reconciliation_settings` → kebijakan blind close & ambang variance/approval kas keluar (di Shift Management).
+- `outlet_payment_settings` → metode bayar aktif, pembulatan tunai, aturan referensi & batas split (di Shift Management).
+- `outlet_dining_settings` → kebijakan Open Bill saja: `enforce_stock_soft_check`, `require_pin_for_reprint`, `allow_hold_without_table` (di `/dining`).
+
+## Cancel POS vs Force-Cancel BO
+
+- `cancel` di POS: wajib PIN supervisor untuk `cashier` bila bill `fired`/`printed`; sama berlaku untuk void item `fired`, merge bill `printed`, dan reprint bila diaktifkan. `admin`/`manager` tidak memerlukan PIN tambahan.
+- `force-cancel` di BO: aksi `admin`/`manager` (tanpa PIN), wajib alasan + `expected_version`.
 - Pest feature tests opt into `RefreshDatabase` per file (`uses(RefreshDatabase::class)`); it is not global in `tests/Pest.php`.
 
 ## Frontend notes
@@ -46,10 +58,11 @@ SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue S
 - Folder convention (Hybrid): route entries stay in `src/pages/`, domain code in `src/features/<domain>/<layer>/`, cross-feature code in `src/shared/`. Keep folders ≤4 levels under `features/`, create only layers that are used, no barrel `index.ts`, and keep tests colocated. POS and back office use the same convention; `frontend-shared` specs run from both apps' Vitest configs. Auth API/store (and POS `sessionStore`) live in each app's `src/shared/` so shared layouts/components do not import `features/`.
 - `.env` files are local, not committed: set `VITE_API_BASE_URL` (e.g. `http://selarasa:8000/api/v1`) and `VITE_APP_NAME`. The dev server only allows host `selarasa` (`allowedHosts`).
 - HTTP goes through `src/shared/api/axios.ts` (built on `frontend-shared/src/http/createApiClient.ts`); unit tests mock it (`vi.mock` / axios-mock-adapter) and never need a backend. Tests live in `__tests__/` directories next to the source.
-- POS `/home` still uses dummy products and a simulated checkout (now an in-app notice, no `alert()`); there are no product/order/transaction tables yet, so don't go looking for an order module.
+- POS `/home` uses the real catalog (channels, categories, products, modifiers) and the live order engine: split payment & rounding, Open Bill & dining tables, shift/Z-Report, dashboard & reports are all active. There is no master-data module for `supplier` (suppliers are only referenced as free-text reasons in stock movements).
 
 ## CI
 
 - One workflow per app in `.github/workflows/`, path-filtered (`backend/**`, `frontend-pos/**`, `frontend-back-office/**`) on pushes/PRs to `main`.
-- Frontend workflows boot the `backend_test` container, run `npx vitest run`, build, then Playwright E2E.
+- Backend CI mencakup gate **Scramble OpenAPI diff** (`openapi.json` vs `openapi.ci.json`).
+- Frontend workflows boot the `backend_test` container, run `npx vitest run`, build, then **Playwright E2E** (POS & BO).
 - k6 load tests run only via manual `workflow_dispatch`; scripts are in `backend/tests/Load/`.
