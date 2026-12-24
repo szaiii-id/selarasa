@@ -17,8 +17,8 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->admin = User::factory()->create(['role' => Role::Admin->value, 'is_active' => true]);
-    $this->manager = User::factory()->create(['role' => Role::Manager->value, 'is_active' => true]);
-    $this->inventory = User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true]);
+    $this->manager = assignOutlet(User::factory()->create(['role' => Role::Manager->value, 'is_active' => true]));
+    $this->inventory = assignOutlet(User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true]));
 
     $this->key = fn (): string => (string) Str::uuid();
 });

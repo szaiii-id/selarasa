@@ -33,4 +33,19 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
         ];
     }
+
+    /**
+     * Assign the created user to an outlet (opt-in, for single-outlet tests).
+     */
+    public function assignedTo(\App\Models\Outlet|int $outlet, bool $isPrimary = true): static
+    {
+        return $this->afterCreating(function (\App\Models\User $user) use ($outlet, $isPrimary) {
+            $outletId = $outlet instanceof \App\Models\Outlet ? $outlet->id : $outlet;
+
+            \App\Models\UserOutlet::query()->firstOrCreate(
+                ['user_id' => $user->id, 'outlet_id' => $outletId],
+                ['is_primary' => $isPrimary]
+            );
+        });
+    }
 }

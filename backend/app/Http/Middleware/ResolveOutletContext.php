@@ -58,7 +58,8 @@ final class ResolveOutletContext
 
         // Fallback: primary / first active outlet.
         if ($user->roleValue() === 'admin') {
-            $outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->first();
+            $defaultCode = (string) config('outlet.default_code', Outlet::DEFAULT_CODE);
+            $outlet = Outlet::query()->where('code', $defaultCode)->first();
 
             if ($outlet === null || ! $outlet->is_active) {
                 $outlet = Outlet::query()->where('is_active', true)->orderBy('code')->first();

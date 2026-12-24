@@ -144,6 +144,7 @@ it('preserves the outlet on a force close', function () {
     ]);
 
     Sanctum::actingAs($this->admin);
+    ($this->useOutlet)($this->outletB);
 
     $this->withHeader('Idempotency-Key', (string) Str::uuid())
         ->postJson("/api/v1/backoffice/cashier-shifts/{$shift->id}/force-close", [

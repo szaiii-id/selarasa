@@ -122,3 +122,21 @@ function mockCashierShift(array $attributes = [])
 
     return $shift;
 }
+
+function assignOutlet(\App\Models\User $user, \App\Models\Outlet|int|null $outlet = null, bool $isPrimary = true): \App\Models\User
+{
+    $outletId = $outlet instanceof \App\Models\Outlet
+        ? $outlet->id
+        : ($outlet ?? \App\Models\Outlet::query()->where('code', 'OUTLET-01')->value('id'));
+
+    if ($outletId === null) {
+        $outletId = \App\Models\Outlet::factory()->create(['code' => 'OUTLET-01'])->id;
+    }
+
+    \App\Models\UserOutlet::query()->firstOrCreate(
+        ['user_id' => $user->id, 'outlet_id' => $outletId],
+        ['is_primary' => $isPrimary]
+    );
+
+    return $user;
+}

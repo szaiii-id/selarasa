@@ -173,7 +173,7 @@ class UserService
 
             $outletId = $this->activeOutletId();
             if ($outletId === null) {
-                throw new ConflictHttpException('no_assigned_outlet');
+                throw new \Symfony\Component\HttpKernel\Exception\HttpException(403, 'no_assigned_outlet');
             }
         }
 
@@ -392,12 +392,12 @@ class UserService
 
         $outletId = $this->activeOutletId();
         if ($outletId === null) {
-            throw new ConflictHttpException('no_assigned_outlet');
+            throw new \Symfony\Component\HttpKernel\Exception\HttpException(403, 'no_assigned_outlet');
         }
 
         $assigned = UserOutlet::query()->where('user_id', $target->id)->where('outlet_id', $outletId)->exists();
         if (! $assigned) {
-            throw new AuthorizationException('Unauthorized action: target user is outside the active outlet.');
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(User::class, [$target->id]);
         }
     }
 

@@ -87,7 +87,7 @@ it('denies forceClose at the gate for forbidden roles', function (callable $acto
 })->with('bo_cashier_shift_forbidden');
 
 it('only lets the owner or a monitor view a shift at the gate', function () {
-    $otherCashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+    $otherCashier = assignOutlet(User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]));
 
     expect(Gate::forUser($this->cashier)->allows('view', $this->openShift))->toBeTrue()
         ->and(Gate::forUser($otherCashier)->allows('view', $this->openShift))->toBeFalse()

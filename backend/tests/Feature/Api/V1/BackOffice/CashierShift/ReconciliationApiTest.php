@@ -81,7 +81,7 @@ describe('reconciliation settings', function () {
             $this->getJson('/api/v1/backoffice/cashier-shifts/reconciliation-settings')->assertForbidden();
         }
 
-        $inventory = User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true]);
+        $inventory = assignOutlet(User::factory()->create(['role' => Role::Inventory->value, 'is_active' => true]));
         Sanctum::actingAs($inventory);
         $this->getJson('/api/v1/backoffice/cashier-shifts/reconciliation-settings')->assertForbidden();
     });
