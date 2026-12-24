@@ -6,10 +6,7 @@ import { useCatalogSettingStore } from '@/features/catalog/recipes/stores/catalo
 import { useProductCategoryStore } from '@/features/catalog/categories/stores/productCategoryStore';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
-import { useModal } from '@/shared/composables/useModal';
-import { formatPercentDisplay } from '@/features/catalog/recipes/utils/percent';
 import type {
-  CatalogSettingPayload,
   CostStatus,
   MarginStatus,
   RecipeOverviewFilterState,
@@ -26,8 +23,6 @@ import RecipeSummaryCards from '@/features/catalog/recipes/components/RecipeSumm
 import RecipeFilterBar from '@/features/catalog/recipes/components/RecipeFilterBar.vue';
 import RecipeTable from '@/features/catalog/recipes/components/RecipeTable.vue';
 import RecipePagination from '@/features/catalog/recipes/components/RecipePagination.vue';
-import FoodCostTargetModal from '@/features/catalog/recipes/components/FoodCostTargetModal.vue';
-import SuccessModal from '@/shared/components/common/SuccessModal.vue';
 
 // ==========================================
 // STORES
@@ -47,13 +42,7 @@ const {
   summaryError,
 } = storeToRefs(overviewStore);
 
-const {
-  setting,
-  isLoading: isSettingLoading,
-  isSaving: isSettingSaving,
-  errorMessage: settingErrorMessage,
-  validationErrors: settingValidationErrors,
-} = storeToRefs(settingStore);
+const { setting } = storeToRefs(settingStore);
 
 const { allCategories } = storeToRefs(categoryStore);
 
@@ -172,38 +161,6 @@ const nextPage = () => {
 };
 
 // ==========================================
-// FOOD COST TARGET
-// ==========================================
-const settingsModal = useModal();
-const successModal = useModal({ title: '', message: '' });
-
-const loadSetting = () => {
-  if (!canViewFinancials.value) return;
-  settingStore.fetchSetting();
-};
-
-const openSettings = () => {
-  settingStore.clearErrors();
-  settingsModal.open();
-  // Refresh while the dialog is open; the last known value stays visible.
-  loadSetting();
-};
-
-const handleSettingSubmit = async (payload: CatalogSettingPayload) => {
-  const saved = await settingStore.saveSetting(payload);
-  if (!saved) return;
-
-  settingsModal.close();
-  successModal.open({
-    title: 'Target diperbarui',
-    message: `Target food cost kini ${formatPercentDisplay(payload.target_food_cost_percent)}. Status margin dihitung ulang dengan target ini.`,
-  });
-
-  loadRecipes();
-  overviewStore.fetchSummary();
-};
-
-// ==========================================
 // LIFECYCLE
 // ==========================================
 onMounted(() => {
@@ -211,7 +168,7 @@ onMounted(() => {
   categoryStore.fetchAllCategories();
 
   if (canViewFinancials.value) {
-    loadSetting();
+    settingStore.fetchSetting();
     overviewStore.fetchSummary();
   } else {
     overviewStore.clearSummary();
@@ -226,7 +183,6 @@ onMounted(() => {
       :target-food-cost="targetFoodCost"
       :can-manage-setting="canViewFinancials"
       :can-edit-setting="canEditSetting"
-      @open-settings="openSettings"
     />
 
     <!-- Read-only notice (inventory) -->
@@ -284,23 +240,5 @@ onMounted(() => {
       />
     </div>
 
-    <FoodCostTargetModal
-      :is-open="settingsModal.isOpen.value"
-      :is-loading="isSettingLoading"
-      :is-saving="isSettingSaving"
-      :setting="setting"
-      :can-edit="canEditSetting"
-      :errors="settingValidationErrors"
-      :general-error="settingErrorMessage"
-      @close="settingsModal.close()"
-      @submit="handleSettingSubmit"
-    />
-
-    <SuccessModal
-      :is-open="successModal.isOpen.value"
-      :title="successModal.data.value?.title || ''"
-      :message="successModal.data.value?.message || ''"
-      @close="successModal.close()"
-    />
   </div>
 </template>

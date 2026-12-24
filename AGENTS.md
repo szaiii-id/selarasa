@@ -38,13 +38,15 @@ SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue S
 - `routes/api_testing.php` duplicates the API surface without throttling for k6; it is mounted at `/api-test/v1` only outside production (`bootstrap/app.php`). When adding an endpoint, update both route files.
 - Model observers (`User`, `Shift`, `RawMaterialCategory`) are registered in `AppServiceProvider`.
 
-## Scope Pengaturan Outlet (empat tabel terpisah)
+## Scope Pengaturan Outlet (satu halaman, empat tabel terpisah)
 
-- Catatan: pemindahan keempat form ke halaman BO `/settings/outlet?tab=katalog|rekonsiliasi|pembayaran|dining` direncanakan di PR berikutnya (`feat/unified-outlet-settings`); untuk sementara lokasinya masih seperti di bawah.
-- `outlet_sales_channels` → pajak, service charge, komisi, tax-inclusive (di katalog/channel).
-- `outlet_reconciliation_settings` → kebijakan blind close & ambang variance/approval kas keluar (di Shift Management).
-- `outlet_payment_settings` → metode bayar aktif, pembulatan tunai, aturan referensi & batas split (di Shift Management).
-- `outlet_dining_settings` → kebijakan Open Bill saja: `enforce_stock_soft_check`, `require_pin_for_reprint`, `allow_hold_without_table` (di `/dining`).
+- Semua pengaturan operasional outlet ada di halaman BO `/settings/outlet?tab=katalog|rekonsiliasi|pembayaran|dining`. Halaman lama (`/catalog/recipes`, `/shifts`, `/dining`) hanya menyediakan link pintas.
+- `outlet_catalog_settings` → target food cost (`GET/PUT /backoffice/catalog/settings`) di tab `katalog`; chip target di `/catalog/recipes` hanya info + link ke tab tersebut.
+- `outlet_reconciliation_settings` → kebijakan blind close & ambang variance/approval kas keluar (`GET/PUT /backoffice/cashier-shifts/reconciliation-settings`) di tab `rekonsiliasi`.
+- `outlet_payment_settings` → metode bayar aktif, pembulatan tunai, aturan referensi & batas split (`GET/PUT /backoffice/payments/settings`) di tab `pembayaran`.
+- `outlet_dining_settings` → kebijakan Open Bill saja: `enforce_stock_soft_check`, `require_pin_for_reprint`, `allow_hold_without_table` (`GET/PUT /backoffice/dining/settings`) di tab `dining`.
+- `outlet_sales_channels` (pajak, service charge, komisi, tax-inclusive) tetap di `/catalog/sales-channels`; profil `/outlets` tetap di Outlet Management — keduanya hanya catatan/link di tab `katalog`, bukan form di halaman ini.
+- RBAC halaman: `admin` editable, `manager` read-only, `inventory` tidak punya akses route/tab. Outlet nonaktif memaksa semua form read-only (`409 outlet_inactive` dari backend). Form di-remount per outlet lewat `:key="activeOutletId"` dan tab disinkronkan ke query kanonik `?tab=...`.
 
 ## Cancel POS vs Force-Cancel BO
 

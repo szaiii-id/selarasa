@@ -39,6 +39,12 @@ const routes: RouteRecordRaw[] = [
         meta: { allowedRoles: ['admin'] }
       },
       {
+        path: 'settings/outlet',
+        name: 'OutletSettings',
+        component: () => import('../pages/settings/OutletSettingsPage.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
         path: 'users',
         name: 'UserManagement',
         component: () => import('../pages/users/UserIndex.vue'),
