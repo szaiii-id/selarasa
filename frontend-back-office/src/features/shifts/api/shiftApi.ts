@@ -19,9 +19,9 @@ export const shiftApi = {
    * Retrieves paginated cashier shift history based on provided filters.
    * Backend mendukung pagination dan filter.
    * 
-   * @param {Record<string, any>} params - Query parameters (e.g., status, user_id, shift_id, per_page, page).
+   * @param {Record<string, unknown>} params - Query parameters (e.g., status, user_id, shift_id, per_page, page).
    */
-  getCashierShifts(params: Record<string, any> = {}) {
+  getCashierShifts(params: Record<string, unknown> = {}) {
     return api.get('/backoffice/cashier-shifts', { params });
   },
 

@@ -1,7 +1,3 @@
-<script setup lang="ts">
-import BrandLogo from '@/shared/components/common/BrandLogo.vue';
-</script>
-
 <template>
   <div class="min-h-screen w-full bg-background text-text-primary font-sans overflow-x-hidden flex flex-col relative">
     

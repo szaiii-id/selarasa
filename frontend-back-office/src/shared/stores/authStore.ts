@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import { authApi } from '../api/authApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import { useActiveOutletStore } from './activeOutletStore';
-import type { User } from '@shared/types/auth';
+import type { LoginCredentials, User } from '@shared/types/auth';
 import router from '@/router';
 
 export const useAuthStore = defineStore('auth', () => {
@@ -50,7 +50,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       return true;
-    } catch (error) {
+    } catch {
       user.value = null;
       return false;
     } finally {
@@ -61,10 +61,10 @@ export const useAuthStore = defineStore('auth', () => {
   /**
    * Authenticates the user with Smart CSRF check and automatic retry on 419 errors.
    * 
-   * @param {Record<string, any>} credentials - The user's login credentials.
+   * @param {LoginCredentials} credentials - The user's login credentials.
    * @returns {Promise<boolean>} True if login is successful.
    */
-  const login = async (credentials: Record<string, any>): Promise<boolean> => {
+  const login = async (credentials: LoginCredentials): Promise<boolean> => {
     isLoading.value = true;
     errorMessage.value = null;
     validationErrors.value = {}; 
@@ -97,7 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
           try {
             await authApi.refreshCsrfCookie();
             return await login({ ...credentials, _isRetry: true });
-          } catch (retryError) {
+          } catch {
             errorMessage.value = 'Security session expired. Please try logging in again.';
             return false;
           }

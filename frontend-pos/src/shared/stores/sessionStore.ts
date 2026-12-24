@@ -89,7 +89,7 @@ export const useSessionStore = defineStore('session', () => {
             await authApi.refreshCsrfCookie();
             isUnlocking.value = false;
             return await unlockScreen(pinCode, true);
-          } catch (retryError) {
+          } catch {
             unlockError.value = true;
             unlockErrorMessage.value = 'Security session expired. Please try again.';
             isUnlocking.value = false;
@@ -106,8 +106,9 @@ export const useSessionStore = defineStore('session', () => {
           startRateLimitTimer(isNaN(retryAfter) ? 60 : retryAfter);
         } else if (status !== undefined && status >= 500) {
           unlockErrorMessage.value = (error as { userMessage?: string }).userMessage || 'Server error. Please try again.';
-        } else if (status === 400 && (error.response?.data as { message?: string } | undefined)?.message) {
-          unlockErrorMessage.value = (error.response?.data as { message: string }).message;
+        } else if (status === 400) {
+          const data = error.response?.data as { message?: string } | undefined;
+          unlockErrorMessage.value = data?.message || 'System error occurred. Please try again.';
         } else if (status === 403) {
           unlockErrorMessage.value = (error.response?.data as { message?: string } | undefined)?.message || 'Account is not active.';
         } else {

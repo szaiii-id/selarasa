@@ -35,7 +35,7 @@ const emit = defineEmits<{
   (e: 'force-close', shift: CashierShift): void;
   (e: 'retry'): void;
   (e: 'page-change', page: number): void;
-  (e: 'filter-change', filters: Record<string, any>): void;
+  (e: 'filter-change', filters: Record<string, string>): void;
 }>();
 
 const statusFilter = ref('');
@@ -48,21 +48,21 @@ const dateFilters = [
 ];
 
 const applyFilter = () => {
-  const filters: Record<string, any> = {};
+  const filters: Record<string, string> = {};
   
   if (statusFilter.value) {
     filters.status = statusFilter.value;
   }
   
   if (dateFilter.value === 'today') {
-    const today = new Date().toISOString().split('T')[0];
+    const today = new Date().toISOString().slice(0, 10);
     filters.date = today;
   } else if (dateFilter.value === '7days') {
     // Backend default 7 days, no need to send date_from/date_to
   } else if (dateFilter.value === '30days') {
     const dateFrom = new Date();
     dateFrom.setDate(dateFrom.getDate() - 30);
-    filters.date_from = dateFrom.toISOString().split('T')[0];
+    filters.date_from = dateFrom.toISOString().slice(0, 10);
   }
   
   emit('filter-change', filters);

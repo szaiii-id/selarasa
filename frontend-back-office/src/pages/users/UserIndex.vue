@@ -6,7 +6,7 @@ import { useAuthStore } from '@/shared/stores/authStore';
 import { outletApi } from '@/features/outlet/api/outletApi';
 import { useTableFilters } from '@/shared/composables/useTableFilters';
 import { useModal } from '@/shared/composables/useModal';
-import type { UserRole, User, UserPayload, UserFilterState } from '@/features/users/types/user';
+import type { User, UserCreationResult, UserPayload, UserFilterState } from '@/features/users/types/user';
 
 // Import komponen
 import UserPageHeader from '@/features/users/components/UserPageHeader.vue';
@@ -144,7 +144,7 @@ const handleViewUser = async (user: User) => {
 const handleModalSubmit = async (payload: UserPayload & { pin_code?: string }) => {
   const isEditing = !!formModal.data.value;
   let success = false;
-  let responseData = null;
+  let responseData: UserCreationResult | null = null;
 
   if (isEditing) {
     success = await userStore.updateUser(formModal.data.value!.id, payload);
@@ -155,8 +155,11 @@ const handleModalSubmit = async (payload: UserPayload & { pin_code?: string }) =
     delete createPayload.outlet_ids;
     delete createPayload.primary_outlet_id;
 
-    responseData = await userStore.createUser(createPayload);
-    success = !!responseData;
+    const created = await userStore.createUser(createPayload);
+    success = !!created;
+    if (typeof created === 'object') {
+      responseData = created;
+    }
 
     if (success && responseData && isAdminUser.value && outletIds && outletIds.length > 0) {
       try {
@@ -164,7 +167,7 @@ const handleModalSubmit = async (payload: UserPayload & { pin_code?: string }) =
           outlet_ids: outletIds,
           primary_outlet_id: primaryId ?? null,
         });
-      } catch (e) {
+      } catch {
         // partial failure: user created but not assigned
         userStore.errorMessage = 'User dibuat, tetapi penugasan outlet gagal. Silakan edit penugasan outlet.';
       }
@@ -197,7 +200,7 @@ const handleModalSubmit = async (payload: UserPayload & { pin_code?: string }) =
       pinCode: payload.pin_code || responseData?.pin_code || null,
       username:
         isPinReset || !isEditing
-          ? payload.username || responseData?.username
+          ? payload.username || responseData?.username || null
           : null,
     });
   }

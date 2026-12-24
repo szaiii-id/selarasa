@@ -16,7 +16,7 @@ import { useRouter, useRoute } from 'vue-router';
  * @param defaultFilters - Initial filter values (also used as reset baseline)
  * @param fetchCallback - Function called when filters change (after debounce)
  */
-export function useTableFilters<T extends Record<string, any>>(
+export function useTableFilters<T extends object>(
   defaultFilters: T,
   fetchCallback: () => void
 ) {
@@ -25,6 +25,7 @@ export function useTableFilters<T extends Record<string, any>>(
 
   // Deep clone defaultFilters to avoid mutating the input
   const defaultSnapshot: T = JSON.parse(JSON.stringify(defaultFilters));
+  const asRecord = (value: object): Record<string, unknown> => value as Record<string, unknown>;
 
   // ==========================================
   // HYDRATE FROM URL
@@ -39,6 +40,8 @@ export function useTableFilters<T extends Record<string, any>>(
    */
   const hydrateFromUrl = (): T => {
     const hydrated = JSON.parse(JSON.stringify(defaultSnapshot)) as T;
+    const hydratedRecord = asRecord(hydrated);
+    const snapshotRecord = asRecord(defaultSnapshot);
 
     for (const key in hydrated) {
       const rawValue = route.query[key];
@@ -50,19 +53,19 @@ export function useTableFilters<T extends Record<string, any>>(
       const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
       if (value === undefined) continue;
 
-      const defaultValue = (defaultSnapshot as Record<string, any>)[key];
+      const defaultValue = snapshotRecord[key];
 
       if (typeof defaultValue === 'boolean') {
         // Only 'true' / 'false' are valid booleans
-        if (value === 'true') (hydrated as Record<string, any>)[key] = true;
-        else if (value === 'false') (hydrated as Record<string, any>)[key] = false;
+        if (value === 'true') hydratedRecord[key] = true;
+        else if (value === 'false') hydratedRecord[key] = false;
         // else: keep default
       } else if (typeof defaultValue === 'number') {
         const parsed = Number(value);
-        if (!isNaN(parsed)) (hydrated as Record<string, any>)[key] = parsed;
+        if (!isNaN(parsed)) hydratedRecord[key] = parsed;
       } else {
         // string (or fallback)
-        (hydrated as Record<string, any>)[key] = String(value);
+        hydratedRecord[key] = String(value);
       }
     }
 
@@ -89,10 +92,12 @@ export function useTableFilters<T extends Record<string, any>>(
    */
   const syncToUrl = (): void => {
     const query: Record<string, string> = {};
+    const filtersRecord = asRecord(filtersState);
+    const snapshotRecord = asRecord(defaultSnapshot);
 
     for (const key in filtersState) {
-      const value = (filtersState as Record<string, any>)[key];
-      const defaultValue = (defaultSnapshot as Record<string, any>)[key];
+      const value = filtersRecord[key];
+      const defaultValue = snapshotRecord[key];
 
       // Skip if value equals default → no need to sync
       if (value === defaultValue) continue;
@@ -122,7 +127,7 @@ export function useTableFilters<T extends Record<string, any>>(
     debounceTimer = setTimeout(() => {
       // Reset to page 1 (new filter means new result set)
       if ('page' in filtersState) {
-        (filtersState as Record<string, any>).page = 1;
+        asRecord(filtersState).page = 1;
       }
 
       syncToUrl();
@@ -137,7 +142,7 @@ export function useTableFilters<T extends Record<string, any>>(
   const changePage = (newPage: number): void => {
     if (!('page' in filtersState)) return;
 
-    (filtersState as Record<string, any>).page = newPage;
+    asRecord(filtersState).page = newPage;
     syncToUrl();
     fetchCallback();
   };

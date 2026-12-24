@@ -233,7 +233,11 @@ watch(
   () => props.isOpen,
   async (isOpen) => {
     if (!isOpen) {
-      isSettle.value ? diningStore.resetCheckout() : orderStore.resetCheckout();
+      if (isSettle.value) {
+        diningStore.resetCheckout();
+      } else {
+        orderStore.resetCheckout();
+      }
       return;
     }
 

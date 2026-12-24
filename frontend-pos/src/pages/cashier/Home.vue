@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ name: 'CashierHome' });
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';

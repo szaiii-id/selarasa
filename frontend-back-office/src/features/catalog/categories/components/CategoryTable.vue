@@ -33,7 +33,6 @@ interface CategoryRow {
  * subcategories instead of looking like roots.
  */
 const rows = computed<CategoryRow[]>(() => {
-  const byId = new Map(props.categories.map((category) => [category.id, category]));
   const childrenByParent = new Map<number, ProductCategory[]>();
 
   for (const category of props.categories) {

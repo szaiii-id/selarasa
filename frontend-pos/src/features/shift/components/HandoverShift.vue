@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import { useAuthStore } from '@/shared/stores/authStore';
 import ShiftPin from '@/features/shift/components/ShiftPin.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import DenominationCounter from './DenominationCounter.vue';
@@ -14,7 +13,6 @@ const props = defineProps<{
 
 const emit = defineEmits(['close', 'success']);
 const shiftStore = useShiftStore();
-const authStore = useAuthStore();
 
 const currentStep = ref<1 | 2>(1);
 const isLoadingCashiers = ref<boolean>(false);
@@ -246,12 +244,13 @@ const handleHandoverShift = async () => {
         </button>
       </div>
 
-      <ShiftPin 
-        v-else-if="currentStep === 2" 
+      <ShiftPin
+        v-else-if="currentStep === 2"
+        v-model:pin-code="form.pin_code"
         :form="form"
-        :isHandover="true"
-        @back="currentStep = 1; form.pin_code = ''; shiftStore.clearErrors()" 
-        @submit="handleHandoverShift" 
+        :is-handover="true"
+        @back="currentStep = 1; form.pin_code = ''; shiftStore.clearErrors()"
+        @submit="handleHandoverShift"
       />
 
     </div>

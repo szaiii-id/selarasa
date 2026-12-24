@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ name: 'LoginPage' });
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/shared/stores/authStore';

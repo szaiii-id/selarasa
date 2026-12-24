@@ -29,7 +29,7 @@ const activeTab = ref<'master' | 'cashier'>('master');
 
 const formModal = useModal<MasterShift | null>(null);
 const successModal = useModal({ title: '', message: '' });
-const confirmModal = useModal({ type: 'delete' as 'delete', shift: null as MasterShift | null });
+const confirmModal = useModal({ type: 'delete' as const, shift: null as MasterShift | null });
 const forceCloseModal = useModal<CashierShift | null>(null);
 const detailModal = useModal<CashierShift | null>(null);
 

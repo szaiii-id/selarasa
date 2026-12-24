@@ -4,6 +4,15 @@
 export type UserRole = 'admin' | 'manager' | 'inventory' | 'cashier';
 
 /**
+ * Credentials submitted to the login endpoint.
+ */
+export interface LoginCredentials {
+  username?: string;
+  password?: string;
+  _isRetry?: boolean;
+}
+
+/**
  * Represents the authenticated user structure from the database.
  */
 export interface User {

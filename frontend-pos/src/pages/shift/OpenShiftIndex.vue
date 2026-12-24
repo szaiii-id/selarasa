@@ -150,17 +150,20 @@ const handleLogout = async () => {
         Anda belum ditugaskan ke cabang manapun. Hubungi administrator.
       </div>
 
-      <ShiftSetup 
-        v-if="currentStep === 1" 
-        :form="form" 
-        @next="currentStep = 2; form.pin_code = ''" 
+      <ShiftSetup
+        v-if="currentStep === 1"
+        v-model:shift-id="form.shift_id"
+        v-model:opening-balance="form.opening_balance"
+        v-model:notes="form.notes"
+        @next="currentStep = 2; form.pin_code = ''"
       />
-      
-      <ShiftPin 
-        v-else-if="currentStep === 2" 
-        :form="form" 
-        @back="currentStep = 1; shiftStore.clearErrors()" 
-        @submit="submitShift" 
+
+      <ShiftPin
+        v-else-if="currentStep === 2"
+        v-model:pin-code="form.pin_code"
+        :form="form"
+        @back="currentStep = 1; shiftStore.clearErrors()"
+        @submit="submitShift"
       />
 
     </div>

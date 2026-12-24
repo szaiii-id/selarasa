@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { userApi } from '../api/userApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
-import type { User, UserFilters, UserPayload } from '../types/user';
+import type { User, UserCreationResult, UserFilters, UserPayload } from '../types/user';
 
 export const useUserStore = defineStore('user', () => {
   const users = ref<User[]>([]);
@@ -102,7 +102,7 @@ export const useUserStore = defineStore('user', () => {
     }
   };
 
-  const createUser = async (payload: UserPayload): Promise<any | boolean> => {
+  const createUser = async (payload: UserPayload): Promise<UserCreationResult | boolean> => {
     isLoading.value = true;
     errorMessage.value = null;
     validationErrors.value = {};

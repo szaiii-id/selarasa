@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ name: 'DashboardPage' });
 import { computed, onMounted } from 'vue';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useReportStore } from '@/features/reports/stores/reportStore';

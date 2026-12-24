@@ -1,23 +1,24 @@
 <script setup lang="ts">
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
-import type { StartShiftPayload } from '@/features/shift/types/shift';
 import { useCurrencyInput } from '@/features/shift/composables/useCurrencyInput';
 
-const props = defineProps<{
-  form: StartShiftPayload;
-}>();
+const shiftId = defineModel<number>('shiftId', { required: true });
+const openingBalance = defineModel<number>('openingBalance', { required: true });
+const notes = defineModel<string>('notes', { default: '' });
 
-const emit = defineEmits(['next']);
+const emit = defineEmits<{
+  (e: 'next'): void;
+}>();
 const shiftStore = useShiftStore();
 
 const formattedOpeningBalance = useCurrencyInput(
-  () => props.form.opening_balance,
-  (val) => { props.form.opening_balance = val; }
+  () => openingBalance.value,
+  (val) => { openingBalance.value = val; }
 );
 
 const handleNext = () => {
   shiftStore.clearErrors();
-  if (!props.form.shift_id) {
+  if (!shiftId.value) {
     shiftStore.errorMessage = "Please select a shift schedule.";
     return;
   }
@@ -35,14 +36,14 @@ const handleNext = () => {
         <button
           v-for="shift in shiftStore.masterShifts"
           :key="shift.id"
-          @click="props.form.shift_id = shift.id; shiftStore.clearErrors()"
+          @click="shiftId = shift.id; shiftStore.clearErrors()"
           type="button"
           class="flex flex-col items-center justify-center px-8 py-5 min-w-[160px] rounded-3xl border-2 transition-[background-color,border-color,box-shadow,transform] duration-200 text-center"
-          :class="props.form.shift_id === shift.id 
+          :class="shiftId === shift.id 
             ? 'border-primary bg-primary/10 shadow-md scale-[1.03]' 
             : 'border-custom-border bg-surface hover:border-primary/40'"
         >
-          <span class="text-lg font-bold text-text-primary mb-1.5" :class="{'text-primary': props.form.shift_id === shift.id}">
+          <span class="text-lg font-bold text-text-primary mb-1.5" :class="{'text-primary': shiftId === shift.id}">
             {{ shift.name }}
           </span>
           <span class="text-sm font-medium text-text-secondary">
@@ -77,7 +78,7 @@ const handleNext = () => {
     <div>
       <label class="block text-sm font-bold text-text-primary mb-3 uppercase tracking-wider">3. Notes <span class="text-text-secondary font-medium lowercase">(Optional)</span></label>
       <textarea 
-        v-model="props.form.notes"
+        v-model="notes"
         rows="2"
         class="w-full px-6 py-4 rounded-3xl bg-surface border-2 border-custom-border outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 text-text-primary resize-none transition-colors text-lg shadow-sm"
         placeholder="Any specific instructions or notes?"

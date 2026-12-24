@@ -1,5 +1,4 @@
 import api from '@/shared/api/axios';
-import type { OutletDetail } from '@shared/types/outlet';
 
 export const outletApi = {
   list: () => api.get('/backoffice/outlets'),

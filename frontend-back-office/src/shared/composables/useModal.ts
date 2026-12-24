@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 
-export function useModal<T = any>(initialData: T | null = null) {
+export function useModal<T = unknown>(initialData: T | null = null) {
   const isOpen = ref(false);
   const data = ref<T | null>(initialData);
 
