@@ -12,7 +12,9 @@ use App\Models\User;
 use App\Observers\RawMaterialCategoryObserver;
 use App\Observers\ShiftObserver;
 use App\Observers\UserObserver;
+use App\Services\Payment\GatewayClientRouter;
 use App\Services\Payment\ManualPaymentProcessor;
+use App\Services\Payment\MidtransCoreApiClient;
 use App\Services\Payment\SandboxGatewayClient;
 use App\Support\OutletContext;
 use Dedoc\Scramble\Scramble;
@@ -37,11 +39,19 @@ class AppServiceProvider extends ServiceProvider
         // without touching OrderCheckoutService.
         $this->app->bind(PaymentProcessorInterface::class, ManualPaymentProcessor::class);
 
-        // Phase 3 Slice 1: offline sandbox gateway only outside production.
-        // Production adapters (Midtrans Core API) are registered in Slice 2b.
-        if ($this->app->environment(['local', 'testing', 'staging'])) {
-            $this->app->singleton(GatewayClientInterface::class, SandboxGatewayClient::class);
-        }
+        // Phase 3 gateway router: Midtrans Core API is available in every
+        // environment; the offline sandbox adapter only outside production.
+        $this->app->singleton(GatewayClientInterface::class, function ($app): GatewayClientInterface {
+            $clients = [
+                'midtrans' => $app->make(MidtransCoreApiClient::class),
+            ];
+
+            if ($app->environment(['local', 'testing', 'staging'])) {
+                $clients['sandbox'] = $app->make(SandboxGatewayClient::class);
+            }
+
+            return new GatewayClientRouter($clients);
+        });
 
         /**
          * Request-scoped outlet context: one resolution per request/scope,

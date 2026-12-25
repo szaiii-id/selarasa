@@ -8,6 +8,7 @@ use App\DTOs\Payment\RefundResult;
 use App\Exceptions\PaymentWebhookException;
 use App\Models\PaymentEvent;
 use App\Models\PaymentRefund;
+use App\Services\Payment\GatewayClientRouter;
 use App\Services\Payment\SandboxGatewayClient;
 use Illuminate\Http\Request;
 use Tests\TestCase;
@@ -58,8 +59,11 @@ beforeEach(function () {
 
 describe('SandboxGatewayClient', function () {
 
-    it('is registered behind the gateway interface in non-production', function () {
-        expect(app(GatewayClientInterface::class))->toBeInstanceOf(SandboxGatewayClient::class);
+    it('is registered behind the gateway router with midtrans in non-production', function () {
+        $gateway = app(GatewayClientInterface::class);
+
+        expect($gateway)->toBeInstanceOf(GatewayClientRouter::class)
+            ->and($gateway->supportsIdempotentRefundRetry('sandbox_default'))->toBeFalse();
     });
 
     it('is hard-blocked outside local/testing/staging', function () {

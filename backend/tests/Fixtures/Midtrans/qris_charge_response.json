@@ -1,0 +1,24 @@
+{
+  "status_code": "201",
+  "status_message": "QRIS transaction is created",
+  "transaction_id": "midtrans-tx-fixture-0001",
+  "order_id": "SR-OUTLET-01-FIXTURE001",
+  "merchant_id": "G000000000",
+  "gross_amount": "55000.00",
+  "currency": "IDR",
+  "payment_type": "qris",
+  "transaction_time": "2026-12-25 10:00:00",
+  "transaction_status": "pending",
+  "fraud_status": "accept",
+  "acquirer": "gopay",
+  "qr_string": "00020101021226620014COM.GO-JEK.WWW0118936000000000000000000000000000000303UMI51440014ID.CO.QRIS.WWW0215ID10200000000000303UMI5204666653033605802ID5910SELARASA610575553540955000.006307FIXTURESIGNATURE",
+  "expire_time": "2026-12-25 10:15:00",
+  "actions": [
+    {
+      "name": "generate-qr-code",
+      "method": "GET",
+      "url": "https://api.sandbox.midtrans.com/v2/qris/midtrans-tx-fixture-0001/qr-code"
+    }
+  ],
+  "signature_key": "fixture-charge-signature-should-never-persist"
+}

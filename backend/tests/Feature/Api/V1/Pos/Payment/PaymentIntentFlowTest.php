@@ -17,8 +17,10 @@ use App\Models\StockMovement;
 use App\Services\Dining\OpenBillService;
 use App\Services\Shift\ShiftReconciliationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -198,6 +200,85 @@ describe('POS payment intent creation', function () {
             ->postJson('/api/v1/pos/orders', $this->checkoutPayload())
             ->assertCreated();
         $this->flushHeaders();
+    });
+
+    it('creates and settles a Midtrans QRIS payment through the provider router', function () {
+        config()->set('payments.providers.midtrans', [
+            'default_webhook_profile' => 'midtrans_default',
+            'base_url' => 'https://api.sandbox.midtrans.com',
+            'is_production' => false,
+        ]);
+        config()->set('payments.profiles.midtrans_default', [
+            'provider' => 'midtrans',
+            'server_key' => 'SB-Mid-server-INTEGRATION',
+            'client_key' => 'SB-Mid-client-INTEGRATION',
+            'acquirer' => null,
+        ]);
+        OutletPaymentSetting::query()->where('outlet_id', $this->outlet->id)->update([
+            'gateway_provider' => 'midtrans',
+            'credential_profile_key' => 'midtrans_default',
+        ]);
+
+        Http::fake(function (Request $request) {
+            if (str_ends_with($request->url(), '/v2/charge')) {
+                $data = json_decode($request->body(), true, 512, JSON_THROW_ON_ERROR);
+                $expire = now('Asia/Jakarta')->addMinutes(5)->format('Y-m-d H:i:s');
+
+                return Http::response([
+                    'status_code' => '201',
+                    'status_message' => 'QRIS transaction is created',
+                    'transaction_id' => 'mit-transaction-integration-1',
+                    'order_id' => $data['transaction_details']['order_id'],
+                    'gross_amount' => '25000.00',
+                    'payment_type' => 'qris',
+                    'transaction_time' => now('Asia/Jakarta')->format('Y-m-d H:i:s'),
+                    'transaction_status' => 'pending',
+                    'fraud_status' => 'accept',
+                    'qr_string' => '000201-MIDTRANS-QRIS-FIXTURE',
+                    'expire_time' => $expire,
+                ], 200);
+            }
+
+            return Http::response([], 500);
+        });
+
+        $created = ($this->createDirectIntent)()->assertCreated()
+            ->assertJsonPath('data.provider', 'midtrans')
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.qr_string', '000201-MIDTRANS-QRIS-FIXTURE');
+
+        $intent = PaymentIntent::query()->where('uuid', $created->json('data.uuid'))->firstOrFail();
+
+        expect($intent->provider)->toBe('midtrans')
+            ->and($intent->external_payment_id)->toBe('mit-transaction-integration-1')
+            ->and(strlen($intent->merchant_order_id))->toBeLessThanOrEqual(50)
+            ->and($intent->merchant_order_id)->toMatch('/^[A-Za-z0-9._~-]+$/');
+
+        $payload = [
+            'order_id' => $intent->merchant_order_id,
+            'status_code' => '200',
+            'gross_amount' => '25000.00',
+            'transaction_id' => 'mit-transaction-integration-1',
+            'transaction_status' => 'settlement',
+            'fraud_status' => 'accept',
+            'payment_type' => 'qris',
+            'transaction_time' => '2026-12-25 10:00:00',
+            'settlement_time' => '2026-12-25 10:01:00',
+        ];
+        $payload['signature_key'] = hash(
+            'sha512',
+            $payload['order_id'].$payload['status_code'].$payload['gross_amount'].'SB-Mid-server-INTEGRATION',
+        );
+
+        payFlowWebhookRequest($this, $payload, null, '/api/v1/webhooks/payments/midtrans/midtrans_default')
+            ->assertOk();
+
+        $intent->refresh();
+        $order = Order::query()->findOrFail($intent->settled_order_id);
+
+        expect($intent->status)->toBe(PaymentIntent::STATUS_SETTLED)
+            ->and($order->grand_total)->toBe('25000.00')
+            ->and(OrderPayment::query()->where('order_id', $order->id)->value('provider'))->toBe('midtrans');
     });
 
     it('does not freeze manual checkout for a direct captured_unsettled intent', function () {

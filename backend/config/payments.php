@@ -40,6 +40,8 @@ return [
             'provider' => 'midtrans',
             'server_key' => env('PAYMENT_MIDTRANS_SERVER_KEY'),
             'client_key' => env('PAYMENT_MIDTRANS_CLIENT_KEY'),
+            // Optional QRIS acquirer: gopay (default) or "airpay shopee".
+            'acquirer' => env('PAYMENT_MIDTRANS_ACQUIRER'),
         ],
     ],
 

@@ -1,0 +1,17 @@
+{
+  "status_code": "200",
+  "status_message": "Success, transaction is found",
+  "transaction_id": "midtrans-tx-fixture-0001",
+  "order_id": "SR-OUTLET-01-FIXTURE001",
+  "merchant_id": "G000000000",
+  "gross_amount": "55000.00",
+  "currency": "IDR",
+  "payment_type": "qris",
+  "transaction_time": "2026-12-25 10:00:00",
+  "settlement_time": "2026-12-25 10:05:00",
+  "transaction_status": "settlement",
+  "fraud_status": "accept",
+  "acquirer": "gopay",
+  "issuer": "gopay",
+  "signature_key": "fixture-status-signature-should-never-persist"
+}

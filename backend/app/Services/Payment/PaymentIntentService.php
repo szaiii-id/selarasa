@@ -220,6 +220,16 @@ final class PaymentIntentService
             ) ?? $intent->fresh();
         }
 
+        // Only a confirmed-unpaid provider response may cancel locally; a
+        // pending/unknown timeout outcome must never silently cancel the QR.
+        if (! in_array($result->status, [
+            GatewayStatusResult::STATUS_CANCELLED,
+            GatewayStatusResult::STATUS_EXPIRED,
+            GatewayStatusResult::STATUS_FAILED,
+        ], true)) {
+            throw PaymentIntentConflictException::invalidIntentState();
+        }
+
         $locked = DB::transaction(function () use ($intent, $actor): PaymentIntent {
             $row = PaymentIntent::query()->whereKey($intent->id)->lockForUpdate()->firstOrFail();
 
@@ -760,10 +770,13 @@ final class PaymentIntentService
 
     private function merchantOrderId(Outlet $outlet, string $uuid): string
     {
+        // Midtrans order_id: max 50 chars, only alphanumeric and - _ ~ .
         $short = strtoupper(substr(str_replace('-', '', $uuid), 0, 12));
-        $prefix = 'SR-'.strtoupper((string) $outlet->code).'-';
+        $code = preg_replace('/[^A-Za-z0-9._~-]/', '-', strtoupper((string) $outlet->code)) ?? '';
+        $prefix = 'SR-'.$code.'-';
+        $maxPrefixLength = max(1, 50 - strlen($short));
 
-        return substr($prefix, 0, max(1, 64 - strlen($short))).$short;
+        return substr($prefix, 0, $maxPrefixLength).$short;
     }
 
     private function fingerprint(CreatePaymentIntentData $data, int $outletId, int $shiftId, string $actorId): string
