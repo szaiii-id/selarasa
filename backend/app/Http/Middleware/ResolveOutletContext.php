@@ -43,7 +43,10 @@ final class ResolveOutletContext
                 abort(404, 'outlet_not_found');
             }
 
-            if (! $this->access->hasAccess($user, (int) $outlet->id, true)) {
+            // Check assignment without the active filter so an assigned but
+            // inactive outlet reaches the dedicated 409 outlet_inactive guard
+            // below (admin GET audit remains allowed).
+            if (! $this->access->hasAccess($user, (int) $outlet->id, false)) {
                 abort(403, 'outlet_access_denied');
             }
 

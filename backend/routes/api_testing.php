@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
@@ -248,6 +249,17 @@ Route::prefix('v1')->group(function () {
                 });
 
             });
+
+            Route::prefix('reports/inventory')
+                ->name('test.v1.backoffice.reports.inventory.')
+                ->middleware(['role:admin,manager,inventory'])
+                ->group(function () {
+                    Route::get('/summary', [InventoryReportController::class, 'summary'])->name('summary');
+                    Route::get('/adjustments', [InventoryReportController::class, 'adjustments'])->name('adjustments');
+                    Route::get('/waste', [InventoryReportController::class, 'waste'])->name('waste');
+                    Route::get('/stock-card', [InventoryReportController::class, 'stockCard'])->name('stock-card');
+                    Route::get('/export', [InventoryReportController::class, 'export'])->name('export');
+                });
 
             Route::get('reports/inventory-overview', [ReportController::class, 'inventoryOverview'])
                 ->name('test.v1.backoffice.reports.inventory-overview');

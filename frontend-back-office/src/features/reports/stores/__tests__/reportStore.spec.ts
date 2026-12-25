@@ -75,4 +75,35 @@ describe('useReportStore', () => {
     expect(await store.loadInventoryOverview()).toBe(true);
     expect(store.inventoryOverview?.active_raw_materials_count).toBe(3);
   });
+
+  it('uses the Content-Disposition filename when exporting CSV', async () => {
+    Object.defineProperty(URL, 'createObjectURL', {
+      writable: true,
+      configurable: true,
+      value: vi.fn(() => 'blob:mock'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      writable: true,
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.mocked(reportApi.exportCsv).mockResolvedValue({
+      data: new Blob(['a,b'], { type: 'text/csv' }),
+      headers: {
+        'content-disposition': 'attachment; filename="laporan-produk-OUTLET-01.csv"',
+      },
+    } as never);
+
+    let downloadedName = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloadedName = this.download;
+    });
+
+    const store = useReportStore();
+
+    expect(await store.exportCsv('products')).toBe(true);
+    expect(downloadedName).toBe('laporan-produk-OUTLET-01.csv');
+  });
 });
