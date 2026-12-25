@@ -340,6 +340,8 @@ function paymentRaceCleanup(array $fixtures): void
 
         $shiftId = (int) $fixtures['cashierShift']->id;
         $outletId = (int) $fixtures['outlet']->id;
+        $productCategoryId = (int) $fixtures['product']->category_id;
+        $materialCategoryId = (int) $fixtures['material']->category_id;
 
         $intentIds = DB::table('payment_intents')->where('cashier_shift_id', $shiftId)->pluck('id')->all();
         $orderIds = DB::table('orders')->where('cashier_shift_id', $shiftId)->pluck('id')->all();
@@ -380,7 +382,9 @@ function paymentRaceCleanup(array $fixtures): void
         DB::table('outlet_product_variants')->where('product_variant_id', $fixtures['variant']->id)->delete();
         DB::table('product_variants')->where('id', $fixtures['variant']->id)->delete();
         DB::table('products')->where('id', $fixtures['product']->id)->delete();
+        DB::table('product_categories')->where('id', $productCategoryId)->delete();
         DB::table('raw_materials')->where('id', $fixtures['material']->id)->delete();
+        DB::table('raw_material_categories')->where('id', $materialCategoryId)->delete();
         DB::table('units')->where('id', $fixtures['unit']->id)->delete();
         DB::table('outlet_sales_channels')->where('id', $fixtures['channelConfig']->id)->delete();
         DB::table('sales_channels')->where('id', $fixtures['channel']->id)->delete();
