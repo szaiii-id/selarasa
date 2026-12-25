@@ -12,3 +12,4 @@ Artisan::command('inspire', function () {
 // (PRD-SR-PAY-003 §12). Run schedule:run every minute in production.
 Schedule::command('payment:intents:expire')->everyMinute();
 Schedule::command('payment:intents:retry-settlement')->everyMinute();
+Schedule::command('payment:refunds:sync')->everyMinute();

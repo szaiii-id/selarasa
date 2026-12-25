@@ -196,6 +196,12 @@ class CashierShiftService
 
         try {
             return DB::transaction(function () use ($shiftSessionId, $userId, $data): ShiftCloseResult {
+                $outletId = DB::table('cashier_shifts')->where('id', $shiftSessionId)->value('outlet_id');
+
+                if ($outletId !== null) {
+                    Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+                }
+
                 $cashierShift = $this->cashierShiftRepository->findByIdWithLock($shiftSessionId);
 
                 if (! $cashierShift) {
@@ -247,7 +253,7 @@ class CashierShiftService
      */
     public function handoverShift(int $shiftSessionId, string $fromUserId, HandoverShiftData $data): CashierShift
     {
-        $this->getFreshActiveShift($shiftSessionId, $fromUserId);
+        $shiftPreview = $this->getFreshActiveShift($shiftSessionId, $fromUserId);
 
         if ($data->toUserId === $fromUserId) {
             throw new ConflictHttpException('Cannot hand over a shift to yourself.');
@@ -257,7 +263,10 @@ class CashierShiftService
         $this->verifyUserPin($data->toUserId, $data->toUserPin);
 
         try {
-            return DB::transaction(function () use ($shiftSessionId, $fromUserId, $data): CashierShift {
+            return DB::transaction(function () use ($shiftSessionId, $fromUserId, $data, $shiftPreview): CashierShift {
+                // Lock outlet first (total lock order: outlets -> users -> cashier_shifts).
+                Outlet::query()->whereKey($shiftPreview->outlet_id)->lockForUpdate()->first();
+
                 // Lock receiver user first (anti AB-BA with replaceUserOutlets).
                 $receiverLocked = User::query()->whereKey($data->toUserId)->lockForUpdate()->first();
 
@@ -336,6 +345,12 @@ class CashierShiftService
     {
         try {
             return DB::transaction(function () use ($shiftSessionId, $managerId, $data): ShiftCloseResult {
+                $outletId = DB::table('cashier_shifts')->where('id', $shiftSessionId)->value('outlet_id');
+
+                if ($outletId !== null) {
+                    Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+                }
+
                 $cashierShift = $this->cashierShiftRepository->findByIdWithLock($shiftSessionId);
 
                 if (! $cashierShift) {
@@ -400,6 +415,12 @@ class CashierShiftService
     {
         try {
             return DB::transaction(function () use ($shiftSessionId, $managerId, $data): ShiftCloseResult {
+                $outletId = DB::table('cashier_shifts')->where('id', $shiftSessionId)->value('outlet_id');
+
+                if ($outletId !== null) {
+                    Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+                }
+
                 $cashierShift = $this->cashierShiftRepository->findByIdWithLock($shiftSessionId);
 
                 if (! $cashierShift) {

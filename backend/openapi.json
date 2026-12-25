@@ -13022,6 +13022,601 @@
                 }
             }
         },
+        "/v1/backoffice/payments/intents": {
+            "get": {
+                "operationId": "v1.backoffice.payments.intents.index",
+                "tags": [
+                    "PaymentIntentBackOffice"
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "source_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "direct_checkout",
+                                "open_bill",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "provider",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "sandbox",
+                                "midtrans",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "unsettled",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "unresolved",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "settled_after_shift_close",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "amount_mismatch",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "has_refunds",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "refund_outstanding",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {}
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/payments/intents/{uuid}": {
+            "get": {
+                "operationId": "v1.backoffice.payments.intents.show",
+                "tags": [
+                    "PaymentIntentBackOffice"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaymentIntentBackOfficeResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "refunds"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/payments/intents/{uuid}/retry-settle": {
+            "post": {
+                "operationId": "v1.backoffice.payments.intents.retry-settle",
+                "tags": [
+                    "PaymentIntentBackOffice"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Settlement retried."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaymentIntentBackOfficeResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "refunds"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/payments/intents/{uuid}/resolve-unsettled": {
+            "post": {
+                "operationId": "v1.backoffice.payments.intents.resolve-unsettled",
+                "tags": [
+                    "PaymentIntentBackOffice"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResolveUnsettledIntentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Unsettled payment resolved."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaymentIntentBackOfficeResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "refunds"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/payments/intents/{uuid}/refunds": {
+            "post": {
+                "operationId": "v1.backoffice.payments.intents.refunds.store",
+                "tags": [
+                    "PaymentIntentBackOffice"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StorePaymentRefundRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaymentRefundResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "payment_intent_uuid",
+                                                        "items"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/payments/refunds/{uuid}/resolve-manual": {
+            "post": {
+                "operationId": "v1.backoffice.payments.refunds.resolve-manual",
+                "tags": [
+                    "PaymentRefund"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResolveManualRefundRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Manual refund resolved."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/PaymentRefundResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "payment_intent_uuid",
+                                                        "items"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/payments/settings": {
             "get": {
                 "operationId": "v1.backoffice.payments.settings.show",
@@ -27401,6 +27996,371 @@
                 ],
                 "title": "OutletSalesChannelResource"
             },
+            "PaymentIntentBackOfficeResource": {
+                "type": "object",
+                "properties": {
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "source_type": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "provider": {
+                        "type": "string"
+                    },
+                    "payment_method": {
+                        "type": "string"
+                    },
+                    "merchant_order_id": {
+                        "type": "string"
+                    },
+                    "external_payment_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "amount": {
+                        "type": "string"
+                    },
+                    "captured_amount": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "estimated_mdr_amount": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "actual_mdr_amount": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "open_bill_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "settled_order_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "settled_after_shift_close": {
+                        "type": "boolean"
+                    },
+                    "unsettled_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "unsettled_detail": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "unsettled_resolved_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "unsettled_resolved_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "unsettled_resolution_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "failure_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "refund_status": {
+                        "type": "string",
+                        "const": "processing"
+                    },
+                    "refund_succeeded_total": {
+                        "type": "string"
+                    },
+                    "refund_outstanding_total": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": "string"
+                    },
+                    "provider_expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "captured_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "settled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_by_user_id": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "refunds": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "uuid": {
+                                    "type": "string"
+                                },
+                                "outlet_id": {
+                                    "type": "integer"
+                                },
+                                "payment_intent_id": {
+                                    "type": "integer"
+                                },
+                                "payment_intent_uuid": {
+                                    "type": "string"
+                                },
+                                "order_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "provider": {
+                                    "type": "string"
+                                },
+                                "refund_type": {
+                                    "type": "string"
+                                },
+                                "amount": {
+                                    "type": "string"
+                                },
+                                "reason": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string"
+                                },
+                                "resolution_mode": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "refund_key": {
+                                    "type": "string"
+                                },
+                                "provider_refund_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "requested_by_user_id": {
+                                    "type": "string"
+                                },
+                                "approved_by_user_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "manual_reference": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "manual_settled_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "manual_settled_by_user_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "manual_note": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "failure_code": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "failure_message": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "sync_attempts": {
+                                    "type": "integer"
+                                },
+                                "last_synced_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "succeeded_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "created_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "updated_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "items": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "integer"
+                                            },
+                                            "order_item_id": {
+                                                "type": "integer"
+                                            },
+                                            "quantity": {
+                                                "type": "integer"
+                                            },
+                                            "amount": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "id",
+                                            "order_item_id",
+                                            "quantity",
+                                            "amount"
+                                        ]
+                                    }
+                                }
+                            },
+                            "required": [
+                                "uuid",
+                                "outlet_id",
+                                "payment_intent_id",
+                                "order_id",
+                                "provider",
+                                "refund_type",
+                                "amount",
+                                "reason",
+                                "status",
+                                "resolution_mode",
+                                "refund_key",
+                                "provider_refund_id",
+                                "requested_by_user_id",
+                                "approved_by_user_id",
+                                "manual_reference",
+                                "manual_settled_at",
+                                "manual_settled_by_user_id",
+                                "manual_note",
+                                "failure_code",
+                                "failure_message",
+                                "sync_attempts",
+                                "last_synced_at",
+                                "succeeded_at",
+                                "created_at",
+                                "updated_at"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "uuid",
+                    "outlet_id",
+                    "source_type",
+                    "status",
+                    "provider",
+                    "payment_method",
+                    "merchant_order_id",
+                    "external_payment_id",
+                    "amount",
+                    "captured_amount",
+                    "estimated_mdr_amount",
+                    "actual_mdr_amount",
+                    "open_bill_id",
+                    "settled_order_id",
+                    "settled_after_shift_close",
+                    "unsettled_reason",
+                    "unsettled_detail",
+                    "unsettled_resolved_at",
+                    "unsettled_resolved_by_user_id",
+                    "unsettled_resolution_note",
+                    "failure_reason",
+                    "refund_status",
+                    "refund_succeeded_total",
+                    "refund_outstanding_total",
+                    "expires_at",
+                    "provider_expires_at",
+                    "captured_at",
+                    "settled_at",
+                    "created_by_user_id",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "PaymentIntentBackOfficeResource"
+            },
             "PaymentIntentPosResource": {
                 "type": "object",
                 "properties": {
@@ -27603,6 +28563,185 @@
                     "updated_at"
                 ],
                 "title": "PaymentMdrRateResource"
+            },
+            "PaymentRefundResource": {
+                "type": "object",
+                "properties": {
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "payment_intent_id": {
+                        "type": "integer"
+                    },
+                    "payment_intent_uuid": {
+                        "type": "string"
+                    },
+                    "order_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "provider": {
+                        "type": "string"
+                    },
+                    "refund_type": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string"
+                    },
+                    "reason": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "resolution_mode": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "refund_key": {
+                        "type": "string"
+                    },
+                    "provider_refund_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "requested_by_user_id": {
+                        "type": "string"
+                    },
+                    "approved_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "manual_reference": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "manual_settled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "manual_settled_by_user_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "manual_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "failure_code": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "failure_message": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "sync_attempts": {
+                        "type": "integer"
+                    },
+                    "last_synced_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "succeeded_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "order_item_id": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "amount": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "order_item_id",
+                                "quantity",
+                                "amount"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "uuid",
+                    "outlet_id",
+                    "payment_intent_id",
+                    "order_id",
+                    "provider",
+                    "refund_type",
+                    "amount",
+                    "reason",
+                    "status",
+                    "resolution_mode",
+                    "refund_key",
+                    "provider_refund_id",
+                    "requested_by_user_id",
+                    "approved_by_user_id",
+                    "manual_reference",
+                    "manual_settled_at",
+                    "manual_settled_by_user_id",
+                    "manual_note",
+                    "failure_code",
+                    "failure_message",
+                    "sync_attempts",
+                    "last_synced_at",
+                    "succeeded_at",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "PaymentRefundResource"
             },
             "PaymentSettlementBatchResource": {
                 "type": "object",
@@ -29187,6 +30326,44 @@
                 ],
                 "title": "ReconcileShiftRequest"
             },
+            "ResolveManualRefundRequest": {
+                "type": "object",
+                "properties": {
+                    "manual_reference": {
+                        "type": "string",
+                        "maxLength": 128
+                    },
+                    "manual_settled_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "manual_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "manual_reference",
+                    "manual_settled_at"
+                ],
+                "title": "ResolveManualRefundRequest"
+            },
+            "ResolveUnsettledIntentRequest": {
+                "type": "object",
+                "properties": {
+                    "resolution_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    }
+                },
+                "title": "ResolveUnsettledIntentRequest"
+            },
             "ReverseCashMovementRequest": {
                 "type": "object",
                 "properties": {
@@ -30645,6 +31822,69 @@
                     "effective_from"
                 ],
                 "title": "StorePaymentMdrRateRequest"
+            },
+            "StorePaymentRefundRequest": {
+                "type": "object",
+                "description": "Back Office refund request payload (PRD-SR-PAY-003 \u00a79, \u00a710.2).",
+                "properties": {
+                    "refund_type": {
+                        "type": "string",
+                        "enum": [
+                            "full",
+                            "partial"
+                        ]
+                    },
+                    "amount": {
+                        "type": "string",
+                        "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                    },
+                    "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                    },
+                    "items": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "order_item_id": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "amount": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                                }
+                            },
+                            "required": [
+                                "order_item_id",
+                                "quantity",
+                                "amount"
+                            ]
+                        },
+                        "maxItems": 100,
+                        "uniqueItems": true
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "refund_type",
+                    "amount",
+                    "reason",
+                    "idempotency_key"
+                ],
+                "title": "StorePaymentRefundRequest"
             },
             "StoreProductCategoryRequest": {
                 "type": "object",

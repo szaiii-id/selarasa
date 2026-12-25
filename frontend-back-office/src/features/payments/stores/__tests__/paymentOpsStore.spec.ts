@@ -11,6 +11,12 @@ vi.mock('@/features/payments/api/paymentApi', () => ({
     closeMdrRate: vi.fn(),
     getSettlements: vi.fn(),
     importSettlement: vi.fn(),
+    getIntents: vi.fn(),
+    getIntent: vi.fn(),
+    retrySettle: vi.fn(),
+    resolveUnsettled: vi.fn(),
+    createRefund: vi.fn(),
+    resolveManualRefund: vi.fn(),
   },
 }));
 
@@ -155,5 +161,119 @@ describe('paymentOpsStore', () => {
     vi.mocked(paymentApi.getSettlements).mockRejectedValueOnce(new Error('Network down'));
     await expect(store.loadSettlements()).resolves.toBe(false);
     expect(store.errorMessage).toBe('Network down');
+  });
+
+  it('loads intents, retries settle, creates refunds and resolves manual or unsettled rows', async () => {
+    const intent = {
+      uuid: 'i-1',
+      outlet_id: 1,
+      source_type: 'direct_checkout',
+      status: 'captured',
+      provider: 'sandbox',
+      payment_method: 'qris',
+      merchant_order_id: 'SR-1',
+      external_payment_id: 'EXT-1',
+      amount: '25000.00',
+      captured_amount: '25000.00',
+      estimated_mdr_amount: null,
+      actual_mdr_amount: null,
+      open_bill_id: null,
+      settled_order_id: null,
+      settled_after_shift_close: false,
+      unsettled_reason: null,
+      unsettled_detail: null,
+      unsettled_resolved_at: null,
+      unsettled_resolved_by_user_id: null,
+      unsettled_resolution_note: null,
+      failure_reason: null,
+      refund_status: 'none',
+      refund_succeeded_total: '0.00',
+      refund_outstanding_total: '0.00',
+      expires_at: null,
+      provider_expires_at: null,
+      captured_at: null,
+      settled_at: null,
+      created_by_user_id: 'u-1',
+      created_at: null,
+      updated_at: null,
+      refunds: [],
+    };
+    const refund = {
+      uuid: 'rf-1',
+      outlet_id: 1,
+      payment_intent_id: 1,
+      order_id: 5,
+      provider: 'sandbox',
+      refund_type: 'partial',
+      amount: '12000.00',
+      reason: 'Spilled',
+      status: 'manual_refund_required',
+      resolution_mode: null,
+      refund_key: 'RF-1',
+      provider_refund_id: null,
+      requested_by_user_id: 'u-1',
+      approved_by_user_id: null,
+      manual_reference: null,
+      manual_settled_at: null,
+      manual_settled_by_user_id: null,
+      manual_note: null,
+      failure_code: null,
+      failure_message: null,
+      sync_attempts: 0,
+      last_synced_at: null,
+      succeeded_at: null,
+      created_at: null,
+      updated_at: null,
+    };
+
+    vi.mocked(paymentApi.getIntents).mockResolvedValue({
+      data: { data: [intent], meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 } },
+    } as never);
+    vi.mocked(paymentApi.getIntent).mockResolvedValue({ data: { data: intent } } as never);
+    vi.mocked(paymentApi.retrySettle).mockResolvedValue({
+      data: { data: { ...intent, status: 'settled' } },
+    } as never);
+    vi.mocked(paymentApi.resolveUnsettled).mockResolvedValue({
+      data: { data: { ...intent, status: 'captured_unsettled', unsettled_resolved_at: '2026-12-25T04:10:00+00:00' } },
+    } as never);
+    vi.mocked(paymentApi.createRefund).mockResolvedValue({ data: { data: refund } } as never);
+    vi.mocked(paymentApi.resolveManualRefund).mockResolvedValue({
+      data: { data: { ...refund, status: 'succeeded', resolution_mode: 'manual' } },
+    } as never);
+
+    const store = usePaymentOpsStore();
+
+    await expect(store.loadIntents({ unsettled: 1 })).resolves.toBe(true);
+    expect(store.intents).toHaveLength(1);
+    expect(store.intentMeta.total).toBe(1);
+
+    await expect(store.loadIntent('i-1')).resolves.toBe(true);
+    expect(store.selectedIntent?.uuid).toBe('i-1');
+
+    await expect(store.retrySettle('i-1')).resolves.toBe(true);
+    expect(store.selectedIntent?.status).toBe('settled');
+
+    await expect(
+      store.resolveUnsettled('i-1', 'Manual note'),
+    ).resolves.toBe(true);
+    expect(paymentApi.resolveUnsettled).toHaveBeenCalledWith('i-1', 'Manual note');
+
+    const created = await store.createRefund('i-1', {
+      refund_type: 'partial',
+      amount: '12000.00',
+      reason: 'Spilled',
+    });
+    expect(created?.uuid).toBe('rf-1');
+
+    await expect(
+      store.resolveManualRefund('rf-1', {
+        manual_reference: 'MTR-1',
+        manual_settled_at: '2026-12-25T10:00:00.000Z',
+      }),
+    ).resolves.toBe(true);
+    expect(paymentApi.resolveManualRefund).toHaveBeenCalledWith('rf-1', {
+      manual_reference: 'MTR-1',
+      manual_settled_at: '2026-12-25T10:00:00.000Z',
+    });
   });
 });

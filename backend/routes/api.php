@@ -35,6 +35,8 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentIntentBackOfficeController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
@@ -259,6 +261,25 @@ Route::prefix('v1')->group(function () {
                     Route::post('/settlements', [SettlementController::class, 'store'])
                         ->middleware('role:admin')
                         ->name('settlements.store');
+
+                    Route::get('/intents', [PaymentIntentBackOfficeController::class, 'index'])->name('intents.index');
+                    Route::get('/intents/{uuid}', [PaymentIntentBackOfficeController::class, 'show'])
+                        ->whereUuid('uuid')
+                        ->name('intents.show');
+                    Route::post('/intents/{uuid}/retry-settle', [PaymentIntentBackOfficeController::class, 'retrySettle'])
+                        ->whereUuid('uuid')
+                        ->name('intents.retry-settle');
+                    Route::post('/intents/{uuid}/resolve-unsettled', [PaymentIntentBackOfficeController::class, 'resolveUnsettled'])
+                        ->whereUuid('uuid')
+                        ->middleware('role:admin')
+                        ->name('intents.resolve-unsettled');
+                    Route::post('/intents/{uuid}/refunds', [PaymentIntentBackOfficeController::class, 'storeRefund'])
+                        ->whereUuid('uuid')
+                        ->name('intents.refunds.store');
+                    Route::post('/refunds/{uuid}/resolve-manual', [PaymentRefundController::class, 'resolveManual'])
+                        ->whereUuid('uuid')
+                        ->middleware('role:admin')
+                        ->name('refunds.resolve-manual');
                 });
 
                 // ==========================================

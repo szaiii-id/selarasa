@@ -81,6 +81,7 @@ Runtime configuration comes from the environment (see
     `localhost:5173` (POS) and `localhost:5174` (Back Office) in development,
     plus the production domain (e.g. `app.selarasa.id`).
 - `REDIS_*` / `CACHE_STORE` as provisioned
+- Payment gateway placeholders (fill manually, never commit): `PAYMENT_SANDBOX_DEFAULT_WEBHOOK_PROFILE`, `PAYMENT_SANDBOX_SERVER_KEY`, `PAYMENT_SANDBOX_CLIENT_KEY`, `PAYMENT_SANDBOX_WEBHOOK_SECRET`, `PAYMENT_MIDTRANS_DEFAULT_WEBHOOK_PROFILE`, `PAYMENT_MIDTRANS_BASE_URL`, `PAYMENT_MIDTRANS_IS_PRODUCTION`, `PAYMENT_MIDTRANS_SERVER_KEY`, `PAYMENT_MIDTRANS_CLIENT_KEY`, `PAYMENT_MIDTRANS_ACQUIRER`, `PAYMENT_REFUND_PROCESSING_SLA_HOURS`
 
 Container start flow (`backend/docker/entrypoint.sh`):
 
@@ -102,6 +103,11 @@ Health and operations:
   queued jobs yet, so no worker is required today. When jobs are added, run
   `php artisan queue:work --tries=3` as a separate service/process from the
   same image.
+- **Payment gateway scheduler (required):** run Laravel's scheduler every minute
+  (`* * * * * php artisan schedule:run` via cron or a scheduler sidecar) so
+  `payment:intents:expire`, `payment:intents:retry-settlement`, and
+  `payment:refunds:sync` keep recovering pending intents and processing refunds
+  safely (refund sync checks provider status before any retry).
 - **Persistent storage:** uploaded files live under `storage/app`; mount a
   volume. Sessions and cache default to the database, so they survive restarts.
 - **TLS:** terminate HTTPS in front of the app (reverse proxy/ingress);

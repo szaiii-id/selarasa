@@ -3,8 +3,10 @@ import { ref } from 'vue';
 import { paymentApi } from '../api/paymentApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type {
+  PaymentIntentBackOffice,
   PaymentMdrRate,
   PaymentMdrRatePayload,
+  PaymentRefund,
   PaymentSettlementBatch,
 } from '@shared/types/payment';
 
@@ -20,6 +22,9 @@ export const usePaymentOpsStore = defineStore('paymentOps', () => {
   const mdrMeta = ref<ListMeta>({ current_page: 1, last_page: 1, per_page: 50, total: 0 });
   const settlements = ref<PaymentSettlementBatch[]>([]);
   const settlementMeta = ref<ListMeta>({ current_page: 1, last_page: 1, per_page: 15, total: 0 });
+  const intents = ref<PaymentIntentBackOffice[]>([]);
+  const intentMeta = ref<ListMeta>({ current_page: 1, last_page: 1, per_page: 15, total: 0 });
+  const selectedIntent = ref<PaymentIntentBackOffice | null>(null);
 
   const isLoading = ref(false);
   const isSaving = ref(false);
@@ -141,11 +146,111 @@ export const usePaymentOpsStore = defineStore('paymentOps', () => {
     }
   };
 
+  const loadIntents = async (params: Record<string, unknown> = {}): Promise<boolean> => {
+    isLoading.value = true;
+    resetFeedback();
+
+    try {
+      const response = await paymentApi.getIntents(params);
+      intents.value = response.data.data;
+      intentMeta.value = response.data.meta;
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Gagal memuat antrean transaksi pembayaran.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  };
+
+  const loadIntent = async (uuid: string): Promise<boolean> => {
+    resetFeedback();
+
+    try {
+      selectedIntent.value = (await paymentApi.getIntent(uuid)).data.data;
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Gagal memuat detail transaksi pembayaran.');
+      return false;
+    }
+  };
+
+  const retrySettle = async (uuid: string): Promise<boolean> => {
+    isSaving.value = true;
+    resetFeedback();
+
+    try {
+      const response = await paymentApi.retrySettle(uuid);
+      selectedIntent.value = response.data.data;
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Gagal mengulang settlement.');
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  };
+
+  const resolveUnsettled = async (uuid: string, note: string | null): Promise<boolean> => {
+    isSaving.value = true;
+    resetFeedback();
+
+    try {
+      const response = await paymentApi.resolveUnsettled(uuid, note);
+      selectedIntent.value = response.data.data;
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Gagal menyelesaikan transaksi unsettled.');
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  };
+
+  const createRefund = async (
+    uuid: string,
+    payload: { refund_type: 'full' | 'partial'; amount: string; reason: string },
+  ): Promise<PaymentRefund | null> => {
+    isSaving.value = true;
+    resetFeedback();
+
+    try {
+      const response = await paymentApi.createRefund(uuid, payload);
+      return response.data.data;
+    } catch (error: unknown) {
+      handleError(error, 'Gagal mengajukan refund.');
+      return null;
+    } finally {
+      isSaving.value = false;
+    }
+  };
+
+  const resolveManualRefund = async (
+    uuid: string,
+    payload: { manual_reference: string; manual_settled_at: string; manual_note?: string | null },
+  ): Promise<boolean> => {
+    isSaving.value = true;
+    resetFeedback();
+
+    try {
+      await paymentApi.resolveManualRefund(uuid, payload);
+      return true;
+    } catch (error: unknown) {
+      handleError(error, 'Gagal menyelesaikan refund manual.');
+      return false;
+    } finally {
+      isSaving.value = false;
+    }
+  };
+
   return {
     mdrRates,
     mdrMeta,
     settlements,
     settlementMeta,
+    intents,
+    intentMeta,
+    selectedIntent,
     isLoading,
     isSaving,
     errorMessage,
@@ -156,5 +261,11 @@ export const usePaymentOpsStore = defineStore('paymentOps', () => {
     closeMdrRate,
     loadSettlements,
     importSettlement,
+    loadIntents,
+    loadIntent,
+    retrySettle,
+    resolveUnsettled,
+    createRefund,
+    resolveManualRefund,
   };
 });

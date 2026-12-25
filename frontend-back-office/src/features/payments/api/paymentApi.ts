@@ -1,8 +1,12 @@
 import api from '@/shared/api/axios';
+import { newIdempotencyKey } from '@shared/utils/idempotencyKey';
 import type {
+  PaymentIntentBackOffice,
+  PaymentIntentBackOfficeListResponse,
   PaymentMdrRate,
   PaymentMdrRateListResponse,
   PaymentMdrRatePayload,
+  PaymentRefund,
   PaymentSettlementBatch,
   PaymentSettlementListResponse,
 } from '@shared/types/payment';
@@ -41,5 +45,49 @@ export const paymentApi = {
     return api.post<{ data: PaymentSettlementBatch }>('/backoffice/payments/settlements', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
+  },
+
+  getIntents(params: Record<string, unknown> = {}) {
+    return api.get<PaymentIntentBackOfficeListResponse>('/backoffice/payments/intents', { params });
+  },
+
+  getIntent(uuid: string) {
+    return api.get<{ data: PaymentIntentBackOffice }>(`/backoffice/payments/intents/${uuid}`);
+  },
+
+  retrySettle(uuid: string) {
+    return api.post<{ data: PaymentIntentBackOffice }>(`/backoffice/payments/intents/${uuid}/retry-settle`);
+  },
+
+  resolveUnsettled(uuid: string, resolutionNote: string | null) {
+    return api.post<{ data: PaymentIntentBackOffice }>(
+      `/backoffice/payments/intents/${uuid}/resolve-unsettled`,
+      { resolution_note: resolutionNote },
+    );
+  },
+
+  createRefund(
+    uuid: string,
+    payload: {
+      refund_type: 'full' | 'partial';
+      amount: string;
+      reason: string;
+    },
+    idempotencyKey = newIdempotencyKey(),
+  ) {
+    return api.post<{ data: PaymentRefund }>(`/backoffice/payments/intents/${uuid}/refunds`, payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
+  },
+
+  resolveManualRefund(
+    uuid: string,
+    payload: {
+      manual_reference: string;
+      manual_settled_at: string;
+      manual_note?: string | null;
+    },
+  ) {
+    return api.post<{ data: PaymentRefund }>(`/backoffice/payments/refunds/${uuid}/resolve-manual`, payload);
   },
 };

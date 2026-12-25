@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\CashierShift;
 use App\Models\Outlet;
 use App\Models\PaymentEvent;
+use App\Models\PaymentEventDispatch;
 use App\Models\PaymentIntent;
 use App\Models\PaymentRefund;
 use App\Models\User;
@@ -57,9 +58,12 @@ function webhookSecurityCreateIntent(array $overrides = []): PaymentIntent
     ], $overrides));
 }
 
-function webhookSecurityCreateRefund(PaymentIntent $intent, string $refundKey = 'rf-webhook-1'): PaymentRefund
-{
-    return PaymentRefund::query()->create([
+function webhookSecurityCreateRefund(
+    PaymentIntent $intent,
+    string $refundKey = 'rf-webhook-1',
+    array $overrides = [],
+): PaymentRefund {
+    return PaymentRefund::query()->create(array_merge([
         'uuid' => (string) Str::uuid(),
         'outlet_id' => $intent->outlet_id,
         'payment_intent_id' => $intent->id,
@@ -77,7 +81,7 @@ function webhookSecurityCreateRefund(PaymentIntent $intent, string $refundKey = 
         'requested_by_user_id' => $intent->created_by_user_id,
         'approved_by_user_id' => null,
         'sync_attempts' => 0,
-    ]);
+    ], $overrides));
 }
 
 /**
@@ -328,6 +332,71 @@ describe('payment webhook intake security', function () {
         ])->assertOk();
 
         expect(PaymentEvent::query()->count())->toBe(2);
+    });
+
+    it('flags webhook refund events for manual refunds as needs_attention without mutating them', function () {
+        $intent = webhookSecurityCreateIntent([
+            'status' => PaymentIntent::STATUS_SETTLED,
+            'captured_amount' => '55000.00',
+            'captured_at' => now(),
+            'settled_at' => now(),
+        ]);
+
+        $manualRequired = webhookSecurityCreateRefund($intent, 'rf-manual-required', [
+            'status' => PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED,
+            'resolution_mode' => null,
+        ]);
+        $manualSucceeded = webhookSecurityCreateRefund($intent, 'rf-manual-succeeded', [
+            'status' => PaymentRefund::STATUS_SUCCEEDED,
+            'resolution_mode' => PaymentRefund::RESOLUTION_MANUAL,
+            'manual_reference' => 'MTR-WEBHOOK-1',
+            'manual_settled_at' => now(),
+            'manual_settled_by_user_id' => $intent->created_by_user_id,
+            'succeeded_at' => now(),
+        ]);
+
+        postPaymentWebhook($this, '/api/v1/webhooks/payments/sandbox/sandbox_default', [
+            'event_id' => 'evt-refund-manual-required',
+            'event_type' => PaymentEvent::TYPE_REFUND_SUCCEEDED,
+            'refund_key' => 'rf-manual-required',
+            'provider_refund_id' => 'PRF-MANUAL-1',
+            'refund_amount' => '55000.00',
+        ])->assertOk();
+
+        $manualRequired->refresh();
+        $requiredDispatch = PaymentEvent::query()
+            ->where('payment_refund_id', $manualRequired->id)
+            ->latest('id')
+            ->firstOrFail()
+            ->dispatch()
+            ->firstOrFail();
+
+        expect($manualRequired->status)->toBe(PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED)
+            ->and($manualRequired->resolution_mode)->toBeNull()
+            ->and($requiredDispatch->status)->toBe(PaymentEventDispatch::STATUS_NEEDS_ATTENTION)
+            ->and($requiredDispatch->last_error_code)->toBe('manual_refund_required_conflict');
+
+        postPaymentWebhook($this, '/api/v1/webhooks/payments/sandbox/sandbox_default', [
+            'event_id' => 'evt-refund-manual-succeeded',
+            'event_type' => PaymentEvent::TYPE_REFUND_FAILED,
+            'refund_key' => 'rf-manual-succeeded',
+            'provider_refund_id' => 'PRF-MANUAL-2',
+            'refund_amount' => '55000.00',
+        ])->assertOk();
+
+        $manualSucceeded->refresh();
+        $succeededDispatch = PaymentEvent::query()
+            ->where('payment_refund_id', $manualSucceeded->id)
+            ->latest('id')
+            ->firstOrFail()
+            ->dispatch()
+            ->firstOrFail();
+
+        expect($manualSucceeded->status)->toBe(PaymentRefund::STATUS_SUCCEEDED)
+            ->and($manualSucceeded->resolution_mode)->toBe(PaymentRefund::RESOLUTION_MANUAL)
+            ->and($manualSucceeded->manual_reference)->toBe('MTR-WEBHOOK-1')
+            ->and($succeededDispatch->status)->toBe(PaymentEventDispatch::STATUS_NEEDS_ATTENTION)
+            ->and($succeededDispatch->last_error_code)->toBe('manual_refund_conflict');
     });
 
     it('serves the mirrored no-throttle api-test webhook route', function () {

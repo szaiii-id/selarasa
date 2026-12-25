@@ -168,3 +168,99 @@ export interface PaymentSettlementListResponse {
     total: number;
   };
 }
+
+export type PaymentRefundStatus =
+  | 'requested'
+  | 'processing'
+  | 'succeeded'
+  | 'failed'
+  | 'manual_refund_required';
+
+export type PaymentIntentRefundStatus =
+  | 'none'
+  | 'manual_refund_required'
+  | 'processing'
+  | 'partially_refunded'
+  | 'refunded';
+
+export interface PaymentRefundItem {
+  id: number;
+  order_item_id: number;
+  quantity: number;
+  amount: string;
+}
+
+export interface PaymentRefund {
+  uuid: string;
+  outlet_id: number;
+  payment_intent_id: number;
+  payment_intent_uuid?: string;
+  order_id: number | null;
+  provider: string;
+  refund_type: 'full' | 'partial';
+  amount: string;
+  reason: string;
+  status: PaymentRefundStatus;
+  resolution_mode: 'api' | 'manual' | null;
+  refund_key: string;
+  provider_refund_id: string | null;
+  requested_by_user_id: string;
+  approved_by_user_id: string | null;
+  manual_reference: string | null;
+  manual_settled_at: string | null;
+  manual_settled_by_user_id: string | null;
+  manual_note: string | null;
+  failure_code: string | null;
+  failure_message: string | null;
+  sync_attempts: number;
+  last_synced_at: string | null;
+  succeeded_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  items?: PaymentRefundItem[];
+}
+
+export interface PaymentIntentBackOffice {
+  uuid: string;
+  outlet_id: number;
+  source_type: PaymentIntentSourceType;
+  status: PaymentIntentStatus;
+  provider: string;
+  payment_method: string;
+  merchant_order_id: string;
+  external_payment_id: string | null;
+  amount: string;
+  captured_amount: string | null;
+  estimated_mdr_amount: string | null;
+  actual_mdr_amount: string | null;
+  open_bill_id: number | null;
+  settled_order_id: number | null;
+  settled_after_shift_close: boolean;
+  unsettled_reason: string | null;
+  unsettled_detail: string | null;
+  unsettled_resolved_at: string | null;
+  unsettled_resolved_by_user_id: string | null;
+  unsettled_resolution_note: string | null;
+  failure_reason: string | null;
+  refund_status: PaymentIntentRefundStatus;
+  refund_succeeded_total: string;
+  refund_outstanding_total: string;
+  expires_at: string | null;
+  provider_expires_at: string | null;
+  captured_at: string | null;
+  settled_at: string | null;
+  created_by_user_id: string;
+  created_at: string | null;
+  updated_at: string | null;
+  refunds?: PaymentRefund[];
+}
+
+export interface PaymentIntentBackOfficeListResponse {
+  data: PaymentIntentBackOffice[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+}

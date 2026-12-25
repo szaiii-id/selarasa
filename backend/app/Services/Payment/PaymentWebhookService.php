@@ -217,6 +217,15 @@ final class PaymentWebhookService
 
                             if ($changed) {
                                 $dispatchStatus = PaymentEventDispatch::STATUS_PROCESSED;
+                            } elseif ($refund->status === PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED) {
+                                $dispatchStatus = PaymentEventDispatch::STATUS_NEEDS_ATTENTION;
+                                $dispatchCode = 'manual_refund_required_conflict';
+                                $dispatchMessage = 'A provider refund webhook arrived for a manual_refund_required refund; verify it in the provider dashboard.';
+                            } elseif ($refund->status === PaymentRefund::STATUS_SUCCEEDED
+                                && $refund->resolution_mode === PaymentRefund::RESOLUTION_MANUAL) {
+                                $dispatchStatus = PaymentEventDispatch::STATUS_NEEDS_ATTENTION;
+                                $dispatchCode = 'manual_refund_conflict';
+                                $dispatchMessage = 'A provider refund webhook arrived for a manually resolved refund; verify it in the provider dashboard.';
                             } else {
                                 $dispatchCode = 'refund_already_terminal';
                             }
@@ -278,7 +287,10 @@ final class PaymentWebhookService
 
     private function applyRefundEvent(PaymentRefund $refund, WebhookVerificationResult $result): bool
     {
-        if (in_array($refund->status, [PaymentRefund::STATUS_SUCCEEDED, PaymentRefund::STATUS_FAILED], true)) {
+        // Only API-driven requested/processing refunds may transition via
+        // webhook; manual_refund_required is resolved by an admin with manual
+        // evidence, and succeeded/failed are terminal.
+        if (! in_array($refund->status, [PaymentRefund::STATUS_REQUESTED, PaymentRefund::STATUS_PROCESSING], true)) {
             return false;
         }
 
