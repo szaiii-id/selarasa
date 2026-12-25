@@ -17,6 +17,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $require_reference_for_edc
  * @property bool $require_reference_for_transfer
  * @property int $max_split_payments
+ * @property bool $gateway_enabled
+ * @property string|null $gateway_provider
+ * @property string|null $credential_profile_key
+ * @property string $qris_mode
+ * @property int $qris_expiry_seconds
  * @property int $version
  */
 class OutletPaymentSetting extends Model
@@ -46,6 +51,29 @@ class OutletPaymentSetting extends Model
 
     public const METHOD_CASH = 'cash';
 
+    public const QRIS_MODE_MANUAL_STATIC = 'manual_static';
+
+    public const QRIS_MODE_DYNAMIC_GATEWAY = 'dynamic_gateway';
+
+    public const QRIS_MODE_BOTH = 'both';
+
+    public const QRIS_MODES = [
+        self::QRIS_MODE_MANUAL_STATIC,
+        self::QRIS_MODE_DYNAMIC_GATEWAY,
+        self::QRIS_MODE_BOTH,
+    ];
+
+    public const GATEWAY_PROVIDER_SANDBOX = 'sandbox';
+
+    public const GATEWAY_PROVIDER_MIDTRANS = 'midtrans';
+
+    public const GATEWAY_PROVIDERS = [
+        self::GATEWAY_PROVIDER_SANDBOX,
+        self::GATEWAY_PROVIDER_MIDTRANS,
+    ];
+
+    public const DEFAULT_QRIS_EXPIRY_SECONDS = 300;
+
     protected $fillable = [
         'outlet_id',
         'cash_rounding_mode',
@@ -53,6 +81,11 @@ class OutletPaymentSetting extends Model
         'require_reference_for_edc',
         'require_reference_for_transfer',
         'max_split_payments',
+        'gateway_enabled',
+        'gateway_provider',
+        'credential_profile_key',
+        'qris_mode',
+        'qris_expiry_seconds',
         'version',
         'updated_by',
     ];
@@ -63,6 +96,8 @@ class OutletPaymentSetting extends Model
         'require_reference_for_edc' => 'boolean',
         'require_reference_for_transfer' => 'boolean',
         'max_split_payments' => 'integer',
+        'gateway_enabled' => 'boolean',
+        'qris_expiry_seconds' => 'integer',
         'version' => 'integer',
     ];
 

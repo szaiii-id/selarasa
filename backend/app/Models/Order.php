@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $merchant_payout_estimate
  * @property string|null $total_hpp_snapshot
  * @property string $hpp_status
+ * @property bool $settled_after_shift_close
  * @property int $version
  */
 class Order extends Model
@@ -78,6 +79,7 @@ class Order extends Model
         'merchant_payout_estimate',
         'total_hpp_snapshot',
         'hpp_status',
+        'settled_after_shift_close',
         'customer_note',
         'voided_at',
         'voided_by',
@@ -108,6 +110,7 @@ class Order extends Model
         'net_proceeds' => 'decimal:2',
         'merchant_payout_estimate' => 'decimal:2',
         'total_hpp_snapshot' => 'decimal:2',
+        'settled_after_shift_close' => 'boolean',
         'version' => 'integer',
         'voided_at' => 'datetime',
         'completed_at' => 'datetime',

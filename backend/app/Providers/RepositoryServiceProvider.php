@@ -15,6 +15,8 @@ use App\Contracts\Repositories\OutletPaymentSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletReconciliationSettingRepositoryInterface;
 use App\Contracts\Repositories\OutletRepositoryInterface;
 use App\Contracts\Repositories\OutletSalesChannelRepositoryInterface;
+use App\Contracts\Repositories\PaymentIntentRepositoryInterface;
+use App\Contracts\Repositories\PaymentRefundRepositoryInterface;
 use App\Contracts\Repositories\ProductCategoryRepositoryInterface;
 use App\Contracts\Repositories\ProductModifierGroupRepositoryInterface;
 use App\Contracts\Repositories\ProductRepositoryInterface;
@@ -39,6 +41,8 @@ use App\Repositories\OutletPaymentSettingRepository;
 use App\Repositories\OutletReconciliationSettingRepository;
 use App\Repositories\OutletRepository;
 use App\Repositories\OutletSalesChannelRepository;
+use App\Repositories\PaymentIntentRepository;
+use App\Repositories\PaymentRefundRepository;
 use App\Repositories\ProductCategoryRepository;
 use App\Repositories\ProductModifierGroupRepository;
 use App\Repositories\ProductRepository;
@@ -197,6 +201,19 @@ class RepositoryServiceProvider extends ServiceProvider
         $this->app->bind(
             OutletPaymentSettingRepositoryInterface::class,
             OutletPaymentSettingRepository::class
+        );
+
+        // ==========================================
+        // PAYMENT GATEWAY MODULE REPOSITORIES
+        // ==========================================
+        $this->app->bind(
+            PaymentIntentRepositoryInterface::class,
+            PaymentIntentRepository::class
+        );
+
+        $this->app->bind(
+            PaymentRefundRepositoryInterface::class,
+            PaymentRefundRepository::class
         );
     }
 

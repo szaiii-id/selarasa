@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Contracts\Payments\GatewayClientInterface;
 use App\Contracts\Payments\PaymentProcessorInterface;
 use App\Models\RawMaterialCategory;
 use App\Models\Shift;
@@ -12,6 +13,7 @@ use App\Observers\RawMaterialCategoryObserver;
 use App\Observers\ShiftObserver;
 use App\Observers\UserObserver;
 use App\Services\Payment\ManualPaymentProcessor;
+use App\Services\Payment\SandboxGatewayClient;
 use App\Support\OutletContext;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -34,6 +36,12 @@ class AppServiceProvider extends ServiceProvider
         // Phase 2 has one payment rail; phase 3 swaps in a gateway processor
         // without touching OrderCheckoutService.
         $this->app->bind(PaymentProcessorInterface::class, ManualPaymentProcessor::class);
+
+        // Phase 3 Slice 1: offline sandbox gateway only outside production.
+        // Production adapters (Midtrans Core API) are registered in Slice 2b.
+        if ($this->app->environment(['local', 'testing', 'staging'])) {
+            $this->app->singleton(GatewayClientInterface::class, SandboxGatewayClient::class);
+        }
 
         /**
          * Request-scoped outlet context: one resolution per request/scope,
@@ -146,6 +154,15 @@ class AppServiceProvider extends ServiceProvider
         // CSV exports are heavy on Octane workers: cap them per user.
         RateLimiter::for('report-export', function (Request $request): Limit {
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Public payment webhooks are signature-verified; the bucket is keyed
+        // by provider + credential profile in URL (or default) + client IP.
+        RateLimiter::for('payment-webhook', function (Request $request): Limit {
+            $provider = (string) $request->route('provider');
+            $profile = (string) ($request->route('profile') ?? 'default');
+
+            return Limit::perMinute(300)->by('webhook:'.$provider.'|'.$profile.'|'.$request->ip());
         });
 
         RateLimiter::for('pin-verification', function (Request $request): array {

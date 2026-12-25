@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
+use App\Http\Controllers\Api\V1\Webhook\WebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -58,6 +59,18 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('v1')->group(function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | 0. PUBLIC PAYMENT GATEWAY WEBHOOKS (Load Testing, No Throttle)
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('webhooks/payments')->name('test.v1.webhooks.payments.')->group(function () {
+
+        Route::post('/{provider}', [WebhookController::class, 'receive'])->name('receive');
+        Route::post('/{provider}/{profile}', [WebhookController::class, 'receiveWithProfile'])->name('receive.profile');
+
+    });
 
     /*
     |--------------------------------------------------------------------------

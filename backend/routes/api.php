@@ -47,9 +47,30 @@ use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
+use App\Http\Controllers\Api\V1\Webhook\WebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | 0. PUBLIC PAYMENT GATEWAY WEBHOOKS (PRD-SR-PAY-003 §6)
+    |--------------------------------------------------------------------------
+    | No Sanctum/session/CSRF; each provider adapter verifies the signature
+    | over the raw body for the resolved credential profile.
+    */
+    Route::middleware('throttle:payment-webhook')
+        ->prefix('webhooks/payments')
+        ->name('api.v1.webhooks.payments.')
+        ->group(function () {
+
+            Route::post('/{provider}', [WebhookController::class, 'receive'])
+                ->name('receive');
+
+            Route::post('/{provider}/{profile}', [WebhookController::class, 'receiveWithProfile'])
+                ->name('receive.profile');
+
+        });
 
     /*
     |--------------------------------------------------------------------------
