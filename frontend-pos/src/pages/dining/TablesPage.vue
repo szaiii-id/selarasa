@@ -23,6 +23,7 @@ const billPickerTable = ref<DiningTableSummary | null>(null);
 const kotTicket = ref<OpenBillKotTicket | null>(null);
 const showProforma = ref(false);
 const settleBillId = ref<number | null>(null);
+const resumeIntentUuid = ref<string | null>(null);
 const receiptOrder = ref<PosOrder | null>(null);
 const isReceiptOpen = ref(false);
 
@@ -118,11 +119,25 @@ const showProformaReceipt = (): void => {
 };
 
 const pay = (billId: number): void => {
+  const bill = activeBill.value;
+  resumeIntentUuid.value =
+    bill && bill.id === billId && bill.payment_intent ? bill.payment_intent.uuid : null;
   settleBillId.value = billId;
+};
+
+const closeCheckout = (): void => {
+  const billId = settleBillId.value;
+  settleBillId.value = null;
+  resumeIntentUuid.value = null;
+
+  if (billId !== null && activeBill.value?.id === billId) {
+    void diningStore.loadBill(billId);
+  }
 };
 
 const onPaid = (order: PosOrder): void => {
   settleBillId.value = null;
+  resumeIntentUuid.value = null;
   billPickerTable.value = null;
   isPanelOpen.value = false;
   receiptOrder.value = order;
@@ -309,7 +324,9 @@ const print = (): void => window.print();
       :lines="[]"
       mode="settle-open-bill"
       :open-bill-id="settleBillId"
-      @close="settleBillId = null"
+      :bill-version="activeBill?.version ?? null"
+      :resume-intent-uuid="resumeIntentUuid"
+      @close="closeCheckout"
       @paid="onPaid"
     />
 

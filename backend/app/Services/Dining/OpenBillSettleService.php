@@ -35,6 +35,7 @@ use App\Services\InventoryService;
 use App\Services\Order\OrderCheckoutService;
 use App\Services\Order\OrderLineCostResolver;
 use App\Services\Order\OrderPricingService;
+use App\Services\Payment\PaymentIntentBlockerService;
 use App\Services\Shift\ShiftOvertimeGuard;
 use App\Support\BcMath;
 use App\Support\OrderStockReference;
@@ -63,6 +64,7 @@ final class OpenBillSettleService
         private readonly InventoryService $inventory,
         private readonly DiningReservationService $reservations,
         private readonly OpenBillGroupService $groups,
+        private readonly PaymentIntentBlockerService $paymentIntents,
     ) {}
 
     /**
@@ -125,6 +127,8 @@ final class OpenBillSettleService
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
+
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
 
             if ($items->where('status', OpenBillItem::STATUS_DRAFT)->isNotEmpty()) {
                 throw OpenBillConflictException::hasDraftItems();
@@ -294,7 +298,7 @@ final class OpenBillSettleService
         });
     }
 
-    private function issueSaleOut(Order $order, OpenBill $bill, Outlet $outlet, User $actor): void
+    public function issueSaleOut(Order $order, OpenBill $bill, Outlet $outlet, User $actor): void
     {
         $totals = DB::table('open_bill_item_materials as m')
             ->join('open_bill_items as i', 'i.id', '=', 'm.open_bill_item_id')

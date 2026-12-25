@@ -605,12 +605,43 @@
                                         },
                                         "shift": {
                                             "$ref": "#/components/schemas/CashierShiftResource"
+                                        },
+                                        "pending_payment_intents": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "uuid": {
+                                                        "type": "string"
+                                                    },
+                                                    "status": {
+                                                        "type": "string"
+                                                    },
+                                                    "amount": {
+                                                        "type": "string"
+                                                    },
+                                                    "merchant_order_id": {
+                                                        "type": "string"
+                                                    },
+                                                    "expires_at": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "uuid",
+                                                    "status",
+                                                    "amount",
+                                                    "merchant_order_id",
+                                                    "expires_at"
+                                                ]
+                                            }
                                         }
                                     },
                                     "required": [
                                         "message",
                                         "data",
-                                        "shift"
+                                        "shift",
+                                        "pending_payment_intents"
                                     ]
                                 }
                             }
@@ -698,12 +729,21 @@
                                         },
                                         "shift": {
                                             "$ref": "#/components/schemas/CashierShiftResource"
+                                        },
+                                        "pending_payment_intents": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "minItems": 0,
+                                            "maxItems": 0
                                         }
                                     },
                                     "required": [
                                         "message",
                                         "data",
-                                        "shift"
+                                        "shift",
+                                        "pending_payment_intents"
                                     ]
                                 }
                             }
@@ -4527,6 +4567,9 @@
                                                 "bill_number": {
                                                     "type": "string"
                                                 },
+                                                "bill_version": {
+                                                    "type": "integer"
+                                                },
                                                 "subtotal_amount": {
                                                     "type": "string"
                                                 },
@@ -4566,6 +4609,15 @@
                                                         },
                                                         "max_split_payments": {
                                                             "type": "integer"
+                                                        },
+                                                        "qris_mode": {
+                                                            "type": "string"
+                                                        },
+                                                        "gateway_enabled": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "gateway_provider": {
+                                                            "type": "string"
                                                         }
                                                     },
                                                     "required": [
@@ -4573,7 +4625,10 @@
                                                         "enabled_payment_methods",
                                                         "require_reference_for_edc",
                                                         "require_reference_for_transfer",
-                                                        "max_split_payments"
+                                                        "max_split_payments",
+                                                        "qris_mode",
+                                                        "gateway_enabled",
+                                                        "gateway_provider"
                                                     ]
                                                 },
                                                 "items": {
@@ -4633,6 +4688,7 @@
                                             "required": [
                                                 "bill_id",
                                                 "bill_number",
+                                                "bill_version",
                                                 "subtotal_amount",
                                                 "service_charge_amount",
                                                 "item_tax_amount",
@@ -12410,6 +12466,249 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/payment-intents": {
+            "post": {
+                "operationId": "v1.pos.payment-intents.store",
+                "tags": [
+                    "PaymentIntent"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StorePaymentIntentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PaymentIntentPosResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/payment-intents/{uuid}": {
+            "get": {
+                "operationId": "v1.pos.payment-intents.show",
+                "tags": [
+                    "PaymentIntent"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PaymentIntentPosResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/payment-intents/{uuid}/refresh": {
+            "post": {
+                "operationId": "v1.pos.payment-intents.refresh",
+                "tags": [
+                    "PaymentIntent"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PaymentIntentPosResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/payment-intents/{uuid}/cancel": {
+            "post": {
+                "operationId": "v1.pos.payment-intents.cancel",
+                "tags": [
+                    "PaymentIntent"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PaymentIntentPosResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -24722,6 +25021,13 @@
                             }
                         ]
                     },
+                    "payment_intent": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "additionalProperties": {}
+                    },
                     "dining_table": {
                         "type": [
                             "object",
@@ -25052,6 +25358,7 @@
                     "is_split_group",
                     "active_siblings_count",
                     "sibling_bills",
+                    "payment_intent",
                     "channel",
                     "channel_rates",
                     "running_subtotal",
@@ -26452,6 +26759,123 @@
                     "updated_at"
                 ],
                 "title": "OutletSalesChannelResource"
+            },
+            "PaymentIntentPosResource": {
+                "type": "object",
+                "properties": {
+                    "uuid": {
+                        "type": "string"
+                    },
+                    "source_type": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "provider": {
+                        "type": "string"
+                    },
+                    "payment_method": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "string"
+                    },
+                    "captured_amount": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "merchant_order_id": {
+                        "type": "string"
+                    },
+                    "open_bill_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "qr_string": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "qr_image_url": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "expires_at": {
+                        "type": "string"
+                    },
+                    "provider_expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "failure_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "unsettled_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "settled_order_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "last_polled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "uuid",
+                    "source_type",
+                    "status",
+                    "provider",
+                    "payment_method",
+                    "amount",
+                    "captured_amount",
+                    "merchant_order_id",
+                    "open_bill_id",
+                    "qr_string",
+                    "qr_image_url",
+                    "expires_at",
+                    "provider_expires_at",
+                    "failure_reason",
+                    "unsettled_reason",
+                    "settled_order_id",
+                    "last_polled_at",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "PaymentIntentPosResource"
             },
             "PosBlindShiftResource": {
                 "type": "object",
@@ -29192,6 +29616,90 @@
                     "timezone"
                 ],
                 "title": "StoreOutletRequest"
+            },
+            "StorePaymentIntentRequest": {
+                "type": "object",
+                "description": "POS dynamic QRIS payment intent payload (PRD-SR-PAY-003 \u00a710.2).",
+                "properties": {
+                    "source_type": {
+                        "type": "string",
+                        "enum": [
+                            "direct_checkout",
+                            "open_bill"
+                        ]
+                    },
+                    "open_bill_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "expected_bill_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "sales_channel_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "expected_grand_total": {
+                        "type": "string",
+                        "pattern": "^\\d{1,16}(\\.\\d{1,2})?$"
+                    },
+                    "customer_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "variant_id": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "quantity": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                },
+                                "selected_option_ids": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "maxItems": 50,
+                                    "uniqueItems": true
+                                },
+                                "notes": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "maxLength": 200
+                                }
+                            },
+                            "required": [
+                                "variant_id",
+                                "quantity"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 100
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "source_type",
+                    "idempotency_key"
+                ],
+                "title": "StorePaymentIntentRequest"
             },
             "StoreProductCategoryRequest": {
                 "type": "object",

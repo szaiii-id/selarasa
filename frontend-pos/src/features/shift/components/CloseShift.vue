@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
+import { paymentIntentApi } from '@/features/payment/api/paymentIntentApi';
 import type { CloseShiftPayload } from '@/features/shift/types/shift';
+import type { PendingShiftPaymentIntent } from '@shared/types/payment';
 import ShiftPin from '@/features/shift/components/ShiftPin.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import DenominationCounter from '@/features/shift/components/DenominationCounter.vue';
@@ -45,6 +47,83 @@ const zReport = computed(() => shiftStore.lastZReport);
 
 const varianceNoteInput = ref('');
 const noteSubmitted = ref(false);
+const pendingActionUuid = ref<string | null>(null);
+const pendingActionMessage = ref<string | null>(null);
+
+const pendingIntents = computed<PendingShiftPaymentIntent[]>(
+  () => shiftStore.pendingPaymentIntents ?? [],
+);
+const showPendingIntents = computed(
+  () => pendingIntents.value.length > 0 || shiftStore.errorCode === 'pending_payment_intents',
+);
+
+const errorMessageOf = (caught: unknown, fallback: string): string => {
+  const response = (caught as { response?: { data?: { message?: string } } }).response;
+  return response?.data?.message ?? fallback;
+};
+
+const replacePendingIntent = (updated: PendingShiftPaymentIntent): void => {
+  const list = [...pendingIntents.value];
+  const index = list.findIndex((item) => item.uuid === updated.uuid);
+
+  if (updated.status !== 'pending') {
+    if (index >= 0) list.splice(index, 1);
+  } else if (index >= 0) {
+    list[index] = updated;
+  } else {
+    list.push(updated);
+  }
+
+  shiftStore.pendingPaymentIntents = list;
+};
+
+const checkPendingIntent = async (intent: PendingShiftPaymentIntent): Promise<void> => {
+  pendingActionUuid.value = intent.uuid;
+  pendingActionMessage.value = null;
+
+  try {
+    const updated = (await paymentIntentApi.refresh(intent.uuid)).data.data;
+    replacePendingIntent({
+      uuid: updated.uuid,
+      status: updated.status,
+      amount: updated.amount,
+      captured_amount: updated.captured_amount,
+      merchant_order_id: updated.merchant_order_id,
+      expires_at: updated.expires_at ?? intent.expires_at,
+    });
+    pendingActionMessage.value = updated.status === 'pending'
+      ? 'Pembayaran masih pending. Coba cek lagi nanti atau batalkan QR.'
+      : `Status QRIS terbaru: ${updated.status}.`;
+  } catch (caught: unknown) {
+    pendingActionMessage.value = errorMessageOf(caught, 'Gagal mengecek status QRIS.');
+  } finally {
+    pendingActionUuid.value = null;
+  }
+};
+
+const cancelPendingIntent = async (intent: PendingShiftPaymentIntent): Promise<void> => {
+  pendingActionUuid.value = intent.uuid;
+  pendingActionMessage.value = null;
+
+  try {
+    const updated = (await paymentIntentApi.cancel(intent.uuid)).data.data;
+    replacePendingIntent({
+      uuid: updated.uuid,
+      status: updated.status,
+      amount: updated.amount,
+      captured_amount: updated.captured_amount,
+      merchant_order_id: updated.merchant_order_id,
+      expires_at: updated.expires_at ?? intent.expires_at,
+    });
+    pendingActionMessage.value = updated.status === 'cancelled'
+      ? 'QRIS dibatalkan. Anda dapat menutup shift kembali.'
+      : `Status QRIS terbaru: ${updated.status}.`;
+  } catch (caught: unknown) {
+    pendingActionMessage.value = errorMessageOf(caught, 'Gagal membatalkan QRIS.');
+  } finally {
+    pendingActionUuid.value = null;
+  }
+};
 
 const reset = (): void => {
   shiftStore.clearErrors();
@@ -57,6 +136,8 @@ const reset = (): void => {
   pinForm.pin_code = '';
   varianceNoteInput.value = '';
   noteSubmitted.value = false;
+  pendingActionUuid.value = null;
+  pendingActionMessage.value = null;
 };
 
 const closeModal = (): void => {
@@ -151,6 +232,52 @@ const finish = (): void => {
       </div>
 
       <AlertBanner v-if="shiftStore.errorMessage" :message="shiftStore.errorMessage" type="error" />
+
+      <div
+        v-if="showPendingIntents"
+        data-testid="pending-payment-intents"
+        class="mb-4 w-full max-w-2xl space-y-2 rounded-2xl border border-warning/30 bg-warning/5 p-4 text-xs text-warning"
+      >
+        <h3 class="font-bold">QRIS dinamis masih pending</h3>
+        <p v-if="pendingIntents.length === 0">
+          Masih ada pembayaran pending pada shift ini. Cek status atau batalkan QRIS terlebih dahulu.
+        </p>
+        <ul class="space-y-2">
+          <li
+            v-for="intent in pendingIntents"
+            :key="intent.uuid"
+            data-testid="pending-payment-intent"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/20 bg-surface/80 p-2 text-text-primary"
+          >
+            <span class="font-semibold tabular-nums">
+              {{ intent.uuid.slice(0, 8) }} · {{ formatRupiah(toMinorUnits(intent.amount)) }} · {{ intent.status }}
+            </span>
+            <span class="flex gap-2">
+              <button
+                type="button"
+                data-testid="pending-intent-check"
+                class="rounded-lg border border-custom-border px-2 py-1 text-[10px] font-semibold disabled:opacity-40"
+                :disabled="pendingActionUuid === intent.uuid"
+                @click="checkPendingIntent(intent)"
+              >
+                Cek Status
+              </button>
+              <button
+                type="button"
+                data-testid="pending-intent-cancel"
+                class="rounded-lg border border-error/30 px-2 py-1 text-[10px] font-semibold text-error disabled:opacity-40"
+                :disabled="pendingActionUuid === intent.uuid"
+                @click="cancelPendingIntent(intent)"
+              >
+                Batalkan QR
+              </button>
+            </span>
+          </li>
+        </ul>
+        <p v-if="pendingActionMessage" data-testid="pending-intent-message" class="font-semibold">
+          {{ pendingActionMessage }}
+        </p>
+      </div>
 
       <!-- Step 1: blind count -->
       <div v-if="currentStep === 1" class="w-full max-w-2xl space-y-6">

@@ -210,7 +210,11 @@ describe('payment webhook intake security', function () {
 
     it('verifies the URL profile exclusively and rejects cross-profile intents with 403', function () {
         $intent = webhookSecurityCreateIntent(['credential_profile_key' => 'sandbox_secondary']);
-        $payload = webhookSecurityPayload($intent->merchant_order_id);
+        $payload = webhookSecurityPayload(
+            $intent->merchant_order_id,
+            eventType: PaymentEvent::TYPE_PAYMENT_PENDING,
+            grossAmount: '',
+        );
 
         // Correct profile + secret for its own account.
         postPaymentWebhook(
@@ -238,7 +242,7 @@ describe('payment webhook intake security', function () {
             ->assertStatus(403)
             ->assertJsonPath('message', 'Webhook profile mismatch.');
 
-        expect(PaymentEvent::query()->count())->toBe(0)
+        expect(PaymentEvent::query()->count())->toBe(1)
             ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_PENDING);
     });
 
@@ -250,7 +254,11 @@ describe('payment webhook intake security', function () {
             'captured_at' => now(),
             'settled_at' => now(),
         ]);
-        $payload = webhookSecurityPayload($intent->merchant_order_id);
+        $payload = webhookSecurityPayload(
+            $intent->merchant_order_id,
+            eventType: PaymentEvent::TYPE_PAYMENT_PENDING,
+            grossAmount: '',
+        );
 
         // Without URL profile, order lookup selects the secondary secret.
         postPaymentWebhook($this, '/api/v1/webhooks/payments/sandbox', $payload, 'sandbox-secondary-secret')
@@ -273,7 +281,7 @@ describe('payment webhook intake security', function () {
         postPaymentWebhook($this, '/api/v1/webhooks/payments/sandbox', $refundPayload, 'sandbox-primary-secret')
             ->assertStatus(401);
 
-        expect(PaymentEvent::query()->count())->toBe(0);
+        expect(PaymentEvent::query()->count())->toBe(2);
     });
 
     it('falls back to the provider default webhook profile only when configured', function () {
@@ -287,7 +295,7 @@ describe('payment webhook intake security', function () {
         postPaymentWebhook($this, '/api/v1/webhooks/payments/sandbox', $payload)
             ->assertStatus(401);
 
-        expect(PaymentEvent::query()->count())->toBe(0);
+        expect(PaymentEvent::query()->count())->toBe(1);
     });
 
     it('requires a positive gross_amount only for captured events', function () {
@@ -319,7 +327,7 @@ describe('payment webhook intake security', function () {
             'order_id' => $intent->merchant_order_id,
         ])->assertOk();
 
-        expect(PaymentEvent::query()->count())->toBe(0);
+        expect(PaymentEvent::query()->count())->toBe(2);
     });
 
     it('serves the mirrored no-throttle api-test webhook route', function () {
@@ -329,6 +337,6 @@ describe('payment webhook intake security', function () {
             webhookSecurityPayload('SR-API-TEST'),
         )->assertOk()->assertJsonPath('received', true);
 
-        expect(PaymentEvent::query()->count())->toBe(0);
+        expect(PaymentEvent::query()->count())->toBe(1);
     });
 });

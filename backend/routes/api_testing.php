@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\V1\Pos\Auth\VerifyPinController;
 use App\Http\Controllers\Api\V1\Pos\Catalog\PosCatalogController;
 use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
+use App\Http\Controllers\Api\V1\Pos\Payment\PaymentIntentController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
 use App\Http\Controllers\Api\V1\Webhook\WebhookController;
@@ -539,6 +540,13 @@ Route::prefix('v1')->group(function () {
                 Route::post('/{id}/cancel', [DiningController::class, 'cancel'])->whereNumber('id')->name('cancel');
                 Route::post('/{id}/quote', [DiningController::class, 'quote'])->whereNumber('id')->name('quote');
                 Route::post('/{id}/settle', [DiningController::class, 'settle'])->whereNumber('id')->name('settle');
+            });
+
+            Route::prefix('payment-intents')->name('test.v1.pos.payment-intents.')->middleware('pos.shift')->group(function () {
+                Route::post('/', [PaymentIntentController::class, 'store'])->name('store');
+                Route::get('/{uuid}', [PaymentIntentController::class, 'show'])->name('show');
+                Route::post('/{uuid}/refresh', [PaymentIntentController::class, 'refresh'])->name('refresh');
+                Route::post('/{uuid}/cancel', [PaymentIntentController::class, 'cancel'])->name('cancel');
             });
 
             Route::prefix('catalog')->name('catalog.')

@@ -26,17 +26,20 @@ use App\Models\OutletModifierChannelPrice;
 use App\Models\OutletModifierOption;
 use App\Models\OutletSalesChannel;
 use App\Models\OutletVariantChannelPrice;
+use App\Models\PaymentIntent;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Order\OrderPricingService;
+use App\Services\Payment\PaymentIntentBlockerService;
 use App\Services\Shift\ShiftOvertimeGuard;
 use App\Services\Shift\SupervisorPinVerifier;
 use App\Support\BcMath;
 use App\Support\RequestFingerprint;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -57,6 +60,7 @@ final class OpenBillService
         private readonly SupervisorPinVerifier $supervisorPins,
         private readonly OrderPricingService $orderPricing,
         private readonly OpenBillGroupService $groups,
+        private readonly PaymentIntentBlockerService $paymentIntents,
     ) {}
 
     /**
@@ -229,6 +233,57 @@ final class OpenBillService
     }
 
     /**
+     * Attach the latest blocking QRIS intent summary to each bill.
+     *
+     * @param  Collection<int, OpenBill>  $bills
+     */
+    private function hydratePaymentIntentContext(Collection $bills): void
+    {
+        $ids = $bills->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all();
+
+        if ($ids === []) {
+            return;
+        }
+
+        $intents = PaymentIntent::query()
+            ->whereIn('open_bill_id', $ids)
+            ->whereIn('status', [
+                PaymentIntent::STATUS_PENDING,
+                PaymentIntent::STATUS_CAPTURED,
+                PaymentIntent::STATUS_CAPTURED_UNSETTLED,
+            ])
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($bills as $bill) {
+            $active = $intents
+                ->where('open_bill_id', $bill->id)
+                ->first(function (PaymentIntent $intent): bool {
+                    if ($intent->status !== PaymentIntent::STATUS_CAPTURED_UNSETTLED) {
+                        return true;
+                    }
+
+                    return $intent->unsettled_resolved_at === null;
+                });
+
+            if (! $active instanceof PaymentIntent) {
+                $bill->setPaymentIntentContext(null);
+
+                continue;
+            }
+
+            $bill->setPaymentIntentContext([
+                'uuid' => $active->uuid,
+                'status' => $active->status,
+                'amount' => $active->amount,
+                'captured_amount' => $active->captured_amount,
+                'expires_at' => $active->expires_at->toIso8601String(),
+                'unsettled_reason' => $active->unsettled_reason,
+            ]);
+        }
+    }
+
+    /**
      * Attach the active sibling summary used by OpenBillResource without
      * per-bill queries. Batches sibling subtotals by open bill id.
      *
@@ -241,6 +296,8 @@ final class OpenBillService
         if ($collection->isEmpty()) {
             return;
         }
+
+        $this->hydratePaymentIntentContext($collection);
 
         $groupIds = $collection
             ->pluck('split_group_id')
@@ -394,6 +451,7 @@ final class OpenBillService
             $lockedShift = $this->lockShift($shift);
             $lockedBill = $this->lockBill($bill->id, (int) $lockedShift->outlet_id);
             $this->assertVersion($lockedBill, (int) $data['expected_version']);
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
 
             $line = $this->resolveLine($lockedBill, (int) $data['variant_id'], (array) ($data['selected_option_ids'] ?? []));
 
@@ -453,6 +511,8 @@ final class OpenBillService
                 throw OpenBillConflictException::itemAlreadyFired();
             }
 
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
+
             $locked->update([
                 'quantity' => (int) $data['quantity'],
                 'notes' => $data['notes'] ?? null,
@@ -488,6 +548,8 @@ final class OpenBillService
             if (! $locked->isDraft()) {
                 throw OpenBillConflictException::itemAlreadyFired();
             }
+
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
 
             // Modifiers have a RESTRICT FK: delete them before the draft item.
             OpenBillItemModifier::query()->where('open_bill_item_id', $locked->id)->delete();
@@ -543,6 +605,7 @@ final class OpenBillService
             $variantIds = $drafts->pluck('product_variant_id')->map(fn ($id): int => (int) $id)->unique()->values()->all();
             $optionIds = $drafts->flatMap(fn (OpenBillItem $item): array => $item->modifiers->pluck('modifier_option_id')->all())->map(fn ($id): int => (int) $id)->unique()->values()->all();
             $this->lockCatalog($variantIds, $optionIds);
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
 
             $variants = ProductVariant::query()->with('product')->whereIn('id', $variantIds)->get()->keyBy('id');
 
@@ -761,6 +824,10 @@ final class OpenBillService
                 throw OpenBillConflictException::splitLeavesNoFiredItem();
             }
 
+            // Check the payment-intent blocker before allocating a child bill
+            // number so a rejected split never burns a sequence value.
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
+
             $isPrinted = $lockedBill->bill_printed_at !== null;
 
             if ($reason !== null && mb_strlen($reason) > 255) {
@@ -892,6 +959,8 @@ final class OpenBillService
                 throw OpenBillConflictException::itemAlreadyFired();
             }
 
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
+
             $approver = $this->supervisorFor($actor, $approvalUsername, $approvalPin, (int) $lockedBill->outlet_id);
 
             $locked->update([
@@ -953,6 +1022,8 @@ final class OpenBillService
 
                 return $this->find($lockedBill->id, $outletId);
             }
+
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
 
             $openGroupBills = OpenBill::query()
                 ->where('split_group_id', $group->id)
@@ -1078,6 +1149,8 @@ final class OpenBillService
                 return $this->find($lockedTarget->id, $outletId);
             }
 
+            $this->paymentIntents->assertOpenBillsClear([$lockedTarget, $lockedSource]);
+
             $approver = null;
 
             if ($lockedTarget->bill_printed_at !== null || $lockedSource->bill_printed_at !== null) {
@@ -1130,6 +1203,8 @@ final class OpenBillService
             if (OpenBillItem::query()->where('open_bill_id', $lockedBill->id)->where('status', OpenBillItem::STATUS_DRAFT)->exists()) {
                 throw OpenBillConflictException::hasDraftItems();
             }
+
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
 
             $isReprint = $lockedBill->bill_printed_at !== null;
             $approver = null;
@@ -1193,6 +1268,8 @@ final class OpenBillService
 
                 return $this->find($lockedBill->id, $outletId);
             }
+
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
 
             $hasFired = OpenBillItem::query()
                 ->where('open_bill_id', $lockedBill->id)
@@ -1302,6 +1379,8 @@ final class OpenBillService
 
                 return $this->find($lockedBill->id, (int) $lockedBill->outlet_id);
             }
+
+            $this->paymentIntents->assertOpenBillClear($lockedBill);
 
             $this->reservations->releaseForBill($lockedBill, OpenBillItemMaterial::RELEASE_BILL_FORCE_CANCELLED);
 

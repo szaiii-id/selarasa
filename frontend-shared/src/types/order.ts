@@ -57,6 +57,9 @@ export interface OrderQuote {
     require_reference_for_edc: boolean;
     require_reference_for_transfer: boolean;
     max_split_payments: number;
+    qris_mode?: 'manual_static' | 'dynamic_gateway' | 'both';
+    gateway_enabled?: boolean;
+    gateway_provider?: string | null;
   };
   full_cash_rounding_preview?: {
     rounding_amount: string;
@@ -241,6 +244,19 @@ export type OrderErrorCode =
   | 'shift_overtime_locked'
   | 'channel_mismatch'
   | 'item_already_fired'
+  | 'payment_intent_pending'
+  | 'payment_unsettled_exists'
+  | 'pending_payment_intents'
+  | 'gateway_refund_required'
+  | 'invalid_intent_state'
+  | 'gateway_disabled'
+  | 'sandbox_forbidden_in_production'
+  | 'refund_exceeds_amount'
+  | 'refund_item_exceeds_quantity'
+  | 'invalid_refund_state'
+  | 'partial_refund_requires_order'
+  | 'unsettled_refund_must_be_full'
+  | 'mdr_rate_overlap'
   | 'validation'
   | 'unknown';
 

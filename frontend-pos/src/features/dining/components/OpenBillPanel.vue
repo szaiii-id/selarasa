@@ -126,7 +126,8 @@ const canOpenSplitDialog = computed(
     selectedSplitItems.value.length > 0
     && drafts.value.length === 0
     && !splitWouldEmptySource.value
-    && !diningStore.isSubmitting,
+    && !diningStore.isSubmitting
+    && !hasActivePaymentIntent.value,
 );
 
 const printedBill = computed(() => bill.value?.proforma.printed_at != null);
@@ -141,7 +142,11 @@ const canConfirmSplit = computed(
   () => canOpenSplitDialog.value && splitReasonValid.value,
 );
 
-const canMoveTable = computed(() => !hasSplitSiblings.value);
+const activePaymentIntent = computed(() => bill.value?.payment_intent ?? null);
+const hasActivePaymentIntent = computed(() => activePaymentIntent.value !== null);
+const activePaymentIntentStatus = computed(() => activePaymentIntent.value?.status ?? '');
+
+const canMoveTable = computed(() => !hasSplitSiblings.value && !hasActivePaymentIntent.value);
 
 onMounted(async () => {
   catalogStore.activeChannelId = bill.value?.channel.id ?? null;
@@ -149,6 +154,7 @@ onMounted(async () => {
 });
 
 const pickVariant = (variantId: number): void => {
+  if (hasActivePaymentIntent.value) return;
   const pair = variants.value.find((row) => row.variant.id === variantId);
 
   if (pair && pair.variant.modifier_groups.length > 0) {
@@ -161,7 +167,7 @@ const pickVariant = (variantId: number): void => {
 };
 
 const confirmOptions = async (): Promise<void> => {
-  if (selectedVariantId.value === null) return;
+  if (selectedVariantId.value === null || hasActivePaymentIntent.value) return;
 
   const optionIds = Object.values(selectedOptions.value).flat();
   await diningStore.addItem(selectedVariantId.value, optionIds);
@@ -177,13 +183,15 @@ const toggleOption = (groupId: number, optionId: number, single: boolean): void 
 };
 
 const fire = async (): Promise<void> => {
+  if (hasActivePaymentIntent.value) return;
+
   if (await diningStore.fire() && diningStore.lastKot) {
     emit('kot', diningStore.lastKot);
   }
 };
 
 const submitVoid = async (): Promise<void> => {
-  if (voidingItemId.value === null) return;
+  if (voidingItemId.value === null || hasActivePaymentIntent.value) return;
 
   if (await diningStore.voidItem(voidingItemId.value, voidReason.value.trim(), approval.value)) {
     voidingItemId.value = null;
@@ -202,7 +210,7 @@ const move = async (): Promise<void> => {
 };
 
 const merge = async (): Promise<void> => {
-  if (mergeSourceId.value === null) return;
+  if (mergeSourceId.value === null || hasActivePaymentIntent.value) return;
   await diningStore.mergeInto(mergeSourceId.value, approval.value);
 };
 
@@ -214,6 +222,8 @@ const clearSplitState = (): void => {
 };
 
 const toggleSplitMode = (): void => {
+  if (hasActivePaymentIntent.value) return;
+
   if (splitMode.value) {
     clearSplitState();
     return;
@@ -243,7 +253,7 @@ const closeSplitDialog = (): void => {
 };
 
 const confirmSplit = async (): Promise<void> => {
-  if (!canConfirmSplit.value) return;
+  if (!canConfirmSplit.value || hasActivePaymentIntent.value) return;
 
   const success = await diningStore.splitBill(
     selectedSplitItems.value.map((item) => item.id),
@@ -271,6 +281,8 @@ watch(
 );
 
 const cancel = async (): Promise<void> => {
+  if (hasActivePaymentIntent.value) return;
+
   if (await diningStore.cancelBill('Dibatalkan oleh kasir', approval.value)) {
     cancelling.value = false;
     emit('close');
@@ -278,6 +290,8 @@ const cancel = async (): Promise<void> => {
 };
 
 const proforma = async (): Promise<void> => {
+  if (hasActivePaymentIntent.value) return;
+
   if (await diningStore.printProforma(approval.value)) {
     emit('proforma');
   }
@@ -330,11 +344,48 @@ const proforma = async (): Promise<void> => {
           {{ diningStore.error.message }}
         </p>
 
+        <div
+          v-if="activePaymentIntent"
+          data-testid="payment-intent-blocker"
+          class="space-y-2 rounded-xl border border-warning/30 bg-warning/5 p-3 text-[11px] text-warning"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold">QRIS Dinamis</span>
+            <span
+              data-testid="payment-intent-status"
+              :data-status="activePaymentIntentStatus"
+              class="rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-bold uppercase"
+            >
+              {{ activePaymentIntentStatus }}
+            </span>
+            <span class="tabular-nums font-semibold">
+              {{ formatRupiah(toMinorUnits(activePaymentIntent.amount)) }}
+            </span>
+          </div>
+          <p v-if="activePaymentIntentStatus === 'captured_unsettled'">
+            Uang diterima — perlu tindak lanjut Back Office, jangan minta bayar ulang.
+          </p>
+          <p v-else-if="activePaymentIntentStatus === 'captured'">
+            Pembayaran diterima, menunggu settlement pesanan.
+          </p>
+          <p v-else>
+            Tagihan terkunci sampai QRIS selesai atau dibatalkan.
+          </p>
+          <button
+            type="button"
+            data-testid="resume-qris-intent"
+            class="rounded-xl border border-primary/30 bg-surface px-3 py-1.5 text-[11px] font-bold text-primary"
+            @click="emit('settle', bill.id)"
+          >
+            Lanjutkan / Cek QRIS
+          </button>
+        </div>
+
         <!-- Draft section -->
         <section class="rounded-2xl border border-custom-border p-4">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold">Draf (belum dikirim)</h3>
-            <button type="button" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold" @click="showCatalog = !showCatalog">
+            <button type="button" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40" :disabled="hasActivePaymentIntent" @click="showCatalog = !showCatalog">
               {{ showCatalog ? 'Tutup katalog' : '+ Tambah Item' }}
             </button>
           </div>
@@ -382,22 +433,22 @@ const proforma = async (): Promise<void> => {
             <li v-for="item in drafts" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-background/60 px-3 py-2 text-[11px]">
               <span class="font-semibold">{{ item.product_name }} · {{ item.variant_name }}</span>
               <span class="flex items-center gap-2">
-                <button type="button" class="h-6 w-6 rounded border border-custom-border" @click="diningStore.updateItemQuantity(item.id, item.quantity - 1)">−</button>
+                <button type="button" class="h-6 w-6 rounded border border-custom-border disabled:opacity-40" :disabled="hasActivePaymentIntent" @click="diningStore.updateItemQuantity(item.id, item.quantity - 1)">−</button>
                 <span class="tabular-nums">{{ item.quantity }}</span>
-                <button type="button" class="h-6 w-6 rounded border border-custom-border" @click="diningStore.updateItemQuantity(item.id, item.quantity + 1)">+</button>
-                <button type="button" class="text-[10px] font-semibold text-error" @click="diningStore.removeItem(item.id)">Hapus</button>
+                <button type="button" class="h-6 w-6 rounded border border-custom-border disabled:opacity-40" :disabled="hasActivePaymentIntent" @click="diningStore.updateItemQuantity(item.id, item.quantity + 1)">+</button>
+                <button type="button" class="text-[10px] font-semibold text-error disabled:opacity-40" :disabled="hasActivePaymentIntent" @click="diningStore.removeItem(item.id)">Hapus</button>
               </span>
               <span class="w-full text-right tabular-nums text-text-secondary">{{ formatRupiah(toMinorUnits(item.line_subtotal)) }}</span>
             </li>
           </ul>
 
-          <button
-            type="button"
-            data-testid="fire-submit"
-            class="mt-3 w-full rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-surface disabled:opacity-40"
-            :disabled="drafts.length === 0 || diningStore.isSubmitting"
-            @click="fire"
-          >
+            <button
+              type="button"
+              data-testid="fire-submit"
+              class="mt-3 w-full rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-surface disabled:opacity-40"
+              :disabled="drafts.length === 0 || diningStore.isSubmitting || hasActivePaymentIntent"
+              @click="fire"
+            >
             Simpan &amp; Kirim Dapur (Fire)
           </button>
         </section>
@@ -415,7 +466,7 @@ const proforma = async (): Promise<void> => {
               type="button"
               data-testid="split-mode-toggle"
               class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40"
-              :disabled="diningStore.isSubmitting"
+              :disabled="diningStore.isSubmitting || hasActivePaymentIntent"
               @click="toggleSplitMode"
             >
               {{ splitMode ? 'Tutup Mode' : 'Pilih Item' }}
@@ -483,7 +534,8 @@ const proforma = async (): Promise<void> => {
                   v-if="item.status === 'fired'"
                   type="button"
                   data-testid="void-item-trigger"
-                  class="text-[10px] font-semibold text-error"
+                  class="text-[10px] font-semibold text-error disabled:opacity-40"
+                  :disabled="hasActivePaymentIntent"
                   @click="voidingItemId = item.id"
                 >
                   Batalkan Item
@@ -540,20 +592,20 @@ const proforma = async (): Promise<void> => {
               <input v-model="approvalUsername" placeholder="Supervisor (bila printed)" class="flex-1 rounded-lg border border-custom-border px-2 py-1 text-[11px]" />
               <input v-model="approvalPin" type="password" maxlength="6" placeholder="PIN" class="w-20 rounded-lg border border-custom-border px-2 py-1 text-[11px]" />
             </div>
-            <button type="button" data-testid="merge-submit" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold" :disabled="drafts.length > 0" @click="merge">Gabungkan</button>
+            <button type="button" data-testid="merge-submit" class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40" :disabled="drafts.length > 0 || hasActivePaymentIntent || diningStore.isSubmitting" @click="merge">Gabungkan</button>
           </div>
         </section>
       </div>
 
       <footer class="flex flex-wrap gap-2 border-t border-custom-border p-4">
-        <button type="button" data-testid="print-proforma" class="rounded-xl border border-custom-border px-3 py-2 text-[11px] font-semibold" :disabled="drafts.length > 0 || diningStore.isSubmitting" @click="proforma">
+        <button type="button" data-testid="print-proforma" class="rounded-xl border border-custom-border px-3 py-2 text-[11px] font-semibold disabled:opacity-40" :disabled="drafts.length > 0 || diningStore.isSubmitting || hasActivePaymentIntent" @click="proforma">
           Cetak Bill Sementara
           <span v-if="bill.proforma.needs_reprint" class="ml-1 rounded-full bg-warning/10 px-2 py-0.5 text-[9px] text-warning">Perlu Cetak Ulang</span>
         </button>
-        <button type="button" data-testid="cancel-bill-trigger" class="rounded-xl border border-error/30 px-3 py-2 text-[11px] font-semibold text-error" @click="cancelling = !cancelling">
+        <button type="button" data-testid="cancel-bill-trigger" class="rounded-xl border border-error/30 px-3 py-2 text-[11px] font-semibold text-error disabled:opacity-40" :disabled="hasActivePaymentIntent" @click="cancelling = !cancelling">
           Batal Bill
         </button>
-        <button type="button" data-testid="settle-submit" class="ml-auto rounded-xl bg-primary px-5 py-2 text-xs font-bold text-surface disabled:opacity-40" :disabled="drafts.length > 0 || diningStore.isSubmitting" @click="emit('settle', bill.id)">
+        <button type="button" data-testid="settle-submit" class="ml-auto rounded-xl bg-primary px-5 py-2 text-xs font-bold text-surface disabled:opacity-40" :disabled="drafts.length > 0 || diningStore.isSubmitting || hasActivePaymentIntent" @click="emit('settle', bill.id)">
           Bayar / Settle
         </button>
 

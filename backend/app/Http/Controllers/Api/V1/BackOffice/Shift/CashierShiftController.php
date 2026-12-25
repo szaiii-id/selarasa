@@ -22,6 +22,7 @@ use App\Http\Resources\OutletReconciliationSettingResource;
 use App\Http\Resources\ShiftReconciliationResource;
 use App\Http\Resources\XReportResource;
 use App\Models\CashierShift;
+use App\Models\PaymentIntent;
 use App\Services\CashierShiftService;
 use App\Services\Shift\CashMovementService;
 use App\Services\Shift\ShiftReconciliationService;
@@ -78,7 +79,21 @@ class CashierShiftController extends Controller
             ForceCloseShiftData::fromArray($request->validated()),
         );
 
-        return $this->closeResponse($result, 'Shift has been forcefully closed by manager.');
+        $pendingPaymentIntents = PaymentIntent::query()
+            ->where('cashier_shift_id', $id)
+            ->where('status', PaymentIntent::STATUS_PENDING)
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (PaymentIntent $intent): array => [
+                'uuid' => $intent->uuid,
+                'status' => $intent->status,
+                'amount' => $intent->amount,
+                'merchant_order_id' => $intent->merchant_order_id,
+                'expires_at' => $intent->expires_at->toIso8601String(),
+            ])
+            ->all();
+
+        return $this->closeResponse($result, 'Shift has been forcefully closed by manager.', $pendingPaymentIntents);
     }
 
     /**
@@ -210,8 +225,14 @@ class CashierShiftController extends Controller
         ]);
     }
 
-    private function closeResponse(ShiftCloseResult $result, string $message): JsonResponse
-    {
+    /**
+     * @param  list<array<string, mixed>>|null  $pendingPaymentIntents
+     */
+    private function closeResponse(
+        ShiftCloseResult $result,
+        string $message,
+        ?array $pendingPaymentIntents = null,
+    ): JsonResponse {
         $reconciliation = $result->reconciliation;
 
         if ($reconciliation !== null) {
@@ -222,13 +243,16 @@ class CashierShiftController extends Controller
             );
         }
 
-        $response = response()->json([
+        $payload = [
             'message' => $message,
             'data' => $reconciliation !== null
                 ? new ShiftReconciliationResource($reconciliation)
                 : new CashierShiftResource($result->shift),
             'shift' => new CashierShiftResource($result->shift),
-        ], Response::HTTP_OK);
+            'pending_payment_intents' => $pendingPaymentIntents ?? [],
+        ];
+
+        $response = response()->json($payload, Response::HTTP_OK);
 
         if ($result->replayed) {
             $response->header('Idempotent-Replay', 'true');

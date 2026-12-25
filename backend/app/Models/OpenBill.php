@@ -99,6 +99,26 @@ class OpenBill extends Model
      */
     protected ?array $splitContext = null;
 
+    /**
+     * Request-scoped active QRIS intent summary attached by OpenBillService.
+     *
+     * @var array<string, mixed>|null
+     */
+    protected ?array $paymentIntentContext = null;
+
+    public function setPaymentIntentContext(?array $context): void
+    {
+        $this->paymentIntentContext = $context;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function getPaymentIntentContext(): ?array
+    {
+        return $this->paymentIntentContext;
+    }
+
     public function isOpen(): bool
     {
         return $this->status === self::STATUS_OPEN;

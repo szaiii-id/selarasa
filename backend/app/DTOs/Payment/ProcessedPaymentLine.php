@@ -20,5 +20,13 @@ final readonly class ProcessedPaymentLine
         public ?string $referenceNumber,
         public ?string $issuerLabel,
         public ?string $cardLast4,
+        public ?int $paymentIntentId = null,
+        public ?int $mdrRateId = null,
+        public ?string $mdrPercentRateSnapshot = null,
+        public ?string $mdrFixedFeeSnapshot = null,
+        public ?string $mdrAmount = null,
+        public ?string $feeBearer = null,
+        public ?string $netSettlementAmount = null,
+        public ?string $externalPaymentId = null,
     ) {}
 }

@@ -108,6 +108,8 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Viewing and refreshing payment intents poll frequently (every 3s),
+        // so their own pos-catalog cap is used instead of the generic api one.
         RateLimiter::for('api', function (Request $request): Limit {
             // These endpoints have their own, larger preview bucket. Returning
             // none here keeps the generic 60/min limit from capping them.
@@ -128,6 +130,8 @@ class AppServiceProvider extends ServiceProvider
                 'api.v1.pos.open-bills.index',
                 'api.v1.pos.open-bills.show',
                 'api.v1.pos.open-bills.quote',
+                'api.v1.pos.payment-intents.show',
+                'api.v1.pos.payment-intents.refresh',
             )) {
                 return Limit::none();
             }

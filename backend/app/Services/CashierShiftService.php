@@ -26,6 +26,7 @@ use App\Models\CashierShiftReconciliationNote;
 use App\Models\Outlet;
 use App\Models\Shift;
 use App\Models\User;
+use App\Services\Payment\PaymentIntentBlockerService;
 use App\Services\Shift\ShiftReconciliationService;
 use App\Services\Shift\SupervisorPinVerifier;
 use App\Support\BcMath;
@@ -55,6 +56,7 @@ class CashierShiftService
         protected OutletReconciliationSettingRepositoryInterface $reconciliationSettings,
         protected ?OutletAccessService $outletAccess = null,
         protected ?OutletRepositoryInterface $outletRepository = null,
+        protected ?PaymentIntentBlockerService $paymentIntents = null,
     ) {}
 
     protected function outletAccess(): OutletAccessService
@@ -208,6 +210,11 @@ class CashierShiftService
                 // idempotent replay of the stored Z-Report.
                 if ($cashierShift->status !== CashierShift::STATUS_OPEN && $cashierShift->reconciliation === null) {
                     throw new ShiftNotOpenException;
+                }
+
+                if ($cashierShift->status === CashierShift::STATUS_OPEN) {
+                    ($this->paymentIntents ?? app(PaymentIntentBlockerService::class))
+                        ->assertShiftCanClose((int) $cashierShift->id);
                 }
 
                 $this->assertActiveUser($userId);
