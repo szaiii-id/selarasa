@@ -30,7 +30,7 @@ class OpenBillMonitoringController extends Controller
         );
 
         return response()->json([
-            'data' => $paginator->items(),
+            'data' => OpenBillResource::collection($paginator->items()),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),

@@ -715,7 +715,10 @@ describe('split bill endpoint', function () {
         $boIndex = $this->getJson('/api/v1/backoffice/open-bills')->assertOk();
         $boItems = collect($boIndex->json('data'));
         $boChild = $boItems->firstWhere('id', $childId);
-        expect(is_array($boChild) ? ($boChild['split_group_id'] ?? null) : null)->toBe($bill->split_group_id);
+        expect(is_array($boChild) ? ($boChild['split_group_id'] ?? null) : null)->toBe($bill->split_group_id)
+            ->and(is_array($boChild) ? ($boChild['is_split_group'] ?? null) : null)->toBeTrue()
+            ->and(is_array($boChild) ? ($boChild['active_siblings_count'] ?? null) : null)->toBe(1)
+            ->and(is_array($boChild) ? ($boChild['sibling_bills'][0]['id'] ?? null) : null)->toBe($bill->id);
 
         $this->getJson('/api/v1/backoffice/open-bill-events?event_type=BILL_SPLIT_OUT')
             ->assertOk()

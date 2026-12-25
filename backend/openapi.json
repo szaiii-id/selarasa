@@ -10801,7 +10801,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#/components/schemas/OpenBill"
+                                                "$ref": "#/components/schemas/OpenBillResource"
                                             }
                                         },
                                         "meta": {
