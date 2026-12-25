@@ -16,6 +16,7 @@ use App\Models\ModifierGroup;
 use App\Models\ModifierOption;
 use App\Models\OpenBill;
 use App\Models\OpenBillEvent;
+use App\Models\OpenBillGroup;
 use App\Models\OpenBillItem;
 use App\Models\OpenBillItemMaterial;
 use App\Models\OpenBillItemModifier;
@@ -44,8 +45,9 @@ use Illuminate\Validation\ValidationException;
  * material reservations, void/cancel with supervisor PIN, move, merge,
  * proforma and quote.
  *
- * Lock order: cashier_shifts -> dining_tables (id ASC) -> open_bills (id ASC)
- * -> catalog -> raw_materials -> outlet_ingredients.
+ * Lock order: cashier_shifts -> dining_tables (id ASC) ->
+ * open_bill_groups (id ASC) -> open_bills (id ASC) -> catalog ->
+ * raw_materials -> outlet_ingredients.
  */
 final class OpenBillService
 {
@@ -54,6 +56,7 @@ final class OpenBillService
         private readonly ShiftOvertimeGuard $overtime,
         private readonly SupervisorPinVerifier $supervisorPins,
         private readonly OrderPricingService $orderPricing,
+        private readonly OpenBillGroupService $groups,
     ) {}
 
     /**
@@ -190,12 +193,19 @@ final class OpenBillService
                 ]);
             }
 
-            if ($table !== null && OpenBill::query()
-                ->where('dining_table_id', $table->id)
-                ->where('status', OpenBill::STATUS_OPEN)
-                ->exists()) {
-                throw OpenBillConflictException::tableOccupied();
+            if ($table !== null) {
+                $tableOccupied = OpenBill::query()
+                    ->where('dining_table_id', $table->id)
+                    ->where('status', OpenBill::STATUS_OPEN)
+                    ->exists()
+                    || $this->groups->hasActiveForTable((int) $table->id);
+
+                if ($tableOccupied) {
+                    throw OpenBillConflictException::tableOccupied();
+                }
             }
+
+            $group = $this->groups->create((int) $outlet->id, $tableId);
 
             $channel = SalesChannel::query()->whereKey((int) $data['channel_id'])->lockForUpdate()->first();
 
@@ -220,6 +230,7 @@ final class OpenBillService
             $bill = OpenBill::query()->create([
                 'outlet_id' => $outlet->id,
                 'dining_table_id' => $tableId,
+                'split_group_id' => $group->id,
                 'sales_channel_id' => $channel->id,
                 'channel_code_snapshot' => $channel->code,
                 'channel_name_snapshot' => $channel->name,
@@ -592,8 +603,11 @@ final class OpenBillService
                 DiningTable::query()->whereIn('id', $tableIds)->orderBy('id')->lockForUpdate()->get();
             }
 
+            $group = $this->groups->lock((int) $bill->split_group_id);
+
             $lockedBill = $this->lockBill($bill->id, $outletId);
             $this->assertVersion($lockedBill, $expectedVersion);
+            $this->groups->assertBillMatchesGroup($group, $lockedBill);
 
             $fingerprint = RequestFingerprint::make([
                 'open_bill_id' => (int) $lockedBill->id,
@@ -618,7 +632,8 @@ final class OpenBillService
                     throw ValidationException::withMessages(['target_dining_table_id' => ['The target table is invalid.']]);
                 }
 
-                if (OpenBill::query()->where('dining_table_id', $target->id)->where('status', OpenBill::STATUS_OPEN)->exists()) {
+                if (OpenBill::query()->where('dining_table_id', $target->id)->where('status', OpenBill::STATUS_OPEN)->exists()
+                    || $this->groups->hasActiveForTable((int) $target->id, (int) $group->id)) {
                     throw OpenBillConflictException::tableOccupied();
                 }
             } elseif (! $this->settings($outletId)->allow_hold_without_table) {
@@ -626,6 +641,8 @@ final class OpenBillService
             }
 
             $previous = $lockedBill->dining_table_id;
+
+            $this->groups->moveToTable($group, $targetTableId);
 
             $lockedBill->update([
                 'dining_table_id' => $targetTableId,
@@ -663,6 +680,10 @@ final class OpenBillService
                 DiningTable::query()->whereIn('id', $tableIds)->orderBy('id')->lockForUpdate()->get();
             }
 
+            $groupIds = array_values(array_unique([(int) $target->split_group_id, (int) $source->split_group_id]));
+            sort($groupIds, SORT_NUMERIC);
+            $lockedGroups = $this->groups->lockMany($groupIds)->keyBy('id');
+
             $ids = [$target->id, $source->id];
             sort($ids, SORT_NUMERIC);
             $locked = OpenBill::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -673,6 +694,16 @@ final class OpenBillService
             if ($lockedTarget === null || $lockedSource === null || $lockedTarget->id === $lockedSource->id) {
                 throw ValidationException::withMessages(['source_bill_id' => ['The source bill is invalid.']]);
             }
+
+            $targetGroupId = (int) $lockedTarget->split_group_id;
+            $sourceGroupId = (int) $lockedSource->split_group_id;
+
+            if (! $lockedGroups->has($targetGroupId) || ! $lockedGroups->has($sourceGroupId)) {
+                throw (new ModelNotFoundException)->setModel(OpenBillGroup::class, [$targetGroupId, $sourceGroupId]);
+            }
+
+            $this->groups->assertBillMatchesGroup($lockedGroups->get($targetGroupId), $lockedTarget);
+            $this->groups->assertBillMatchesGroup($lockedGroups->get($sourceGroupId), $lockedSource);
 
             if (! $lockedTarget->isOpen() || ! $lockedSource->isOpen()) {
                 throw OpenBillConflictException::notOpen();
@@ -741,6 +772,13 @@ final class OpenBillService
                 'source_bill_id' => $lockedSource->id,
             ], $idempotencyKey, $fingerprint);
 
+            $groupIdsToClose = array_values(array_unique([$sourceGroupId, $targetGroupId]));
+            sort($groupIdsToClose, SORT_NUMERIC);
+
+            foreach ($groupIdsToClose as $groupId) {
+                $this->groups->closeIfNoOpenBills($groupId);
+            }
+
             return $this->find($lockedTarget->id, $outletId);
         });
     }
@@ -796,8 +834,11 @@ final class OpenBillService
         return DB::transaction(function () use ($shift, $bill, $expectedVersion, $reason, $idempotencyKey, $actor, $approvalUsername, $approvalPin): OpenBill {
             $lockedShift = $this->lockShift($shift);
             $outletId = (int) $lockedShift->outlet_id;
+            $group = $this->groups->lock((int) $bill->split_group_id);
             $lockedBill = $this->lockBill($bill->id, $outletId);
             $this->assertVersion($lockedBill, $expectedVersion);
+
+            $this->groups->assertBillMatchesGroup($group, $lockedBill);
 
             $fingerprint = RequestFingerprint::make([
                 'open_bill_id' => (int) $lockedBill->id,
@@ -836,6 +877,7 @@ final class OpenBillService
             ]);
 
             $this->recordEvent($lockedBill, OpenBillEvent::BILL_CANCELLED, $actor, $approver, trim($reason), [], $idempotencyKey, $fingerprint);
+            $this->groups->closeIfNoOpenBills((int) $lockedBill->split_group_id);
 
             return $this->find($lockedBill->id, $outletId);
         });
@@ -896,7 +938,10 @@ final class OpenBillService
     public function forceCancel(OpenBill $bill, int $expectedVersion, string $reason, string $idempotencyKey, User $actor): OpenBill
     {
         return DB::transaction(function () use ($bill, $expectedVersion, $reason, $idempotencyKey, $actor): OpenBill {
+            $group = $this->groups->lock((int) $bill->split_group_id);
             $lockedBill = OpenBill::query()->whereKey($bill->id)->lockForUpdate()->firstOrFail();
+
+            $this->groups->assertBillMatchesGroup($group, $lockedBill);
 
             if (! $lockedBill->isOpen()) {
                 throw OpenBillConflictException::notOpen();
@@ -931,6 +976,7 @@ final class OpenBillService
             ]);
 
             $this->recordEvent($lockedBill, OpenBillEvent::BILL_FORCE_CANCELLED, $actor, null, trim($reason), [], $idempotencyKey, $fingerprint);
+            $this->groups->closeIfNoOpenBills((int) $lockedBill->split_group_id);
 
             return $this->find($lockedBill->id, (int) $lockedBill->outlet_id);
         });

@@ -39,6 +39,10 @@ class OpenBillEvent extends Model
 
     public const BILL_FORCE_CANCELLED = 'BILL_FORCE_CANCELLED';
 
+    public const BILL_SPLIT_OUT = 'BILL_SPLIT_OUT';
+
+    public const BILL_SPLIT_IN = 'BILL_SPLIT_IN';
+
     protected $fillable = [
         'outlet_id',
         'open_bill_id',

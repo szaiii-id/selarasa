@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property int $outlet_id
  * @property int|null $dining_table_id
+ * @property int $split_group_id
  * @property int $sales_channel_id
  * @property string $bill_number
  * @property string $status
@@ -36,6 +37,7 @@ class OpenBill extends Model
     protected $fillable = [
         'outlet_id',
         'dining_table_id',
+        'split_group_id',
         'sales_channel_id',
         'channel_code_snapshot',
         'channel_name_snapshot',
@@ -66,9 +68,14 @@ class OpenBill extends Model
         'opened_at',
     ];
 
+    protected $hidden = [
+        'split_group_id',
+    ];
+
     protected $casts = [
         'outlet_id' => 'integer',
         'dining_table_id' => 'integer',
+        'split_group_id' => 'integer',
         'sales_channel_id' => 'integer',
         'tax_percent_snapshot' => 'decimal:2',
         'service_charge_percent_snapshot' => 'decimal:2',
@@ -107,6 +114,14 @@ class OpenBill extends Model
     public function diningTable(): BelongsTo
     {
         return $this->belongsTo(DiningTable::class);
+    }
+
+    /**
+     * @return BelongsTo<OpenBillGroup, $this>
+     */
+    public function openBillGroup(): BelongsTo
+    {
+        return $this->belongsTo(OpenBillGroup::class, 'split_group_id');
     }
 
     /**

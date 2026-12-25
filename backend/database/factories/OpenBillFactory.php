@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\CashierShift;
 use App\Models\OpenBill;
+use App\Models\OpenBillGroup;
 use App\Models\SalesChannel;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -38,6 +39,16 @@ class OpenBillFactory extends Factory
             'bill_number' => 'BILL-TEST-'.strtoupper(Str::random(10)),
             'guest_label' => null,
             'status' => OpenBill::STATUS_OPEN,
+            'split_group_id' => function (array $attributes): int {
+                $status = (string) ($attributes['status'] ?? OpenBill::STATUS_OPEN);
+
+                return (int) OpenBillGroup::query()->create([
+                    'outlet_id' => (int) $attributes['outlet_id'],
+                    'dining_table_id' => $attributes['dining_table_id'] ?? null,
+                    'closed_at' => $status === OpenBill::STATUS_OPEN ? null : now(),
+                    'version' => 0,
+                ])->id;
+            },
             'current_round_no' => 0,
             'bill_printed_at' => null,
             'proforma_print_count' => 0,
