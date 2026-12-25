@@ -197,6 +197,7 @@ test.describe('Alur POS Shift (E2E - Full Journey)', () => {
 
     test('Filter kategori dan pencarian memakai kontrol katalog nyata', async ({ page }) => {
       await loginAndEnsureShift(page);
+      await page.waitForLoadState('networkidle');
 
       // Tanpa data katalog tersemai, grid menampilkan empty state, bukan error.
       await page.click('button:has-text("All")');
