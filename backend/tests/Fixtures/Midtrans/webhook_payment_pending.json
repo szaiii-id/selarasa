@@ -1,0 +1,17 @@
+{
+  "currency": "IDR",
+  "order_id": "SR-OUTLET-01-FIXTURE002",
+  "expiry_time": "2026-12-25 10:30:00",
+  "merchant_id": "G000000000",
+  "status_code": "201",
+  "fraud_status": "accept",
+  "gross_amount": "25000.00",
+  "payment_type": "qris",
+  "status_message": "midtrans payment notification",
+  "transaction_id": "midtrans-tx-fixture-0002",
+  "customer_details": [],
+  "transaction_time": "2026-12-25 10:15:00",
+  "transaction_type": "off-us",
+  "transaction_status": "pending",
+  "signature_key": "fixture-webhook-signature"
+}

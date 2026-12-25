@@ -14,6 +14,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 uses(TestCase::class);
@@ -131,6 +132,70 @@ describe('MidtransCoreApiClient charge', function () {
                 && ($payload['custom_expiry'] ?? null) === ['expiry_duration' => 900, 'unit' => 'second']
                 && ! array_key_exists('qris', $payload);
         });
+    });
+
+    it('enforces Midtrans merchant order_id length and character limits', function () {
+        $fixture = midtransFixture('qris_charge_response.json');
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/charge' => Http::response($fixture, 200),
+        ]);
+
+        $result = $this->client->createQrisCharge(new CreateChargeRequest(
+            merchantOrderId: str_repeat('A', 50),
+            amount: '55000.00',
+            credentialProfileKey: 'midtrans_default',
+        ));
+
+        expect($result->externalPaymentId)->toBe('midtrans-tx-fixture-0001');
+
+        foreach ([str_repeat('A', 51), '', 'SR ORDER 1', 'SR/ORDER'] as $invalid) {
+            expect(fn () => $this->client->createQrisCharge(new CreateChargeRequest(
+                merchantOrderId: $invalid,
+                amount: '55000.00',
+                credentialProfileKey: 'midtrans_default',
+            )))->toThrow(InvalidArgumentException::class);
+        }
+
+        Http::assertSentCount(1);
+    });
+
+    it('parses live expiry_time in UTC and still accepts legacy expire_time', function () {
+        $fixture = midtransFixture('qris_charge_response.json');
+        $fixture['expiry_time'] = '2026-12-25 10:15:00';
+
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/charge' => Http::response($fixture, 200),
+        ]);
+
+        $result = $this->client->createQrisCharge(new CreateChargeRequest(
+            merchantOrderId: $this->orderId,
+            amount: '55000.00',
+            credentialProfileKey: 'midtrans_default',
+            expirySeconds: 900,
+        ));
+
+        $expectedExpiry = (new DateTimeImmutable('2026-12-25 10:15:00', new DateTimeZone('Asia/Jakarta')))->getTimestamp();
+
+        expect($result->providerExpiresAt?->getTimestamp())->toBe($expectedExpiry)
+            ->and($result->providerExpiresAt?->getTimezone()->getName())->toBe('UTC')
+            ->and($result->sanitizedRawResponse)->toHaveKey('transaction_type', 'off-us')
+            ->and($result->sanitizedRawResponse)->not->toHaveKey('qr_string');
+
+        // Backward compatibility with the old fixture field name.
+        unset($fixture['expiry_time']);
+        $fixture['expire_time'] = '2026-12-25 10:15:00';
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/charge' => Http::response($fixture, 200),
+        ]);
+
+        $legacy = $this->client->createQrisCharge(new CreateChargeRequest(
+            merchantOrderId: $this->orderId,
+            amount: '55000.00',
+            credentialProfileKey: 'midtrans_default',
+            expirySeconds: 900,
+        ));
+
+        expect($legacy->providerExpiresAt?->getTimestamp())->toBe($expectedExpiry);
     });
 
     it('sends qris.acquirer when configured and rejects unsupported acquirers', function () {
@@ -307,7 +372,7 @@ describe('MidtransCoreApiClient refunds', function () {
         ));
 
         expect($result->status)->toBe(RefundResult::STATUS_SUCCEEDED)
-            ->and($result->providerRefundId)->toBe('9001');
+            ->and($result->providerRefundId)->toBe('00000000-0000-4000-8000-000000000001');
 
         Http::assertSent(function (ClientRequest $request): bool {
             $payload = json_decode($request->body(), true, 512, JSON_THROW_ON_ERROR);
@@ -327,10 +392,7 @@ describe('MidtransCoreApiClient refunds', function () {
         Http::fake([
             'https://api.sandbox.midtrans.com/v2/'.$this->orderId.'/refund' => Http::sequence()
                 ->push(midtransFixture('refund_response_invalid_amount.json'), 200)
-                ->push([
-                    'status_code' => '406',
-                    'status_message' => 'Duplicate refund ID',
-                ], 200)
+                ->push(midtransFixture('refund_response_duplicate_key.json'), 200)
                 ->push(['message' => 'boom'], 503),
         ]);
 
@@ -369,7 +431,7 @@ describe('MidtransCoreApiClient refunds', function () {
 
         $confirmed = $this->client->fetchRefundStatus($this->orderId, 'rf-fixture-partial', null, 'midtrans_default');
         expect($confirmed->status)->toBe(RefundResult::STATUS_SUCCEEDED)
-            ->and($confirmed->providerRefundId)->toBe('9001');
+            ->and($confirmed->providerRefundId)->toBe('00000000-0000-4000-8000-000000000001');
 
         $processing = $this->client->fetchRefundStatus($this->orderId, 'rf-fixture-partial', null, 'midtrans_default');
         expect($processing->status)->toBe(RefundResult::STATUS_PROCESSING)
@@ -413,6 +475,75 @@ describe('MidtransCoreApiClient webhooks', function () {
             ->and($result->sanitizedPayload)->not->toHaveKey('signature_key')
             ->and($result->sanitizedPayload)->not->toHaveKey('qr_string')
             ->and($result->sanitizedPayload)->toHaveKey('order_id', $this->orderId);
+    });
+
+    it('requires explicit opt-in for server key webhook fallback during rotation', function () {
+        Log::spy();
+        config()->set('payments.profiles.midtrans_default', [
+            'provider' => 'midtrans',
+            'server_key' => 'SB-Mid-server-ROTATION-OLD',
+            'client_key' => 'SB-Mid-client-TESTKEY',
+            'signature_secret_key' => 'SIG-SECRET-LIVE-TEST',
+            'allow_server_key_signature_fallback' => false,
+            'acquirer' => null,
+        ]);
+
+        $payload = [
+            'transaction_time' => '2026-12-25 10:00:00',
+            'transaction_status' => 'settlement',
+            'transaction_id' => 'tx-sig-secret',
+            'status_message' => 'midtrans payment notification',
+            'status_code' => '200',
+            'payment_type' => 'qris',
+            'order_id' => $this->orderId,
+            'merchant_id' => 'G000000000',
+            'gross_amount' => '55000.00',
+            'fraud_status' => 'accept',
+            'currency' => 'IDR',
+        ];
+        $payload['signature_key'] = hash(
+            'sha512',
+            $payload['order_id'].$payload['status_code'].$payload['gross_amount'].'SIG-SECRET-LIVE-TEST',
+        );
+
+        $rawRequest = static fn (array $body): Request => Request::create(
+            '/api/v1/webhooks/payments/midtrans',
+            'POST',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+            json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+        );
+
+        $result = $this->client->verifyAndParseWebhook($rawRequest($payload), 'midtrans_default');
+
+        expect($result->eventType)->toBe(PaymentEvent::TYPE_PAYMENT_CAPTURED)
+            ->and($result->providerEventId)->toBe('midtrans:tx-sig-secret:settlement:accept');
+
+        // Steady state (flag false): a server-key signature must be rejected.
+        $oldSigned = $payload;
+        $oldSigned['signature_key'] = hash(
+            'sha512',
+            $payload['order_id'].$payload['status_code'].$payload['gross_amount'].'SB-Mid-server-ROTATION-OLD',
+        );
+
+        expect(fn () => $this->client->verifyAndParseWebhook($rawRequest($oldSigned), 'midtrans_default'))
+            ->toThrow(PaymentWebhookException::class);
+        Log::shouldNotHaveReceived('warning');
+
+        // Explicit rotation opt-in accepts the previous server key and warns.
+        config()->set('payments.profiles.midtrans_default.allow_server_key_signature_fallback', true);
+        $rotated = $this->client->verifyAndParseWebhook($rawRequest($oldSigned), 'midtrans_default');
+
+        expect($rotated->eventType)->toBe(PaymentEvent::TYPE_PAYMENT_CAPTURED);
+        Log::shouldHaveReceived('warning')->once();
+
+        $bad = $payload;
+        $bad['signature_key'] = hash('sha512', 'not-a-real-signature');
+
+        expect(fn () => $this->client->verifyAndParseWebhook($rawRequest($bad), 'midtrans_default'))
+            ->toThrow(PaymentWebhookException::class);
     });
 
     it('maps transaction statuses and fraud statuses to canonical event types', function (array $fields, string $eventType) {
@@ -540,10 +671,61 @@ describe('MidtransCoreApiClient webhooks', function () {
             ->and($result->merchantOrderId)->toBe($this->orderId)
             ->and($result->externalPaymentId)->toBe('midtrans-tx-fixture-0001')
             ->and($result->refundKey)->toBe('rf-fixture-partial')
-            ->and($result->providerRefundId)->toBe('9001')
+            ->and($result->providerRefundId)->toBe('00000000-0000-4000-8000-000000000001')
             ->and($result->grossAmount)->toBe('55000.00')
-            ->and($result->providerEventId)->toBe('midtrans:refund:9001:partial_refund:2026-12-25 10:35:00')
+            ->and($result->providerEventId)->toBe('midtrans:refund:00000000-0000-4000-8000-000000000001:partial_refund:2026-12-25 10:35:00')
             ->and($result->sanitizedPayload)->not->toHaveKey('signature_key');
+    });
+
+    it('maps live refund notifications without and with bank_confirmed_at to distinct event ids', function () {
+        $first = midtransFixture('webhook_refund_partial.json');
+        unset($first['refunds'][0]['refund_method'], $first['refunds'][0]['bank_confirmed_at']);
+
+        $without = $this->client->verifyAndParseWebhook(
+            midtransWebhookRequest($first),
+            'midtrans_default',
+        );
+        $with = $this->client->verifyAndParseWebhook(
+            midtransWebhookRequest(midtransFixture('webhook_refund_partial.json')),
+            'midtrans_default',
+        );
+
+        expect($without->eventType)->toBe(PaymentEvent::TYPE_REFUND_SUCCEEDED)
+            ->and($without->providerRefundId)->toBe('00000000-0000-4000-8000-000000000001')
+            ->and($without->providerEventId)->toBe('midtrans:refund:00000000-0000-4000-8000-000000000001:partial_refund:none')
+            ->and($with->eventType)->toBe(PaymentEvent::TYPE_REFUND_SUCCEEDED)
+            ->and($with->providerEventId)->toBe('midtrans:refund:00000000-0000-4000-8000-000000000001:partial_refund:2026-12-25 10:35:00')
+            ->and($with->providerEventId)->not->toBe($without->providerEventId);
+    });
+
+    it('parses live pending, cancel, expire and full-refund notification fixtures', function () {
+        $pending = $this->client->verifyAndParseWebhook(
+            midtransWebhookRequest(midtransFixture('webhook_payment_pending.json')),
+            'midtrans_default',
+        );
+        $cancel = $this->client->verifyAndParseWebhook(
+            midtransWebhookRequest(midtransFixture('webhook_payment_cancel.json')),
+            'midtrans_default',
+        );
+        $expire = $this->client->verifyAndParseWebhook(
+            midtransWebhookRequest(midtransFixture('webhook_payment_expire.json')),
+            'midtrans_default',
+        );
+        $fullRefund = $this->client->verifyAndParseWebhook(
+            midtransWebhookRequest(midtransFixture('webhook_refund_full.json')),
+            'midtrans_default',
+        );
+
+        expect($pending->eventType)->toBe(PaymentEvent::TYPE_PAYMENT_PENDING)
+            ->and($pending->providerEventId)->toBe('midtrans:midtrans-tx-fixture-0002:pending:accept')
+            ->and($cancel->eventType)->toBe(PaymentEvent::TYPE_PAYMENT_CANCELLED)
+            ->and($cancel->providerEventId)->toBe('midtrans:midtrans-tx-fixture-0003:cancel:accept')
+            ->and($expire->eventType)->toBe(PaymentEvent::TYPE_PAYMENT_EXPIRED)
+            ->and($expire->providerEventId)->toBe('midtrans:midtrans-tx-fixture-0004:expire:accept')
+            ->and($fullRefund->eventType)->toBe(PaymentEvent::TYPE_REFUND_SUCCEEDED)
+            ->and($fullRefund->providerRefundId)->toBe('00000000-0000-4000-8000-000000000002')
+            ->and($fullRefund->providerEventId)->toBe('midtrans:refund:00000000-0000-4000-8000-000000000002:refund:2026-12-25 10:40:00')
+            ->and($fullRefund->sanitizedPayload)->toHaveKey('refunds');
     });
 
     it('routes calls through GatewayClientRouter by credential profile provider', function () {

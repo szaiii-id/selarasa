@@ -653,7 +653,7 @@ final class PaymentIntentService
 
             if ($charge !== null) {
                 if ($locked->provider_expires_at === null && $charge->providerExpiresAt !== null) {
-                    $locked->provider_expires_at = Carbon::instance($charge->providerExpiresAt);
+                    $locked->provider_expires_at = Carbon::instance($charge->providerExpiresAt)->utc();
                     $changed = true;
                 }
 

@@ -22,6 +22,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
@@ -29,15 +30,16 @@ use RuntimeException;
 /**
  * Midtrans Core API adapter — dynamic QRIS only (PRD-SR-PAY-003 §5 & §15).
  *
- * Contract currently derived from docs.midtrans.com offline (live Sandbox
- * smoke test §15 still pending):
+ * Contract verified against Midtrans Sandbox live (2026-12-25) and derived
+ * from docs.midtrans.com:
  * - POST /v2/charge payment_type=qris, Basic auth (server key, empty password),
  *   custom_expiry unit can be second/minute/hour/day, order_id max 50 chars
- *   with only alnum ( . _ ~ - ) and gross_amount integer IDR.
+ *   with only alnum ( . _ ~ - ) and gross_amount integer IDR. Charge responses
+ *   carry `expiry_time` (Asia/Jakarta) plus `actions[]` v1/v2.
  * - GET /v2/{order_id|transaction_id}/status and POST .../cancel.
- * - POST /v2/{order_id}/refund; contract test responses follow documented
- *   status codes (406 duplicate key, 412/414 validation errors), but retry and
- *   partial-refund capability flags stay false until verified live.
+ * - POST /v2/{order_id}/refund; live evidence shows partial QRIS refunds work
+ *   for GoPay and a duplicate `refund_key` returns 406 Duplicate refund ID.
+ *   Retry and partial-refund capability flags remain false until approved.
  * - Webhook signature = SHA512(order_id + status_code + gross_amount +
  *   SignatureSecretKey) constant-time compared to signature_key. Payment
  *   notifications use transaction_status capture/settlement/pending/expire/
@@ -83,10 +85,21 @@ final class MidtransCoreApiClient implements GatewayClientInterface
             throw new InvalidArgumentException('MidtransCoreApiClient only supports QRIS charges.');
         }
 
+        $merchantOrderId = $request->merchantOrderId;
+
+        // Live Sandbox evidence: 50 chars accepted, 51 chars rejected HTTP 400.
+        if ($merchantOrderId === ''
+            || strlen($merchantOrderId) > 50
+            || preg_match('/^[A-Za-z0-9._~-]+$/', $merchantOrderId) !== 1) {
+            throw new InvalidArgumentException(
+                'Midtrans merchant order_id must be 1-50 characters using only letters, digits, and - _ ~ .',
+            );
+        }
+
         $payload = [
             'payment_type' => 'qris',
             'transaction_details' => [
-                'order_id' => $request->merchantOrderId,
+                'order_id' => $merchantOrderId,
                 'gross_amount' => $this->integerAmount($request->amount),
             ],
         ];
@@ -122,7 +135,7 @@ final class MidtransCoreApiClient implements GatewayClientInterface
         }
 
         $providerExpiresAt = null;
-        $expireTime = $this->value($data, 'expire_time');
+        $expireTime = $this->value($data, 'expiry_time') ?? $this->value($data, 'expire_time');
 
         if ($expireTime !== null) {
             $parsed = DateTimeImmutable::createFromFormat(
@@ -132,7 +145,9 @@ final class MidtransCoreApiClient implements GatewayClientInterface
             );
 
             if ($parsed instanceof DateTimeImmutable) {
-                $providerExpiresAt = $parsed;
+                // Normalize to UTC so DB timestampTz stores the real instant
+                // instead of dropping the Asia/Jakarta offset.
+                $providerExpiresAt = $parsed->setTimezone(new DateTimeZone('UTC'));
             }
         }
 
@@ -407,7 +422,7 @@ final class MidtransCoreApiClient implements GatewayClientInterface
             throw PaymentWebhookException::invalidSignature();
         }
 
-        $serverKey = (string) $profile['server_key'];
+        $verification = $this->signatureVerificationCandidates($profile);
         $rawBody = $request->getContent();
 
         try {
@@ -429,10 +444,27 @@ final class MidtransCoreApiClient implements GatewayClientInterface
         $orderId = $this->value($payload, 'order_id') ?? '';
         $statusCode = $this->value($payload, 'status_code') ?? '';
         $grossRaw = $this->value($payload, 'gross_amount') ?? '';
-        $expected = hash('sha512', $orderId.$statusCode.$grossRaw.$serverKey);
+        $providedSignature = strtolower($signature);
+        $matchedCandidate = null;
 
-        if (! hash_equals($expected, strtolower($signature))) {
+        foreach ($verification as $candidate) {
+            $expected = hash('sha512', $orderId.$statusCode.$grossRaw.$candidate['key']);
+
+            if (hash_equals($expected, $providedSignature)) {
+                $matchedCandidate = $candidate;
+                break;
+            }
+        }
+
+        if ($matchedCandidate === null) {
             throw PaymentWebhookException::invalidSignature();
+        }
+
+        if ($matchedCandidate['fallback']) {
+            Log::warning('Midtrans webhook verified via server_key fallback.', [
+                'credential_profile_key' => $credentialProfileKey,
+                'reason' => $matchedCandidate['reason'],
+            ]);
         }
 
         $transactionStatus = strtolower($this->value($payload, 'transaction_status') ?? '');
@@ -646,8 +678,48 @@ final class MidtransCoreApiClient implements GatewayClientInterface
     }
 
     /**
+     * Midtrans signs HTTP notifications with Signature Secret Key (separate
+     * from the API Server Key since 28 Oct 2026). Server Key fallback is only
+     * allowed when no Signature Secret Key is configured (legacy) or when the
+     * explicit rotation flag allow_server_key_signature_fallback is enabled.
+     *
      * @param  array<string, mixed>  $profile
+     * @return list<array{key: string, fallback: bool, reason: ?string}>
      */
+    private function signatureVerificationCandidates(array $profile): array
+    {
+        $signatureSecret = $profile['signature_secret_key'] ?? null;
+        $serverKey = $profile['server_key'] ?? null;
+        $signatureSecret = is_string($signatureSecret) ? trim($signatureSecret) : '';
+        $serverKey = is_string($serverKey) ? trim($serverKey) : '';
+        $allowServerFallback = (bool) ($profile['allow_server_key_signature_fallback'] ?? false);
+        $candidates = [];
+
+        if ($signatureSecret !== '') {
+            $candidates[] = ['key' => $signatureSecret, 'fallback' => false, 'reason' => null];
+
+            if ($allowServerFallback && $serverKey !== '' && $serverKey !== $signatureSecret) {
+                $candidates[] = [
+                    'key' => $serverKey,
+                    'fallback' => true,
+                    'reason' => 'rotation_fallback_enabled',
+                ];
+            }
+        } elseif ($serverKey !== '') {
+            $candidates[] = [
+                'key' => $serverKey,
+                'fallback' => true,
+                'reason' => 'signature_secret_key_missing',
+            ];
+        }
+
+        if ($candidates === []) {
+            throw new InvalidArgumentException('Midtrans server_key is not configured for this credential profile.');
+        }
+
+        return $candidates;
+    }
+
     private function profileAcquirer(array $profile): ?string
     {
         $acquirer = $profile['acquirer'] ?? null;

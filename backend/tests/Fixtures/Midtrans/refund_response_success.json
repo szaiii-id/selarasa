@@ -3,11 +3,16 @@
   "status_message": "Success, refund request is approved",
   "transaction_id": "midtrans-tx-fixture-0001",
   "order_id": "SR-OUTLET-01-FIXTURE001",
+  "merchant_id": "G000000000",
+  "gross_amount": "55000.00",
+  "currency": "IDR",
   "payment_type": "qris",
   "transaction_time": "2026-12-25 10:00:00",
   "transaction_status": "partial_refund",
-  "gross_amount": "55000.00",
+  "fraud_status": "accept",
   "refund_chargeback_id": 9001,
+  "refund_chargeback_uuid": "00000000-0000-4000-8000-000000000001",
   "refund_amount": "12000.00",
+  "settlement_time": "2026-12-25 10:05:00",
   "refund_key": "rf-fixture-partial"
 }

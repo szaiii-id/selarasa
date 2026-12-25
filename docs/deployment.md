@@ -81,7 +81,9 @@ Runtime configuration comes from the environment (see
     `localhost:5173` (POS) and `localhost:5174` (Back Office) in development,
     plus the production domain (e.g. `app.selarasa.id`).
 - `REDIS_*` / `CACHE_STORE` as provisioned
-- Payment gateway placeholders (fill manually, never commit): `PAYMENT_SANDBOX_DEFAULT_WEBHOOK_PROFILE`, `PAYMENT_SANDBOX_SERVER_KEY`, `PAYMENT_SANDBOX_CLIENT_KEY`, `PAYMENT_SANDBOX_WEBHOOK_SECRET`, `PAYMENT_MIDTRANS_DEFAULT_WEBHOOK_PROFILE`, `PAYMENT_MIDTRANS_BASE_URL`, `PAYMENT_MIDTRANS_IS_PRODUCTION`, `PAYMENT_MIDTRANS_SERVER_KEY`, `PAYMENT_MIDTRANS_CLIENT_KEY`, `PAYMENT_MIDTRANS_ACQUIRER`, `PAYMENT_REFUND_PROCESSING_SLA_HOURS`
+- Payment gateway placeholders (fill manually, never commit): `PAYMENT_SANDBOX_DEFAULT_WEBHOOK_PROFILE`, `PAYMENT_SANDBOX_SERVER_KEY`, `PAYMENT_SANDBOX_CLIENT_KEY`, `PAYMENT_SANDBOX_WEBHOOK_SECRET`, `PAYMENT_MIDTRANS_DEFAULT_WEBHOOK_PROFILE`, `PAYMENT_MIDTRANS_BASE_URL`, `PAYMENT_MIDTRANS_IS_PRODUCTION`, `PAYMENT_MIDTRANS_SERVER_KEY`, `PAYMENT_MIDTRANS_CLIENT_KEY`, `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY`, `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK`, `PAYMENT_MIDTRANS_ACQUIRER`, `PAYMENT_REFUND_PROCESSING_SLA_HOURS`
+  - Since Midtrans's 28 Oct 2026 Access Keys change, webhook verification uses **Signature Secret Key** (`PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY`), which can differ from the API Server Key. Keep `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=false` in steady state; set it `true` only temporarily during rotation (a `Log::warning` is emitted when a server-key-signed webhook is accepted). When `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY` is empty, the server key is used as a legacy fallback (also logged).
+  - Register the Midtrans Payment Notification URL with the explicit credential profile when `PAYMENT_MIDTRANS_DEFAULT_WEBHOOK_PROFILE` is empty (the default): `https://<api-host>/api/v1/webhooks/payments/midtrans/{profile}` (e.g. `.../midtrans/midtrans_default`), not the profile-less URL, otherwise Midtrans retries fail with `401`.
 
 Container start flow (`backend/docker/entrypoint.sh`):
 

@@ -399,6 +399,47 @@ describe('payment webhook intake security', function () {
             ->and($succeededDispatch->last_error_code)->toBe('manual_refund_conflict');
     });
 
+    it('records a second refund webhook for an API-driven succeeded refund as ignored without mutating it', function () {
+        $intent = webhookSecurityCreateIntent([
+            'status' => PaymentIntent::STATUS_SETTLED,
+            'captured_amount' => '55000.00',
+            'captured_at' => now(),
+            'settled_at' => now(),
+        ]);
+        $succeededAt = now()->subMinute();
+        $apiSucceeded = webhookSecurityCreateRefund($intent, 'rf-api-succeeded', [
+            'status' => PaymentRefund::STATUS_SUCCEEDED,
+            'resolution_mode' => PaymentRefund::RESOLUTION_API,
+            'provider_refund_id' => 'PRF-API-1',
+            'succeeded_at' => $succeededAt,
+            'last_synced_at' => $succeededAt,
+        ]);
+
+        postPaymentWebhook($this, '/api/v1/webhooks/payments/sandbox/sandbox_default', [
+            'event_id' => 'evt-refund-api-second',
+            'event_type' => PaymentEvent::TYPE_REFUND_SUCCEEDED,
+            'refund_key' => 'rf-api-succeeded',
+            'provider_refund_id' => 'PRF-API-1',
+            'refund_amount' => '55000.00',
+        ])->assertOk();
+
+        $apiSucceeded->refresh();
+        $dispatch = PaymentEvent::query()
+            ->where('payment_refund_id', $apiSucceeded->id)
+            ->latest('id')
+            ->firstOrFail()
+            ->dispatch()
+            ->firstOrFail();
+
+        expect($apiSucceeded->status)->toBe(PaymentRefund::STATUS_SUCCEEDED)
+            ->and($apiSucceeded->resolution_mode)->toBe(PaymentRefund::RESOLUTION_API)
+            ->and($apiSucceeded->provider_refund_id)->toBe('PRF-API-1')
+            ->and($apiSucceeded->succeeded_at?->toIso8601String())->toBe($succeededAt->toIso8601String())
+            ->and($apiSucceeded->last_synced_at?->toIso8601String())->toBe($succeededAt->toIso8601String())
+            ->and($dispatch->status)->toBe(PaymentEventDispatch::STATUS_IGNORED)
+            ->and($dispatch->last_error_code)->toBe('refund_already_terminal');
+    });
+
     it('serves the mirrored no-throttle api-test webhook route', function () {
         postPaymentWebhook(
             $this,

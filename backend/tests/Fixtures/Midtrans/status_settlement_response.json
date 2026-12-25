@@ -9,9 +9,12 @@
   "payment_type": "qris",
   "transaction_time": "2026-12-25 10:00:00",
   "settlement_time": "2026-12-25 10:05:00",
+  "expiry_time": "2026-12-25 10:15:00",
   "transaction_status": "settlement",
   "fraud_status": "accept",
   "acquirer": "gopay",
   "issuer": "gopay",
+  "transaction_type": "off-us",
+  "merchant_cross_reference_id": "fixture-cross-ref",
   "signature_key": "fixture-status-signature-should-never-persist"
 }

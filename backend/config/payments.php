@@ -40,6 +40,11 @@ return [
             'provider' => 'midtrans',
             'server_key' => env('PAYMENT_MIDTRANS_SERVER_KEY'),
             'client_key' => env('PAYMENT_MIDTRANS_CLIENT_KEY'),
+            // Midtrans separates webhook signature verification from API auth
+            // since 28 Oct 2026; fall back to server_key when unset or when the
+            // explicit rotation flag is enabled.
+            'signature_secret_key' => env('PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY'),
+            'allow_server_key_signature_fallback' => (bool) env('PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK', false),
             // Optional QRIS acquirer: gopay (default) or "airpay shopee".
             'acquirer' => env('PAYMENT_MIDTRANS_ACQUIRER'),
         ],
