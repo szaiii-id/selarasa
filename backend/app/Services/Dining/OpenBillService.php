@@ -83,8 +83,19 @@ final class OpenBillService
         $bills = OpenBill::query()
             ->where('outlet_id', $outletId)
             ->where('status', OpenBill::STATUS_OPEN)
-            ->get()
-            ->keyBy('dining_table_id');
+            ->orderBy('id')
+            ->get();
+
+        $subtotals = $bills->isEmpty()
+            ? collect()
+            : OpenBillItem::query()
+                ->whereIn('open_bill_id', $bills->pluck('id'))
+                ->where('status', OpenBillItem::STATUS_FIRED)
+                ->groupBy('open_bill_id')
+                ->selectRaw('open_bill_id, COALESCE(SUM(line_subtotal_snapshot), 0) as total')
+                ->pluck('total', 'open_bill_id');
+
+        $billsByTable = $bills->groupBy('dining_table_id');
 
         return $areas->map(fn (DiningArea $area): array => [
             'id' => $area->id,
@@ -92,21 +103,60 @@ final class OpenBillService
             'tables' => $tables
                 ->where('dining_area_id', $area->id)
                 ->values()
-                ->map(function (DiningTable $table) use ($bills): array {
-                    $bill = $bills->get($table->id);
+                ->map(function (DiningTable $table) use ($billsByTable, $subtotals): array {
+                    $tableBills = $billsByTable->get($table->id, collect())->values();
+
+                    if ($tableBills->isEmpty()) {
+                        return [
+                            'id' => $table->id,
+                            'code' => $table->code,
+                            'name' => $table->name,
+                            'capacity' => $table->capacity,
+                            'status' => 'available',
+                            'active_bill_id' => null,
+                            'guest_label' => null,
+                            'running_subtotal' => '0.00',
+                            'opened_at' => null,
+                            'active_bills_count' => 0,
+                            'has_split_bills' => false,
+                            'active_bills' => [],
+                        ];
+                    }
+
+                    $primary = $tableBills->first();
+                    $runningSubtotal = '0';
+                    $printed = false;
+                    $activeBills = [];
+
+                    foreach ($tableBills as $bill) {
+                        $subtotal = BcMath::round(
+                            (string) ($subtotals[$bill->id] ?? '0'),
+                            BcMath::MONEY_SCALE,
+                        );
+                        $runningSubtotal = bcadd($runningSubtotal, $subtotal, BcMath::SCALE);
+                        $printed = $printed || $bill->bill_printed_at !== null;
+                        $activeBills[] = [
+                            'id' => (int) $bill->id,
+                            'bill_number' => (string) $bill->bill_number,
+                            'status' => (string) $bill->status,
+                            'bill_printed_at' => $bill->bill_printed_at?->toIso8601String(),
+                            'running_subtotal' => $subtotal,
+                        ];
+                    }
 
                     return [
                         'id' => $table->id,
                         'code' => $table->code,
                         'name' => $table->name,
                         'capacity' => $table->capacity,
-                        'status' => $bill === null
-                            ? 'available'
-                            : ($bill->bill_printed_at !== null ? 'bill_printed' : 'occupied'),
-                        'active_bill_id' => $bill?->id,
-                        'guest_label' => $bill?->guest_label,
-                        'running_subtotal' => $bill !== null ? $this->billSubtotal($bill) : '0.00',
-                        'opened_at' => $bill?->opened_at?->toIso8601String(),
+                        'status' => $printed ? 'bill_printed' : 'occupied',
+                        'active_bill_id' => (int) $primary->id,
+                        'guest_label' => $primary->guest_label,
+                        'running_subtotal' => BcMath::round($runningSubtotal, BcMath::MONEY_SCALE),
+                        'opened_at' => $primary->opened_at?->toIso8601String(),
+                        'active_bills_count' => count($tableBills),
+                        'has_split_bills' => count($tableBills) > 1,
+                        'active_bills' => $activeBills,
                     ];
                 })
                 ->all(),
@@ -118,7 +168,7 @@ final class OpenBillService
      */
     public function paginateOpen(int $outletId, array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
-        return OpenBill::query()
+        $paginator = OpenBill::query()
             ->with(['diningTable:id,code,name', 'openedBy:id,name,username'])
             ->withCount('items')
             ->where('outlet_id', $outletId)
@@ -148,6 +198,10 @@ final class OpenBillService
             ->orderByDesc('opened_at')
             ->orderByDesc('id')
             ->paginate($perPage);
+
+        $this->hydrateSplitContext($paginator->items());
+
+        return $paginator;
     }
 
     public function find(int $billId, int $outletId): OpenBill
@@ -169,7 +223,77 @@ final class OpenBillService
             throw (new ModelNotFoundException)->setModel(OpenBill::class, [$billId]);
         }
 
+        $this->hydrateSplitContext([$bill]);
+
         return $bill;
+    }
+
+    /**
+     * Attach the active sibling summary used by OpenBillResource without
+     * per-bill queries. Batches sibling subtotals by open bill id.
+     *
+     * @param  iterable<OpenBill>  $bills
+     */
+    public function hydrateSplitContext(iterable $bills): void
+    {
+        $collection = collect($bills)->values();
+
+        if ($collection->isEmpty()) {
+            return;
+        }
+
+        $groupIds = $collection
+            ->pluck('split_group_id')
+            ->filter(fn ($id): bool => $id !== null)
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($groupIds === []) {
+            return;
+        }
+
+        $members = OpenBill::query()
+            ->whereIn('split_group_id', $groupIds)
+            ->where('status', OpenBill::STATUS_OPEN)
+            ->orderBy('id')
+            ->get(['id', 'split_group_id', 'bill_number', 'status', 'bill_printed_at']);
+
+        $subtotals = $members->isEmpty()
+            ? collect()
+            : OpenBillItem::query()
+                ->whereIn('open_bill_id', $members->pluck('id'))
+                ->where('status', OpenBillItem::STATUS_FIRED)
+                ->groupBy('open_bill_id')
+                ->selectRaw('open_bill_id, COALESCE(SUM(line_subtotal_snapshot), 0) as total')
+                ->pluck('total', 'open_bill_id');
+
+        $membersByGroup = $members->groupBy('split_group_id');
+
+        foreach ($collection as $bill) {
+            $siblings = $membersByGroup
+                ->get((int) $bill->split_group_id, collect())
+                ->reject(fn ($member): bool => (int) $member->id === (int) $bill->id)
+                ->map(fn ($member): array => [
+                    'id' => (int) $member->id,
+                    'bill_number' => (string) $member->bill_number,
+                    'status' => (string) $member->status,
+                    'bill_printed_at' => $member->bill_printed_at?->toIso8601String(),
+                    'running_subtotal' => BcMath::round(
+                        (string) ($subtotals[$member->id] ?? '0'),
+                        BcMath::MONEY_SCALE,
+                    ),
+                ])
+                ->values()
+                ->all();
+
+            $bill->setSplitContext([
+                'is_split_group' => $siblings !== [],
+                'active_siblings_count' => count($siblings),
+                'sibling_bills' => $siblings,
+            ]);
+        }
     }
 
     /**
@@ -520,6 +644,211 @@ final class OpenBillService
         });
     }
 
+    /**
+     * Split fired whole lines into a new sibling bill in the same flat group.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{source_bill: OpenBill, child_bill: OpenBill, replayed: bool}
+     */
+    public function split(
+        CashierShift $shift,
+        OpenBill $bill,
+        array $data,
+        string $idempotencyKey,
+        User $actor,
+    ): array {
+        return DB::transaction(function () use ($shift, $bill, $data, $idempotencyKey, $actor): array {
+            $lockedShift = $this->lockShift($shift);
+            $outletId = (int) $lockedShift->outlet_id;
+            $outlet = $lockedShift->outlet;
+
+            $group = $this->groups->lock((int) $bill->split_group_id);
+
+            $lockedBill = OpenBill::query()
+                ->where('outlet_id', $outletId)
+                ->whereKey($bill->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($lockedBill === null) {
+                throw (new ModelNotFoundException)->setModel(OpenBill::class, [$bill->id]);
+            }
+
+            $items = OpenBillItem::query()
+                ->where('open_bill_id', $lockedBill->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $this->groups->assertBillMatchesGroup($group, $lockedBill);
+
+            $expectedVersion = (int) $data['expected_version'];
+            $itemIds = array_values(array_map('intval', (array) $data['item_ids']));
+            sort($itemIds, SORT_NUMERIC);
+
+            $rawReason = $data['reason'] ?? null;
+            $reason = is_string($rawReason) && trim($rawReason) !== '' ? trim($rawReason) : null;
+
+            $fingerprint = RequestFingerprint::make([
+                'source_bill_id' => (int) $lockedBill->id,
+                'expected_version' => $expectedVersion,
+                'item_ids' => $itemIds,
+                'reason' => $reason,
+                'actor_user_id' => (string) $actor->id,
+            ]);
+
+            // Replay/conflict must be resolved before the stale-version check so
+            // a retry after a successful split still returns the same child.
+            $existing = OpenBillEvent::query()->where('idempotency_key', $idempotencyKey)->first();
+
+            if ($existing !== null) {
+                if ($existing->event_type !== OpenBillEvent::BILL_SPLIT_IN
+                    || ! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
+                    throw IdempotencyConflictException::keyReused();
+                }
+
+                $sourceBillId = (int) ($existing->metadata['source_bill_id'] ?? 0);
+
+                if ($sourceBillId < 1) {
+                    throw IdempotencyConflictException::keyReused();
+                }
+
+                return [
+                    'source_bill' => $this->find($sourceBillId, $outletId),
+                    'child_bill' => $this->find((int) $existing->open_bill_id, $outletId),
+                    'replayed' => true,
+                ];
+            }
+
+            if (! $lockedBill->isOpen()) {
+                throw OpenBillConflictException::notOpen();
+            }
+
+            $this->assertVersion($lockedBill, $expectedVersion);
+
+            if ($items->contains(fn (OpenBillItem $item): bool => $item->status === OpenBillItem::STATUS_DRAFT)) {
+                throw OpenBillConflictException::hasDraftItems();
+            }
+
+            if ($itemIds === [] || count($itemIds) !== count(array_unique($itemIds))) {
+                throw ValidationException::withMessages([
+                    'item_ids' => ['Select at least one unique item to split.'],
+                ]);
+            }
+
+            $itemsById = $items->keyBy('id');
+            $selectedItems = [];
+
+            foreach ($itemIds as $itemId) {
+                $item = $itemsById->get($itemId);
+
+                if (! $item instanceof OpenBillItem) {
+                    throw ValidationException::withMessages([
+                        'item_ids' => ['One or more selected items do not belong to this bill.'],
+                    ]);
+                }
+
+                if ($item->status !== OpenBillItem::STATUS_FIRED) {
+                    throw OpenBillConflictException::itemNotFired();
+                }
+
+                $selectedItems[] = $item;
+            }
+
+            $firedCount = $items->where('status', OpenBillItem::STATUS_FIRED)->count();
+
+            if ($firedCount - count($selectedItems) < 1) {
+                throw OpenBillConflictException::splitLeavesNoFiredItem();
+            }
+
+            $isPrinted = $lockedBill->bill_printed_at !== null;
+
+            if ($reason !== null && mb_strlen($reason) > 255) {
+                throw ValidationException::withMessages([
+                    'reason' => ['The reason field must not be greater than 255 characters.'],
+                ]);
+            }
+
+            if ($isPrinted && ($reason === null || mb_strlen($reason) < 5 || mb_strlen($reason) > 255)) {
+                throw ValidationException::withMessages([
+                    'reason' => ['The reason field is required and must be between 5 and 255 characters when splitting a printed bill.'],
+                ]);
+            }
+
+            $approver = $isPrinted
+                ? $this->supervisorFor(
+                    $actor,
+                    $data['approval_username'] ?? null,
+                    $data['approval_pin'] ?? null,
+                    $outletId,
+                )
+                : null;
+
+            $childRoundNo = 0;
+
+            foreach ($selectedItems as $selectedItem) {
+                $childRoundNo = max($childRoundNo, (int) $selectedItem->round_no);
+            }
+
+            $child = OpenBill::query()->create([
+                'outlet_id' => $outletId,
+                'dining_table_id' => $group->dining_table_id,
+                'split_group_id' => $group->id,
+                'sales_channel_id' => $lockedBill->sales_channel_id,
+                'channel_code_snapshot' => $lockedBill->channel_code_snapshot,
+                'channel_name_snapshot' => $lockedBill->channel_name_snapshot,
+                'channel_type_snapshot' => $lockedBill->channel_type_snapshot,
+                'tax_percent_snapshot' => $lockedBill->tax_percent_snapshot,
+                'service_charge_percent_snapshot' => $lockedBill->service_charge_percent_snapshot,
+                'commission_percent_snapshot' => $lockedBill->commission_percent_snapshot,
+                'tax_inclusive_snapshot' => (bool) $lockedBill->tax_inclusive_snapshot,
+                'service_charge_taxable_snapshot' => (bool) $lockedBill->service_charge_taxable_snapshot,
+                'bill_number' => $this->nextBillNumber($outlet),
+                'guest_label' => $lockedBill->guest_label,
+                'status' => OpenBill::STATUS_OPEN,
+                'current_round_no' => $childRoundNo,
+                'bill_printed_at' => null,
+                'proforma_print_count' => 0,
+                'proforma_needs_reprint' => false,
+                'opened_by_user_id' => $actor->id,
+                'opened_by_shift_id' => $lockedShift->id,
+                'version' => 0,
+                'opened_at' => now(),
+            ]);
+
+            OpenBillItem::query()
+                ->whereIn('id', $itemIds)
+                ->where('open_bill_id', $lockedBill->id)
+                ->orderBy('id')
+                ->update(['open_bill_id' => $child->id]);
+
+            $lockedBill->update([
+                'version' => (int) $lockedBill->version + 1,
+                'proforma_needs_reprint' => $isPrinted ? true : (bool) $lockedBill->proforma_needs_reprint,
+            ]);
+
+            $metadata = [
+                'source_bill_id' => (int) $lockedBill->id,
+                'source_bill_number' => $lockedBill->bill_number,
+                'child_bill_id' => (int) $child->id,
+                'child_bill_number' => $child->bill_number,
+                'moved_item_ids' => $itemIds,
+                'moved_item_count' => count($itemIds),
+                'reason' => $reason,
+                'approved_by_user_id' => $approver?->id,
+            ];
+
+            $this->recordEvent($lockedBill, OpenBillEvent::BILL_SPLIT_OUT, $actor, $approver, $reason, $metadata, null, null);
+            $this->recordEvent($child, OpenBillEvent::BILL_SPLIT_IN, $actor, $approver, $reason, $metadata, $idempotencyKey, $fingerprint);
+
+            return [
+                'source_bill' => $this->find($lockedBill->id, $outletId),
+                'child_bill' => $this->find($child->id, $outletId),
+                'replayed' => false,
+            ];
+        });
+    }
+
     public function voidItem(
         CashierShift $shift,
         OpenBill $bill,
@@ -623,6 +952,15 @@ final class OpenBillService
                 }
 
                 return $this->find($lockedBill->id, $outletId);
+            }
+
+            $openGroupBills = OpenBill::query()
+                ->where('split_group_id', $group->id)
+                ->where('status', OpenBill::STATUS_OPEN)
+                ->count();
+
+            if ($openGroupBills > 1) {
+                throw OpenBillConflictException::cannotMoveSplitBill();
             }
 
             if ($targetTableId !== null) {

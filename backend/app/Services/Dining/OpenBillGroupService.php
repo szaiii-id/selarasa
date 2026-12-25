@@ -108,8 +108,14 @@ final class OpenBillGroupService
      */
     public function assertBillMatchesGroup(OpenBillGroup $group, OpenBill $bill): void
     {
-        if ((int) $bill->split_group_id !== (int) $group->id
-            || (int) ($bill->dining_table_id ?? 0) !== (int) ($group->dining_table_id ?? 0)) {
+        if ((int) $bill->split_group_id !== (int) $group->id) {
+            throw (new ModelNotFoundException)->setModel(OpenBill::class, [$bill->id]);
+        }
+
+        // Terminal bills keep their historical table after the remaining
+        // open sibling moves the group to another table.
+        if ($bill->isOpen()
+            && (int) ($bill->dining_table_id ?? 0) !== (int) ($group->dining_table_id ?? 0)) {
             throw (new ModelNotFoundException)->setModel(OpenBill::class, [$bill->id]);
         }
     }

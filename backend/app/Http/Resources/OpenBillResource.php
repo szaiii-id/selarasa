@@ -9,6 +9,7 @@ use App\Models\OpenBill;
 use App\Models\OpenBillEvent;
 use App\Models\OpenBillItem;
 use App\Models\OpenBillItemModifier;
+use App\Services\Dining\OpenBillService;
 use App\Support\BcMath;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -31,6 +32,21 @@ class OpenBillResource extends JsonResource
 
         $pricing = $this->resource instanceof OpenBill ? $this->resource->getAttribute('pricing') : null;
 
+        $splitContext = $this->resource instanceof OpenBill
+            ? $this->resource->getSplitContext()
+            : null;
+
+        if (! is_array($splitContext) && $this->resource instanceof OpenBill) {
+            app(OpenBillService::class)->hydrateSplitContext([$this->resource]);
+            $splitContext = $this->resource->getSplitContext();
+        }
+
+        $splitContext = is_array($splitContext) ? $splitContext : [
+            'is_split_group' => false,
+            'active_siblings_count' => 0,
+            'sibling_bills' => [],
+        ];
+
         return [
             'id' => $this->id,
             'bill_number' => $this->bill_number,
@@ -38,6 +54,10 @@ class OpenBillResource extends JsonResource
             'version' => $this->version,
             'current_round_no' => $this->current_round_no,
             'guest_label' => $this->guest_label,
+            'split_group_id' => (int) $this->split_group_id,
+            'is_split_group' => (bool) $splitContext['is_split_group'],
+            'active_siblings_count' => (int) $splitContext['active_siblings_count'],
+            'sibling_bills' => $splitContext['sibling_bills'],
             'dining_table' => $this->whenLoaded('diningTable', fn (): ?array => $this->diningTable === null ? null : [
                 'id' => $this->diningTable->id,
                 'code' => $this->diningTable->code,

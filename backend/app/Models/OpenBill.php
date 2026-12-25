@@ -68,10 +68,6 @@ class OpenBill extends Model
         'opened_at',
     ];
 
-    protected $hidden = [
-        'split_group_id',
-    ];
-
     protected $casts = [
         'outlet_id' => 'integer',
         'dining_table_id' => 'integer',
@@ -95,9 +91,33 @@ class OpenBill extends Model
         'opened_at' => 'datetime',
     ];
 
+    /**
+     * Request-scoped sibling summary attached by OpenBillService; not an
+     * Eloquent attribute so it is never serialized or persisted.
+     *
+     * @var array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>}|null
+     */
+    protected ?array $splitContext = null;
+
     public function isOpen(): bool
     {
         return $this->status === self::STATUS_OPEN;
+    }
+
+    /**
+     * @param  array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>}  $context
+     */
+    public function setSplitContext(array $context): void
+    {
+        $this->splitContext = $context;
+    }
+
+    /**
+     * @return array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>}|null
+     */
+    public function getSplitContext(): ?array
+    {
+        return $this->splitContext;
     }
 
     /**

@@ -4215,6 +4215,91 @@
                 }
             }
         },
+        "/v1/pos/open-bills/{id}/split": {
+            "post": {
+                "operationId": "v1.pos.open-bills.split",
+                "tags": [
+                    "Dining"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SplitOpenBillRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "source_bill": {
+                                                    "$ref": "#/components/schemas/OpenBillResource"
+                                                },
+                                                "child_bill": {
+                                                    "$ref": "#/components/schemas/OpenBillResource"
+                                                }
+                                            },
+                                            "required": [
+                                                "source_bill",
+                                                "child_bill"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/pos/open-bills/{id}/print-proforma": {
             "post": {
                 "operationId": "v1.pos.open-bills.print-proforma",
@@ -10597,6 +10682,34 @@
                 "tags": [
                     "OpenBillMonitoring"
                 ],
+                "parameters": [
+                    {
+                        "name": "event_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "BILL_OPENED",
+                                "ROUND_FIRED",
+                                "ITEM_VOIDED",
+                                "TABLE_MOVED",
+                                "BILL_MERGED_OUT",
+                                "BILL_MERGED_IN",
+                                "PROFORMA_PRINTED",
+                                "PROFORMA_REPRINTED",
+                                "BILL_SETTLED",
+                                "BILL_CANCELLED",
+                                "BILL_FORCE_CANCELLED",
+                                "BILL_SPLIT_OUT",
+                                "BILL_SPLIT_IN",
+                                null
+                            ]
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "",
@@ -10664,6 +10777,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -24306,6 +24422,9 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "split_group_id": {
+                        "type": "integer"
                     }
                 },
                 "required": [
@@ -24341,7 +24460,8 @@
                     "version",
                     "opened_at",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "split_group_id"
                 ],
                 "title": "OpenBill"
             },
@@ -24441,6 +24561,29 @@
                         "type": [
                             "string",
                             "null"
+                        ]
+                    },
+                    "split_group_id": {
+                        "type": "integer"
+                    },
+                    "is_split_group": {
+                        "type": "boolean"
+                    },
+                    "active_siblings_count": {
+                        "type": "integer"
+                    },
+                    "sibling_bills": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
                         ]
                     },
                     "dining_table": {
@@ -24769,6 +24912,10 @@
                     "version",
                     "current_round_no",
                     "guest_label",
+                    "split_group_id",
+                    "is_split_group",
+                    "active_siblings_count",
+                    "sibling_bills",
                     "channel",
                     "channel_rates",
                     "running_subtotal",
@@ -28056,6 +28203,52 @@
                     "variant_id"
                 ],
                 "title": "SimulateModifierRequest"
+            },
+            "SplitOpenBillRequest": {
+                "type": "object",
+                "properties": {
+                    "expected_version": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "item_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                    },
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "approval_username": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "approval_pin": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^[0-9]+$",
+                        "minLength": 6,
+                        "maxLength": 6
+                    }
+                },
+                "required": [
+                    "expected_version",
+                    "item_ids"
+                ],
+                "title": "SplitOpenBillRequest"
             },
             "StartShiftRequest": {
                 "type": "object",

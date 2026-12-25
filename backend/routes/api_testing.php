@@ -521,6 +521,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/{id}/items/{item}/void', [DiningController::class, 'voidItem'])->whereNumber('id')->whereNumber('item')->name('items.void');
                 Route::post('/{id}/move-table', [DiningController::class, 'moveTable'])->whereNumber('id')->name('move-table');
                 Route::post('/{id}/merge', [DiningController::class, 'merge'])->whereNumber('id')->name('merge');
+                Route::post('/{id}/split', [DiningController::class, 'split'])->whereNumber('id')->name('split');
                 Route::post('/{id}/print-proforma', [DiningController::class, 'printProforma'])->whereNumber('id')->name('print-proforma');
                 Route::post('/{id}/cancel', [DiningController::class, 'cancel'])->whereNumber('id')->name('cancel');
                 Route::post('/{id}/quote', [DiningController::class, 'quote'])->whereNumber('id')->name('quote');
