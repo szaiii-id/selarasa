@@ -556,13 +556,26 @@ describe('split bill under concurrency', function () {
                     ->and(OpenBillItemMaterial::query()->where('outlet_id', $fixtures['outlet']->id)->whereNotNull('released_at')->count())->toBe(0)
                     ->and(OpenBillGroup::query()->findOrFail($groupId)->closed_at)->toBeNull();
             } else {
-                expect($settleResult['status'])->toBe(201)
+                $saleOutMovements = StockMovement::query()
+                    ->where('outlet_id', $fixtures['outlet']->id)
+                    ->where('movement_type', 'SALE_OUT')
+                    ->get();
+                $saleOut = $saleOutMovements->first();
+                $balance = OutletIngredient::query()
+                    ->where('outlet_id', $fixtures['outlet']->id)
+                    ->where('raw_material_id', $fixtures['material']->id)
+                    ->firstOrFail();
+
+                expect($saleOutMovements)->toHaveCount(1)
+                    ->and($saleOut?->raw_material_id)->toBe($fixtures['material']->id)
+                    ->and(bccomp((string) $saleOut?->qty_delta, '-20.0000', 4))->toBe(0)
+                    ->and(bccomp((string) $saleOut?->quantity, '-20.0000', 4))->toBe(0)
+                    ->and(bccomp((string) $balance->stock_qty, '80.0000', 4))->toBe(0)
+                    ->and($settleResult['status'])->toBe(201)
                     ->and($splitResult['code'] ?? null)->toBe('open_bill_not_open')
                     ->and(OpenBill::query()->findOrFail($bill->id)->status)->toBe(OpenBill::STATUS_SETTLED)
                     ->and(OpenBill::query()->where('split_group_id', $groupId)->count())->toBe(1)
                     ->and(Order::query()->where('outlet_id', $fixtures['outlet']->id)->count())->toBe(1)
-                    // SALE_OUT is aggregated once per raw material for the settled order.
-                    ->and(StockMovement::query()->where('outlet_id', $fixtures['outlet']->id)->where('movement_type', 'SALE_OUT')->count())->toBe(1)
                     ->and(OpenBillItemMaterial::query()->where('outlet_id', $fixtures['outlet']->id)->whereNull('released_at')->count())->toBe(0)
                     ->and(OpenBillGroup::query()->findOrFail($groupId)->closed_at)->not->toBeNull();
             }
