@@ -1,0 +1,108 @@
+# Arsitektur SelaRasa
+
+Dokumen ini merangkum alur utama yang perlu dipahami sebelum mengubah kode atau mengoperasikan aplikasi.
+
+## 1. Komponen & Batas Aplikasi
+
+```text
+Browser POS (5173) ─┐
+                    ├─ HTTPS + cookie sesi Sanctum ──> Laravel API (8000) ──> PostgreSQL (via PgBouncer)
+Browser BO  (5174) ─┘                                      │
+                                                           ├─ Redis (cache, rate limiter, lock scheduler)
+                                                           └─ Midtrans Core API / Sandbox (HTTP keluar)
+```
+
+- Backend berada di `backend/app` dengan layering **Controller → Service → Repository**; binding repository ada di `RepositoryServiceProvider`.
+- Frontend memakai `frontend-shared` untuk tipe/util/komponen lintas aplikasi; tidak ada build step terpisah untuk `frontend-shared`.
+- Semua endpoint API di bawah `/api/v1`; `routes/api_testing.php` adalah mirror tanpa throttle untuk k6 di `/api-test/v1` (hanya non-production).
+
+## 2. Autentikasi & Otorisasi
+
+- Autentikasi memakai **Sanctum SPA cookie** (`statefulApi()`), bukan bearer token. Frontend memanggil `/sanctum/csrf-cookie` lalu mengirim `X-XSRF-TOKEN` untuk mutasi.
+- Endpoint login dipisah: `/api/v1/pos/auth/login` (role `admin,manager,cashier`) dan `/api/v1/backoffice/auth/login` (role `admin,manager,inventory`).
+- Middleware utama: `auth:sanctum` → `active` → `role:...` → `outlet.context` (BO) atau `pos.shift` (POS).
+- `admin` bersifat global; non-admin wajib punya assignment `user_outlets` ke outlet aktif.
+- Rate limiter di `AppServiceProvider`: `auth-strict`, `api`, `pos-catalog`, `catalog-preview`, `report-export`, `pin-verification`, `payment-webhook`.
+
+## 3. Multi-Outlet
+
+- BO mengirim header `X-Outlet-Id`; `ResolveOutletContext` memvalidasi akses dan mengisi `OutletContext`.
+  - Invalid header → `422 invalid_outlet_header`
+  - Outlet tidak ada → `404 outlet_not_found`
+  - Tanpa akses → `403 outlet_access_denied`
+  - Outlet nonaktif → `409 outlet_inactive` untuk mutasi; admin masih boleh GET audit.
+- Fallback outlet: admin → default outlet aktif; non-admin → primary `user_outlets` aktif lalu assignment aktif lain.
+- POS tidak memakai header konteks untuk staf: outlet otoritatif berasal dari `cashier_shifts.outlet_id` saat shift dibuka; `resolve` memakai shift aktif user.
+- Data per outlet: setting pembayaran/dining/katalog, master shift, MDR, shift kasir, Open Bill, order, payment intent, laporan, dan assignment user.
+
+## 4. Siklus Pembayaran Gateway ("Pay First, Settle Later")
+
+Sumber: `PaymentIntentService`, `PaymentIntentSettlementService`, `PaymentWebhookService`.
+
+```text
+POST /pos/payment-intents
+  → TX A: validasi & lock → simpan payment_intents(row 'pending', qr NULL, pricing/cart snapshot)
+  → HTTP charge ke provider di luar transaksi DB
+  → TX B: simpan qr_string, external_payment_id, provider_expires_at (UTC)
+
+Webhook payment.captured (verifikasi signature raw body)
+  → TX 1: simpan payment_events + dispatch + transisi status + captured_amount + external_payment_id
+  → TX 2: buat order + order_payments + SALE_OUT + MDR snapshot (lock order ketat)
+       - sukses → status 'settled', order completed
+       - konflik bisnis deterministik / nominal mismatch / shortfall stok → 'captured_unsettled'
+```
+
+- `pending` bisa kedaluwarsa via lazy expiry lokal (effective expiry + grace 60 detik) atau command `payment:intents:expire`.
+- Blocker:
+  - Open Bill: blokir mutasi & manual settle selama ada intent `pending`, `captured`, atau `captured_unsettled` belum di-resolve.
+  - Direct checkout: manual checkout & intent baru diblokir hanya oleh `pending`/`captured`; `captured_unsettled` tidak membekukan kasir.
+  - Penutupan shift (`closeShift`) hanya diblokir oleh intent `pending` setelah lazy expiry; `forceClose` BO tetap boleh.
+- Webhook diverifikasi dengan `signature_secret_key` Midtrans; `provider_event_id` deterministik membuat retry webhook idempoten.
+- Refund: `payment_refunds` append-only; status `requested` → `processing` → `succeeded`/`failed`/`manual_refund_required`. `payment:refunds:sync` selalu `fetchRefundStatus()` sebelum retry; saat ini kedua flag kapabilitas Midtrans (`supportsIdempotentRefundRetry`, `supportsPartialRefundApi`) `false`.
+- Scheduler (`routes/console.php`): tiga command pemulihan berjalan tiap menit dengan `withoutOverlapping(5)`, `onOneServer()`, dan logging kegagalan; koordinasi `onOneServer` membutuhkan cache bersama (`CACHE_STORE=redis`).
+- Midtrans HTTP client memakai connect timeout 5 detik dan total timeout 15 detik untuk semua panggilan keluar; tidak ada HTTP call di dalam transaksi DB.
+
+## 5. Urutan Lock Utama (PostgreSQL)
+
+Semua transaksi mengikuti urutan total baris `FOR UPDATE` untuk menghindari deadlock (aman PgBouncer `pool_mode = transaction`, tanpa advisory lock sesi):
+
+```text
+outlets / payment_global_locks
+ → user_outlets
+ → users
+ → shifts
+ → cashier_shifts
+ → dining_tables (id ASC)
+ → open_bill_groups (id ASC)
+ → open_bills (id ASC)
+ → open_bill_items (id ASC)
+ → sales_channels
+ → outlet_sales_channels
+ → outlet_open_bill_sequences
+ → modifier_groups (id ASC)
+ → modifier_options (id ASC)
+ → products (id ASC)
+ → product_variants (id ASC)
+ → payment_intents (id ASC)
+ → orders (id ASC)
+ → outlet_order_sequences
+ → raw_materials (id ASC)
+ → units / unit_conversions
+ → outlet_ingredients (id ASC)
+ → open_bill_item_materials (id ASC)
+ → payment_refunds (id ASC)
+```
+
+`closeShift`/`forceClose` mengunci `outlets` → `cashier_shifts` → `payment_intents (id ASC)`. Penulisan `payment_mdr_rates` global memakai `payment_global_locks` (`scope_key = 'mdr_rates_global'`) atau lock `outlets` untuk tarif per-outlet.
+
+## 6. Audit, Imutabilitas & Idempotensi
+
+- Trigger PostgreSQL menolak UPDATE/DELETE pada tabel audit kritis: `orders`, `order_payments`, `stock_movements`, `open_bill_events`, item Open Bill setelah fire, `cashier_shift_*` audit, `payment_events`, dan baris revisi.
+- Operasi mutasi memakai `Idempotency-Key` + `request_fingerprint`, versi optimistik, serta transaksi yang ketat.
+- `payment_events`, `payment_refunds`, dan `stock_movements` menyimpan payload/ref sanitized; `qr_string` asli tidak pernah masuk event/log/response BO.
+
+## 7. Laporan
+
+- `/reports` finansial (admin/manager): Order/Revenue View (berbasis `order_payments`) dipisahkan dari Gateway Cashflow/Intent View (berbasis `payment_intents`), sehingga refund `captured_unsettled` tidak membuat omzet negatif.
+- `/reports/inventory` operasional (admin/manager/inventory): proyeksi RBAC server-side; role `inventory` hanya menerima kuantitas, tanpa field biaya/WAC/nilai.
+- `Opname & Penyesuaian` adalah laporan mutasi penyesuaian stok (`ADJUSTMENT`/`MANUAL_ADJUST`), bukan sesi hitung fisik; modul `stock_opnames` adalah rencana Inventory v2.
