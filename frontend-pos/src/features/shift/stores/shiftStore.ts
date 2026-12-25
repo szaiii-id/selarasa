@@ -16,6 +16,7 @@ import type {
   XReport,
 } from '@/features/shift/types/shift';
 import type { ReconciliationPolicy } from '@shared/types/shiftReconciliation';
+import type { PendingShiftPaymentIntent } from '@shared/types/payment';
 
 export const useShiftStore = defineStore('shift', () => {
   const currentShift = ref<CashierShift | null>(null);
@@ -27,6 +28,7 @@ export const useShiftStore = defineStore('shift', () => {
   const errorMessage = ref<string | null>(null);
   const errorCode = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+  const pendingPaymentIntents = ref<PendingShiftPaymentIntent[]>([]);
   const systemMessage = ref<string | null>(null);
 
   const reconciliationPolicy = ref<ReconciliationPolicy | null>(null);
@@ -101,10 +103,15 @@ export const useShiftStore = defineStore('shift', () => {
    */
   const handleApiError = (error: unknown, defaultMessage: string) => {
     if (typeof error === 'object' && error !== null && 'response' in error) {
-      const axiosError = error as { response?: { status?: number, data?: { errors?: Record<string, string[]>, message?: string, code?: string } } };
-      errorCode.value = axiosError.response?.data?.code ?? null;
-      if (axiosError.response?.status === 422) {
-        validationErrors.value = axiosError.response.data?.errors || {};
+      const axiosError = error as { response?: { status?: number, data?: { errors?: Record<string, string[]>, message?: string, code?: string, payment_intents?: PendingShiftPaymentIntent[] } } };
+      const status = axiosError.response?.status;
+      const code = axiosError.response?.data?.code ?? null;
+      errorCode.value = code;
+      if (status === 409 && code === 'pending_payment_intents') {
+        pendingPaymentIntents.value = axiosError.response?.data?.payment_intents ?? [];
+      }
+      if (status === 422) {
+        validationErrors.value = axiosError.response?.data?.errors || {};
       } else {
         errorMessage.value = axiosError.response?.data?.message || defaultMessage;
       }
@@ -117,6 +124,7 @@ export const useShiftStore = defineStore('shift', () => {
     errorMessage.value = null;
     errorCode.value = null;
     validationErrors.value = {};
+    pendingPaymentIntents.value = [];
   };
 
   const dismissSystemMessage = () => {
@@ -208,6 +216,7 @@ export const useShiftStore = defineStore('shift', () => {
       await shiftApi.closePosShift(shiftId, payload);
       currentShift.value = null;
       systemMessage.value = null;
+      pendingPaymentIntents.value = [];
       await fetchZReport(shiftId);
       return true;
     } catch (error) {
@@ -344,6 +353,7 @@ export const useShiftStore = defineStore('shift', () => {
     errorMessage,
     errorCode,
     validationErrors,
+    pendingPaymentIntents,
     reconciliationPolicy,
     cashMovements,
     xReport,

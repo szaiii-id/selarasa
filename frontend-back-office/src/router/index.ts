@@ -63,6 +63,12 @@ const routes: RouteRecordRaw[] = [
         meta: { allowedRoles: ['admin', 'manager'] }
       },
       {
+        path: 'payments',
+        name: 'Payments',
+        component: () => import('../pages/payments/PaymentOpsIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
         path: 'reports',
         name: 'Reports',
         component: () => import('../pages/reports/ReportIndex.vue'),

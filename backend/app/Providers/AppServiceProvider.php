@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Contracts\Payments\GatewayClientInterface;
 use App\Contracts\Payments\PaymentProcessorInterface;
 use App\Models\RawMaterialCategory;
 use App\Models\Shift;
@@ -11,7 +12,10 @@ use App\Models\User;
 use App\Observers\RawMaterialCategoryObserver;
 use App\Observers\ShiftObserver;
 use App\Observers\UserObserver;
+use App\Services\Payment\GatewayClientRouter;
 use App\Services\Payment\ManualPaymentProcessor;
+use App\Services\Payment\MidtransCoreApiClient;
+use App\Services\Payment\SandboxGatewayClient;
 use App\Support\OutletContext;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -34,6 +38,20 @@ class AppServiceProvider extends ServiceProvider
         // Phase 2 has one payment rail; phase 3 swaps in a gateway processor
         // without touching OrderCheckoutService.
         $this->app->bind(PaymentProcessorInterface::class, ManualPaymentProcessor::class);
+
+        // Phase 3 gateway router: Midtrans Core API is available in every
+        // environment; the offline sandbox adapter only outside production.
+        $this->app->singleton(GatewayClientInterface::class, function ($app): GatewayClientInterface {
+            $clients = [
+                'midtrans' => $app->make(MidtransCoreApiClient::class),
+            ];
+
+            if ($app->environment(['local', 'testing', 'staging'])) {
+                $clients['sandbox'] = $app->make(SandboxGatewayClient::class);
+            }
+
+            return new GatewayClientRouter($clients);
+        });
 
         /**
          * Request-scoped outlet context: one resolution per request/scope,
@@ -100,6 +118,8 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Viewing and refreshing payment intents poll frequently (every 3s),
+        // so their own pos-catalog cap is used instead of the generic api one.
         RateLimiter::for('api', function (Request $request): Limit {
             // These endpoints have their own, larger preview bucket. Returning
             // none here keeps the generic 60/min limit from capping them.
@@ -120,6 +140,8 @@ class AppServiceProvider extends ServiceProvider
                 'api.v1.pos.open-bills.index',
                 'api.v1.pos.open-bills.show',
                 'api.v1.pos.open-bills.quote',
+                'api.v1.pos.payment-intents.show',
+                'api.v1.pos.payment-intents.refresh',
             )) {
                 return Limit::none();
             }
@@ -146,6 +168,15 @@ class AppServiceProvider extends ServiceProvider
         // CSV exports are heavy on Octane workers: cap them per user.
         RateLimiter::for('report-export', function (Request $request): Limit {
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Public payment webhooks are signature-verified; the bucket is keyed
+        // by provider + credential profile in URL (or default) + client IP.
+        RateLimiter::for('payment-webhook', function (Request $request): Limit {
+            $provider = (string) $request->route('provider');
+            $profile = (string) ($request->route('profile') ?? 'default');
+
+            return Limit::perMinute(300)->by('webhook:'.$provider.'|'.$profile.'|'.$request->ip());
         });
 
         RateLimiter::for('pin-verification', function (Request $request): array {

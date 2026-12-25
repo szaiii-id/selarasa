@@ -26,6 +26,11 @@ class UpdatePaymentSettingRequest extends FormRequest
             'require_reference_for_edc' => ['required', 'boolean'],
             'require_reference_for_transfer' => ['required', 'boolean'],
             'max_split_payments' => ['required', 'integer', 'min:1', 'max:10'],
+            'gateway_enabled' => ['sometimes', 'boolean'],
+            'gateway_provider' => ['sometimes', 'nullable', 'string', 'in:sandbox,midtrans'],
+            'credential_profile_key' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'qris_mode' => ['sometimes', 'string', 'in:manual_static,dynamic_gateway,both'],
+            'qris_expiry_seconds' => ['sometimes', 'integer', 'min:60', 'max:1800'],
         ];
     }
 }

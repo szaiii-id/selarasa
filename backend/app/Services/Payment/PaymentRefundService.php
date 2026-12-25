@@ -1,0 +1,840 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Payment;
+
+use App\Contracts\Payments\GatewayClientInterface;
+use App\DTOs\Payment\PaymentRefundCreationResult;
+use App\DTOs\Payment\RefundRequest;
+use App\DTOs\Payment\RefundResult;
+use App\Exceptions\IdempotencyConflictException;
+use App\Exceptions\PaymentGatewayValidationException;
+use App\Exceptions\PaymentIntentConflictException;
+use App\Exceptions\PaymentRefundConflictException;
+use App\Models\OrderItem;
+use App\Models\Outlet;
+use App\Models\PaymentIntent;
+use App\Models\PaymentRefund;
+use App\Models\PaymentRefundItem;
+use App\Models\User;
+use App\Models\UserOutlet;
+use App\Support\BcMath;
+use App\Support\IdempotencyKey;
+use App\Support\RequestFingerprint;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * Gateway refund lifecycle and Back-Office resolution (PRD-SR-PAY-003 §5.3,
+ * §5.4, §9 and §12).
+ *
+ * All provider HTTP calls happen outside database transactions. Lock order
+ * follows §7.1: outlets -> user_outlets -> users -> payment_intents ->
+ * payment_refunds.
+ */
+final class PaymentRefundService
+{
+    private const ACTIVE_REFUND_STATUSES = [
+        PaymentRefund::STATUS_REQUESTED,
+        PaymentRefund::STATUS_PROCESSING,
+        PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED,
+        PaymentRefund::STATUS_SUCCEEDED,
+    ];
+
+    public function __construct(
+        private readonly GatewayClientInterface $gateway,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function create(
+        int $outletId,
+        string $intentUuid,
+        array $data,
+        string $idempotencyKey,
+        User $actor,
+    ): PaymentRefundCreationResult {
+        $key = IdempotencyKey::normalize($idempotencyKey);
+        $fingerprint = $this->fingerprint($intentUuid, $data);
+
+        $existing = PaymentRefund::query()->where('idempotency_key', $key)->first();
+
+        if ($existing instanceof PaymentRefund) {
+            return $this->replay($existing, $fingerprint, $outletId);
+        }
+
+        try {
+            $result = DB::transaction(function () use ($outletId, $intentUuid, $data, $key, $fingerprint, $actor): PaymentRefundCreationResult {
+                $this->lockOutletAndActor($outletId, $actor);
+
+                $existing = PaymentRefund::query()->where('idempotency_key', $key)->first();
+
+                if ($existing instanceof PaymentRefund) {
+                    return $this->replay($existing, $fingerprint, $outletId);
+                }
+
+                $intent = PaymentIntent::query()
+                    ->where('outlet_id', $outletId)
+                    ->where('uuid', $intentUuid)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $intent instanceof PaymentIntent) {
+                    throw (new ModelNotFoundException)->setModel(PaymentIntent::class, [$intentUuid]);
+                }
+
+                if (! in_array($intent->status, [
+                    PaymentIntent::STATUS_SETTLED,
+                    PaymentIntent::STATUS_CAPTURED_UNSETTLED,
+                ], true) || $intent->captured_amount === null) {
+                    throw PaymentIntentConflictException::invalidIntentState();
+                }
+
+                $capturedAmount = BcMath::round((string) $intent->captured_amount, BcMath::MONEY_SCALE);
+                $amount = BcMath::round((string) $data['amount'], BcMath::MONEY_SCALE);
+
+                if (bccomp($amount, '0', BcMath::MONEY_SCALE) <= 0) {
+                    throw ValidationException::withMessages([
+                        'amount' => ['The refund amount must be greater than zero.'],
+                    ]);
+                }
+
+                $refundType = (string) $data['refund_type'];
+                $isUnsettled = $intent->status === PaymentIntent::STATUS_CAPTURED_UNSETTLED;
+
+                if ($isUnsettled) {
+                    if ($refundType === PaymentRefund::TYPE_PARTIAL) {
+                        throw PaymentGatewayValidationException::partialRefundRequiresOrder();
+                    }
+
+                    if (bccomp($amount, $capturedAmount, BcMath::MONEY_SCALE) !== 0) {
+                        throw PaymentGatewayValidationException::unsettledRefundMustBeFull();
+                    }
+                }
+
+                $existingTotal = PaymentRefund::query()
+                    ->where('payment_intent_id', $intent->id)
+                    ->whereIn('status', self::ACTIVE_REFUND_STATUSES)
+                    ->selectRaw('COALESCE(SUM(amount), 0) as total')
+                    ->value('total');
+
+                $existingTotal = BcMath::round((string) ($existingTotal ?? '0'), BcMath::MONEY_SCALE);
+
+                if (bccomp(bcadd($existingTotal, $amount, BcMath::MONEY_SCALE), $capturedAmount, BcMath::MONEY_SCALE) > 0) {
+                    throw PaymentRefundConflictException::exceedsAmount();
+                }
+
+                $orderId = $isUnsettled ? null : ($intent->settled_order_id !== null ? (int) $intent->settled_order_id : null);
+
+                if ($refundType === PaymentRefund::TYPE_PARTIAL && $orderId === null) {
+                    throw PaymentGatewayValidationException::partialRefundRequiresOrder();
+                }
+
+                $items = $this->normalizeItems($data['items'] ?? [], $amount, $orderId, $intent);
+
+                $uuid = (string) Str::uuid();
+                $refundKey = 'RF-'.strtoupper(substr(str_replace('-', '', $uuid), 0, 28));
+
+                $refund = PaymentRefund::query()->create([
+                    'uuid' => $uuid,
+                    'outlet_id' => $outletId,
+                    'payment_intent_id' => $intent->id,
+                    'order_id' => $orderId,
+                    'provider' => $intent->provider,
+                    'refund_type' => $refundType,
+                    'amount' => $amount,
+                    'reason' => trim((string) $data['reason']),
+                    'status' => PaymentRefund::STATUS_REQUESTED,
+                    'resolution_mode' => null,
+                    'refund_key' => $refundKey,
+                    'idempotency_key' => $key,
+                    'request_fingerprint' => $fingerprint,
+                    'requested_by_user_id' => (string) $actor->getAuthIdentifier(),
+                ]);
+
+                foreach ($items as $item) {
+                    PaymentRefundItem::query()->create([
+                        'payment_refund_id' => $refund->id,
+                        'order_item_id' => $item['order_item_id'],
+                        'quantity' => $item['quantity'],
+                        'amount' => $item['amount'],
+                    ]);
+                }
+
+                return new PaymentRefundCreationResult($refund->load('items'), replayed: false);
+            });
+        } catch (QueryException $exception) {
+            $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+
+            if ($sqlState === '23505') {
+                $existing = PaymentRefund::query()->where('idempotency_key', $key)->first();
+
+                if ($existing instanceof PaymentRefund) {
+                    return $this->replay($existing, $fingerprint, $outletId);
+                }
+            }
+
+            throw $exception;
+        }
+
+        if ($result->replayed || $result->refund->status !== PaymentRefund::STATUS_REQUESTED) {
+            return $result;
+        }
+
+        return new PaymentRefundCreationResult($this->dispatchNewRefund($result->refund->id), replayed: false);
+    }
+
+    public function resolveManual(
+        int $outletId,
+        string $refundUuid,
+        array $data,
+        User $actor,
+    ): PaymentRefund {
+        $preview = PaymentRefund::query()
+            ->where('outlet_id', $outletId)
+            ->where('uuid', $refundUuid)
+            ->first();
+
+        if (! $preview instanceof PaymentRefund) {
+            throw (new ModelNotFoundException)->setModel(PaymentRefund::class, [$refundUuid]);
+        }
+
+        $settledAt = CarbonImmutable::parse((string) $data['manual_settled_at']);
+
+        return DB::transaction(function () use ($outletId, $preview, $data, $actor, $settledAt): PaymentRefund {
+            $this->lockOutletAndActor($outletId, $actor);
+
+            $intent = PaymentIntent::query()
+                ->whereKey($preview->payment_intent_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $refund = PaymentRefund::query()->whereKey($preview->id)->lockForUpdate()->firstOrFail();
+
+            if ($refund->status !== PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED) {
+                throw PaymentRefundConflictException::invalidState();
+            }
+
+            $refund->status = PaymentRefund::STATUS_SUCCEEDED;
+            $refund->resolution_mode = PaymentRefund::RESOLUTION_MANUAL;
+            $refund->manual_reference = trim((string) $data['manual_reference']);
+            $refund->manual_settled_at = Carbon::instance($settledAt);
+            $refund->manual_settled_by_user_id = (string) $actor->getAuthIdentifier();
+            $refund->manual_note = isset($data['manual_note']) && trim((string) $data['manual_note']) !== ''
+                ? trim((string) $data['manual_note'])
+                : null;
+            $refund->succeeded_at = Carbon::instance($settledAt);
+            $refund->last_synced_at = now();
+            $refund->save();
+
+            return $refund->fresh()->load(['items', 'paymentIntent']);
+        });
+    }
+
+    public function resolveUnsettled(
+        int $outletId,
+        string $intentUuid,
+        ?string $note,
+        User $actor,
+    ): PaymentIntent {
+        $preview = PaymentIntent::query()
+            ->where('outlet_id', $outletId)
+            ->where('uuid', $intentUuid)
+            ->first();
+
+        if (! $preview instanceof PaymentIntent) {
+            throw (new ModelNotFoundException)->setModel(PaymentIntent::class, [$intentUuid]);
+        }
+
+        return DB::transaction(function () use ($outletId, $preview, $note, $actor): PaymentIntent {
+            $this->lockOutletAndActor($outletId, $actor);
+
+            /** @var PaymentIntent $intent */
+            $intent = PaymentIntent::query()->whereKey($preview->id)->lockForUpdate()->firstOrFail();
+
+            /** @var Collection<int, PaymentRefund> $refunds */
+            $refunds = PaymentRefund::query()
+                ->where('payment_intent_id', $intent->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($intent->status !== PaymentIntent::STATUS_CAPTURED_UNSETTLED
+                || $intent->unsettled_resolved_at !== null) {
+                throw PaymentRefundConflictException::invalidState();
+            }
+
+            $trimmedNote = $note !== null ? trim($note) : '';
+
+            if ($this->refundStatus($intent, $refunds) !== 'refunded' && $trimmedNote === '') {
+                throw PaymentRefundConflictException::invalidState();
+            }
+
+            $intent->unsettled_resolved_at = now();
+            $intent->unsettled_resolved_by_user_id = (string) $actor->getAuthIdentifier();
+            $intent->unsettled_resolution_note = $trimmedNote !== '' ? $trimmedNote : null;
+            $intent->version = (int) $intent->version + 1;
+            $intent->save();
+
+            return $intent->fresh()->load('refunds');
+        });
+    }
+
+    /**
+     * Crash recovery for `payment:refunds:sync` (PRD-SR-PAY-003 §9.3, §12).
+     * Returns the number of refund rows observed.
+     */
+    public function syncDueRefunds(): int
+    {
+        $staleSeconds = max(1, (int) config('payments.refunds.stale_requested_seconds', 60));
+        $staleCutoff = now()->subSeconds($staleSeconds);
+
+        $ids = PaymentRefund::query()
+            ->where(function ($query) use ($staleCutoff): void {
+                $query->where('status', PaymentRefund::STATUS_PROCESSING)
+                    ->orWhere(function ($requested) use ($staleCutoff): void {
+                        $requested->where('status', PaymentRefund::STATUS_REQUESTED)
+                            ->where('updated_at', '<=', $staleCutoff);
+                    });
+            })
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        $processed = 0;
+
+        foreach ($ids as $id) {
+            if ($this->syncOne((int) $id, $staleCutoff)) {
+                $processed++;
+            }
+        }
+
+        return $processed;
+    }
+
+    private function syncOne(int $refundId, Carbon $staleCutoff): bool
+    {
+        $preview = PaymentRefund::query()->whereKey($refundId)->first();
+
+        if (! $preview instanceof PaymentRefund) {
+            return false;
+        }
+
+        $claimed = DB::transaction(function () use ($preview, $staleCutoff): ?PaymentRefund {
+            PaymentIntent::query()->whereKey($preview->payment_intent_id)->lockForUpdate()->first();
+
+            $refund = PaymentRefund::query()->whereKey($preview->id)->lockForUpdate()->first();
+
+            if (! $refund instanceof PaymentRefund) {
+                return null;
+            }
+
+            if ($refund->status === PaymentRefund::STATUS_PROCESSING) {
+                return $refund;
+            }
+
+            if ($refund->status === PaymentRefund::STATUS_REQUESTED && $refund->updated_at <= $staleCutoff) {
+                $refund->status = PaymentRefund::STATUS_PROCESSING;
+                $refund->save();
+
+                return $refund->fresh();
+            }
+
+            return null;
+        });
+
+        if (! $claimed instanceof PaymentRefund) {
+            return false;
+        }
+
+        $intent = PaymentIntent::query()->find($claimed->payment_intent_id);
+
+        if (! $intent instanceof PaymentIntent) {
+            return false;
+        }
+
+        $status = $this->safeFetchRefundStatus($intent, $claimed);
+
+        if ($status->status === RefundResult::STATUS_SUCCEEDED
+            || $status->status === RefundResult::STATUS_FAILED
+            || $status->status === RefundResult::STATUS_MANUAL_REFUND_REQUIRED) {
+            $this->applyProviderResult($claimed->id, $status, incrementSync: true);
+
+            return true;
+        }
+
+        if ($status->status === RefundResult::STATUS_NOT_FOUND) {
+            if ($this->gateway->supportsIdempotentRefundRetry($intent->credential_profile_key)) {
+                $retry = $this->safeRefundRequest($intent, $claimed);
+                $this->applyProviderResult($claimed->id, $retry, incrementSync: true);
+
+                return true;
+            }
+
+            $this->applySyncObservation($claimed->id, new RefundResult(
+                status: RefundResult::STATUS_PROCESSING,
+                failureCode: 'refund_not_found_no_idempotent_retry',
+                failureMessage: 'Refund not found at provider and idempotent retry is not supported; keep processing.',
+            ));
+
+            return true;
+        }
+
+        $this->applySyncObservation($claimed->id, $status);
+
+        return true;
+    }
+
+    private function dispatchNewRefund(int $refundId): PaymentRefund
+    {
+        $refund = PaymentRefund::query()->find($refundId);
+
+        if (! $refund instanceof PaymentRefund || $refund->status !== PaymentRefund::STATUS_REQUESTED) {
+            return $refund ?? PaymentRefund::query()->findOrFail($refundId);
+        }
+
+        $intent = PaymentIntent::query()->find($refund->payment_intent_id);
+
+        if (! $intent instanceof PaymentIntent) {
+            return $refund;
+        }
+
+        if ($refund->refund_type === PaymentRefund::TYPE_PARTIAL
+            && ! $this->gateway->supportsPartialRefundApi($intent->credential_profile_key, $this->acquirerFor($intent->credential_profile_key))) {
+            return $this->markManualRequiredWithoutCall($refundId, 'partial_refund_unsupported', 'The acquirer does not support partial refunds through the API.');
+        }
+
+        $processing = $this->markProcessing($refundId);
+
+        if (! $processing instanceof PaymentRefund) {
+            return PaymentRefund::query()->findOrFail($refundId);
+        }
+
+        $result = $this->safeRefundRequest($intent, $processing);
+
+        return $this->applyProviderResult($refundId, $result, incrementSync: false);
+    }
+
+    private function markProcessing(int $refundId): ?PaymentRefund
+    {
+        $preview = PaymentRefund::query()->whereKey($refundId)->first();
+
+        if (! $preview instanceof PaymentRefund) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($preview): ?PaymentRefund {
+            PaymentIntent::query()->whereKey($preview->payment_intent_id)->lockForUpdate()->first();
+
+            $refund = PaymentRefund::query()->whereKey($preview->id)->lockForUpdate()->first();
+
+            if (! $refund instanceof PaymentRefund || $refund->status !== PaymentRefund::STATUS_REQUESTED) {
+                return null;
+            }
+
+            $refund->status = PaymentRefund::STATUS_PROCESSING;
+            $refund->save();
+
+            return $refund->fresh();
+        });
+    }
+
+    private function markManualRequiredWithoutCall(int $refundId, string $code, string $message): PaymentRefund
+    {
+        $preview = PaymentRefund::query()->whereKey($refundId)->first();
+
+        if (! $preview instanceof PaymentRefund) {
+            return PaymentRefund::query()->findOrFail($refundId);
+        }
+
+        return DB::transaction(function () use ($preview, $code, $message): PaymentRefund {
+            PaymentIntent::query()->whereKey($preview->payment_intent_id)->lockForUpdate()->first();
+
+            $refund = PaymentRefund::query()->whereKey($preview->id)->lockForUpdate()->firstOrFail();
+
+            if ($refund->status !== PaymentRefund::STATUS_REQUESTED) {
+                return $refund->fresh();
+            }
+
+            $refund->status = PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED;
+            $refund->resolution_mode = null;
+            $refund->failure_code = $code;
+            $refund->failure_message = $message;
+            $refund->last_synced_at = now();
+            $refund->save();
+
+            return $refund->fresh();
+        });
+    }
+
+    private function applyProviderResult(int $refundId, RefundResult $result, bool $incrementSync): PaymentRefund
+    {
+        $preview = PaymentRefund::query()->whereKey($refundId)->first();
+
+        if (! $preview instanceof PaymentRefund) {
+            return PaymentRefund::query()->findOrFail($refundId);
+        }
+
+        return DB::transaction(function () use ($preview, $result, $incrementSync): PaymentRefund {
+            PaymentIntent::query()->whereKey($preview->payment_intent_id)->lockForUpdate()->first();
+
+            $refund = PaymentRefund::query()->whereKey($preview->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($refund->status, [
+                PaymentRefund::STATUS_REQUESTED,
+                PaymentRefund::STATUS_PROCESSING,
+            ], true)) {
+                return $refund->fresh();
+            }
+
+            if ($incrementSync) {
+                $refund->sync_attempts = (int) $refund->sync_attempts + 1;
+                $refund->last_synced_at = now();
+            }
+
+            switch ($result->status) {
+                case RefundResult::STATUS_SUCCEEDED:
+                    $refund->status = PaymentRefund::STATUS_SUCCEEDED;
+                    $refund->resolution_mode = PaymentRefund::RESOLUTION_API;
+                    $refund->succeeded_at = now();
+                    $refund->failure_code = null;
+                    $refund->failure_message = null;
+
+                    if ($refund->provider_refund_id === null
+                        && $result->providerRefundId !== null
+                        && $result->providerRefundId !== '') {
+                        $refund->provider_refund_id = $result->providerRefundId;
+                    }
+                    break;
+
+                case RefundResult::STATUS_FAILED:
+                    $refund->status = PaymentRefund::STATUS_FAILED;
+                    $refund->resolution_mode = null;
+                    $refund->failure_code = $result->failureCode ?? 'provider_refund_failed';
+                    $refund->failure_message = $result->failureMessage ?? 'The provider rejected the refund.';
+                    break;
+
+                case RefundResult::STATUS_MANUAL_REFUND_REQUIRED:
+                    $refund->status = PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED;
+                    $refund->resolution_mode = null;
+                    $refund->failure_code = $result->failureCode ?? 'manual_refund_required';
+                    $refund->failure_message = $result->failureMessage ?? 'The refund must be completed manually at the provider.';
+                    break;
+
+                default:
+                    $refund->status = PaymentRefund::STATUS_PROCESSING;
+                    $refund->resolution_mode = null;
+                    $refund->failure_code = $result->failureCode;
+                    $refund->failure_message = $result->failureMessage;
+
+                    if ($refund->provider_refund_id === null
+                        && $result->providerRefundId !== null
+                        && $result->providerRefundId !== '') {
+                        $refund->provider_refund_id = $result->providerRefundId;
+                    }
+                    break;
+            }
+
+            $refund->save();
+
+            return $refund->fresh();
+        });
+    }
+
+    private function applySyncObservation(int $refundId, RefundResult $result): PaymentRefund
+    {
+        $preview = PaymentRefund::query()->whereKey($refundId)->first();
+
+        if (! $preview instanceof PaymentRefund) {
+            return PaymentRefund::query()->findOrFail($refundId);
+        }
+
+        return DB::transaction(function () use ($preview, $result): PaymentRefund {
+            PaymentIntent::query()->whereKey($preview->payment_intent_id)->lockForUpdate()->first();
+
+            $refund = PaymentRefund::query()->whereKey($preview->id)->lockForUpdate()->firstOrFail();
+
+            if ($refund->status !== PaymentRefund::STATUS_PROCESSING) {
+                return $refund->fresh();
+            }
+
+            $refund->sync_attempts = (int) $refund->sync_attempts + 1;
+            $refund->last_synced_at = now();
+
+            $slaHours = (int) config('payments.refunds.processing_sla_hours', 24);
+
+            if ($slaHours > 0
+                && $refund->created_at !== null
+                && $refund->created_at->lessThanOrEqualTo(now()->subHours($slaHours))) {
+                $refund->status = PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED;
+                $refund->resolution_mode = null;
+                $refund->failure_code = 'processing_sla_exceeded';
+                $refund->failure_message = 'The refund stayed unconfirmed past the processing SLA; verify it manually at the provider.';
+            } else {
+                $refund->failure_code = $result->failureCode;
+                $refund->failure_message = $result->failureMessage;
+
+                if ($refund->provider_refund_id === null
+                    && $result->providerRefundId !== null
+                    && $result->providerRefundId !== '') {
+                    $refund->provider_refund_id = $result->providerRefundId;
+                }
+            }
+
+            $refund->save();
+
+            return $refund->fresh();
+        });
+    }
+
+    private function safeRefundRequest(PaymentIntent $intent, PaymentRefund $refund): RefundResult
+    {
+        $acquirer = $this->acquirerFor($intent->credential_profile_key);
+
+        try {
+            return $this->gateway->refund(new RefundRequest(
+                merchantOrderId: $intent->merchant_order_id,
+                refundKey: $refund->refund_key,
+                amount: (string) $refund->amount,
+                reason: (string) $refund->reason,
+                credentialProfileKey: $intent->credential_profile_key,
+                refundType: (string) $refund->refund_type,
+                acquirer: $acquirer,
+            ));
+        } catch (Throwable $exception) {
+            return new RefundResult(
+                status: RefundResult::STATUS_PROCESSING,
+                failureCode: 'provider_exception',
+                failureMessage: mb_substr($exception->getMessage(), 0, 1000),
+            );
+        }
+    }
+
+    private function safeFetchRefundStatus(PaymentIntent $intent, PaymentRefund $refund): RefundResult
+    {
+        try {
+            return $this->gateway->fetchRefundStatus(
+                $intent->merchant_order_id,
+                $refund->refund_key,
+                $refund->provider_refund_id,
+                $intent->credential_profile_key,
+            );
+        } catch (Throwable $exception) {
+            return new RefundResult(
+                status: RefundResult::STATUS_PROCESSING,
+                failureCode: 'provider_exception',
+                failureMessage: mb_substr($exception->getMessage(), 0, 1000),
+            );
+        }
+    }
+
+    private function acquirerFor(string $credentialProfileKey): ?string
+    {
+        $profiles = config('payments.profiles');
+        $profile = is_array($profiles) ? ($profiles[$credentialProfileKey] ?? null) : null;
+        $acquirer = is_array($profile) ? ($profile['acquirer'] ?? null) : null;
+
+        return is_string($acquirer) && trim($acquirer) !== '' ? trim($acquirer) : null;
+    }
+
+    private function lockOutletAndActor(int $outletId, User $actor): void
+    {
+        Outlet::query()->whereKey($outletId)->lockForUpdate()->firstOrFail();
+
+        UserOutlet::query()
+            ->where('outlet_id', $outletId)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function fingerprint(string $intentUuid, array $data): string
+    {
+        $items = is_array($data['items'] ?? null) ? $data['items'] : [];
+
+        $normalizedItems = [];
+
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $normalizedItems[] = [
+                'order_item_id' => (int) ($item['order_item_id'] ?? 0),
+                'quantity' => (int) ($item['quantity'] ?? 0),
+                'amount' => BcMath::round((string) ($item['amount'] ?? '0'), BcMath::MONEY_SCALE),
+            ];
+        }
+
+        usort($normalizedItems, static fn (array $left, array $right): int => $left['order_item_id'] <=> $right['order_item_id']);
+
+        return RequestFingerprint::make([
+            'intent_uuid' => $intentUuid,
+            'refund_type' => (string) ($data['refund_type'] ?? ''),
+            'amount' => BcMath::round((string) ($data['amount'] ?? '0'), BcMath::MONEY_SCALE),
+            'reason' => trim((string) ($data['reason'] ?? '')),
+            'items' => $normalizedItems,
+        ]);
+    }
+
+    private function replay(PaymentRefund $existing, string $fingerprint, int $outletId): PaymentRefundCreationResult
+    {
+        if ((int) $existing->outlet_id !== $outletId
+            || ! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
+            throw IdempotencyConflictException::keyReused();
+        }
+
+        return new PaymentRefundCreationResult($existing->load('items'), replayed: true);
+    }
+
+    /**
+     * @return list<array{order_item_id: int, quantity: int, amount: string}>
+     */
+    private function normalizeItems(mixed $rawItems, string $refundAmount, ?int $orderId, PaymentIntent $intent): array
+    {
+        if (! is_array($rawItems) || $rawItems === []) {
+            return [];
+        }
+
+        if ($orderId === null) {
+            throw ValidationException::withMessages([
+                'items' => ['Refund items require a settled order.'],
+            ]);
+        }
+
+        $normalized = [];
+        $sum = '0';
+        $quantities = [];
+
+        foreach ($rawItems as $item) {
+            if (! is_array($item)) {
+                throw ValidationException::withMessages(['items' => ['Each refund item must be an object.']]);
+            }
+
+            $orderItemId = (int) ($item['order_item_id'] ?? 0);
+            $quantity = (int) ($item['quantity'] ?? 0);
+            $amount = BcMath::round((string) ($item['amount'] ?? '0'), BcMath::MONEY_SCALE);
+
+            if ($orderItemId <= 0 || $quantity <= 0 || bccomp($amount, '0', BcMath::MONEY_SCALE) <= 0) {
+                throw ValidationException::withMessages([
+                    'items' => ['Each refund item requires a valid order_item_id, positive quantity and positive amount.'],
+                ]);
+            }
+
+            if (isset($quantities[$orderItemId])) {
+                throw ValidationException::withMessages([
+                    'items' => ['Each order_item_id may only appear once per refund.'],
+                ]);
+            }
+
+            $quantities[$orderItemId] = $quantity;
+            $normalized[] = [
+                'order_item_id' => $orderItemId,
+                'quantity' => $quantity,
+                'amount' => $amount,
+            ];
+            $sum = bcadd($sum, $amount, BcMath::SCALE);
+        }
+
+        if (bccomp(BcMath::round($sum, BcMath::MONEY_SCALE), $refundAmount, BcMath::MONEY_SCALE) !== 0) {
+            throw ValidationException::withMessages([
+                'items' => ['The sum of refund item amounts must equal the refund amount.'],
+            ]);
+        }
+
+        $orderItems = OrderItem::query()
+            ->where('order_id', $orderId)
+            ->whereIn('id', array_keys($quantities))
+            ->get()
+            ->keyBy('id');
+
+        if ($orderItems->count() !== count($quantities)) {
+            throw ValidationException::withMessages([
+                'items' => ['Each refund item must belong to the settled order.'],
+            ]);
+        }
+
+        $alreadyRefunded = DB::table('payment_refund_items as i')
+            ->join('payment_refunds as r', 'r.id', '=', 'i.payment_refund_id')
+            ->where('r.payment_intent_id', $intent->id)
+            ->whereIn('r.status', self::ACTIVE_REFUND_STATUSES)
+            ->whereIn('i.order_item_id', array_keys($quantities))
+            ->groupBy('i.order_item_id')
+            ->selectRaw('i.order_item_id, SUM(i.quantity) as quantity')
+            ->pluck('quantity', 'order_item_id');
+
+        foreach ($normalized as $item) {
+            /** @var OrderItem $orderItem */
+            $orderItem = $orderItems->get($item['order_item_id']);
+            $existingQty = (int) ($alreadyRefunded[$item['order_item_id']] ?? 0);
+
+            if ($existingQty + $item['quantity'] > (int) $orderItem->quantity) {
+                throw PaymentRefundConflictException::itemExceedsQuantity();
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  Collection<int, PaymentRefund>  $refunds
+     */
+    private function refundStatus(PaymentIntent $intent, Collection $refunds): string
+    {
+        $succeeded = '0';
+        $outstanding = '0';
+        $hasManual = false;
+
+        foreach ($refunds as $refund) {
+            if ($refund->status === PaymentRefund::STATUS_SUCCEEDED) {
+                $succeeded = bcadd($succeeded, (string) $refund->amount, BcMath::SCALE);
+            } elseif (in_array($refund->status, [
+                PaymentRefund::STATUS_REQUESTED,
+                PaymentRefund::STATUS_PROCESSING,
+                PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED,
+            ], true)) {
+                $outstanding = bcadd($outstanding, (string) $refund->amount, BcMath::SCALE);
+                $hasManual = $hasManual || $refund->status === PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED;
+            }
+        }
+
+        $captured = $intent->captured_amount !== null
+            ? BcMath::round((string) $intent->captured_amount, BcMath::MONEY_SCALE)
+            : '0.00';
+        $succeeded = BcMath::round($succeeded, BcMath::MONEY_SCALE);
+        $outstanding = BcMath::round($outstanding, BcMath::MONEY_SCALE);
+
+        if (bccomp($succeeded, $captured, BcMath::MONEY_SCALE) === 0
+            && bccomp($captured, '0', BcMath::MONEY_SCALE) > 0) {
+            return 'refunded';
+        }
+
+        if (bccomp($succeeded, '0', BcMath::MONEY_SCALE) > 0) {
+            return 'partially_refunded';
+        }
+
+        if ($hasManual) {
+            return 'manual_refund_required';
+        }
+
+        if (bccomp($outstanding, '0', BcMath::MONEY_SCALE) > 0) {
+            return 'processing';
+        }
+
+        return 'none';
+    }
+}

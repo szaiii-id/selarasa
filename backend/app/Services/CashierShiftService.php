@@ -26,6 +26,7 @@ use App\Models\CashierShiftReconciliationNote;
 use App\Models\Outlet;
 use App\Models\Shift;
 use App\Models\User;
+use App\Services\Payment\PaymentIntentBlockerService;
 use App\Services\Shift\ShiftReconciliationService;
 use App\Services\Shift\SupervisorPinVerifier;
 use App\Support\BcMath;
@@ -55,6 +56,7 @@ class CashierShiftService
         protected OutletReconciliationSettingRepositoryInterface $reconciliationSettings,
         protected ?OutletAccessService $outletAccess = null,
         protected ?OutletRepositoryInterface $outletRepository = null,
+        protected ?PaymentIntentBlockerService $paymentIntents = null,
     ) {}
 
     protected function outletAccess(): OutletAccessService
@@ -194,6 +196,12 @@ class CashierShiftService
 
         try {
             return DB::transaction(function () use ($shiftSessionId, $userId, $data): ShiftCloseResult {
+                $outletId = DB::table('cashier_shifts')->where('id', $shiftSessionId)->value('outlet_id');
+
+                if ($outletId !== null) {
+                    Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+                }
+
                 $cashierShift = $this->cashierShiftRepository->findByIdWithLock($shiftSessionId);
 
                 if (! $cashierShift) {
@@ -208,6 +216,11 @@ class CashierShiftService
                 // idempotent replay of the stored Z-Report.
                 if ($cashierShift->status !== CashierShift::STATUS_OPEN && $cashierShift->reconciliation === null) {
                     throw new ShiftNotOpenException;
+                }
+
+                if ($cashierShift->status === CashierShift::STATUS_OPEN) {
+                    ($this->paymentIntents ?? app(PaymentIntentBlockerService::class))
+                        ->assertShiftCanClose((int) $cashierShift->id);
                 }
 
                 $this->assertActiveUser($userId);
@@ -240,7 +253,7 @@ class CashierShiftService
      */
     public function handoverShift(int $shiftSessionId, string $fromUserId, HandoverShiftData $data): CashierShift
     {
-        $this->getFreshActiveShift($shiftSessionId, $fromUserId);
+        $shiftPreview = $this->getFreshActiveShift($shiftSessionId, $fromUserId);
 
         if ($data->toUserId === $fromUserId) {
             throw new ConflictHttpException('Cannot hand over a shift to yourself.');
@@ -250,7 +263,10 @@ class CashierShiftService
         $this->verifyUserPin($data->toUserId, $data->toUserPin);
 
         try {
-            return DB::transaction(function () use ($shiftSessionId, $fromUserId, $data): CashierShift {
+            return DB::transaction(function () use ($shiftSessionId, $fromUserId, $data, $shiftPreview): CashierShift {
+                // Lock outlet first (total lock order: outlets -> users -> cashier_shifts).
+                Outlet::query()->whereKey($shiftPreview->outlet_id)->lockForUpdate()->first();
+
                 // Lock receiver user first (anti AB-BA with replaceUserOutlets).
                 $receiverLocked = User::query()->whereKey($data->toUserId)->lockForUpdate()->first();
 
@@ -329,6 +345,12 @@ class CashierShiftService
     {
         try {
             return DB::transaction(function () use ($shiftSessionId, $managerId, $data): ShiftCloseResult {
+                $outletId = DB::table('cashier_shifts')->where('id', $shiftSessionId)->value('outlet_id');
+
+                if ($outletId !== null) {
+                    Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+                }
+
                 $cashierShift = $this->cashierShiftRepository->findByIdWithLock($shiftSessionId);
 
                 if (! $cashierShift) {
@@ -393,6 +415,12 @@ class CashierShiftService
     {
         try {
             return DB::transaction(function () use ($shiftSessionId, $managerId, $data): ShiftCloseResult {
+                $outletId = DB::table('cashier_shifts')->where('id', $shiftSessionId)->value('outlet_id');
+
+                if ($outletId !== null) {
+                    Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+                }
+
                 $cashierShift = $this->cashierShiftRepository->findByIdWithLock($shiftSessionId);
 
                 if (! $cashierShift) {

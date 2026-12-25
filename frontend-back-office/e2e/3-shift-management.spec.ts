@@ -307,7 +307,8 @@ test.describe('Alur Manajemen Shift (Shift Management E2E - Full Journey)', () =
       await page.click('button:has-text("Cashier Shifts")');
       
       await page.selectOption('main select', 'open');
-      await page.waitForTimeout(1000);
+      await expect(page.locator('tbody span:has-text("Open")').first()).toBeVisible();
+      await expect(page.locator('tbody span:has-text("Closed")')).toHaveCount(0);
       
       const viewButton = page.locator('button[title="View Details"]').first();
       

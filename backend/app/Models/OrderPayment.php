@@ -19,6 +19,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $cash_received
  * @property string $change_amount
  * @property string|null $external_reference
+ * @property string $provider
+ * @property string $payment_status
+ * @property string|null $reference_number
+ * @property string|null $external_payment_id
+ * @property string|null $card_last4
+ * @property string|null $issuer_label
+ * @property string|null $recorded_by_user_id
+ * @property int|null $payment_intent_id
+ * @property int|null $mdr_rate_id
+ * @property string|null $mdr_percent_rate_snapshot
+ * @property string|null $mdr_fixed_fee_snapshot
+ * @property string|null $mdr_amount
+ * @property string|null $fee_bearer
+ * @property string|null $net_settlement_amount
  */
 class OrderPayment extends Model
 {
@@ -48,6 +62,10 @@ class OrderPayment extends Model
 
     public const PROVIDER_MANUAL = 'manual';
 
+    public const PROVIDER_SANDBOX = 'sandbox';
+
+    public const PROVIDER_MIDTRANS = 'midtrans';
+
     public const STATUS_CAPTURED = 'captured';
 
     public const UPDATED_AT = null;
@@ -67,6 +85,13 @@ class OrderPayment extends Model
         'issuer_label',
         'recorded_by_user_id',
         'paid_at',
+        'payment_intent_id',
+        'mdr_rate_id',
+        'mdr_percent_rate_snapshot',
+        'mdr_fixed_fee_snapshot',
+        'mdr_amount',
+        'fee_bearer',
+        'net_settlement_amount',
     ];
 
     protected $casts = [
@@ -75,6 +100,12 @@ class OrderPayment extends Model
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
         'recorded_by_user_id' => 'string',
+        'payment_intent_id' => 'integer',
+        'mdr_rate_id' => 'integer',
+        'mdr_percent_rate_snapshot' => 'decimal:4',
+        'mdr_fixed_fee_snapshot' => 'decimal:2',
+        'mdr_amount' => 'decimal:2',
+        'net_settlement_amount' => 'decimal:2',
         'paid_at' => 'datetime',
     ];
 

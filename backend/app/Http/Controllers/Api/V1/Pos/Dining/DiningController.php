@@ -305,6 +305,7 @@ class DiningController extends Controller
             'data' => [
                 'bill_id' => $bill->id,
                 'bill_number' => $bill->bill_number,
+                'bill_version' => (int) $bill->version,
                 'subtotal_amount' => $pricing->subtotalAmount,
                 'service_charge_amount' => $pricing->serviceChargeAmount,
                 'item_tax_amount' => $pricing->itemTaxAmount,
@@ -318,6 +319,9 @@ class DiningController extends Controller
                     'require_reference_for_edc' => (bool) $settings->require_reference_for_edc,
                     'require_reference_for_transfer' => (bool) $settings->require_reference_for_transfer,
                     'max_split_payments' => (int) $settings->max_split_payments,
+                    'qris_mode' => $settings->qris_mode,
+                    'gateway_enabled' => (bool) $settings->gateway_enabled,
+                    'gateway_provider' => $settings->gateway_provider,
                 ],
                 'items' => $bill->items
                     ->where('status', OpenBillItem::STATUS_FIRED)

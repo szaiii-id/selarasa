@@ -429,6 +429,7 @@ final class ShiftReconciliationService
     {
         $orders = Order::query()
             ->where('cashier_shift_id', $shift->id)
+            ->where('settled_after_shift_close', false)
             ->where(function ($query) use ($from, $to): void {
                 $query->where(function ($inner) use ($from, $to): void {
                     $inner->where('completed_at', '>', $from)->where('completed_at', '<=', $to);
@@ -500,6 +501,7 @@ final class ShiftReconciliationService
     {
         return Order::query()
             ->where('cashier_shift_id', $shift->id)
+            ->where('settled_after_shift_close', false)
             ->where('completed_at', '<=', $t)
             ->with(['payments' => fn ($query) => $query->orderBy('id')])
             ->orderBy('id')

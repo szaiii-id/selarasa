@@ -58,6 +58,9 @@ class OpenBillResource extends JsonResource
             'is_split_group' => (bool) $splitContext['is_split_group'],
             'active_siblings_count' => (int) $splitContext['active_siblings_count'],
             'sibling_bills' => $splitContext['sibling_bills'],
+            'payment_intent' => $this->resource instanceof OpenBill
+                ? $this->resource->getPaymentIntentContext()
+                : null,
             'dining_table' => $this->whenLoaded('diningTable', fn (): ?array => $this->diningTable === null ? null : [
                 'id' => $this->diningTable->id,
                 'code' => $this->diningTable->code,

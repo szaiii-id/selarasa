@@ -174,6 +174,54 @@ describe('OpenBillPanel (POS)', () => {
     expect(wrapper.find('[data-testid="move-submit"]').attributes('disabled')).toBeUndefined();
   });
 
+  it('shows the QRIS blocker, disables mutations, and resumes the payment intent', async () => {
+    const bill = makeBill({
+      items: [firedItem],
+      payment_intent: {
+        uuid: '11111111-1111-4111-8111-111111111111',
+        status: 'pending',
+        amount: '25000.00',
+        captured_amount: null,
+        expires_at: new Date().toISOString(),
+        unsettled_reason: null,
+      },
+    });
+    const wrapper = mountPanel(bill);
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="payment-intent-blocker"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="payment-intent-status"]').text()).toBe('pending');
+    expect(wrapper.find('[data-testid="settle-submit"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="print-proforma"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="cancel-bill-trigger"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="split-mode-toggle"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="merge-submit"]').attributes('disabled')).toBeDefined();
+
+    await wrapper.find('[data-testid="resume-qris-intent"]').trigger('click');
+    expect(wrapper.emitted('settle')?.[0]).toEqual([bill.id]);
+  });
+
+  it('shows the explicit captured_unsettled warning on the Open Bill blocker', async () => {
+    const bill = makeBill({
+      items: [firedItem],
+      payment_intent: {
+        uuid: '11111111-1111-4111-8111-111111111111',
+        status: 'captured_unsettled',
+        amount: '25000.00',
+        captured_amount: '24000.00',
+        expires_at: new Date().toISOString(),
+        unsettled_reason: 'amount_mismatch',
+      },
+    });
+    const wrapper = mountPanel(bill);
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="payment-intent-blocker"]').text()).toContain(
+      'Uang diterima — perlu tindak lanjut Back Office, jangan minta bayar ulang.',
+    );
+    expect(wrapper.find('[data-testid="payment-intent-status"]').text()).toBe('captured_unsettled');
+  });
+
   it('selects fired items for split and blocks emptying the source bill', async () => {
     const secondFired = { ...firedItem, id: 3, product_name: 'Es Teh', line_subtotal: '10000.00' };
     const wrapper = mountPanel(makeBill({ items: [firedItem, secondFired] }));

@@ -34,7 +34,11 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentIntentBackOfficeController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
@@ -45,11 +49,33 @@ use App\Http\Controllers\Api\V1\Pos\Auth\VerifyPinController;
 use App\Http\Controllers\Api\V1\Pos\Catalog\PosCatalogController;
 use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
+use App\Http\Controllers\Api\V1\Pos\Payment\PaymentIntentController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
+use App\Http\Controllers\Api\V1\Webhook\WebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | 0. PUBLIC PAYMENT GATEWAY WEBHOOKS (PRD-SR-PAY-003 §6)
+    |--------------------------------------------------------------------------
+    | No Sanctum/session/CSRF; each provider adapter verifies the signature
+    | over the raw body for the resolved credential profile.
+    */
+    Route::middleware('throttle:payment-webhook')
+        ->prefix('webhooks/payments')
+        ->name('api.v1.webhooks.payments.')
+        ->group(function () {
+
+            Route::post('/{provider}', [WebhookController::class, 'receive'])
+                ->name('receive');
+
+            Route::post('/{provider}/{profile}', [WebhookController::class, 'receiveWithProfile'])
+                ->name('receive.profile');
+
+        });
 
     /*
     |--------------------------------------------------------------------------
@@ -217,6 +243,43 @@ Route::prefix('v1')->group(function () {
                     Route::put('/settings', [PaymentSettingController::class, 'update'])
                         ->middleware('role:admin')
                         ->name('settings.update');
+
+                    Route::get('/mdr-rates', [MdrRateController::class, 'index'])->name('mdr-rates.index');
+                    Route::post('/mdr-rates', [MdrRateController::class, 'store'])
+                        ->middleware('role:admin')
+                        ->name('mdr-rates.store');
+                    Route::put('/mdr-rates/{id}', [MdrRateController::class, 'update'])
+                        ->whereNumber('id')
+                        ->middleware('role:admin')
+                        ->name('mdr-rates.update');
+                    Route::post('/mdr-rates/{id}/close', [MdrRateController::class, 'close'])
+                        ->whereNumber('id')
+                        ->middleware('role:admin')
+                        ->name('mdr-rates.close');
+
+                    Route::get('/settlements', [SettlementController::class, 'index'])->name('settlements.index');
+                    Route::post('/settlements', [SettlementController::class, 'store'])
+                        ->middleware('role:admin')
+                        ->name('settlements.store');
+
+                    Route::get('/intents', [PaymentIntentBackOfficeController::class, 'index'])->name('intents.index');
+                    Route::get('/intents/{uuid}', [PaymentIntentBackOfficeController::class, 'show'])
+                        ->whereUuid('uuid')
+                        ->name('intents.show');
+                    Route::post('/intents/{uuid}/retry-settle', [PaymentIntentBackOfficeController::class, 'retrySettle'])
+                        ->whereUuid('uuid')
+                        ->name('intents.retry-settle');
+                    Route::post('/intents/{uuid}/resolve-unsettled', [PaymentIntentBackOfficeController::class, 'resolveUnsettled'])
+                        ->whereUuid('uuid')
+                        ->middleware('role:admin')
+                        ->name('intents.resolve-unsettled');
+                    Route::post('/intents/{uuid}/refunds', [PaymentIntentBackOfficeController::class, 'storeRefund'])
+                        ->whereUuid('uuid')
+                        ->name('intents.refunds.store');
+                    Route::post('/refunds/{uuid}/resolve-manual', [PaymentRefundController::class, 'resolveManual'])
+                        ->whereUuid('uuid')
+                        ->middleware('role:admin')
+                        ->name('refunds.resolve-manual');
                 });
 
                 // ==========================================
@@ -634,12 +697,20 @@ Route::prefix('v1')->group(function () {
             });
 
             // ==========================================
-            // POS CATALOG (channel-aware prices)
-            // ==========================================            // ==========================================
+            // PAYMENT INTENTS (dynamic QRIS, PRD-SR-PAY-003)
+            // ==========================================
+            Route::prefix('payment-intents')->name('api.v1.pos.payment-intents.')->middleware('pos.shift')->group(function () {
+                Route::post('/', [PaymentIntentController::class, 'store'])->name('store');
+                Route::get('/{uuid}', [PaymentIntentController::class, 'show'])->name('show');
+                Route::post('/{uuid}/refresh', [PaymentIntentController::class, 'refresh'])
+                    ->middleware('throttle:pos-catalog')
+                    ->name('refresh');
+                Route::post('/{uuid}/cancel', [PaymentIntentController::class, 'cancel'])->name('cancel');
+            });
+
+            // ==========================================
             // POS CATALOG (channel-aware prices)
             // ==========================================
-            // Outlet comes from the open cashier shift, never from the
-            // configured default (pos.shift -> 409 no_open_shift).
             Route::prefix('catalog')->name('catalog.')
                 ->middleware(['pos.shift', 'throttle:pos-catalog'])
                 ->group(function () {

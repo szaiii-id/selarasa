@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useOrderStore } from '@/features/order/stores/orderStore';
 import { useDiningStore } from '@/features/dining/stores/diningStore';
+import QrisPaymentPanel from '@/features/payment/components/QrisPaymentPanel.vue';
 import { newIdempotencyKey } from '@shared/utils/idempotencyKey';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { formatRupiah, fromMinorUnits, toMinorUnits } from '@shared/utils/money';
@@ -17,6 +18,8 @@ const props = defineProps<{
   /** `settle-open-bill` reuses this drawer for Open Bill payment. */
   mode?: 'checkout' | 'settle-open-bill';
   openBillId?: number | null;
+  billVersion?: number | null;
+  resumeIntentUuid?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -47,6 +50,7 @@ const activeError = computed(() => (isSettle.value ? diningStore.error : orderSt
 const panel = ref<HTMLElement | null>(null);
 const idempotencyKey = ref(newIdempotencyKey());
 const isSplit = ref(false);
+const paymentMode = ref<'manual' | 'dynamic'>('manual');
 
 const drafts = ref<PaymentDraft[]>([]);
 
@@ -65,6 +69,16 @@ const safeMinor = (value: string): bigint => {
 
 const quote = computed(() => (isSettle.value ? diningStore.drawerQuote : orderStore.quote));
 const policy = computed(() => quote.value?.payment_policy ?? null);
+const qrisMode = computed(() => policy.value?.qris_mode ?? 'manual_static');
+const supportsDynamicQris = computed(
+  () => qrisMode.value === 'dynamic_gateway' || qrisMode.value === 'both',
+);
+const isDynamicPayment = computed(
+  () => supportsDynamicQris.value && paymentMode.value === 'dynamic',
+);
+const billVersion = computed(
+  () => props.billVersion ?? diningStore.quote?.bill_version ?? diningStore.activeBill?.version ?? 0,
+);
 const isAggregator = computed(() => quote.value?.channel.type === 'aggregator');
 const grandTotalMinor = computed(() => (quote.value ? safeMinor(quote.value.grand_total) : 0n));
 const roundingMode = computed<CashRoundingMode>(
@@ -212,16 +226,30 @@ const submit = async (): Promise<void> => {
   reactToError();
 };
 
-const reactToError = (): void => {
-  const code = activeError.value?.code;
+const reactToError = (code?: string): void => {
+  const resolved = code ?? activeError.value?.code;
 
-  if (code === 'no_open_shift' || code === 'shift_not_open') {
-    emit('shift-ended', code);
-  } else if (code === 'grace_period_exhausted') {
+  if (resolved === 'no_open_shift' || resolved === 'shift_not_open') {
+    emit('shift-ended', resolved);
+  } else if (resolved === 'grace_period_exhausted') {
     emit('grace-exhausted');
-  } else if (code === 'catalog_changed') {
+  } else if (resolved === 'catalog_changed') {
     emit('catalog-changed');
   }
+};
+
+const selectPaymentMode = (mode: 'manual' | 'dynamic'): void => {
+  if (isSubmitting.value) return;
+  paymentMode.value = mode;
+};
+
+const applyDefaultPaymentMode = (): void => {
+  if (props.resumeIntentUuid) {
+    paymentMode.value = 'dynamic';
+    return;
+  }
+
+  paymentMode.value = qrisMode.value === 'dynamic_gateway' ? 'dynamic' : 'manual';
 };
 
 const close = (): void => {
@@ -250,6 +278,7 @@ watch(
     if (loaded) {
       isSplit.value = false;
       resetDrafts();
+      applyDefaultPaymentMode();
       const cashDraft = drafts.value.find((line) => line.method === 'cash');
       if (cashDraft) {
         cashDraft.cashReceived = cashRounding.value.roundedAmount;
@@ -340,16 +369,51 @@ watch(
             </section>
 
             <section class="space-y-3 rounded-xl border border-custom-border p-4 text-xs">
-              <div class="flex items-center justify-between">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-sm font-bold">Pembayaran</h3>
-                <label v-if="!isAggregator" class="flex items-center gap-1 text-[11px] font-semibold">
+                <label v-if="!isAggregator && !isDynamicPayment" class="flex items-center gap-1 text-[11px] font-semibold">
                   <input v-model="isSplit" type="checkbox" data-testid="split-toggle" @change="resetDrafts" />
                   Bayar Campuran
                 </label>
               </div>
 
+              <div v-if="qrisMode === 'both'" class="grid grid-cols-2 gap-2" data-testid="payment-mode-tabs">
+                <button
+                  type="button"
+                  data-testid="payment-mode-manual"
+                  class="rounded-xl border px-3 py-2 text-[11px] font-semibold disabled:opacity-40"
+                  :class="paymentMode === 'manual' ? 'border-primary bg-primary/10 text-primary' : 'border-custom-border'"
+                  :disabled="isSubmitting"
+                  @click="selectPaymentMode('manual')"
+                >
+                  Pembayaran Manual
+                </button>
+                <button
+                  type="button"
+                  data-testid="payment-mode-dynamic"
+                  class="rounded-xl border px-3 py-2 text-[11px] font-semibold disabled:opacity-40"
+                  :class="paymentMode === 'dynamic' ? 'border-primary bg-primary/10 text-primary' : 'border-custom-border'"
+                  :disabled="isSubmitting"
+                  @click="selectPaymentMode('dynamic')"
+                >
+                  QRIS Dinamis
+                </button>
+              </div>
+
+              <QrisPaymentPanel
+                v-if="isDynamicPayment"
+                :quote="quote"
+                :mode="isSettle ? 'settle-open-bill' : 'checkout'"
+                :open-bill-id="props.openBillId ?? null"
+                :bill-version="billVersion"
+                :resume-intent-uuid="props.resumeIntentUuid ?? null"
+                @paid="emit('paid', $event)"
+                @error-code="reactToError"
+                @catalog-changed="emit('catalog-changed')"
+              />
+
               <!-- Aggregator: single external reference -->
-              <template v-if="isAggregator">
+              <template v-else-if="isAggregator">
                 <label v-if="drafts[0]" class="block">
                   <span class="text-[11px] font-semibold">External reference</span>
                   <input v-model="drafts[0].reference" maxlength="64" placeholder="e.g. GOFOOD-123" class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-sm" />
@@ -423,7 +487,7 @@ watch(
           </template>
         </div>
 
-        <footer class="border-t border-custom-border/50 p-5">
+        <footer v-if="!isDynamicPayment" class="border-t border-custom-border/50 p-5">
           <button
             type="button"
             class="w-full rounded-xl bg-primary px-4 py-3 text-xs font-bold text-surface disabled:opacity-40"

@@ -7,8 +7,10 @@ namespace App\Services\Order;
 use App\DTOs\Order\VoidOrderResult;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\OrderVoidConflictException;
+use App\Exceptions\PaymentIntentConflictException;
 use App\Models\CashierShift;
 use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\OrderVoid;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -105,6 +107,15 @@ final class OrderVoidService
 
                 if ((int) $locked->version !== $expectedVersion) {
                     throw OrderVoidConflictException::versionConflict($expectedVersion, (int) $locked->version);
+                }
+
+                // Gateway-captured orders are permanently protected from void:
+                // the money must be refunded in the Back Office (no auto-restock).
+                if (OrderPayment::query()
+                    ->where('order_id', $locked->id)
+                    ->where('provider', '<>', OrderPayment::PROVIDER_MANUAL)
+                    ->exists()) {
+                    throw PaymentIntentConflictException::gatewayRefundRequired();
                 }
 
                 $this->reverseSales($locked, $actor, $reason);

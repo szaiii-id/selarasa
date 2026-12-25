@@ -49,6 +49,7 @@ use App\Models\Shift;
 use App\Models\User;
 use App\Services\InventoryService;
 use App\Services\Payment\CashRoundingCalculator;
+use App\Services\Payment\PaymentIntentBlockerService;
 use App\Services\SalesChannel\ChannelPricingService;
 use App\Services\Shift\ShiftOvertimeGuard;
 use App\Support\BcMath;
@@ -105,6 +106,7 @@ final class OrderCheckoutService
         private readonly OutletPaymentSettingRepositoryInterface $paymentSettings,
         private readonly CashRoundingCalculator $cashRounding,
         private readonly ShiftOvertimeGuard $overtimeGuard,
+        private readonly PaymentIntentBlockerService $paymentIntents,
     ) {}
 
     public function checkout(CheckoutOrderData $data, string $idempotencyKey, User $actor): CheckoutOrderResult
@@ -203,6 +205,11 @@ final class OrderCheckoutService
                 }
 
                 $payments = $this->resolvePayments($data, $channel, $pricing, $outlet);
+
+                // Manual checkout is blocked while this shift has a pending or
+                // in-flight gateway capture (captured_unsettled does not freeze
+                // the cashier).
+                $this->paymentIntents->assertDirectCheckoutClear((int) $lockedShift->id);
 
                 $order = $this->persistOrder(
                     $data,
@@ -310,6 +317,9 @@ final class OrderCheckoutService
                 'require_reference_for_edc' => (bool) $settings->require_reference_for_edc,
                 'require_reference_for_transfer' => (bool) $settings->require_reference_for_transfer,
                 'max_split_payments' => (int) $settings->max_split_payments,
+                'qris_mode' => $settings->qris_mode,
+                'gateway_enabled' => (bool) $settings->gateway_enabled,
+                'gateway_provider' => $settings->gateway_provider,
             ],
             fullCashRoundingPreview: [
                 'rounding_amount' => $rounding->roundingAmount,
@@ -340,6 +350,7 @@ final class OrderCheckoutService
         OrderPricingResult $pricing,
         ProcessedPayments $payments,
         bool $isGracePeriodOrder,
+        bool $settledAfterShiftClose = false,
     ): Order {
         return $this->persistOrder(
             $data,
@@ -354,7 +365,68 @@ final class OrderCheckoutService
             $pricing,
             $payments,
             $isGracePeriodOrder,
+            $settledAfterShiftClose,
         );
+    }
+
+    /**
+     * Price a direct-checkout gateway cart under the caller's transaction
+     * locks. No costing/recipe resolution is done here: HPP is computed at
+     * settlement per ADR 0004 (PRD-SR-PAY-003 §7.3).
+     *
+     * @param  list<CheckoutOrderItemData>  $items
+     * @return array{
+     *     channel: SalesChannel,
+     *     channel_config: OutletSalesChannel,
+     *     channel_config_hash: string,
+     *     pricing: OrderPricingResult,
+     *     prepared_items: list<array<string, mixed>>
+     * }
+     */
+    public function priceGatewayDirectCart(
+        int $channelId,
+        array $items,
+        Outlet $outlet,
+        string $expectedGrandTotal,
+    ): array {
+        $changes = [];
+        [$channel, $channelConfig] = $this->lockChannel($channelId, $outlet);
+        $prepared = $this->prepareItems($items, $outlet, $channel, $changes, lock: true, withCosting: false);
+
+        if ($prepared['unresolved']) {
+            throw OrderCatalogChangedException::withChanges($changes);
+        }
+
+        $pricing = $this->orderPricing->price($prepared['pricing_lines'], $channelConfig);
+        $expected = $this->canonicalMoney($expectedGrandTotal);
+
+        if (bccomp($expected, $pricing->grandTotal, BcMath::MONEY_SCALE) !== 0) {
+            $changes[] = [
+                'type' => 'grand_total_changed',
+                'expected_grand_total' => $expected,
+                'current_grand_total' => $pricing->grandTotal,
+            ];
+
+            throw OrderCatalogChangedException::withChanges($changes);
+        }
+
+        return [
+            'channel' => $channel,
+            'channel_config' => $channelConfig,
+            'channel_config_hash' => OrderChannelConfigHash::make($channelConfig, $channel),
+            'pricing' => $pricing,
+            'prepared_items' => $prepared['items'],
+        ];
+    }
+
+    /**
+     * Issue SALE_OUT movements for prepared items of a captured gateway order.
+     *
+     * @param  list<array<string, mixed>>  $preparedItems
+     */
+    public function deductPreparedStock(array $preparedItems, Order $order, Outlet $outlet, User $actor): void
+    {
+        $this->deductStock($preparedItems, $order, $outlet, $actor);
     }
 
     // ==========================================
@@ -1231,6 +1303,7 @@ final class OrderCheckoutService
         OrderPricingResult $pricing,
         ProcessedPayments $payments,
         bool $isGracePeriodOrder,
+        bool $settledAfterShiftClose = false,
     ): Order {
         $orderNumber = $this->orderNumbers->next($outlet);
         $completedAt = now();
@@ -1272,6 +1345,7 @@ final class OrderCheckoutService
             'merchant_payout_estimate' => $pricing->merchantPayoutEstimate,
             'total_hpp_snapshot' => $pricing->totalHpp,
             'hpp_status' => $pricing->hppStatus,
+            'settled_after_shift_close' => $settledAfterShiftClose,
             'customer_note' => $data->customerNote,
             'version' => 0,
             'completed_at' => $completedAt,
@@ -1290,9 +1364,9 @@ final class OrderCheckoutService
                 'order_id' => $order->id,
                 'product_id' => $product->id,
                 'product_variant_id' => $variant->id,
-                'product_name_snapshot' => (string) $product->name,
-                'variant_name_snapshot' => (string) $variant->name,
-                'sku_snapshot' => (string) $variant->sku,
+                'product_name_snapshot' => (string) ($prepared['product_name_snapshot'] ?? $product->name),
+                'variant_name_snapshot' => (string) ($prepared['variant_name_snapshot'] ?? $variant->name),
+                'sku_snapshot' => (string) ($prepared['sku_snapshot'] ?? $variant->sku),
                 'is_taxable_snapshot' => $prepared['is_taxable'],
                 'is_service_chargeable_snapshot' => $prepared['is_service_chargeable'],
                 'unit_base_price' => $prepared['unit_base_price'],
@@ -1333,6 +1407,14 @@ final class OrderCheckoutService
                 'card_last4' => $line->cardLast4,
                 'recorded_by_user_id' => $actor->id,
                 'paid_at' => $completedAt,
+                'payment_intent_id' => $line->paymentIntentId,
+                'mdr_rate_id' => $line->mdrRateId,
+                'mdr_percent_rate_snapshot' => $line->mdrPercentRateSnapshot,
+                'mdr_fixed_fee_snapshot' => $line->mdrFixedFeeSnapshot,
+                'mdr_amount' => $line->mdrAmount,
+                'fee_bearer' => $line->feeBearer,
+                'net_settlement_amount' => $line->netSettlementAmount,
+                'external_payment_id' => $line->externalPaymentId,
             ]);
         }
 

@@ -98,6 +98,11 @@ export interface PaymentSetting {
     require_reference_for_edc: boolean;
     require_reference_for_transfer: boolean;
     max_split_payments: number;
+    gateway_enabled: boolean;
+    gateway_provider: 'sandbox' | 'midtrans' | null;
+    credential_profile_key: string | null;
+    qris_mode: 'manual_static' | 'dynamic_gateway' | 'both';
+    qris_expiry_seconds: number;
     version: number;
     updated_by: string | null;
     updated_at: string | null;

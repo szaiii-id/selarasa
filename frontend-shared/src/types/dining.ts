@@ -84,6 +84,8 @@ export interface OpenBillEventLine {
   occurred_at: string;
 }
 
+import type { OpenBillPaymentIntentContext } from './payment';
+
 export interface OpenBill {
   id: number;
   bill_number: string;
@@ -95,6 +97,7 @@ export interface OpenBill {
   is_split_group: boolean;
   active_siblings_count: number;
   sibling_bills: OpenBillSiblingLine[];
+  payment_intent?: OpenBillPaymentIntentContext | null;
   dining_table: { id: number; code: string; name: string } | null;
   channel: { id: number; code: string; name: string; type: string };
   channel_rates: {
@@ -130,6 +133,7 @@ export interface OpenBillSplitResult {
 export interface OpenBillQuote {
   bill_id: number;
   bill_number: string;
+  bill_version?: number;
   subtotal_amount: string;
   service_charge_amount: string;
   item_tax_amount: string;
@@ -143,6 +147,9 @@ export interface OpenBillQuote {
     require_reference_for_edc: boolean;
     require_reference_for_transfer: boolean;
     max_split_payments: number;
+    qris_mode?: 'manual_static' | 'dynamic_gateway' | 'both';
+    gateway_enabled?: boolean;
+    gateway_provider?: string | null;
   };
   items: Array<{
     item_id: number;
