@@ -561,7 +561,8 @@ describe('split bill under concurrency', function () {
                     ->and(OpenBill::query()->findOrFail($bill->id)->status)->toBe(OpenBill::STATUS_SETTLED)
                     ->and(OpenBill::query()->where('split_group_id', $groupId)->count())->toBe(1)
                     ->and(Order::query()->where('outlet_id', $fixtures['outlet']->id)->count())->toBe(1)
-                    ->and(StockMovement::query()->where('outlet_id', $fixtures['outlet']->id)->where('movement_type', 'SALE_OUT')->count())->toBe(2)
+                    // SALE_OUT is aggregated once per raw material for the settled order.
+                    ->and(StockMovement::query()->where('outlet_id', $fixtures['outlet']->id)->where('movement_type', 'SALE_OUT')->count())->toBe(1)
                     ->and(OpenBillItemMaterial::query()->where('outlet_id', $fixtures['outlet']->id)->whereNull('released_at')->count())->toBe(0)
                     ->and(OpenBillGroup::query()->findOrFail($groupId)->closed_at)->not->toBeNull();
             }
