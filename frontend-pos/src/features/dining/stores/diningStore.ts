@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { diningApi } from '@/features/dining/api/diningApi';
+import { withDiningErrorMessage } from '@/features/dining/utils/diningError';
 import { newIdempotencyKey } from '@shared/utils/idempotencyKey';
 import { toOrderError } from '@shared/utils/orderError';
 import type {
@@ -76,7 +77,7 @@ export const useDiningStore = defineStore('dining', () => {
   };
 
   const handleError = (caught: unknown, fallback: string): void => {
-    const mapped = toOrderError(caught);
+    const mapped = withDiningErrorMessage(toOrderError(caught));
     error.value = mapped.message === 'Permintaan order gagal.' ? { ...mapped, message: fallback } : mapped;
   };
 
@@ -259,12 +260,18 @@ export const useDiningStore = defineStore('dining', () => {
 
     try {
       const source = bills.value.find((row) => row.id === sourceBillId);
+      let sourceVersion = source?.version;
+
+      if (sourceVersion === undefined) {
+        sourceVersion = (await diningApi.show(sourceBillId)).data.data.version;
+      }
+
       activeBill.value = (await diningApi.merge(
         bill.id,
         {
           expected_version: bill.version,
           source_bill_id: sourceBillId,
-          source_expected_version: source?.version ?? 0,
+          source_expected_version: sourceVersion,
           approval_username: approval?.username ?? null,
           approval_pin: approval?.pin ?? null,
         },
@@ -276,6 +283,41 @@ export const useDiningStore = defineStore('dining', () => {
     } catch (caught) {
       handleError(caught, 'Gagal menggabungkan tagihan.');
       return false;
+    }
+  };
+
+  const splitBill = async (
+    itemIds: number[],
+    reason: string,
+    approval?: { username: string; pin: string },
+  ): Promise<boolean> => {
+    const bill = activeBill.value;
+    if (bill === null) return false;
+    isSubmitting.value = true;
+    clearError();
+
+    try {
+      const trimmedReason = reason.trim();
+      const result = (await diningApi.split(
+        bill.id,
+        {
+          expected_version: bill.version,
+          item_ids: itemIds,
+          reason: trimmedReason === '' ? null : trimmedReason,
+          approval_username: approval?.username ?? null,
+          approval_pin: approval?.pin ?? null,
+        },
+        newIdempotencyKey(),
+      )).data.data;
+      activeBill.value = result.source_bill;
+      await loadAreas();
+      await loadBills();
+      return true;
+    } catch (caught) {
+      handleError(caught, 'Gagal memisahkan tagihan.');
+      return false;
+    } finally {
+      isSubmitting.value = false;
     }
   };
 
@@ -406,6 +448,7 @@ export const useDiningStore = defineStore('dining', () => {
     moveTable,
     mergeInto,
     printProforma,
+    splitBill,
     cancelBill,
     loadQuote,
     settle,

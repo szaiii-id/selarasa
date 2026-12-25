@@ -9,7 +9,7 @@ import ProformaBillReceipt from '@/features/dining/components/ProformaBillReceip
 import CheckoutDrawer from '@/features/order/components/CheckoutDrawer.vue';
 import OrderReceipt from '@/features/order/components/OrderReceipt.vue';
 import { formatRupiah, toMinorUnits } from '@shared/utils/money';
-import type { DiningTableSummary, OpenBillKotTicket } from '@shared/types/dining';
+import type { DiningTableActiveBill, DiningTableSummary, OpenBillKotTicket } from '@shared/types/dining';
 import type { PosOrder } from '@shared/types/order';
 
 const router = useRouter();
@@ -19,6 +19,7 @@ const catalogStore = useCatalogStore();
 const activeAreaId = ref<number | null>(null);
 const channelId = ref<number | null>(null);
 const isPanelOpen = ref(false);
+const billPickerTable = ref<DiningTableSummary | null>(null);
 const kotTicket = ref<OpenBillKotTicket | null>(null);
 const showProforma = ref(false);
 const settleBillId = ref<number | null>(null);
@@ -32,6 +33,23 @@ const visibleAreas = computed(() =>
 
 const activeBill = computed(() => diningStore.activeBill);
 
+const tableActiveBills = (table: DiningTableSummary): DiningTableActiveBill[] => {
+  const activeBills = table.active_bills ?? [];
+  if (activeBills.length > 0) return activeBills;
+
+  if (table.active_bill_id === null) return [];
+
+  return [
+    {
+      id: table.active_bill_id,
+      bill_number: `Bill #${table.active_bill_id}`,
+      status: 'open',
+      bill_printed_at: table.status === 'bill_printed' ? table.opened_at : null,
+      running_subtotal: table.running_subtotal,
+    },
+  ];
+};
+
 const openTables = async (): Promise<void> => {
   await diningStore.loadAreas();
   await diningStore.loadBills();
@@ -42,8 +60,18 @@ const openTables = async (): Promise<void> => {
 onMounted(openTables);
 
 const selectTable = async (table: DiningTableSummary): Promise<void> => {
-  if (table.active_bill_id !== null) {
-    if (await diningStore.loadBill(table.active_bill_id)) {
+  const activeBills = tableActiveBills(table);
+
+  if (activeBills.length > 1) {
+    billPickerTable.value = table;
+    return;
+  }
+
+  const activeBillId = activeBills[0]?.id ?? table.active_bill_id;
+
+  if (activeBillId !== null && activeBillId !== undefined) {
+    if (await diningStore.loadBill(activeBillId)) {
+      billPickerTable.value = null;
       isPanelOpen.value = true;
     }
     return;
@@ -54,6 +82,17 @@ const selectTable = async (table: DiningTableSummary): Promise<void> => {
   if (await diningStore.openBill({ channel_id: channelId.value, dining_table_id: table.id })) {
     isPanelOpen.value = true;
   }
+};
+
+const chooseTableBill = async (billId: number): Promise<void> => {
+  if (await diningStore.loadBill(billId)) {
+    billPickerTable.value = null;
+    isPanelOpen.value = true;
+  }
+};
+
+const closeBillPicker = (): void => {
+  billPickerTable.value = null;
 };
 
 const openHold = async (): Promise<void> => {
@@ -84,6 +123,7 @@ const pay = (billId: number): void => {
 
 const onPaid = (order: PosOrder): void => {
   settleBillId.value = null;
+  billPickerTable.value = null;
   isPanelOpen.value = false;
   receiptOrder.value = order;
   isReceiptOpen.value = true;
@@ -162,14 +202,72 @@ const print = (): void => window.print();
             <p class="mt-1 text-[10px] font-bold uppercase" :class="table.status === 'available' ? 'text-emerald-600' : table.status === 'bill_printed' ? 'text-amber-600' : 'text-primary'">
               {{ table.status === 'available' ? 'Kosong' : table.status === 'bill_printed' ? 'Bill Dicetak' : 'Terisi' }}
             </p>
-            <p v-if="table.active_bill_id" class="mt-1 text-[10px] tabular-nums text-text-secondary">
+            <p v-if="table.status !== 'available'" class="mt-1 text-[10px] tabular-nums text-text-secondary">
               {{ formatRupiah(toMinorUnits(table.running_subtotal)) }}
             </p>
             <p v-if="table.guest_label" class="text-[10px] text-text-secondary truncate">{{ table.guest_label }}</p>
+            <span
+              v-if="table.active_bills_count > 1"
+              data-testid="table-split-badge"
+              class="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary"
+            >
+              Split · {{ table.active_bills_count }} tagihan
+            </span>
+            <span
+              v-if="table.status === 'bill_printed'"
+              data-testid="table-printed-badge"
+              class="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[9px] font-bold text-amber-700"
+            >
+              Perlu Cetak Ulang
+            </span>
           </button>
         </div>
       </div>
     </section>
+
+    <!-- Multi-bill table picker -->
+    <div
+      v-if="billPickerTable"
+      data-testid="table-bill-picker"
+      class="fixed inset-0 z-[150] flex items-center justify-center bg-black/40 p-4"
+      @click.self="closeBillPicker"
+    >
+      <div class="w-full max-w-md space-y-3 rounded-2xl bg-surface p-5 shadow-2xl">
+        <header class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold">Pilih Tagihan · {{ billPickerTable.code }}</h2>
+            <p class="text-[11px] text-text-secondary">
+              {{ billPickerTable.name }} · {{ billPickerTable.active_bills_count }} tagihan aktif
+            </p>
+          </div>
+          <button
+            type="button"
+            class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold"
+            @click="closeBillPicker"
+          >
+            Tutup
+          </button>
+        </header>
+
+        <div class="space-y-2">
+          <button
+            v-for="tableBill in tableActiveBills(billPickerTable)"
+            :key="tableBill.id"
+            type="button"
+            data-testid="bill-picker-option"
+            :data-bill-id="tableBill.id"
+            class="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-custom-border bg-background/40 p-3 text-left text-[11px] hover:border-primary/50 hover:bg-primary/5"
+            @click="chooseTableBill(tableBill.id)"
+          >
+            <span class="font-bold">{{ tableBill.bill_number }}</span>
+            <span class="tabular-nums font-semibold">{{ formatRupiah(toMinorUnits(tableBill.running_subtotal)) }}</span>
+            <span v-if="tableBill.bill_printed_at" class="w-full text-[10px] font-semibold text-amber-700">
+              Tercetak · Perlu Cetak Ulang
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <OpenBillPanel
       v-if="isPanelOpen && activeBill"

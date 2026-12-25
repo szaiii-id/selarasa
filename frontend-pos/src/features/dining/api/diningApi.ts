@@ -1,5 +1,10 @@
 import api from '@/shared/api/axios';
-import type { OpenBill, OpenBillQuote, DiningAreaWithTables } from '@shared/types/dining';
+import type {
+  DiningAreaWithTables,
+  OpenBill,
+  OpenBillQuote,
+  OpenBillSplitResult,
+} from '@shared/types/dining';
 
 /**
  * POS Open Bill & dining endpoints.
@@ -62,6 +67,12 @@ export const diningApi = {
 
   printProforma(id: number, payload: Record<string, unknown> = {}) {
     return api.post(`/pos/open-bills/${id}/print-proforma`, payload);
+  },
+
+  split(id: number, payload: Record<string, unknown>, idempotencyKey: string) {
+    return api.post<{ data: OpenBillSplitResult }>(`/pos/open-bills/${id}/split`, payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   },
 
   cancel(id: number, payload: Record<string, unknown>, idempotencyKey: string) {
