@@ -4,6 +4,7 @@ use App\Models\DiningArea;
 use App\Models\DiningTable;
 use App\Models\OpenBill;
 use App\Models\OpenBillEvent;
+use App\Models\OpenBillGroup;
 use App\Models\OpenBillItem;
 use App\Models\OpenBillItemMaterial;
 use App\Models\OpenBillItemModifier;
@@ -47,26 +48,67 @@ describe('dining schema', function () {
             ->and(DiningTable::query()->count())->toBe(12);
     });
 
-    it('allows only one open bill per table', function () {
+    it('allows one active group per table while allowing split bills inside it', function () {
         $table = DiningTable::factory()->create();
+        $group = OpenBillGroup::factory()->forTable($table)->create();
 
-        $first = OpenBill::factory()->create(['dining_table_id' => $table->id]);
+        $first = OpenBill::factory()->create([
+            'outlet_id' => $table->outlet_id,
+            'dining_table_id' => $table->id,
+            'split_group_id' => $group->id,
+        ]);
+        $second = OpenBill::factory()->create([
+            'outlet_id' => $table->outlet_id,
+            'dining_table_id' => $table->id,
+            'split_group_id' => $group->id,
+        ]);
 
+        expect(OpenBill::query()
+            ->where('split_group_id', $group->id)
+            ->where('status', OpenBill::STATUS_OPEN)
+            ->count())->toBe(2)
+            ->and($first->split_group_id)->toBe($group->id)
+            ->and($second->split_group_id)->toBe($group->id);
+
+        // A second active group on the same table is rejected even though
+        // multiple open bills in the first group are allowed.
         assertDiningMutationRejected(
-            fn () => OpenBill::factory()->create(['dining_table_id' => $table->id])
+            fn () => OpenBillGroup::factory()->forTable($table)->create()
+        );
+        assertDiningMutationRejected(
+            fn () => OpenBill::factory()->create([
+                'outlet_id' => $table->outlet_id,
+                'dining_table_id' => $table->id,
+            ])
         );
 
-        // A terminal bill frees the table slot.
-        DB::table('open_bills')->where('id', $first->id)->update([
-            'status' => 'cancelled',
-            'cancelled_at' => now(),
-            'cancelled_reason' => 'demo cancel',
+        // Once the group is closed, a new active group on that table works.
+        DB::table('open_bill_groups')->where('id', $group->id)->update([
+            'closed_at' => now(),
             'updated_at' => now(),
         ]);
 
-        $second = OpenBill::factory()->create(['dining_table_id' => $table->id]);
+        $nextGroup = OpenBillGroup::factory()->forTable($table)->create();
+        expect($nextGroup->fresh()->closed_at)->toBeNull();
 
-        expect($second->id)->not->toBe($first->id);
+        // Holds without a table are exempt from the active-table uniqueness.
+        $holdA = OpenBillGroup::factory()->create(['outlet_id' => $table->outlet_id, 'dining_table_id' => null]);
+        $holdB = OpenBillGroup::factory()->create(['outlet_id' => $table->outlet_id, 'dining_table_id' => null]);
+        expect($holdA->id)->not->toBe($holdB->id);
+    });
+
+    it('requires split_group_id and keeps its foreign key restricted', function () {
+        $bill = OpenBill::factory()->create();
+
+        assertDiningMutationRejected(
+            fn () => DB::table('open_bills')->where('id', $bill->id)->update(['split_group_id' => null])
+        );
+        assertDiningMutationRejected(
+            fn () => DB::table('open_bill_groups')->where('id', $bill->split_group_id)->delete()
+        );
+
+        expect(DB::table('open_bill_groups')->where('id', $bill->split_group_id)->exists())->toBeTrue()
+            ->and(OpenBill::query()->whereKey($bill->id)->value('split_group_id'))->toBe($bill->split_group_id);
     });
 
     it('enforces the terminal state check', function () {
@@ -134,11 +176,21 @@ describe('open bill immutability', function () {
     });
 
     it('keeps the event ledger append-only', function () {
-        $event = OpenBillEvent::factory()->create();
+        $event = OpenBillEvent::factory()->create(['event_type' => OpenBillEvent::BILL_SPLIT_IN]);
+        $splitOut = OpenBillEvent::factory()->create(['event_type' => OpenBillEvent::BILL_SPLIT_OUT]);
 
-        assertDiningMutationRejected(fn () => DB::table('open_bill_events')->where('id', $event->id)->update(['reason' => 'tampered']));
-        assertDiningMutationRejected(fn () => DB::table('open_bill_events')->where('id', $event->id)->delete());
+        assertDiningMutationRejected(fn () => DB::table('open_bill_events')->where('id', $splitOut->id)->update(['reason' => 'tampered']));
+        assertDiningMutationRejected(fn () => DB::table('open_bill_events')->where('id', $splitOut->id)->delete());
 
-        expect(DB::table('open_bill_events')->where('id', $event->id)->exists())->toBeTrue();
+        expect(DB::table('open_bill_events')->where('id', $splitOut->id)->exists())->toBeTrue()
+            ->and(OpenBillEvent::query()->whereKey($event->id)->value('event_type'))->toBe(OpenBillEvent::BILL_SPLIT_IN);
+    });
+
+    it('rejects unknown open bill event types', function () {
+        assertDiningMutationRejected(
+            fn () => OpenBillEvent::factory()->create(['event_type' => 'BILL_SPLIT_UNKNOWN'])
+        );
+
+        expect(OpenBillEvent::query()->where('event_type', 'BILL_SPLIT_UNKNOWN')->exists())->toBeFalse();
     });
 });

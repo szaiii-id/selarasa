@@ -7,6 +7,7 @@ use App\Models\DiningArea;
 use App\Models\DiningTable;
 use App\Models\OpenBill;
 use App\Models\OpenBillEvent;
+use App\Models\OpenBillGroup;
 use App\Models\OpenBillItem;
 use App\Models\OpenBillItemMaterial;
 use App\Models\Order;
@@ -381,5 +382,171 @@ describe('settle', function () {
         expect(Order::query()->where('cashier_shift_id', $this->cashierShift->id)->count())->toBe(0)
             ->and(OpenBill::query()->find($bill->id)->status)->toBe(OpenBill::STATUS_OPEN)
             ->and(OpenBillItemMaterial::query()->whereNull('released_at')->count())->toBeGreaterThan(0);
+    });
+});
+
+describe('open bill groups', function () {
+
+    it('closes the group after settling the last bill and allows reopening the table', function () {
+        $bill = ($this->open)($this->tableA->id);
+        $group = OpenBillGroup::query()->findOrFail($bill->split_group_id);
+        ($this->addItem)($bill);
+        ($this->fire)($bill);
+
+        $grand = $this->openBills->quote($bill->fresh(), $this->outlet->id)->grandTotal;
+
+        $this->settleService->settle(
+            $this->cashierShift->fresh(),
+            $bill->fresh(),
+            $bill->fresh()->version,
+            $grand,
+            'none',
+            [['payment_method' => 'cash', 'amount' => $grand, 'cash_received' => bcadd($grand, '100000.00', 2)]],
+            ($this->key)(),
+            $this->cashier,
+        );
+
+        expect($group->fresh()->closed_at)->not->toBeNull();
+
+        $next = ($this->open)($this->tableA->id);
+
+        expect($next->split_group_id)->not->toBe($group->id)
+            ->and($group->fresh()->closed_at)->not->toBeNull();
+    });
+
+    it('closes the group on cancel and allows reopening the table', function () {
+        $bill = ($this->open)($this->tableA->id);
+        $group = OpenBillGroup::query()->findOrFail($bill->split_group_id);
+
+        $this->openBills->cancel(
+            $this->cashierShift,
+            $bill->fresh(),
+            $bill->fresh()->version,
+            'tamu batal',
+            ($this->key)(),
+            $this->admin,
+        );
+
+        expect($group->fresh()->closed_at)->not->toBeNull();
+
+        $next = ($this->open)($this->tableA->id);
+
+        expect($next->split_group_id)->not->toBe($group->id);
+    });
+
+    it('closes the group on force cancel and allows reopening the table', function () {
+        $bill = ($this->open)($this->tableA->id);
+        $group = OpenBillGroup::query()->findOrFail($bill->split_group_id);
+
+        $this->openBills->forceCancel(
+            $bill->fresh(),
+            $bill->fresh()->version,
+            'BO batal paksa',
+            ($this->key)(),
+            $this->admin,
+        );
+
+        expect($group->fresh()->closed_at)->not->toBeNull();
+
+        $next = ($this->open)($this->tableA->id);
+
+        expect($next->split_group_id)->not->toBe($group->id);
+    });
+
+    it('closes the source group on merge while the target group stays active', function () {
+        $target = ($this->open)($this->tableA->id);
+        $source = ($this->open)($this->tableB->id);
+        $targetGroup = OpenBillGroup::query()->findOrFail($target->split_group_id);
+        $sourceGroup = OpenBillGroup::query()->findOrFail($source->split_group_id);
+
+        $this->openBills->merge(
+            $this->cashierShift,
+            $target->fresh(),
+            $source->fresh(),
+            $target->fresh()->version,
+            $source->fresh()->version,
+            ($this->key)(),
+            $this->cashier,
+        );
+
+        expect($sourceGroup->fresh()->closed_at)->not->toBeNull()
+            ->and($targetGroup->fresh()->closed_at)->toBeNull();
+
+        $reopened = ($this->open)($this->tableB->id);
+
+        expect($reopened->split_group_id)->not->toBe($sourceGroup->id);
+        expect(fn () => ($this->open)($this->tableA->id))
+            ->toThrow(OpenBillConflictException::class);
+    });
+
+    it('keeps the group and table occupied until every open sibling is closed', function () {
+        $bill = ($this->open)($this->tableA->id);
+        $group = OpenBillGroup::query()->findOrFail($bill->split_group_id);
+
+        $sibling = OpenBill::factory()->create([
+            'outlet_id' => $this->outlet->id,
+            'dining_table_id' => $this->tableA->id,
+            'split_group_id' => $group->id,
+            'opened_by_shift_id' => $this->cashierShift->id,
+            'opened_by_user_id' => $this->cashier->id,
+            'sales_channel_id' => $this->channel->id,
+        ]);
+
+        ($this->addItem)($bill);
+        ($this->fire)($bill);
+
+        $grand = $this->openBills->quote($bill->fresh(), $this->outlet->id)->grandTotal;
+
+        $this->settleService->settle(
+            $this->cashierShift->fresh(),
+            $bill->fresh(),
+            $bill->fresh()->version,
+            $grand,
+            'none',
+            [['payment_method' => 'cash', 'amount' => $grand, 'cash_received' => bcadd($grand, '100000.00', 2)]],
+            ($this->key)(),
+            $this->cashier,
+        );
+
+        expect($group->fresh()->closed_at)->toBeNull();
+        expect(fn () => ($this->open)($this->tableA->id))
+            ->toThrow(OpenBillConflictException::class);
+
+        $this->openBills->cancel(
+            $this->cashierShift,
+            $sibling->fresh(),
+            $sibling->fresh()->version,
+            'sibling selesai',
+            ($this->key)(),
+            $this->admin,
+        );
+
+        expect($group->fresh()->closed_at)->not->toBeNull();
+
+        $next = ($this->open)($this->tableA->id);
+
+        expect($next->split_group_id)->not->toBe($group->id);
+    });
+
+    it('keeps the group table in sync when moving a single bill', function () {
+        $bill = ($this->open)($this->tableA->id);
+        $group = OpenBillGroup::query()->findOrFail($bill->split_group_id);
+
+        $moved = $this->openBills->moveTable(
+            $this->cashierShift,
+            $bill->fresh(),
+            $this->tableB->id,
+            $bill->fresh()->version,
+            ($this->key)(),
+            $this->cashier,
+        );
+
+        expect($moved->dining_table_id)->toBe($this->tableB->id)
+            ->and($group->fresh()->dining_table_id)->toBe($this->tableB->id);
+
+        $newOnOldTable = ($this->open)($this->tableA->id);
+        expect($newOnOldTable->status)->toBe(OpenBill::STATUS_OPEN);
+        expect(fn () => ($this->open)($this->tableB->id))
+            ->toThrow(OpenBillConflictException::class);
     });
 });

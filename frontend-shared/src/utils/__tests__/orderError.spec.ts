@@ -46,4 +46,18 @@ describe('toOrderError', () => {
     expect(error.status).toBeNull();
     expect(error.message).toBe('Network down');
   });
+
+  it('recognises split bill and supervisor conflict codes', () => {
+    const cases = [
+      [409, 'item_not_fired'],
+      [409, 'split_leaves_no_fired_item'],
+      [409, 'cannot_move_split_bill'],
+      [403, 'supervisor_approval_required'],
+      [403, 'invalid_supervisor_credentials'],
+    ] as const;
+
+    for (const [status, code] of cases) {
+      expect(toOrderError(apiError(status, { code, message: code })).code).toBe(code);
+    }
+  });
 });

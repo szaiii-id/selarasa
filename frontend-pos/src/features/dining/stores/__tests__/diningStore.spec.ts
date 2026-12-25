@@ -17,6 +17,7 @@ vi.mock('../../api/diningApi', () => ({
     moveTable: vi.fn(),
     merge: vi.fn(),
     printProforma: vi.fn(),
+    split: vi.fn(),
     cancel: vi.fn(),
     quote: vi.fn(),
     settle: vi.fn(),
@@ -30,6 +31,10 @@ const bill = (overrides: Record<string, unknown> = {}): Record<string, unknown> 
   version: 3,
   current_round_no: 1,
   guest_label: null,
+  split_group_id: 1,
+  is_split_group: false,
+  active_siblings_count: 0,
+  sibling_bills: [],
   dining_table: { id: 1, code: 'A01', name: 'Meja A01' },
   channel: { id: 1, code: 'dine_in', name: 'Dine In', type: 'direct' },
   channel_rates: {},
@@ -103,6 +108,85 @@ describe('useDiningStore (POS)', () => {
 
     expect(order).toBeNull();
     expect(store.error?.code).toBe('open_bill_not_open');
+  });
+
+  it('splits fired items and refreshes the group summaries', async () => {
+    const source = bill({
+      version: 4,
+      is_split_group: true,
+      active_siblings_count: 1,
+      sibling_bills: [
+        {
+          id: 13,
+          bill_number: 'BILL-02',
+          status: 'open',
+          bill_printed_at: null,
+          running_subtotal: '10000.00',
+        },
+      ],
+    });
+    const child = bill({ id: 13, bill_number: 'BILL-02', is_split_group: true, active_siblings_count: 1 });
+    vi.mocked(diningApi.split).mockResolvedValue({
+      data: { data: { source_bill: source, child_bill: child } },
+    } as never);
+    vi.mocked(diningApi.areas).mockResolvedValue({ data: { data: [] } } as never);
+    vi.mocked(diningApi.bills).mockResolvedValue({ data: { data: [source, child] } } as never);
+
+    const store = useDiningStore();
+    store.activeBill = bill() as never;
+
+    const success = await store.splitBill([2, 3], '  Pisah pembayaran  ', { username: 'manager', pin: '123456' });
+
+    expect(success).toBe(true);
+    expect(diningApi.split).toHaveBeenCalledWith(
+      12,
+      {
+        expected_version: 3,
+        item_ids: [2, 3],
+        reason: 'Pisah pembayaran',
+        approval_username: 'manager',
+        approval_pin: '123456',
+      },
+      expect.any(String),
+    );
+    expect(store.activeBill?.version).toBe(4);
+    expect(store.activeBill?.sibling_bills[0]?.id).toBe(13);
+    expect(diningApi.areas).toHaveBeenCalled();
+    expect(diningApi.bills).toHaveBeenCalled();
+  });
+
+  it('sends a null reason for an empty unprinted split reason', async () => {
+    vi.mocked(diningApi.split).mockResolvedValue({
+      data: { data: { source_bill: bill(), child_bill: bill({ id: 13 }) } },
+    } as never);
+    vi.mocked(diningApi.areas).mockResolvedValue({ data: { data: [] } } as never);
+    vi.mocked(diningApi.bills).mockResolvedValue({ data: { data: [] } } as never);
+
+    const store = useDiningStore();
+    store.activeBill = bill() as never;
+
+    expect(await store.splitBill([2], '   ')).toBe(true);
+    expect(diningApi.split).toHaveBeenCalledWith(
+      12,
+      expect.objectContaining({ reason: null, approval_username: null, approval_pin: null }),
+      expect.any(String),
+    );
+  });
+
+  it('maps split conflicts to Indonesian cashier messages', async () => {
+    vi.mocked(diningApi.split).mockRejectedValue({
+      response: {
+        status: 409,
+        data: { code: 'split_leaves_no_fired_item', message: 'The source bill must keep at least one fired item.' },
+      },
+    });
+
+    const store = useDiningStore();
+    store.activeBill = bill() as never;
+
+    expect(await store.splitBill([2], '')).toBe(false);
+    expect(store.error?.code).toBe('split_leaves_no_fired_item');
+    expect(store.error?.message).toBe('Tagihan sumber harus menyisakan minimal satu item fired.');
   });
 
   it('maps an open bill quote into the checkout drawer quote', async () => {

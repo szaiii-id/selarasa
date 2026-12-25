@@ -9,6 +9,14 @@ export type OpenBillStatus = 'open' | 'settled' | 'cancelled' | 'merged';
 
 export type OpenBillItemStatus = 'draft' | 'fired' | 'voided';
 
+export interface DiningTableActiveBill {
+  id: number;
+  bill_number: string;
+  status: OpenBillStatus;
+  bill_printed_at: string | null;
+  running_subtotal: string;
+}
+
 export interface DiningTableSummary {
   id: number;
   code: string;
@@ -19,6 +27,9 @@ export interface DiningTableSummary {
   guest_label: string | null;
   running_subtotal: string;
   opened_at: string | null;
+  active_bills_count: number;
+  has_split_bills: boolean;
+  active_bills: DiningTableActiveBill[];
 }
 
 export interface DiningAreaWithTables {
@@ -55,6 +66,14 @@ export interface OpenBillItemLine {
   modifiers: OpenBillModifierLine[];
 }
 
+export interface OpenBillSiblingLine {
+  id: number;
+  bill_number: string;
+  status: OpenBillStatus;
+  bill_printed_at: string | null;
+  running_subtotal: string;
+}
+
 export interface OpenBillEventLine {
   id: number;
   event_type: string;
@@ -72,6 +91,10 @@ export interface OpenBill {
   version: number;
   current_round_no: number;
   guest_label: string | null;
+  split_group_id: number;
+  is_split_group: boolean;
+  active_siblings_count: number;
+  sibling_bills: OpenBillSiblingLine[];
   dining_table: { id: number; code: string; name: string } | null;
   channel: { id: number; code: string; name: string; type: string };
   channel_rates: {
@@ -97,6 +120,11 @@ export interface OpenBill {
   opened_at: string;
   settled_at: string | null;
   cancelled_at: string | null;
+}
+
+export interface OpenBillSplitResult {
+  source_bill: OpenBill;
+  child_bill: OpenBill;
 }
 
 export interface OpenBillQuote {

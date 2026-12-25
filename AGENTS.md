@@ -65,6 +65,14 @@ SelaRasa is a restaurant POS + back-office system: one Laravel API and two Vue S
 - `force-cancel` di BO: aksi `admin`/`manager` (tanpa PIN), wajib alasan + `expected_version`.
 - Pest feature tests opt into `RefreshDatabase` per file (`uses(RefreshDatabase::class)`); it is not global in `tests/Pest.php`.
 
+## Split Bill Open Bill (`PRD-SR-OBL-002`)
+
+- Model flat: `open_bill_groups` (satu grup aktif per meja) + `open_bills.split_group_id` NOT NULL; split/merge mempertahankan grup, nested split diperbolehkan, dan anak tetap flat (tanpa parent-child). Merge dari child mengembalikan item ke bill tujuan, mempertahankan grup, dan menutup grup bila tidak ada bill terbuka tersisa.
+- POS `POST /api/v1/pos/open-bills/{id}/split` body `expected_version`, `item_ids`, `reason?`, `approval_username?`, `approval_pin?` + `Idempotency-Key`; response `201 { data: { source_bill, child_bill } }`. Hanya item `fired` utuh (partial-qty deferred). Sumber `printed` wajib reason 5–255 dan untuk `cashier` wajib approval supervisor (`pin-verification`); `admin`/`manager` tanpa PIN. Replay key sama mengembalikan child yang sama; payload berubah → `409 idempotency_conflict`.
+- `moveTable` ditolak `409 cannot_move_split_bill` selama grup punya >1 bill terbuka; resource menyertakan `is_split_group`, `active_siblings_count`, `sibling_bills`, dan UI menonaktifkan Pindah Meja beserta alasannya. Grup tetap membuka meja sampai bill terakhir settle; settle root lebih dulu tidak melepas meja. `open_bills_count` menghitung bill terbuka, bukan grup.
+- BO `GET /api/v1/backoffice/open-bills` memakai `OpenBillResource::collection` agar ringkasan sibling tersedia; `GET /backoffice/open-bill-events?event_type=BILL_SPLIT_OUT|BILL_SPLIT_IN` memfilter audit split (actor/approver/reason tersimpan). Halaman BO Dining menampilkan filter event split serta badge grup/sibling.
+- POS memakai mode `Pilih Item` di `OpenBillPanel`, dialog alasan/PIN, tab sibling, dan picker multi-bill di `TablesPage` (`table-split-badge`, `table-printed-badge`). `PosLayout` tidak membuat stacking context `z-0` pada `<main>` supaya overlay `fixed` tampil di atas sticky topbar. E2E: `frontend-pos/e2e/7-split-bill.spec.ts` dan `frontend-back-office/e2e/16-split-bill-audit.spec.ts`; clear cache backend per test untuk mereset throttle.
+
 ## Frontend notes
 
 - Both apps: Vue 3 + TS + Vite 8 + Tailwind 4 + Pinia + vue-router; `@` aliases `src/`, `@shared` aliases `frontend-shared/src/`.

@@ -62,6 +62,7 @@ final class OpenBillSettleService
         private readonly ShiftOvertimeGuard $overtime,
         private readonly InventoryService $inventory,
         private readonly DiningReservationService $reservations,
+        private readonly OpenBillGroupService $groups,
     ) {}
 
     /**
@@ -81,7 +82,10 @@ final class OpenBillSettleService
             $lockedShift = CashierShift::query()->whereKey($shift->id)->lockForUpdate()->firstOrFail();
             $outlet = $lockedShift->outlet()->firstOrFail();
 
+            $group = $this->groups->lock((int) $bill->split_group_id);
             $lockedBill = OpenBill::query()->whereKey($bill->id)->lockForUpdate()->firstOrFail();
+
+            $this->groups->assertBillMatchesGroup($group, $lockedBill);
 
             if ((int) $lockedBill->outlet_id !== (int) $outlet->id) {
                 throw (new ModelNotFoundException)->setModel(OpenBill::class, [$bill->id]);
@@ -283,6 +287,8 @@ final class OpenBillSettleService
                 'request_fingerprint' => $fingerprint,
                 'occurred_at' => now(),
             ]);
+
+            $this->groups->closeIfNoOpenBills((int) $lockedBill->split_group_id);
 
             return $order->load(['items.modifiers', 'payments', 'salesChannel']);
         });

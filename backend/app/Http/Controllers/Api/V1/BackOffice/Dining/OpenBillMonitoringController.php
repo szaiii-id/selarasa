@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\BackOffice\Dining;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Dining\IndexOpenBillEventRequest;
 use App\Http\Resources\OpenBillResource;
 use App\Models\OpenBill;
 use App\Services\Dining\OpenBillService;
@@ -29,7 +30,7 @@ class OpenBillMonitoringController extends Controller
         );
 
         return response()->json([
-            'data' => $paginator->items(),
+            'data' => OpenBillResource::collection($paginator->items()),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),
@@ -46,7 +47,7 @@ class OpenBillMonitoringController extends Controller
         ]);
     }
 
-    public function events(Request $request): JsonResponse
+    public function events(IndexOpenBillEventRequest $request): JsonResponse
     {
         $paginator = $this->openBills->paginateEvents(
             $this->outletContext->id(),

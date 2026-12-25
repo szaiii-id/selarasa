@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1\Pos\Dining;
 use App\Contracts\Repositories\OutletPaymentSettingRepositoryInterface;
 use App\Exceptions\NoOpenShiftException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Dining\SplitOpenBillRequest;
 use App\Http\Resources\DiningAreaResource;
 use App\Http\Resources\OpenBillResource;
 use App\Http\Resources\OrderPosResource;
@@ -262,6 +263,34 @@ class DiningController extends Controller
         );
 
         return response()->json(['data' => new OpenBillResource($cancelled)]);
+    }
+
+    public function split(SplitOpenBillRequest $request, int $id): JsonResponse
+    {
+        $shift = $this->activeShift();
+        $bill = $this->openBills->find($id, (int) $shift->outlet_id);
+        $key = IdempotencyKey::normalize((string) $request->header('Idempotency-Key', ''));
+
+        $result = $this->openBills->split(
+            $shift,
+            $bill,
+            $request->validated(),
+            $key,
+            $request->user(),
+        );
+
+        $response = response()->json([
+            'data' => [
+                'source_bill' => new OpenBillResource($result['source_bill']),
+                'child_bill' => new OpenBillResource($result['child_bill']),
+            ],
+        ], Response::HTTP_CREATED);
+
+        if ($result['replayed']) {
+            $response->header('Idempotent-Replay', 'true');
+        }
+
+        return $response;
     }
 
     public function quote(int $id): JsonResponse

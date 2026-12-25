@@ -62,10 +62,33 @@ const createTable = async (): Promise<void> => {
 };
 
 const eventTypes = [
-  'ITEM_VOIDED', 'BILL_CANCELLED', 'BILL_FORCE_CANCELLED', 'BILL_MERGED_OUT',
-  'BILL_MERGED_IN', 'PROFORMA_PRINTED', 'PROFORMA_REPRINTED', 'ROUND_FIRED',
-  'TABLE_MOVED', 'BILL_SETTLED', 'BILL_OPENED',
+  'ITEM_VOIDED', 'BILL_CANCELLED', 'BILL_FORCE_CANCELLED', 'BILL_SPLIT_OUT',
+  'BILL_SPLIT_IN', 'BILL_MERGED_OUT', 'BILL_MERGED_IN', 'PROFORMA_PRINTED',
+  'PROFORMA_REPRINTED', 'ROUND_FIRED', 'TABLE_MOVED', 'BILL_SETTLED',
+  'BILL_OPENED',
 ];
+
+interface SplitSiblingBill {
+  id: number;
+  bill_number: string;
+  status: string;
+  bill_printed_at: string | null;
+}
+
+const splitSiblings = (bill: Record<string, unknown>): SplitSiblingBill[] => {
+  const siblings = bill.sibling_bills;
+
+  return Array.isArray(siblings) ? (siblings as SplitSiblingBill[]) : [];
+};
+
+const isSplitBill = (bill: Record<string, unknown>): boolean =>
+  Boolean(bill.is_split_group) || splitSiblings(bill).length > 0;
+
+const splitBillCount = (bill: Record<string, unknown>): number => {
+  const siblingsCount = Number(bill.active_siblings_count ?? splitSiblings(bill).length);
+
+  return 1 + (Number.isFinite(siblingsCount) ? siblingsCount : 0);
+};
 </script>
 
 <template>
@@ -121,7 +144,24 @@ const eventTypes = [
           </thead>
           <tbody>
             <tr v-for="bill in diningStore.bills" :key="String(bill.id)" class="border-b border-custom-border/40 last:border-0">
-              <td class="px-4 py-2 font-semibold">{{ bill.bill_number }}</td>
+              <td class="px-4 py-2">
+                <span class="font-semibold">{{ bill.bill_number }}</span>
+                <span
+                  v-if="isSplitBill(bill)"
+                  data-testid="bo-bill-split-badge"
+                  class="ml-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary"
+                >
+                  Split · {{ splitBillCount(bill) }} tagihan
+                </span>
+                <p
+                  v-if="isSplitBill(bill)"
+                  data-testid="bo-bill-split-siblings"
+                  class="mt-1 text-[9px] text-text-secondary"
+                >
+                  Grup #{{ bill.split_group_id }} · Sibling:
+                  {{ splitSiblings(bill).map((sibling) => sibling.bill_number).join(', ') || '-' }}
+                </p>
+              </td>
               <td class="px-4 py-2">{{ (bill.dining_table as { name?: string } | null)?.name ?? 'Hold' }}</td>
               <td class="px-4 py-2">{{ bill.guest_label ?? '-' }}</td>
               <td class="px-4 py-2 uppercase">{{ bill.status }}</td>

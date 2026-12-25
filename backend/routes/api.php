@@ -617,6 +617,10 @@ Route::prefix('v1')->group(function () {
                     ->whereNumber('id')
                     ->middleware('throttle:pin-verification')
                     ->name('merge');
+                Route::post('/{id}/split', [DiningController::class, 'split'])
+                    ->whereNumber('id')
+                    ->middleware('throttle:pin-verification')
+                    ->name('split');
                 Route::post('/{id}/print-proforma', [DiningController::class, 'printProforma'])
                     ->whereNumber('id')
                     ->middleware('throttle:pin-verification')

@@ -60,6 +60,21 @@ final class OpenBillConflictException extends ConflictHttpException
         return new self('area_has_active_tables', 'The area still has active tables.');
     }
 
+    public static function itemNotFired(): self
+    {
+        return new self('item_not_fired', 'Only fired items can be split.');
+    }
+
+    public static function splitLeavesNoFiredItem(): self
+    {
+        return new self('split_leaves_no_fired_item', 'The source bill must keep at least one fired item.');
+    }
+
+    public static function cannotMoveSplitBill(): self
+    {
+        return new self('cannot_move_split_bill', 'A split group with more than one open bill cannot be moved.');
+    }
+
     public function code(): string
     {
         return $this->errorCode;

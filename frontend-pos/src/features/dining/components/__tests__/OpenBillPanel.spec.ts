@@ -13,6 +13,10 @@ const makeBill = (overrides: Partial<OpenBill> = {}): OpenBill => ({
   version: 3,
   current_round_no: 1,
   guest_label: null,
+  split_group_id: 1,
+  is_split_group: false,
+  active_siblings_count: 0,
+  sibling_bills: [],
   dining_table: { id: 1, code: 'A01', name: 'Meja A01' },
   channel: { id: 1, code: 'dine_in', name: 'Dine In', type: 'direct' },
   channel_rates: { tax_percent: '10.00', service_charge_percent: '5.00', commission_percent: '0.00', tax_inclusive: false, service_charge_taxable: true },
@@ -130,7 +134,26 @@ describe('OpenBillPanel (POS)', () => {
   it('move table section renders available target selector', async () => {
     const bill = makeBill({ items: [firedItem] });
     const wrapper = mount(OpenBillPanel, {
-      props: { bill, tables: [{ id: 2, code: 'A02', name: 'Meja A02', capacity: 4, status: 'available' }], bills: [] },
+      props: {
+        bill,
+        tables: [
+          {
+            id: 2,
+            code: 'A02',
+            name: 'Meja A02',
+            capacity: 4,
+            status: 'available',
+            active_bill_id: null,
+            guest_label: null,
+            running_subtotal: '0.00',
+            opened_at: null,
+            active_bills_count: 0,
+            has_split_bills: false,
+            active_bills: [],
+          },
+        ],
+        bills: [],
+      },
       global: {
         plugins: [
           createTestingPinia({
@@ -148,6 +171,138 @@ describe('OpenBillPanel (POS)', () => {
 
     const select = wrapper.find('select');
     expect(select.text()).toContain('Meja A02');
-    expect(wrapper.find('[data-testid="move-submit"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="move-submit"]').attributes('disabled')).toBeUndefined();
+  });
+
+  it('selects fired items for split and blocks emptying the source bill', async () => {
+    const secondFired = { ...firedItem, id: 3, product_name: 'Es Teh', line_subtotal: '10000.00' };
+    const wrapper = mountPanel(makeBill({ items: [firedItem, secondFired] }));
+    await flushPromises();
+
+    await wrapper.find('[data-testid="split-mode-toggle"]').trigger('click');
+    const checkboxes = wrapper.findAll('[data-testid="split-item-checkbox"]');
+    expect(checkboxes).toHaveLength(2);
+
+    await checkboxes[0]!.setValue(true);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="split-selected-total"]').text()).toContain('Rp 25.000');
+    expect(wrapper.find('[data-testid="split-bill-trigger"]').attributes('disabled')).toBeUndefined();
+
+    await checkboxes[1]!.setValue(true);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="split-selected-total"]').text()).toContain('Rp 35.000');
+    expect(wrapper.find('[data-testid="split-bill-trigger"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="split-empty-warning"]').exists()).toBe(true);
+  });
+
+  it('disables split while draft items exist', async () => {
+    const secondFired = { ...firedItem, id: 3, product_name: 'Es Teh', line_subtotal: '10000.00' };
+    const wrapper = mountPanel(makeBill({ items: [draftItem, firedItem, secondFired] }));
+    await flushPromises();
+
+    await wrapper.find('[data-testid="split-mode-toggle"]').trigger('click');
+    await wrapper.findAll('[data-testid="split-item-checkbox"]')[0]!.setValue(true);
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="split-draft-warning"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="split-bill-trigger"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('submits a split with an optional reason for an unprinted bill', async () => {
+    const secondFired = { ...firedItem, id: 3, product_name: 'Es Teh', line_subtotal: '10000.00' };
+    const wrapper = mountPanel(makeBill({ items: [firedItem, secondFired] }));
+    await flushPromises();
+
+    const store = useDiningStore();
+    vi.mocked(store.splitBill).mockResolvedValue(true);
+
+    await wrapper.find('[data-testid="split-mode-toggle"]').trigger('click');
+    await wrapper.findAll('[data-testid="split-item-checkbox"]')[0]!.setValue(true);
+    await flushPromises();
+    await wrapper.find('[data-testid="split-bill-trigger"]').trigger('click');
+
+    expect(wrapper.find('[data-testid="split-dialog"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="split-selected-items"]').text()).toContain('Nasi Goreng');
+    expect(wrapper.find('[data-testid="split-approval-username"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="split-confirm"]').attributes('disabled')).toBeUndefined();
+
+    await wrapper.find('[data-testid="split-confirm"]').trigger('click');
+    await flushPromises();
+
+    expect(store.splitBill).toHaveBeenCalledWith([firedItem.id], '', undefined);
+    expect(wrapper.find('[data-testid="split-dialog"]').exists()).toBe(false);
+  });
+
+  it('requires a 5-character reason and forwards supervisor credentials for a printed bill', async () => {
+    const secondFired = { ...firedItem, id: 3, product_name: 'Es Teh', line_subtotal: '10000.00' };
+    const printedBill = makeBill({
+      items: [firedItem, secondFired],
+      proforma: { printed_at: '2026-12-23T10:10:00+00:00', print_count: 1, needs_reprint: false },
+    });
+    const wrapper = mountPanel(printedBill);
+    await flushPromises();
+
+    const store = useDiningStore();
+    vi.mocked(store.splitBill).mockResolvedValue(true);
+
+    await wrapper.find('[data-testid="split-mode-toggle"]').trigger('click');
+    await wrapper.findAll('[data-testid="split-item-checkbox"]')[0]!.setValue(true);
+    await flushPromises();
+    await wrapper.find('[data-testid="split-bill-trigger"]').trigger('click');
+
+    expect(wrapper.find('[data-testid="split-approval-username"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="split-confirm"]').attributes('disabled')).toBeDefined();
+
+    await wrapper.find('[data-testid="split-reason"]').setValue('Sala');
+    expect(wrapper.find('[data-testid="split-confirm"]').attributes('disabled')).toBeDefined();
+
+    await wrapper.find('[data-testid="split-reason"]').setValue('Pisah pembayaran');
+    await wrapper.find('[data-testid="split-approval-username"]').setValue('manager');
+    await wrapper.find('[data-testid="split-approval-pin"]').setValue('123456');
+    expect(wrapper.find('[data-testid="split-confirm"]').attributes('disabled')).toBeUndefined();
+
+    await wrapper.find('[data-testid="split-confirm"]').trigger('click');
+    await flushPromises();
+
+    expect(store.splitBill).toHaveBeenCalledWith(
+      [firedItem.id],
+      'Pisah pembayaran',
+      { username: 'manager', pin: '123456' },
+    );
+  });
+
+  it('shows the group badge, switches to a sibling bill and disables move table', async () => {
+    const bill = makeBill({
+      items: [firedItem],
+      is_split_group: true,
+      active_siblings_count: 1,
+      sibling_bills: [
+        {
+          id: 13,
+          bill_number: 'BILL-02',
+          status: 'open',
+          bill_printed_at: null,
+          running_subtotal: '12000.00',
+        },
+      ],
+    });
+    const wrapper = mountPanel(bill);
+    await flushPromises();
+
+    const store = useDiningStore();
+    vi.mocked(store.loadBill).mockResolvedValue(true);
+
+    expect(wrapper.find('[data-testid="split-group-badge"]').text()).toContain('Grup 2 tagihan');
+    expect(wrapper.find('[data-testid="move-submit"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="move-disabled-reason"]').exists()).toBe(true);
+
+    const siblingTab = wrapper
+      .findAll('[data-testid="sibling-bill-tab"]')
+      .find((tab) => tab.attributes('data-bill-id') === '13');
+
+    await siblingTab!.trigger('click');
+    await flushPromises();
+
+    expect(store.loadBill).toHaveBeenCalledWith(13);
   });
 });

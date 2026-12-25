@@ -30,7 +30,7 @@ const dismissSystemMessage = async () => {
     </div>
     
     <!-- KONTEN UTAMA -->
-    <main class="flex-1 relative z-0 px-4 lg:px-6 pb-6 pt-2">
+    <main class="flex-1 relative px-4 lg:px-6 pb-6 pt-2">
       <AlertBanner
         v-if="shiftStore.systemMessage"
         :message="shiftStore.systemMessage"
