@@ -30,7 +30,7 @@ const { formatCurrency } = useCurrencyFormat();
 
 const { currentGroup, rules, isLoading, errorMessage, affectedProducts, validationErrors } =
   storeToRefs(modifierStore);
-const { materials, units } = storeToRefs(simulationStore);
+const { materials, units, isLoadingLookups, lookupError } = storeToRefs(simulationStore);
 
 const groupId = computed(() => Number(route.params.groupId));
 const canWrite = computed(() => ['admin', 'manager'].includes(authStore.user?.role ?? ''));
@@ -156,9 +156,12 @@ const openRules = async (option: ModifierOption) => {
 
   await Promise.all([
     modifierStore.fetchRules(option.id),
-    materials.value.length === 0 ? simulationStore.fetchMaterials() : Promise.resolve(),
-    units.value.length === 0 ? simulationStore.fetchUnits() : Promise.resolve(),
+    simulationStore.fetchLookups(),
   ]);
+};
+
+const retryRuleLookups = async () => {
+  await simulationStore.fetchLookups(true);
 };
 
 const saveRules = async (payload: { expectedVersion: number; rules: Parameters<typeof modifierStore.saveRules>[2] }) => {
@@ -419,8 +422,11 @@ onMounted(loadGroup);
       :errors="validationErrors"
       :general-error="ruleError"
       :readonly="!canWrite"
+      :is-loading-lookups="isLoadingLookups"
+      :lookup-error="lookupError"
       @close="ruleModal.close()"
       @save="saveRules"
+      @retry-lookups="retryRuleLookups"
     />
 
     <ConfirmModal

@@ -1,0 +1,122 @@
+# SelaRasa
+
+SelaRasa adalah sistem **POS restoran multi-outlet + Back Office** dalam satu repository:
+
+| Komponen | Teknologi | Peran |
+|---|---|---|
+| `backend/` | Laravel 13 API, PHP 8.3+, PostgreSQL 16, PgBouncer, Redis, Sanctum SPA cookie, FrankenPHP/Octane | API, aturan bisnis, ledger stok, pembayaran QRIS, laporan |
+| `frontend-pos/` | Vue 3 + TypeScript + Vite + Tailwind CSS + Pinia | Aplikasi kasir / POS |
+| `frontend-back-office/` | Vue 3 + TypeScript + Vite + Tailwind CSS + Pinia | Aplikasi admin, manajer, staf gudang |
+| `frontend-shared/` | TypeScript types, utils, composable, komponen identik | Kode bersama dua frontend (tanpa build step) |
+| `docker-compose.yml` | Backend `:8000`, POS `:5173`, Back Office `:5174`, PostgreSQL `:5432`, PgBouncer `:6432`, Redis `:6379`, backend test `:8001` | Stack pengembangan & CI lokal |
+
+Dokumen pendalaman:
+
+- [`docs/architecture.md`](docs/architecture.md) — autentikasi, multi-outlet, siklus pembayaran, dan urutan lock.
+- [`docs/deployment.md`](docs/deployment.md) — build image produksi, scheduler, backup/restore, observability, SOP, rotasi secret, checklist go-live, rollback.
+- [`AGENTS.md`](AGENTS.md) — catatan operasional/arsitektur tambahan untuk kontributor dan agen otomasi.
+- [`backend/docs/adr/`](backend/docs/adr/) — keputusan arsitektur (ADR).
+
+## Peran & Hak Akses
+
+Empat role aplikasi (`App\Enums\Role`):
+
+| Role | Area | Ringkasan akses |
+|---|---|---|
+| `admin` | POS + Back Office | Akses penuh. Hanya admin yang dapat membuat/mengubah master outlet, assignment outlet user, mengubah setting pembayaran/gateway, mengelola tarif MDR, import settlement, resolve intent `captured_unsettled`, dan resolve refund manual. |
+| `manager` | POS + Back Office | Operasional dan laporan: monitoring user/shift/order, void, dining/Open Bill, katalog, refund request, laporan finansial, serta membaca setting outlet/pembayaran (read-only pada area yang digerakkan policy). |
+| `inventory` | Back Office | Operasional gudang: kategori bahan, bahan baku, satuan/konversi, mutasi stok, pengajuan biaya, dan laporan inventory **Qty-only** (tanpa nilai/HPP). Akses baca katalog/resep. Tidak dapat mengakses order, shift, dining, pembayaran, laporan finansial, setting outlet, atau POS. |
+| `cashier` | POS saja | Buka/tutup/handover shift, katalog, checkout, Open Bill, split bill, QRIS dinamis/manual. Operasi sensitif membutuhkan PIN supervisor. Ditolak dari Back Office. |
+
+RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyembunyikan menu/route. User non-admin wajib memiliki assignment outlet aktif di `user_outlets`.
+
+## Modul Utama
+
+### POS (`frontend-pos`)
+
+- Login, session Sanctum, idle lock, verifikasi PIN.
+- Shift kasir: buka shift, handover, cash movement (dengan PIN & reversal), X-Report/Z-Report, blind close & rekonsiliasi, closing note.
+- Guard shift: penutupan kasir diblokir bila masih ada intent `pending`; `captured_unsettled` tidak mengunci penutupan (kasir tetap bisa pulang, ditindaklanjuti Back Office).
+- Katalog per sales channel: kategori, pencarian, varian, modifier, harga/availability channel.
+- Checkout: quote, split payment, cash rounding, catatan order, riwayat/detail order.
+- Meja & Open Bill: area/meja, draft item, fire per round, void, pindah meja, merge, split bill flat-group (termasuk split bersarang & approval PIN), print proforma, cancel, settle ke order + `SALE_OUT`.
+- QRIS: mode `manual_static`, `dynamic_gateway`, `both`; menampilkan QR, countdown, polling status 3 detik, status eksplisit termasuk `captured_unsettled`.
+
+### Back Office (`frontend-back-office`)
+
+- Dashboard: tren penjualan, performa channel, produk terlaris, bahan stok menipis, mutasi hari ini, ringkasan kas shift.
+- Manajemen outlet (admin), user & multi-outlet assignment, master shift per outlet.
+- Monitoring cashier shift: detail audit trail, force close, reconcile, X/Z report, cash movement, closing note, setting rekonsiliasi kas.
+- Monitoring order & void; audit trail order immutable.
+- Dining & Open Bill monitoring, area/meja, force cancel, event audit split/merge, setting dining.
+- Pembayaran Gateway (`/payments`): tab **Antrean & Transaksi**, **Refund**, **Rekonsiliasi Settlement**, **Tarif MDR**.
+- Laporan finansial (`/reports`, admin/manager): Penjualan & Kanal, Produk & Margin, Rekap Kas Shift, export CSV.
+- Laporan Inventory (`/reports/inventory`, admin/manager/inventory): Ringkasan, **Opname & Penyesuaian**, Waste, Kartu Stok, export CSV (Qty-only untuk inventory).
+- Pengaturan Outlet (`/settings/outlet?tab=katalog|rekonsiliasi|pembayaran|dining`): admin editable, manager read-only, inventory tidak punya akses; outlet nonaktif memaksa read-only.
+- Inventory: kategori, bahan baku (WAC/yield/min stock), satuan & konversi, mutasi stok immutable, pengajuan biaya + approval.
+- Katalog: kategori produk, produk/varian/gambar, modifier group/option/rule/simulasi, resep/BOM + revisi append-only, sales channel & matriks harga per channel, bulk pricing.
+
+## Quick Start (Local Development)
+
+Prasyarat: Docker + Docker Compose. Node.js `^22.18.0 || >=24.12.0` diperlukan untuk menjalankan frontend langsung di host.
+
+```bash
+# dari root repository; siapkan root .env berisi PROJECT_NAME, DB_*, REDIS_PASSWORD
+docker compose up -d
+```
+
+Layanan lokal:
+
+- Backend API: `http://selarasa:8000` (health check `/up`)
+- POS: `http://selarasa:5173`
+- Back Office: `http://selarasa:5174`
+- Backend test container: `http://127.0.0.1:8001`
+
+Perintah backend (dari `backend/`):
+
+```bash
+composer test                         # config:clear + full Pest
+./vendor/bin/pest tests/Feature/...   # satu file
+php artisan test --filter=<name>      # satu test
+vendor/bin/pint --test                # cek gaya kode
+vendor/bin/phpstan analyse --no-progress
+```
+
+Perintah frontend (dari `frontend-pos/` atau `frontend-back-office/`):
+
+```bash
+npm install
+npm run dev          # Vite dev server
+npm run lint         # gate read-only: oxlint + eslint, termasuk frontend-shared
+npx vitest run       # unit test sekali jalan
+npm run build        # vue-tsc type-check + vite build
+PLAYWRIGHT_REUSE_SERVER=1 npx playwright test  # E2E (butuh stack berjalan & ter-seed)
+```
+
+---
+
+## Baseline CI — `main @ c7425ec`
+
+Hasil check GitHub Actions terakhir untuk isi yang sama dengan `main @ c7425ec`:
+
+| Check | Hasil |
+|---|---|
+| Backend CI (Pest) | **2400 passed**, 8919 assertions |
+| Frontend POS Vitest | **42 test files, 613 passed** |
+| Frontend POS Playwright E2E | **38 total: 37 passed, 1 skipped** |
+| Frontend Back Office Vitest | **163 test files, 2940 passed** |
+| Frontend Back Office Playwright E2E | **140 passed** |
+| Docker Image Build | **sukses** (build 3 image produksi, tanpa push registry) |
+
+Workflow: `.github/workflows/backend-ci.yml`, `ci-frontend-pos.yml`, `ci-frontend-backoffice.yml`, `docker-build.yml`. `k6` load test hanya dijalankan manual via `workflow_dispatch`.
+
+## Glossary
+
+- **`gross_amount` / nominal kotor transaksi** — total nominal transaksi sebelum komisi, MDR, atau refund. **Bukan laba kotor.** Dipakai pada payload gateway/webhook dan laporan sebagai basis omzet kotor.
+- **`gross_margin` / laba kotor** — `penjualan bersih (setelah komisi/HPP terkait) − HPP`; istilah margin produk, berbeda dari `gross_amount`.
+- **`net_proceeds`** — omzet setelah komisi sales channel; basis food cost/laba kotor pada laporan finansial.
+- **`net_settlement_amount`** — nominal bersih yang disettlekan gateway setelah dikurangi MDR (`amount − mdr_amount`).
+- **`Acquirer QRIS`** — lembaga pemroses QRIS di Midtrans. Nilai yang didukung konfigurasi: `gopay` (default) atau `airpay shopee` (`PAYMENT_MIDTRANS_ACQUIRER`). Dukungan partial refund bergantung acquirer; flag `supportsPartialRefundApi()` dan `supportsIdempotentRefundRetry()` saat ini sengaja tetap `false` sampai keputusan terpisah.
+- **`captured_unsettled`** — dana sudah masuk di provider tetapi order belum bisa dibuat (nominal mismatch, shortfall stok, varian nonaktif, atau late capture). Ditangani admin melalui antrean Back Office.
+- **Opname & Penyesuaian** — tab laporan inventory (`/reports/inventory?tab=opname`) yang merangkum mutasi `ADJUSTMENT`/`MANUAL_ADJUST`. Ini **bukan** modul sesi hitung fisik (`stock_opnames` belum ada; direncanakan untuk Inventory v2).
+- **Status Gateway saat ini** — fitur Fase 3 sudah tersedia di kode, tetapi `gateway_enabled` default `false` dan flag refund konservatif; aktivasi produksi mengikuti checklist di `docs/deployment.md`.

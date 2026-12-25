@@ -12,8 +12,8 @@ import { clearBackendCache, loginAs, uniqueSuffix } from './helpers/session';
  *   4. role inventory hanya bisa membaca (tanpa rupiah dan tanpa aksi tulis)
  *   5. grup yang masih terpasang tidak bisa dihapus (409), lalu dilepas dan dihapus
  *
- * Semua data dibuat sendiri lewat UI dengan sufiks unik; bahan dan satuan
- * untuk rule memakai data seeder (RM-ST-004 White Granulated Sugar).
+ * Semua data dibuat sendiri lewat UI dengan sufiks unik, termasuk bahan
+ * khusus rule (tidak bergantung pada urutan/pagination material seeder).
  *
  * Angka dipilih agar hasilnya bersih:
  *   harga varian Rp 50.000, delta outlet Oat Milk Rp 4.000 -> Rp 54.000
@@ -40,8 +40,9 @@ const TEMPLATE_DELTA = 3_000;
 const OUTLET_DELTA = 4_000;
 const EXPECTED_OUTLET_PRICE = PRODUCT_PRICE + OUTLET_DELTA;
 
-/** Bahan seeder, dipakai sebagai target rule REMOVE (tanpa qty/satuan). */
-const RULE_MATERIAL_SKU = 'RM-ST-004';
+/** Material khusus test, dipakai sebagai target rule REMOVE (tanpa qty/satuan). */
+const RULE_MATERIAL_SKU = `RM-MOD-${RUN}`;
+const RULE_MATERIAL_NAME = `Bahan Rule ${RUN}`;
 
 /** Format rupiah id-ID (mis. "Rp 54.000") sebagai regex agar spasi NBSP aman. */
 const rupiah = (value: number): RegExp =>
@@ -81,6 +82,70 @@ const selectOptionContaining = async (select: Locator, text: string): Promise<st
 
   await select.selectOption(value);
   return value;
+};
+
+const selectUnitByCode = async (select: Locator, code: string): Promise<string> => {
+  let value = '';
+
+  await expect(async () => {
+    value = await select.evaluate((el, wanted) => {
+      const options = Array.from((el as HTMLSelectElement).options);
+      const match = options.find(
+        (option) =>
+          option.value !== '' &&
+          (option.textContent ?? '').trim().split(/\s+/)[0] === wanted,
+      );
+      return match?.value ?? '';
+    }, code);
+    expect(value).not.toBe('');
+  }).toPass({ timeout: 15000 });
+
+  await select.selectOption(value);
+  return value;
+};
+
+const formModal = (page: Page): Locator => page.locator('.fixed.inset-0.z-50').first();
+
+/** Material khusus test rule, selalu berada di halaman terbaru lookup. */
+const createRuleMaterial = async (page: Page): Promise<void> => {
+  await page.goto('/inventory/materials', { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Add Material' }).click();
+
+  const modal = formModal(page);
+  await expect(modal.getByRole('heading', { name: 'Add New Material' })).toBeVisible({
+    timeout: 10000,
+  });
+
+  await modal.locator('input[placeholder="RM-0012-APF"]').fill(RULE_MATERIAL_SKU);
+  await modal.locator('input[placeholder="e.g., Fresh Milk UHT"]').fill(RULE_MATERIAL_NAME);
+  await modal.locator('input[placeholder="5.00"]').fill('0');
+
+  const categorySelect = modal
+    .locator('select')
+    .filter({ has: page.locator('option', { hasText: '-- Select Category --' }) })
+    .first();
+  await selectOptionContaining(categorySelect, 'Staples');
+
+  const legacyUnitSelect = modal
+    .locator('select')
+    .filter({ has: page.locator('option[value="gr"]') })
+    .first();
+  await legacyUnitSelect.selectOption('gr');
+
+  const baseUnitSelect = modal.locator('#material-base-unit');
+  await selectUnitByCode(baseUnitSelect, 'G');
+
+  await modal.locator('#material-yield').fill('100');
+
+  const createResponse = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname.endsWith('/backoffice/inventory/materials') &&
+      r.request().method() === 'POST',
+  );
+  await modal.getByRole('button', { name: 'Create Material' }).click();
+  expect((await createResponse).status()).toBe(201);
+
+  await dismissSuccess(page, 'Material Created');
 };
 
 // ==========================================================
@@ -198,6 +263,7 @@ test.beforeAll(async ({ browser }) => {
     await loginAs(page, 'admin');
     await createMenuCategory(page, MENU_CATEGORY);
     await createProduct(page);
+    await createRuleMaterial(page);
   } finally {
     await context.close();
   }
@@ -293,7 +359,9 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
     await expect(rulesDialog).toBeVisible({ timeout: 15000 });
     await expect(rulesDialog.getByText('No rules yet')).toBeVisible({ timeout: 15000 });
 
-    await rulesDialog.getByRole('button', { name: /Add rule/ }).click();
+    const addRuleButton = rulesDialog.getByRole('button', { name: /Add rule/ });
+    await expect(addRuleButton).toBeEnabled({ timeout: 15000 });
+    await addRuleButton.click();
     await selectOptionContaining(
       rulesDialog.locator('select[aria-label="Target material"]'),
       RULE_MATERIAL_SKU,

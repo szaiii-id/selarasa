@@ -29,6 +29,8 @@ export const useModifierSimulationStore = defineStore('modifierSimulation', () =
   const isLoading = ref<boolean>(false);
   const errorMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+  const isLoadingLookups = ref<boolean>(false);
+  const lookupError = ref<string | null>(null);
 
   const clearErrors = (): void => {
     errorMessage.value = null;
@@ -63,6 +65,54 @@ export const useModifierSimulationStore = defineStore('modifierSimulation', () =
       units.value = response.data.data;
     } catch (error: unknown) {
       handleError(error, 'Failed to fetch units.');
+    }
+  };
+
+  /**
+   * Rule-editor lookups: load materials and units together, expose explicit
+   * loading/error state so the dialog can disable Add rule and offer Retry.
+   */
+  const fetchLookups = async (force = false): Promise<boolean> => {
+    const shouldFetchMaterials = force || materials.value.length === 0;
+    const shouldFetchUnits = force || units.value.length === 0;
+
+    if (!shouldFetchMaterials && !shouldFetchUnits) {
+      lookupError.value = null;
+      return true;
+    }
+
+    isLoadingLookups.value = true;
+    lookupError.value = null;
+
+    try {
+      const results = await Promise.allSettled([
+        shouldFetchMaterials
+          ? modifierApi.getMaterials({ per_page: 100 }).then((response) => {
+              materials.value = response.data.data;
+            })
+          : Promise.resolve(),
+        shouldFetchUnits
+          ? modifierApi.getUnits({ all: 'true' }).then((response) => {
+              units.value = response.data.data;
+            })
+          : Promise.resolve(),
+      ]);
+
+      const failed = results.find(
+        (result): result is PromiseRejectedResult => result.status === 'rejected',
+      );
+
+      if (failed) {
+        lookupError.value = getErrorMessage(failed.reason, 'Failed to load recipe rule lookups.');
+        return false;
+      }
+
+      return true;
+    } catch (error: unknown) {
+      lookupError.value = getErrorMessage(error, 'Failed to load recipe rule lookups.');
+      return false;
+    } finally {
+      isLoadingLookups.value = false;
     }
   };
 
@@ -116,9 +166,12 @@ export const useModifierSimulationStore = defineStore('modifierSimulation', () =
     isLoading,
     errorMessage,
     validationErrors,
+    isLoadingLookups,
+    lookupError,
     clearErrors,
     fetchMaterials,
     fetchUnits,
+    fetchLookups,
     fetchVariants,
     simulate,
     reset,

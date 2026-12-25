@@ -2,6 +2,7 @@
 
 use App\Contracts\Payments\GatewayClientInterface;
 use App\DTOs\Payment\GatewayStatusResult;
+use App\Enums\Role;
 use App\Models\CashierShift;
 use App\Models\OpenBill;
 use App\Models\OpenBillGroup;
@@ -14,6 +15,8 @@ use App\Models\PaymentEventDispatch;
 use App\Models\PaymentIntent;
 use App\Models\PaymentMdrRate;
 use App\Models\StockMovement;
+use App\Models\User;
+use App\Models\UserOutlet;
 use App\Services\Dining\OpenBillService;
 use App\Services\Shift\ShiftReconciliationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -592,6 +595,25 @@ describe('Open Bill intent blockers and settlement', function () {
             ->and(Order::query()->count())->toBe(0);
     });
 
+    it('keeps Open Bill mutations blocked while a captured_unsettled intent is unresolved', function () {
+        $bill = ($this->makeOpenBill)();
+        $created = ($this->createOpenBillIntent)($bill)->assertCreated();
+        $intent = PaymentIntent::query()->where('uuid', $created->json('data.uuid'))->firstOrFail();
+
+        payFlowWebhookRequest($this, payFlowCapturedPayload($intent, ['gross_amount' => '24000.00']))
+            ->assertOk();
+
+        expect($intent->fresh()->status)->toBe(PaymentIntent::STATUS_CAPTURED_UNSETTLED)
+            ->and($intent->fresh()->unsettled_resolved_at)->toBeNull();
+
+        $this->postJson("/api/v1/pos/open-bills/{$bill->id}/items", [
+            'expected_version' => $bill->fresh()->version,
+            'variant_id' => $this->variant->id,
+            'quantity' => 1,
+        ])->assertStatus(409)
+            ->assertJsonPath('code', 'payment_unsettled_exists');
+    });
+
     it('lazily expires a pending intent and releases the Open Bill blocker', function () {
         $bill = ($this->makeOpenBill)();
         $created = ($this->createOpenBillIntent)($bill)->assertCreated();
@@ -649,6 +671,75 @@ describe('shift close guard and post-close settlement', function () {
             ->and($shift->fresh()->status)->toBe(CashierShift::STATUS_CLOSED);
 
         $this->travelBack();
+    });
+
+    it('allows cashier close when only a direct captured_unsettled intent exists', function () {
+        $created = ($this->createDirectIntent)()->assertCreated();
+        $intent = PaymentIntent::query()->where('uuid', $created->json('data.uuid'))->firstOrFail();
+
+        payFlowWebhookRequest($this, payFlowCapturedPayload($intent, ['gross_amount' => '24000.00']))
+            ->assertOk();
+
+        $intent->refresh();
+        expect($intent->status)->toBe(PaymentIntent::STATUS_CAPTURED_UNSETTLED)
+            ->and($intent->unsettled_reason)->toBe('amount_mismatch');
+
+        $shift = $this->cashierShift->fresh();
+
+        $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->postJson("/api/v1/pos/shifts/{$shift->id}/close", [
+                'expected_version' => $shift->version,
+                'closing_balance' => '500000.00',
+                'pin_code' => '123456',
+            ])
+            ->assertOk();
+        $this->flushHeaders();
+
+        expect($shift->fresh()->status)->toBe(CashierShift::STATUS_CLOSED)
+            ->and($intent->fresh()->cashier_shift_id)->toBe($shift->id);
+    });
+
+    it('keeps a pending intent on the same shift across handover and lets the receiver read and cancel it', function () {
+        $created = ($this->createDirectIntent)()->assertCreated();
+        $intent = PaymentIntent::query()->where('uuid', $created->json('data.uuid'))->firstOrFail();
+        $receiver = User::factory()->create([
+            'role' => Role::Cashier->value,
+            'is_active' => true,
+            'pin_code' => Hash::make('123456'),
+        ]);
+        UserOutlet::factory()->create([
+            'user_id' => $receiver->id,
+            'outlet_id' => $this->outlet->id,
+            'is_primary' => true,
+        ]);
+
+        $shift = $this->cashierShift->fresh();
+
+        $this->postJson("/api/v1/pos/shifts/{$shift->id}/handover", [
+            'to_user_id' => $receiver->id,
+            'pin_code' => '123456',
+            'to_user_pin' => '123456',
+            'amount_counted' => '500000.00',
+            'notes' => 'Handover with pending payment intent',
+        ])->assertOk();
+
+        expect($shift->fresh()->user_id)->toBe($receiver->id)
+            ->and($intent->fresh()->cashier_shift_id)->toBe($shift->id)
+            ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_PENDING);
+
+        Sanctum::actingAs($receiver);
+
+        $this->getJson("/api/v1/pos/payment-intents/{$intent->uuid}")
+            ->assertOk()
+            ->assertJsonPath('data.uuid', $intent->uuid)
+            ->assertJsonPath('data.status', 'pending');
+
+        $this->postJson("/api/v1/pos/payment-intents/{$intent->uuid}/cancel")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+
+        expect($intent->fresh()->cashier_shift_id)->toBe($shift->id)
+            ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_CANCELLED);
     });
 
     it('settles after shift close with settled_after_shift_close and excludes it from Z-report', function () {

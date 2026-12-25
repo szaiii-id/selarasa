@@ -100,4 +100,57 @@ describe('useModifierSimulationStore', () => {
       { id: 20, product_id: 2, product_name: 'Americano', name: 'Large', sku: 'AME-L' },
     ]);
   });
+
+  it('fetchLookups() toggles loading state and loads materials and units', async () => {
+    const store = useModifierSimulationStore();
+    let resolveMaterials: ((value: { data: { data: unknown[] } }) => void) | undefined;
+    const materialsPromise = new Promise<{ data: { data: unknown[] } }>((resolve) => {
+      resolveMaterials = resolve;
+    });
+
+    vi.mocked(modifierApi.getMaterials).mockReturnValueOnce(materialsPromise as never);
+    vi.mocked(modifierApi.getUnits).mockResolvedValueOnce({
+      data: { data: [{ id: 1, code: 'G', name: 'Gram', dimension: 'mass', is_active: true }] },
+    } as never);
+
+    const pending = store.fetchLookups();
+
+    expect(store.isLoadingLookups).toBe(true);
+    expect(store.lookupError).toBeNull();
+
+    resolveMaterials?.({
+      data: {
+        data: [{ id: 10, name: 'Sugar', sku: 'RM-SUGAR', base_unit_id: 1, is_active: true }],
+      },
+    });
+
+    await expect(pending).resolves.toBe(true);
+    expect(store.isLoadingLookups).toBe(false);
+    expect(store.lookupError).toBeNull();
+    expect(store.materials).toHaveLength(1);
+    expect(store.units).toHaveLength(1);
+  });
+
+  it('fetchLookups() exposes lookupError and supports forced retry', async () => {
+    const store = useModifierSimulationStore();
+
+    vi.mocked(modifierApi.getMaterials).mockRejectedValueOnce(new Error('network down'));
+    vi.mocked(modifierApi.getUnits).mockResolvedValueOnce({ data: { data: [] } } as never);
+
+    await expect(store.fetchLookups()).resolves.toBe(false);
+    expect(store.isLoadingLookups).toBe(false);
+    expect(store.lookupError).toBeTruthy();
+
+    vi.mocked(modifierApi.getMaterials).mockResolvedValueOnce({
+      data: { data: [{ id: 10, name: 'Sugar', sku: 'RM-SUGAR', base_unit_id: 1, is_active: true }] },
+    } as never);
+    vi.mocked(modifierApi.getUnits).mockResolvedValueOnce({
+      data: { data: [{ id: 1, code: 'G', name: 'Gram', dimension: 'mass', is_active: true }] },
+    } as never);
+
+    await expect(store.fetchLookups(true)).resolves.toBe(true);
+    expect(store.lookupError).toBeNull();
+    expect(store.materials).toHaveLength(1);
+    expect(store.units).toHaveLength(1);
+  });
 });

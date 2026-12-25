@@ -94,6 +94,13 @@ describe('MidtransCoreApiClient capability flags', function () {
 
 describe('MidtransCoreApiClient charge', function () {
 
+    it('keeps explicit bounded HTTP connect and total timeouts', function () {
+        $reflection = new ReflectionClass(MidtransCoreApiClient::class);
+
+        expect($reflection->getReflectionConstant('TIMEOUT_SECONDS')?->getValue())->toBe(15)
+            ->and($reflection->getReflectionConstant('CONNECT_TIMEOUT_SECONDS')?->getValue())->toBe(5);
+    });
+
     it('creates a QRIS charge with Core API payload and maps the response', function () {
         $fixture = midtransFixture('qris_charge_response.json');
         Http::fake([

@@ -10,21 +10,31 @@ import type {
   ModifierRulesResponse,
 } from '../types/modifier';
 
-const props = defineProps<{
-  isOpen: boolean;
-  isLoading: boolean;
-  option: ModifierOption | null;
-  rulesResponse: ModifierRulesResponse | null;
-  materials: ModifierLookupMaterial[];
-  units: ModifierLookupUnit[];
-  errors: Record<string, string[]>;
-  generalError: string | null;
-  readonly?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    isOpen: boolean;
+    isLoading: boolean;
+    option: ModifierOption | null;
+    rulesResponse: ModifierRulesResponse | null;
+    materials: ModifierLookupMaterial[];
+    units: ModifierLookupUnit[];
+    errors: Record<string, string[]>;
+    generalError: string | null;
+    readonly?: boolean;
+    isLoadingLookups?: boolean;
+    lookupError?: string | null;
+  }>(),
+  {
+    readonly: false,
+    isLoadingLookups: false,
+    lookupError: null,
+  },
+);
 
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'save', payload: { expectedVersion: number; rules: ModifierRulePayload[] }): void;
+  (e: 'retry-lookups'): void;
 }>();
 
 const titleId = useId();
@@ -118,6 +128,12 @@ const canSave = computed(
     rows.value.every(isRowValid) &&
     duplicateTargets.value.size === 0,
 );
+
+const canAddRule = computed(
+  () => rows.value.length < MAX_RULES && !props.isLoadingLookups && !props.lookupError,
+);
+
+const lookupsDisabled = computed(() => Boolean(props.isLoadingLookups || props.lookupError));
 
 const onActionChange = (row: DraftRule): void => {
   if (row.action === 'REMOVE') {
@@ -249,6 +265,29 @@ const handleClose = () => {
               {{ errors.rules[0] }}
             </div>
 
+            <div
+              v-if="isLoadingLookups"
+              role="status"
+              class="p-3 rounded-xl bg-info/10 border border-info/20 text-xs text-info"
+            >
+              Loading materials and units...
+            </div>
+
+            <div
+              v-else-if="lookupError"
+              role="alert"
+              class="p-3 rounded-xl bg-error/10 border border-error/20 text-xs text-error flex flex-wrap items-center justify-between gap-3"
+            >
+              <span>{{ lookupError }}</span>
+              <button
+                type="button"
+                class="px-3 py-1.5 rounded-lg border border-error/30 font-semibold hover:bg-error/10"
+                @click="emit('retry-lookups')"
+              >
+                Retry
+              </button>
+            </div>
+
             <p v-if="rows.length === 0" class="text-sm text-text-secondary py-6 text-center">
               No rules yet. This option only changes the price delta.
             </p>
@@ -296,7 +335,7 @@ const handleClose = () => {
                   <select
                     v-model="row.target_raw_material_id"
                     aria-label="Target material"
-                    :disabled="readonly"
+                    :disabled="readonly || lookupsDisabled"
                     class="mt-1 w-full px-3 py-2 rounded-lg bg-white/70 border text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                     :class="
                       rowError(index, 'target_raw_material_id') || duplicateTargets.has(Number(row.target_raw_material_id))
@@ -328,7 +367,7 @@ const handleClose = () => {
                   <select
                     v-model="row.replacement_raw_material_id"
                     aria-label="Replacement material"
-                    :disabled="readonly"
+                    :disabled="readonly || lookupsDisabled"
                     class="mt-1 w-full px-3 py-2 rounded-lg bg-white/70 border text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                     :class="rowError(index, 'replacement_raw_material_id') ? 'border-error' : 'border-white/70'"
                   >
@@ -375,7 +414,7 @@ const handleClose = () => {
                   <select
                     v-model="row.unit_id"
                     aria-label="Rule unit"
-                    :disabled="readonly"
+                    :disabled="readonly || lookupsDisabled"
                     class="mt-1 w-full px-3 py-2 rounded-lg bg-white/70 border text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                     :class="rowError(index, 'unit_id') ? 'border-error' : 'border-white/70'"
                   >
@@ -396,8 +435,8 @@ const handleClose = () => {
             <button
               v-if="!readonly"
               type="button"
-              :disabled="rows.length >= MAX_RULES"
-              class="w-full px-5 py-2.5 rounded-xl border border-dashed border-custom-border text-sm font-semibold hover:bg-white/60 transition disabled:opacity-40"
+              :disabled="!canAddRule"
+              class="w-full px-5 py-2.5 rounded-xl border border-dashed border-custom-border text-sm font-semibold hover:bg-white/60 transition disabled:opacity-40 disabled:cursor-not-allowed"
               @click="addRule"
             >
               + Add rule

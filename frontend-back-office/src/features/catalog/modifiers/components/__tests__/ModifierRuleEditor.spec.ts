@@ -148,6 +148,29 @@ describe('ModifierRuleEditor.vue', () => {
     expect(wrapper.find('select[aria-label="Rule unit"]').exists()).toBe(true);
   });
 
+  it('show loading state and disables Add rule while lookups are loading', () => {
+    const wrapper = mountEditor({ isLoadingLookups: true });
+
+    expect(wrapper.text()).toContain('Loading materials and units...');
+
+    const addRule = wrapper.findAll('button').find((button) => button.text().includes('Add rule'))!;
+    expect(addRule.attributes('disabled')).toBeDefined();
+  });
+
+  it('shows lookup error, disables Add rule, and emits retry', async () => {
+    const wrapper = mountEditor({ lookupError: 'Failed to load recipe rule lookups.' });
+
+    expect(wrapper.text()).toContain('Failed to load recipe rule lookups.');
+
+    const addRule = wrapper.findAll('button').find((button) => button.text().includes('Add rule'))!;
+    expect(addRule.attributes('disabled')).toBeDefined();
+
+    const retry = wrapper.findAll('button').find((button) => button.text() === 'Retry')!;
+    await retry.trigger('click');
+
+    expect(wrapper.emitted('retry-lookups')).toHaveLength(1);
+  });
+
   it('keeps save disabled while a rule is incomplete', async () => {
     const wrapper = mountEditor({
       rulesResponse: rulesResponse([

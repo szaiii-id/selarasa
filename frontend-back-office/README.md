@@ -1,48 +1,27 @@
-# frontend-inventory
+# SelaRasa Back Office (`frontend-back-office`)
 
-This template should help get you started developing with Vue 3 in Vite.
+SPA Vue 3 + TypeScript untuk **admin, manager, dan staf inventory**: operasional outlet, user, shift, order, dining/Open Bill, pembayaran gateway, laporan, katalog, dan gudang. Lihat [`README.md`](../README.md) di root untuk gambaran lengkap aplikasi, role, modul, dan glossary; arsitektur ada di [`docs/architecture.md`](../docs/architecture.md).
 
-## Recommended IDE Setup
+## Menjalankan
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+Prasyarat Node.js `^22.18.0 || >=24.12.0`. Dari root repository, `docker compose up -d` menjalankan Back Office di `http://selarasa:5174` beserta backend dan database.
 
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
+```bash
+cd frontend-back-office
 npm install
+npm run dev      # Vite dev server
+npm run lint     # read-only gate: oxlint + eslint (termasuk frontend-shared)
+npx vitest run   # unit test
+npm run build    # vue-tsc type-check + vite build
 ```
 
-### Compile and Hot-Reload for Development
+## E2E
 
-```sh
-npm run dev
+Butuh full Docker stack berjalan dan ter-seed:
+
+```bash
+PLAYWRIGHT_REUSE_SERVER=1 npx playwright test
+# satu spec: npx playwright test e2e/10-modifier.spec.ts
 ```
 
-### Type-Check, Compile and Minify for Production
-
-```sh
-npm run build
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+Konfigurasi Playwright membaca `PLAYWRIGHT_BASE_URL`, `PLAYWRIGHT_API_URL`, dan `PLAYWRIGHT_BROWSER_PATH` (default lokal memakai Brave; CI memakai Chromium headless).
