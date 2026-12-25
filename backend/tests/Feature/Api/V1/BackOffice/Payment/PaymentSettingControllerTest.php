@@ -85,4 +85,75 @@ describe('payment settings access', function () {
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['cash_rounding_mode', 'max_split_payments']);
     });
+
+    it('configures dynamic gateway fields with versioning', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->putJson($this->url, ($this->payload)([
+            'gateway_enabled' => true,
+            'gateway_provider' => 'midtrans',
+            'credential_profile_key' => 'midtrans_default',
+            'qris_mode' => 'both',
+            'qris_expiry_seconds' => 600,
+        ]))
+            ->assertOk()
+            ->assertJsonPath('data.gateway_enabled', true)
+            ->assertJsonPath('data.gateway_provider', 'midtrans')
+            ->assertJsonPath('data.credential_profile_key', 'midtrans_default')
+            ->assertJsonPath('data.qris_mode', 'both')
+            ->assertJsonPath('data.qris_expiry_seconds', 600)
+            ->assertJsonPath('data.version', 1);
+
+        // Disabling the gateway while still in dynamic_gateway mode is rejected.
+        $this->putJson($this->url, ($this->payload)([
+            'expected_version' => 1,
+            'gateway_enabled' => false,
+            'qris_mode' => 'dynamic_gateway',
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['qris_mode']);
+    });
+
+    it('rejects mismatched profiles, incomplete gateway config and sandbox in production', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->putJson($this->url, ($this->payload)([
+            'gateway_enabled' => true,
+            'gateway_provider' => 'sandbox',
+            'credential_profile_key' => 'midtrans_default',
+            'qris_mode' => 'manual_static',
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['credential_profile_key']);
+
+        $this->putJson($this->url, ($this->payload)([
+            'gateway_enabled' => true,
+            'gateway_provider' => 'midtrans',
+            'credential_profile_key' => 'missing_profile',
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['credential_profile_key']);
+
+        $this->putJson($this->url, ($this->payload)([
+            'gateway_enabled' => true,
+            'gateway_provider' => 'midtrans',
+            'credential_profile_key' => 'midtrans_default',
+            'qris_mode' => 'dynamic_gateway',
+            'enabled_payment_methods' => ['cash'],
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['qris_mode']);
+
+        $this->putJson($this->url, ($this->payload)([
+            'gateway_enabled' => false,
+            'qris_mode' => 'manual_static',
+            'qris_expiry_seconds' => 30,
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['qris_expiry_seconds']);
+
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'production';
+
+        try {
+            $this->putJson($this->url, ($this->payload)([
+                'gateway_enabled' => true,
+                'gateway_provider' => 'sandbox',
+                'credential_profile_key' => 'sandbox_default',
+                'qris_mode' => 'manual_static',
+            ]))->assertUnprocessable()->assertJsonPath('code', 'sandbox_forbidden_in_production');
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+    });
 });

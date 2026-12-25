@@ -23,6 +23,8 @@ final class PaymentGatewayValidationException extends UnprocessableEntityHttpExc
 
     public const CODE_UNSETTLED_MUST_BE_FULL = 'unsettled_refund_must_be_full';
 
+    public const CODE_MDR_RATE_OVERLAP = 'mdr_rate_overlap';
+
     private function __construct(
         private readonly string $errorCode,
         string $message,
@@ -64,6 +66,15 @@ final class PaymentGatewayValidationException extends UnprocessableEntityHttpExc
             self::CODE_UNSETTLED_MUST_BE_FULL,
             'A captured-unsettled payment can only be refunded for its full captured amount.',
             ['amount' => ['A captured-unsettled payment can only be refunded for its full captured amount.']],
+        );
+    }
+
+    public static function mdrRateOverlap(): self
+    {
+        return new self(
+            self::CODE_MDR_RATE_OVERLAP,
+            'The MDR rate overlaps another rate with the same scope, provider, method, amount tier and effective period.',
+            ['min_amount' => ['The MDR rate overlaps an existing effective rate tier.']],
         );
     }
 

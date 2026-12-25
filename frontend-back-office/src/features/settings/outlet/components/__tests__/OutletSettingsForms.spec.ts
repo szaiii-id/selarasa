@@ -58,6 +58,11 @@ const paymentSetting = {
   require_reference_for_edc: false,
   require_reference_for_transfer: true,
   max_split_payments: 3,
+  gateway_enabled: false,
+  gateway_provider: null,
+  credential_profile_key: null,
+  qris_mode: 'manual_static' as const,
+  qris_expiry_seconds: 300,
   version: 4,
   updated_by: 'Admin Sela',
   updated_at: '2026-12-20T10:00:00+00:00',
@@ -219,9 +224,69 @@ describe('Unified outlet settings forms', () => {
       require_reference_for_edc: false,
       require_reference_for_transfer: true,
       max_split_payments: 3,
+      gateway_enabled: false,
+      gateway_provider: null,
+      credential_profile_key: null,
+      qris_mode: 'manual_static',
+      qris_expiry_seconds: 300,
       expected_version: 4,
     });
     expect(wrapper.text()).toContain('Tersimpan.');
+  });
+
+  it('configures dynamic gateway fields and shows server validation errors', async () => {
+    const wrapper = mount(PaymentSettingsForm, {
+      props: { canEdit: true, outletInactive: false },
+    });
+    await flushPromises();
+
+    await wrapper.find('#payment-gateway-enabled').setValue(true);
+    await wrapper.find('#payment-gateway-provider').setValue('midtrans');
+    await wrapper.find('#payment-credential-profile-key').setValue('midtrans_default');
+    await wrapper.find('#payment-qris-mode').setValue('both');
+    await wrapper.find('#payment-qris-expiry-seconds').setValue(600);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(shiftApi.updatePaymentSettings).toHaveBeenCalledWith({
+      cash_rounding_mode: 'nearest_100',
+      enabled_payment_methods: ['cash', 'qris', 'bank_transfer'],
+      require_reference_for_edc: false,
+      require_reference_for_transfer: true,
+      max_split_payments: 3,
+      gateway_enabled: true,
+      gateway_provider: 'midtrans',
+      credential_profile_key: 'midtrans_default',
+      qris_mode: 'both',
+      qris_expiry_seconds: 600,
+      expected_version: 4,
+    });
+
+    vi.mocked(shiftApi.updatePaymentSettings).mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: {
+          code: 'gateway_disabled',
+          errors: { qris_mode: ['Dynamic QRIS mode requires gateway_enabled and qris in enabled_payment_methods.'] },
+        },
+      },
+    });
+    await wrapper.find('#payment-qris-mode').setValue('dynamic_gateway');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Dynamic QRIS mode requires gateway_enabled');
+  });
+
+  it('disables gateway inputs for managers and inactive outlets', async () => {
+    const wrapper = mount(PaymentSettingsForm, {
+      props: { canEdit: false, outletInactive: false },
+    });
+    await flushPromises();
+
+    expect(wrapper.find<HTMLInputElement>('#payment-gateway-enabled').element.disabled).toBe(true);
+    expect(wrapper.find<HTMLSelectElement>('#payment-qris-mode').element.disabled).toBe(true);
+    expect(wrapper.find<HTMLInputElement>('#payment-credential-profile-key').element.disabled).toBe(true);
   });
 
   it('keeps payment settings read-only for managers', async () => {

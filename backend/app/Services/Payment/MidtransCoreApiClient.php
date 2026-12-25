@@ -283,8 +283,7 @@ final class MidtransCoreApiClient implements GatewayClientInterface
             );
         }
 
-        if (in_array($statusCode, ['412', '414'], true)
-            || ($httpStatus >= 400 && $httpStatus < 500 && $httpStatus !== 429)) {
+        if (in_array($statusCode, ['412', '414'], true) || $httpStatus >= 400) {
             return new RefundResult(
                 status: RefundResult::STATUS_FAILED,
                 failureCode: 'midtrans_'.$statusCode,

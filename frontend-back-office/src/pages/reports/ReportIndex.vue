@@ -48,6 +48,12 @@ const applyRange = (filters: ReportFilters): void => {
   void load();
 };
 
+const paymentMethodLabel = (method: string): string => {
+  if (method === 'qris_manual') return 'QRIS Manual';
+  if (method === 'qris_gateway') return 'QRIS Gateway';
+  return method.toUpperCase();
+};
+
 const tabs: Array<{ value: Tab; label: string }> = [
   { value: 'sales', label: 'Penjualan & Kanal' },
   { value: 'products', label: 'Produk & Margin' },
@@ -178,8 +184,8 @@ const tabs: Array<{ value: Tab; label: string }> = [
               <tr><th class="py-1">Metode</th><th class="text-right">Order</th><th class="text-right">Nominal</th><th class="text-right">Diterima</th><th class="text-right">Kembalian</th></tr>
             </thead>
             <tbody>
-              <tr v-for="payment in store.sales.by_payment_method" :key="payment.payment_method" class="border-t border-custom-border/50">
-                <td class="py-1.5 font-semibold uppercase">{{ payment.payment_method }}</td>
+              <tr v-for="payment in store.sales.by_payment_method" :key="`${payment.payment_method}-${payment.provider_group ?? 'manual'}`" class="border-t border-custom-border/50">
+                <td class="py-1.5 font-semibold uppercase">{{ paymentMethodLabel(payment.payment_method) }}</td>
                 <td class="text-right tabular-nums">{{ payment.tender_count }}</td>
                 <td class="text-right tabular-nums">{{ formatReportMoney(payment.amount_total) }}</td>
                 <td class="text-right tabular-nums">{{ formatReportMoney(payment.cash_received) }}</td>
@@ -198,6 +204,99 @@ const tabs: Array<{ value: Tab; label: string }> = [
           </div>
         </section>
       </div>
+
+      <section
+        v-if="store.sales.payment_views"
+        class="space-y-3"
+        data-testid="payment-perspectives"
+      >
+        <div class="grid gap-4 xl:grid-cols-2">
+          <div class="rounded-2xl border border-white/60 bg-white/40 p-5" data-testid="order-revenue-view">
+            <h2 class="mb-1 text-sm font-bold">Order / Revenue View</h2>
+            <p class="mb-3 text-[10px] text-text-secondary">
+              Sumber order_payments captured pada order completed; refund tidak menggerus kanal.
+            </p>
+            <dl class="space-y-1.5 text-[11px]">
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Kotor tertangkap</dt>
+                <dd class="font-semibold tabular-nums">{{ formatReportMoney(store.sales.payment_views.order_revenue.order_gross_captured) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Refund sukses</dt>
+                <dd class="tabular-nums">− {{ formatReportMoney(store.sales.payment_views.order_revenue.order_refund_succeeded_total) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Refund menunggu</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.order_revenue.order_refund_outstanding_total) }}</dd>
+              </div>
+              <div class="flex justify-between border-t border-custom-border/50 pt-1.5 font-bold">
+                <dt>Net tertagih</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.order_revenue.order_net_collected) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Estimasi MDR</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.order_revenue.mdr_estimated_total) }}</dd>
+              </div>
+              <div class="flex justify-between font-semibold">
+                <dt>Net setelah estimasi MDR</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.order_revenue.net_after_estimated_mdr) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">MDR aktual ter-rekonsiliasi</dt>
+                <dd class="tabular-nums">
+                  {{ store.sales.payment_views.order_revenue.reconciled_actual_mdr_total === null
+                    ? 'Belum ada'
+                    : formatReportMoney(store.sales.payment_views.order_revenue.reconciled_actual_mdr_total) }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="rounded-2xl border border-white/60 bg-white/40 p-5" data-testid="gateway-cashflow-view">
+            <h2 class="mb-1 text-sm font-bold">Gateway Cashflow / Intent View</h2>
+            <p class="mb-3 text-[10px] text-text-secondary">
+              Sumber payment_intents captured (settled, in-flight, captured_unsettled).
+            </p>
+            <dl class="space-y-1.5 text-[11px]">
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Kotor tertangkap</dt>
+                <dd class="font-semibold tabular-nums">{{ formatReportMoney(store.sales.payment_views.gateway_cashflow.intent_gross_captured) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">In-flight (captured)</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.gateway_cashflow.captured_in_flight_total) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Captured unsettled</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.gateway_cashflow.unsettled_captured_total) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Refund sukses</dt>
+                <dd class="tabular-nums">− {{ formatReportMoney(store.sales.payment_views.gateway_cashflow.intent_refund_succeeded_total) }}</dd>
+              </div>
+              <div class="flex justify-between border-t border-custom-border/50 pt-1.5 font-bold">
+                <dt>Net tertagih</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.gateway_cashflow.intent_net_collected) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Refund menunggu</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.gateway_cashflow.intent_refund_outstanding_total) }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-text-secondary">Dana unsettled ditahan</dt>
+                <dd class="tabular-nums">{{ formatReportMoney(store.sales.payment_views.gateway_cashflow.unsettled_net_holding_total) }}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <p class="rounded-2xl border border-white/60 bg-white/40 p-3 text-[11px] text-text-secondary">
+          Arus kas refund periode (informatif, berdasarkan tanggal settlement refund):
+          <strong class="text-text-primary tabular-nums">
+            {{ formatReportMoney(store.sales.payment_views.period_refund_succeeded_total) }}
+          </strong>
+        </p>
+      </section>
     </template>
 
     <!-- ========================================== -->

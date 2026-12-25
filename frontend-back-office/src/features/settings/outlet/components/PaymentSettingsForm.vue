@@ -20,12 +20,29 @@ const roundingModes = [
   { value: 'down_500', label: 'Ke Bawah Rp500' },
 ];
 
+const gatewayProviders = [
+  { value: '', label: '— Belum dipilih —' },
+  { value: 'midtrans', label: 'Midtrans' },
+  { value: 'sandbox', label: 'Sandbox (non-produksi)' },
+];
+
+const qrisModes = [
+  { value: 'manual_static', label: 'QRIS statis manual' },
+  { value: 'dynamic_gateway', label: 'QRIS dinamis gateway' },
+  { value: 'both', label: 'Keduanya' },
+];
+
 const form = ref({
   cash_rounding_mode: 'none',
   enabled_payment_methods: [...methods] as string[],
   require_reference_for_edc: false,
   require_reference_for_transfer: false,
   max_split_payments: 4,
+  gateway_enabled: false,
+  gateway_provider: '' as '' | 'sandbox' | 'midtrans',
+  credential_profile_key: '',
+  qris_mode: 'manual_static' as 'manual_static' | 'dynamic_gateway' | 'both',
+  qris_expiry_seconds: 300,
 });
 
 const outletInactive = computed(
@@ -49,6 +66,11 @@ const syncForm = (): void => {
     require_reference_for_edc: setting.require_reference_for_edc,
     require_reference_for_transfer: setting.require_reference_for_transfer,
     max_split_payments: setting.max_split_payments,
+    gateway_enabled: setting.gateway_enabled ?? false,
+    gateway_provider: setting.gateway_provider ?? '',
+    credential_profile_key: setting.credential_profile_key ?? '',
+    qris_mode: setting.qris_mode ?? 'manual_static',
+    qris_expiry_seconds: setting.qris_expiry_seconds ?? 300,
   };
 };
 
@@ -82,6 +104,8 @@ const save = async (): Promise<void> => {
   saved.value = false;
   const ok = await shiftStore.updatePaymentSettings({
     ...form.value,
+    gateway_provider: form.value.gateway_provider || null,
+    credential_profile_key: form.value.credential_profile_key.trim() || null,
     expected_version: shiftStore.paymentSetting?.version ?? 0,
   });
 
@@ -200,6 +224,90 @@ const save = async (): Promise<void> => {
           <span class="font-semibold">Wajib referensi transfer</span>
         </label>
       </div>
+
+      <fieldset class="space-y-4 rounded-2xl border border-custom-border/70 bg-background/40 p-4">
+        <legend class="px-1 text-[11px] font-bold uppercase tracking-wide text-text-secondary">
+          Gateway QRIS Dinamis
+        </legend>
+
+        <div class="grid gap-4 md:grid-cols-2">
+          <label class="flex items-center gap-2 text-[11px]">
+            <input
+              id="payment-gateway-enabled"
+              v-model="form.gateway_enabled"
+              type="checkbox"
+              :disabled="!editable"
+            />
+            <span class="font-semibold">Aktifkan gateway QRIS</span>
+          </label>
+
+          <label class="text-[11px]">
+            <span class="font-semibold">Mode QRIS</span>
+            <select
+              id="payment-qris-mode"
+              v-model="form.qris_mode"
+              :disabled="!editable"
+              class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-3 py-2 disabled:opacity-60"
+            >
+              <option v-for="mode in qrisModes" :key="mode.value" :value="mode.value">
+                {{ mode.label }}
+              </option>
+            </select>
+            <span v-if="shiftStore.validationErrors.qris_mode" class="mt-1 block text-error">
+              {{ shiftStore.validationErrors.qris_mode[0] }}
+            </span>
+          </label>
+
+          <label class="text-[11px]">
+            <span class="font-semibold">Provider gateway</span>
+            <select
+              id="payment-gateway-provider"
+              v-model="form.gateway_provider"
+              :disabled="!editable"
+              class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-3 py-2 disabled:opacity-60"
+            >
+              <option v-for="provider in gatewayProviders" :key="provider.value" :value="provider.value">
+                {{ provider.label }}
+              </option>
+            </select>
+            <span v-if="shiftStore.validationErrors.gateway_provider" class="mt-1 block text-error">
+              {{ shiftStore.validationErrors.gateway_provider[0] }}
+            </span>
+          </label>
+
+          <label class="text-[11px]">
+            <span class="font-semibold">Kunci profil kredensial (tanpa secret)</span>
+            <input
+              id="payment-credential-profile-key"
+              v-model="form.credential_profile_key"
+              type="text"
+              maxlength="64"
+              placeholder="midtrans_default"
+              :disabled="!editable"
+              class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-3 py-2 disabled:opacity-60"
+            />
+            <span v-if="shiftStore.validationErrors.credential_profile_key" class="mt-1 block text-error">
+              {{ shiftStore.validationErrors.credential_profile_key[0] }}
+            </span>
+          </label>
+
+          <label class="text-[11px]">
+            <span class="font-semibold">Kedaluwarsa QR (60–1800 detik)</span>
+            <input
+              id="payment-qris-expiry-seconds"
+              v-model.number="form.qris_expiry_seconds"
+              type="number"
+              min="60"
+              max="1800"
+              :disabled="!editable"
+              class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-3 py-2 disabled:opacity-60"
+            />
+            <span v-if="shiftStore.validationErrors.qris_expiry_seconds" class="mt-1 block text-error">
+              {{ shiftStore.validationErrors.qris_expiry_seconds[0] }}
+            </span>
+          </label>
+        </div>
+      </fieldset>
 
       <p v-if="outletInactive" class="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
         Outlet nonaktif. Pengaturan pembayaran hanya dapat dibaca.

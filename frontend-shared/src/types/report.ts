@@ -83,11 +83,39 @@ export interface ReportChannelRow {
 
 export interface ReportPaymentRow {
   payment_method: string;
+  source_payment_method?: string;
+  provider_group?: 'manual' | 'gateway';
   tender_count: number;
   amount_total: string;
   voided_tender_count: number;
   cash_received: string;
   change_amount: string;
+}
+
+export interface ReportOrderRevenueView {
+  order_gross_captured: string;
+  order_refund_succeeded_total: string;
+  order_refund_outstanding_total: string;
+  order_net_collected: string;
+  mdr_estimated_total: string;
+  net_after_estimated_mdr: string;
+  reconciled_actual_mdr_total: string | null;
+}
+
+export interface ReportGatewayCashflowView {
+  intent_gross_captured: string;
+  captured_in_flight_total: string;
+  unsettled_captured_total: string;
+  intent_refund_succeeded_total: string;
+  intent_refund_outstanding_total: string;
+  intent_net_collected: string;
+  unsettled_net_holding_total: string;
+}
+
+export interface ReportPaymentViews {
+  order_revenue: ReportOrderRevenueView;
+  gateway_cashflow: ReportGatewayCashflowView;
+  period_refund_succeeded_total: string;
 }
 
 export interface ReportTopVariant {
@@ -146,6 +174,7 @@ export interface SalesReport {
   trend: ReportTrendPoint[];
   by_channel: ReportChannelRow[];
   by_payment_method: ReportPaymentRow[];
+  payment_views?: ReportPaymentViews;
   void_cohort: { voided_cohort_count: number; voided_cohort_total: string };
   post_close_void_activity: PostCloseVoidActivity;
 }

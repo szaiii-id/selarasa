@@ -7,8 +7,11 @@ namespace App\Services\Report;
 use App\DTOs\Report\ReportDateRange;
 use App\Models\CashierShift;
 use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\Outlet;
 use App\Models\OutletIngredient;
+use App\Models\PaymentIntent;
+use App\Models\PaymentRefund;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
@@ -104,6 +107,7 @@ final class ReportQueryService
             'trend' => $this->trend($range, $outletId, $filters),
             'by_channel' => $this->channelBreakdown($range->startUtc, $range->endUtc, $outletId, $filters),
             'by_payment_method' => $this->paymentMethodBreakdown($range->startUtc, $range->endUtc, $outletId, $filters),
+            'payment_views' => $this->paymentViews($range->startUtc, $range->endUtc, $outletId, $filters),
             'void_cohort' => $void,
             'post_close_void_activity' => $this->postCloseVoidActivity($range, $outletId),
         ];
@@ -673,6 +677,7 @@ final class ReportQueryService
             ->where('o.status', Order::STATUS_COMPLETED)
             ->where('o.completed_at', '>=', $start)
             ->where('o.completed_at', '<', $end)
+            ->where('p.payment_status', OrderPayment::STATUS_CAPTURED)
             ->when(
                 isset($filters['channel_id']) && $filters['channel_id'],
                 fn (Builder $query) => $query->where('o.sales_channel_id', (int) $filters['channel_id']),
@@ -682,12 +687,14 @@ final class ReportQueryService
                 fn (Builder $query) => $query->where('p.payment_method', (string) $filters['payment_method']),
             )
             ->groupBy('p.payment_method')
+            ->groupByRaw("CASE WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END")
             ->selectRaw(
-                'p.payment_method,
+                "p.payment_method,
+                 CASE WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END as provider_group,
                  COUNT(p.id) as tender_count,
                  COALESCE(SUM(p.amount), 0) as amount_total,
                  COALESCE(SUM(p.cash_received), 0) as cash_received,
-                 COALESCE(SUM(p.change_amount), 0) as change_amount'
+                 COALESCE(SUM(p.change_amount), 0) as change_amount"
             )
             ->get();
 
@@ -706,19 +713,188 @@ final class ReportQueryService
                 fn (Builder $query) => $query->where('p.payment_method', (string) $filters['payment_method']),
             )
             ->groupBy('p.payment_method')
-            ->selectRaw('p.payment_method, COUNT(p.id) as voided_tender_count')
-            ->pluck('voided_tender_count', 'p.payment_method');
+            ->groupByRaw("CASE WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END")
+            ->selectRaw(
+                "p.payment_method,
+                 CASE WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END as provider_group,
+                 COUNT(p.id) as voided_tender_count"
+            )
+            ->get();
+
+        $voidedMap = [];
+
+        foreach ($voidedCounts as $row) {
+            $voidedMap[$row->payment_method.'|'.$row->provider_group] = (int) $row->voided_tender_count;
+        }
 
         return $rows
-            ->map(fn (object $row): array => [
-                'payment_method' => $row->payment_method,
-                'tender_count' => ReportMath::count($row->tender_count),
-                'amount_total' => ReportMath::money($row->amount_total),
-                'voided_tender_count' => (int) ($voidedCounts[$row->payment_method] ?? 0),
-                'cash_received' => ReportMath::money($row->cash_received),
-                'change_amount' => ReportMath::money($row->change_amount),
-            ])
+            ->map(function (object $row) use ($voidedMap): array {
+                $method = (string) $row->payment_method;
+                $providerGroup = (string) $row->provider_group;
+                $displayMethod = $method === OrderPayment::METHOD_QRIS
+                    ? ($providerGroup === 'gateway' ? 'qris_gateway' : 'qris_manual')
+                    : $method;
+
+                return [
+                    'payment_method' => $displayMethod,
+                    'source_payment_method' => $method,
+                    'provider_group' => $providerGroup,
+                    'tender_count' => ReportMath::count($row->tender_count),
+                    'amount_total' => ReportMath::money($row->amount_total),
+                    'voided_tender_count' => $voidedMap[$method.'|'.$providerGroup] ?? 0,
+                    'cash_received' => ReportMath::money($row->cash_received),
+                    'change_amount' => ReportMath::money($row->change_amount),
+                ];
+            })
             ->all();
+    }
+
+    /**
+     * Two non-negative payment perspectives (PRD-SR-PAY-003 §8.2):
+     * 1. Order/Revenue view from order_payments on completed orders.
+     * 2. Gateway cashflow/intent cohort view from payment_intents.
+     * Plus the informative period refund cashflow total.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    private function paymentViews(CarbonImmutable $start, CarbonImmutable $end, int $outletId, array $filters = []): array
+    {
+        $orderFilters = function (Builder $query) use ($outletId, $start, $end, $filters): void {
+            $query->join('orders as o', 'o.id', '=', 'p.order_id')
+                ->where('o.outlet_id', $outletId)
+                ->where('o.status', Order::STATUS_COMPLETED)
+                ->where('o.completed_at', '>=', $start)
+                ->where('o.completed_at', '<', $end)
+                ->where('p.payment_status', OrderPayment::STATUS_CAPTURED)
+                ->when(
+                    isset($filters['channel_id']) && $filters['channel_id'],
+                    fn (Builder $inner) => $inner->where('o.sales_channel_id', (int) $filters['channel_id']),
+                )
+                ->when(
+                    isset($filters['payment_method']) && $filters['payment_method'],
+                    fn (Builder $inner) => $inner->where('p.payment_method', (string) $filters['payment_method']),
+                );
+        };
+
+        $orderTotalsQuery = DB::table('order_payments as p');
+        $orderFilters($orderTotalsQuery);
+        $orderTotals = $orderTotalsQuery
+            ->selectRaw(
+                'COALESCE(SUM(p.amount), 0) as gross,
+                 COALESCE(SUM(p.mdr_amount), 0) as mdr_estimated'
+            )
+            ->first();
+
+        $orderRefunds = DB::table('payment_refunds as r')
+            ->join('orders as o', 'o.id', '=', 'r.order_id')
+            ->whereNotNull('r.order_id')
+            ->where('r.outlet_id', $outletId)
+            ->where('o.outlet_id', $outletId)
+            ->where('o.status', Order::STATUS_COMPLETED)
+            ->where('o.completed_at', '>=', $start)
+            ->where('o.completed_at', '<', $end)
+            ->when(
+                isset($filters['channel_id']) && $filters['channel_id'],
+                fn (Builder $query) => $query->where('o.sales_channel_id', (int) $filters['channel_id']),
+            )
+            ->selectRaw(
+                "COALESCE(SUM(CASE WHEN r.status = 'succeeded' THEN r.amount ELSE 0 END), 0) as succeeded_total,
+                 COALESCE(SUM(CASE WHEN r.status IN ('requested', 'processing', 'manual_refund_required') THEN r.amount ELSE 0 END), 0) as outstanding_total"
+            )
+            ->first();
+
+        $reconciledQuery = DB::table('order_payments as p');
+        $orderFilters($reconciledQuery);
+        $reconciled = $reconciledQuery
+            ->join('payment_intents as pi', 'pi.id', '=', 'p.payment_intent_id')
+            ->whereNotNull('p.payment_intent_id')
+            ->whereNotNull('pi.actual_mdr_amount')
+            ->selectRaw('COUNT(pi.id) as reconciled_count, COALESCE(SUM(pi.actual_mdr_amount), 0) as actual_mdr_total')
+            ->first();
+
+        $gross = ReportMath::money($orderTotals->gross ?? '0');
+        $estimatedMdr = ReportMath::money($orderTotals->mdr_estimated ?? '0');
+        $refundSucceeded = ReportMath::money($orderRefunds->succeeded_total ?? '0');
+        $refundOutstanding = ReportMath::money($orderRefunds->outstanding_total ?? '0');
+        $netCollected = bcsub($gross, $refundSucceeded, BcMath::SCALE);
+        $netAfterMdr = bcsub($netCollected, $estimatedMdr, BcMath::SCALE);
+        $reconciledCount = (int) ($reconciled->reconciled_count ?? 0);
+
+        $intents = DB::table('payment_intents')
+            ->where('outlet_id', $outletId)
+            ->whereIn('status', [
+                PaymentIntent::STATUS_CAPTURED,
+                PaymentIntent::STATUS_SETTLED,
+                PaymentIntent::STATUS_CAPTURED_UNSETTLED,
+            ])
+            ->where('captured_at', '>=', $start)
+            ->where('captured_at', '<', $end)
+            ->selectRaw(
+                "COALESCE(SUM(captured_amount), 0) as gross_captured,
+                 COALESCE(SUM(CASE WHEN status = 'captured' THEN captured_amount ELSE 0 END), 0) as in_flight_total,
+                 COALESCE(SUM(CASE WHEN status = 'captured_unsettled' THEN captured_amount ELSE 0 END), 0) as unsettled_total"
+            )
+            ->first();
+
+        $intentRefunds = DB::table('payment_refunds as r')
+            ->join('payment_intents as pi', 'pi.id', '=', 'r.payment_intent_id')
+            ->where('pi.outlet_id', $outletId)
+            ->whereIn('pi.status', [
+                PaymentIntent::STATUS_CAPTURED,
+                PaymentIntent::STATUS_SETTLED,
+                PaymentIntent::STATUS_CAPTURED_UNSETTLED,
+            ])
+            ->where('pi.captured_at', '>=', $start)
+            ->where('pi.captured_at', '<', $end)
+            ->selectRaw(
+                "COALESCE(SUM(CASE WHEN r.status = 'succeeded' THEN r.amount ELSE 0 END), 0) as succeeded_total,
+                 COALESCE(SUM(CASE WHEN r.status IN ('requested', 'processing', 'manual_refund_required') THEN r.amount ELSE 0 END), 0) as outstanding_total,
+                 COALESCE(SUM(CASE WHEN r.status = 'succeeded' AND pi.status = 'captured_unsettled' THEN r.amount ELSE 0 END), 0) as unsettled_refunded_total"
+            )
+            ->first();
+
+        $intentGross = ReportMath::money($intents->gross_captured ?? '0');
+        $intentRefundSucceeded = ReportMath::money($intentRefunds->succeeded_total ?? '0');
+        $intentRefundOutstanding = ReportMath::money($intentRefunds->outstanding_total ?? '0');
+        $intentNetCollected = bcsub($intentGross, $intentRefundSucceeded, BcMath::SCALE);
+        $unsettledTotal = ReportMath::money($intents->unsettled_total ?? '0');
+        $unsettledRefunded = ReportMath::money($intentRefunds->unsettled_refunded_total ?? '0');
+        $unsettledHolding = bcsub($unsettledTotal, $unsettledRefunded, BcMath::SCALE);
+
+        $periodRefundSucceeded = DB::table('payment_refunds')
+            ->where('outlet_id', $outletId)
+            ->where('status', PaymentRefund::STATUS_SUCCEEDED)
+            ->whereRaw(
+                'COALESCE(manual_settled_at, succeeded_at) >= ? AND COALESCE(manual_settled_at, succeeded_at) < ?',
+                [$start, $end],
+            )
+            ->selectRaw('COALESCE(SUM(amount), 0) as total')
+            ->value('total');
+
+        return [
+            'order_revenue' => [
+                'order_gross_captured' => $gross,
+                'order_refund_succeeded_total' => $refundSucceeded,
+                'order_refund_outstanding_total' => $refundOutstanding,
+                'order_net_collected' => BcMath::round($netCollected, BcMath::MONEY_SCALE),
+                'mdr_estimated_total' => $estimatedMdr,
+                'net_after_estimated_mdr' => BcMath::round($netAfterMdr, BcMath::MONEY_SCALE),
+                'reconciled_actual_mdr_total' => $reconciledCount > 0
+                    ? ReportMath::money($reconciled->actual_mdr_total ?? '0')
+                    : null,
+            ],
+            'gateway_cashflow' => [
+                'intent_gross_captured' => $intentGross,
+                'captured_in_flight_total' => ReportMath::money($intents->in_flight_total ?? '0'),
+                'unsettled_captured_total' => $unsettledTotal,
+                'intent_refund_succeeded_total' => $intentRefundSucceeded,
+                'intent_refund_outstanding_total' => $intentRefundOutstanding,
+                'intent_net_collected' => BcMath::round($intentNetCollected, BcMath::MONEY_SCALE),
+                'unsettled_net_holding_total' => BcMath::round($unsettledHolding, BcMath::MONEY_SCALE),
+            ],
+            'period_refund_succeeded_total' => ReportMath::money($periodRefundSucceeded ?? '0'),
+        ];
     }
 
     /**

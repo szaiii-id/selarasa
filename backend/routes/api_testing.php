@@ -34,7 +34,9 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
@@ -226,6 +228,24 @@ Route::prefix('v1')->group(function () {
                     Route::put('/settings', [PaymentSettingController::class, 'update'])
                         ->middleware('role:admin')
                         ->name('settings.update');
+
+                    Route::get('/mdr-rates', [MdrRateController::class, 'index'])->name('mdr-rates.index');
+                    Route::post('/mdr-rates', [MdrRateController::class, 'store'])
+                        ->middleware('role:admin')
+                        ->name('mdr-rates.store');
+                    Route::put('/mdr-rates/{id}', [MdrRateController::class, 'update'])
+                        ->whereNumber('id')
+                        ->middleware('role:admin')
+                        ->name('mdr-rates.update');
+                    Route::post('/mdr-rates/{id}/close', [MdrRateController::class, 'close'])
+                        ->whereNumber('id')
+                        ->middleware('role:admin')
+                        ->name('mdr-rates.close');
+
+                    Route::get('/settlements', [SettlementController::class, 'index'])->name('settlements.index');
+                    Route::post('/settlements', [SettlementController::class, 'store'])
+                        ->middleware('role:admin')
+                        ->name('settlements.store');
                 });
 
                 // ==========================================
