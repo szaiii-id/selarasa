@@ -10,6 +10,7 @@ enum Role: string
     case Manager = 'manager';
     case Inventory = 'inventory';
     case Cashier = 'cashier';
+    case Kitchen = 'kitchen';
 
     /**
      * @return array<int, string>

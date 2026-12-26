@@ -77,7 +77,7 @@ class UserService
 
                 // Manager only sees cashier/inventory assigned to the active outlet.
                 $filters['id_in'] = $assignedUserIds;
-                $filters['role_in'] = ['cashier', 'inventory'];
+                $filters['role_in'] = ['cashier', 'inventory', 'kitchen'];
             }
         }
 
@@ -169,8 +169,8 @@ class UserService
 
         if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
             $role = $payload['role'] ?? null;
-            if (! in_array($role, ['cashier', 'inventory'], true)) {
-                throw new AuthorizationException('Managers may only create cashier or inventory users.');
+            if (! in_array($role, ['cashier', 'inventory', 'kitchen'], true)) {
+                throw new AuthorizationException('Managers may only create cashier, inventory or kitchen users.');
             }
 
             $outletId = $this->activeOutletId();
@@ -240,8 +240,8 @@ class UserService
         if ($currentUser !== null && $currentUser->roleValue() === 'manager') {
             $this->assertManagerCanManageTarget($user, $currentUser);
 
-            if (isset($payload['role']) && ! in_array($payload['role'], ['cashier', 'inventory'], true)) {
-                throw new AuthorizationException('Managers may only assign cashier or inventory roles.');
+            if (isset($payload['role']) && ! in_array($payload['role'], ['cashier', 'inventory', 'kitchen'], true)) {
+                throw new AuthorizationException('Managers may only assign cashier, inventory or kitchen roles.');
             }
 
             $this->assertManagerNotMutatingMultiOutletUser($user);
@@ -393,8 +393,8 @@ class UserService
 
     private function assertManagerCanManageTarget(User $target, User $manager): void
     {
-        if (! in_array($target->roleValue(), ['cashier', 'inventory'], true)) {
-            throw new AuthorizationException('Managers may only manage cashier or inventory users.');
+        if (! in_array($target->roleValue(), ['cashier', 'inventory', 'kitchen'], true)) {
+            throw new AuthorizationException('Managers may only manage cashier, inventory or kitchen users.');
         }
 
         $outletId = $this->activeOutletId();
