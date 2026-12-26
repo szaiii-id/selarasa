@@ -3129,6 +3129,1208 @@
                 }
             }
         },
+        "/v1/backoffice/reports/consolidated/sales": {
+            "get": {
+                "operationId": "v1.backoffice.reports.consolidated.sales",
+                "tags": [
+                    "ConsolidatedReport"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "outlet_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "array",
+                                "null"
+                            ],
+                            "items": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "maxItems": 100
+                        }
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "tz_mode",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "outlet_local",
+                                "reference_tz"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "reference_timezone",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "period": {
+                                            "type": "array",
+                                            "items": {}
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "outlets": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "timezone": {
+                                                                "type": "string"
+                                                            },
+                                                            "is_active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "date_from": {
+                                                                "type": "string"
+                                                            },
+                                                            "date_to": {
+                                                                "type": "string"
+                                                            },
+                                                            "window_start_utc": {
+                                                                "type": "string"
+                                                            },
+                                                            "window_end_utc": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "code",
+                                                            "name",
+                                                            "timezone",
+                                                            "is_active",
+                                                            "date_from",
+                                                            "date_to",
+                                                            "window_start_utc",
+                                                            "window_end_utc"
+                                                        ]
+                                                    }
+                                                },
+                                                "total_outlets": {
+                                                    "type": "integer"
+                                                },
+                                                "include_inactive": {},
+                                                "tz_mode": {
+                                                    "type": "string"
+                                                },
+                                                "reference_timezone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "outlets",
+                                                "total_outlets",
+                                                "include_inactive",
+                                                "tz_mode",
+                                                "reference_timezone"
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "completed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "subtotal_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "item_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "service_charge_tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "tax_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "rounding_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "grand_total": {
+                                                            "type": "string"
+                                                        },
+                                                        "commission_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "merchant_payout_estimate": {
+                                                            "type": "string"
+                                                        },
+                                                        "aov_total": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "uncosted_order_count": {},
+                                                        "unvalued_order_count": {},
+                                                        "not_applicable_order_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "hpp_coverage_percent": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "costed_net_proceeds": {
+                                                            "type": "string"
+                                                        },
+                                                        "costed_total_hpp": {
+                                                            "type": "string"
+                                                        },
+                                                        "gross_margin_amount": {
+                                                            "type": "string"
+                                                        },
+                                                        "gross_margin_pct": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "food_cost_pct": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "completed_order_count",
+                                                        "subtotal_amount",
+                                                        "service_charge_amount",
+                                                        "item_tax_amount",
+                                                        "service_charge_tax_amount",
+                                                        "tax_amount",
+                                                        "rounding_amount",
+                                                        "grand_total",
+                                                        "commission_amount",
+                                                        "net_proceeds",
+                                                        "merchant_payout_estimate",
+                                                        "aov_total",
+                                                        "costed_order_count",
+                                                        "uncosted_order_count",
+                                                        "unvalued_order_count",
+                                                        "not_applicable_order_count",
+                                                        "hpp_coverage_percent",
+                                                        "costed_net_proceeds",
+                                                        "costed_total_hpp",
+                                                        "gross_margin_amount",
+                                                        "gross_margin_pct",
+                                                        "food_cost_pct"
+                                                    ]
+                                                },
+                                                "by_outlet": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "outlet_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "outlet_code": {
+                                                                "type": "string"
+                                                            },
+                                                            "outlet_name": {
+                                                                "type": "string"
+                                                            },
+                                                            "timezone": {
+                                                                "type": "string"
+                                                            },
+                                                            "is_active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "date_from": {
+                                                                "type": "string"
+                                                            },
+                                                            "date_to": {
+                                                                "type": "string"
+                                                            },
+                                                            "window_start_utc": {
+                                                                "type": "string"
+                                                            },
+                                                            "window_end_utc": {
+                                                                "type": "string"
+                                                            },
+                                                            "completed_order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "subtotal_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "service_charge_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "item_tax_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "service_charge_tax_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "tax_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "rounding_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "grand_total": {
+                                                                "type": "string"
+                                                            },
+                                                            "commission_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "net_proceeds": {
+                                                                "type": "string"
+                                                            },
+                                                            "merchant_payout_estimate": {
+                                                                "type": "string"
+                                                            },
+                                                            "aov_total": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "costed_order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "uncosted_order_count": {},
+                                                            "unvalued_order_count": {},
+                                                            "not_applicable_order_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "hpp_coverage_percent": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "costed_net_proceeds": {
+                                                                "type": "string"
+                                                            },
+                                                            "costed_total_hpp": {
+                                                                "type": "string"
+                                                            },
+                                                            "gross_margin_amount": {
+                                                                "type": "string"
+                                                            },
+                                                            "gross_margin_pct": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "food_cost_pct": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "outlet_id",
+                                                            "outlet_code",
+                                                            "outlet_name",
+                                                            "timezone",
+                                                            "is_active",
+                                                            "date_from",
+                                                            "date_to",
+                                                            "window_start_utc",
+                                                            "window_end_utc",
+                                                            "completed_order_count",
+                                                            "subtotal_amount",
+                                                            "service_charge_amount",
+                                                            "item_tax_amount",
+                                                            "service_charge_tax_amount",
+                                                            "tax_amount",
+                                                            "rounding_amount",
+                                                            "grand_total",
+                                                            "commission_amount",
+                                                            "net_proceeds",
+                                                            "merchant_payout_estimate",
+                                                            "aov_total",
+                                                            "costed_order_count",
+                                                            "uncosted_order_count",
+                                                            "unvalued_order_count",
+                                                            "not_applicable_order_count",
+                                                            "hpp_coverage_percent",
+                                                            "costed_net_proceeds",
+                                                            "costed_total_hpp",
+                                                            "gross_margin_amount",
+                                                            "gross_margin_pct",
+                                                            "food_cost_pct"
+                                                        ]
+                                                    }
+                                                },
+                                                "trend": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "summary",
+                                                "by_outlet",
+                                                "trend"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "period",
+                                        "meta",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/reports/consolidated/sales/export": {
+            "get": {
+                "operationId": "v1.backoffice.reports.consolidated.sales.export",
+                "tags": [
+                    "ConsolidatedReport"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "outlet_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "array",
+                                "null"
+                            ],
+                            "items": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "maxItems": 100
+                        }
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "tz_mode",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "outlet_local",
+                                "reference_tz"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "reference_timezone",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/reports/consolidated/inventory": {
+            "get": {
+                "operationId": "v1.backoffice.reports.consolidated.inventory",
+                "tags": [
+                    "ConsolidatedReport"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "outlet_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "array",
+                                "null"
+                            ],
+                            "items": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "maxItems": 100
+                        }
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "tz_mode",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "outlet_local",
+                                "reference_tz"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "reference_timezone",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "period": {
+                                            "type": "array",
+                                            "items": {}
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "outlets": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "timezone": {
+                                                                "type": "string"
+                                                            },
+                                                            "is_active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "date_from": {
+                                                                "type": "string"
+                                                            },
+                                                            "date_to": {
+                                                                "type": "string"
+                                                            },
+                                                            "window_start_utc": {
+                                                                "type": "string"
+                                                            },
+                                                            "window_end_utc": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "code",
+                                                            "name",
+                                                            "timezone",
+                                                            "is_active",
+                                                            "date_from",
+                                                            "date_to",
+                                                            "window_start_utc",
+                                                            "window_end_utc"
+                                                        ]
+                                                    }
+                                                },
+                                                "total_outlets": {
+                                                    "type": "integer"
+                                                },
+                                                "include_inactive": {},
+                                                "tz_mode": {
+                                                    "type": "string"
+                                                },
+                                                "reference_timezone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "outlets",
+                                                "total_outlets",
+                                                "include_inactive",
+                                                "tz_mode",
+                                                "reference_timezone"
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "outlet_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "inventory_qty": {
+                                                            "type": "string"
+                                                        },
+                                                        "movement_count": {
+                                                            "type": "string"
+                                                        },
+                                                        "net_qty_change": {
+                                                            "type": "string"
+                                                        },
+                                                        "inbound_qty": {
+                                                            "type": "string"
+                                                        },
+                                                        "outbound_qty": {
+                                                            "type": "string"
+                                                        },
+                                                        "transfer_in_qty": {
+                                                            "type": "string"
+                                                        },
+                                                        "transfer_out_qty": {
+                                                            "type": "string"
+                                                        },
+                                                        "transfer_return_qty": {
+                                                            "type": "string"
+                                                        },
+                                                        "active_transfer_count": {
+                                                            "type": "integer"
+                                                        },
+                                                        "active_transfer_item_count": {
+                                                            "type": "number"
+                                                        },
+                                                        "active_in_transit_qty": {
+                                                            "type": "string"
+                                                        },
+                                                        "outlet_inventory_value": {
+                                                            "type": "string"
+                                                        },
+                                                        "net_value_change": {
+                                                            "type": "string"
+                                                        },
+                                                        "unvalued_movements_count": {
+                                                            "type": "string"
+                                                        },
+                                                        "in_transit_value": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "in_transit_valued_item_count": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "in_transit_unvalued_item_count": {
+                                                            "type": "integer",
+                                                            "const": 0
+                                                        },
+                                                        "has_unvalued_in_transit": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "total_company_inventory_value": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "outlet_count",
+                                                        "inventory_qty",
+                                                        "movement_count",
+                                                        "net_qty_change",
+                                                        "inbound_qty",
+                                                        "outbound_qty",
+                                                        "transfer_in_qty",
+                                                        "transfer_out_qty",
+                                                        "transfer_return_qty",
+                                                        "active_transfer_count",
+                                                        "active_transfer_item_count",
+                                                        "active_in_transit_qty",
+                                                        "outlet_inventory_value",
+                                                        "net_value_change",
+                                                        "unvalued_movements_count",
+                                                        "in_transit_value",
+                                                        "in_transit_valued_item_count",
+                                                        "in_transit_unvalued_item_count",
+                                                        "has_unvalued_in_transit",
+                                                        "total_company_inventory_value"
+                                                    ]
+                                                },
+                                                "by_outlet": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "outlet_id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "outlet_code": {
+                                                                "type": "string"
+                                                            },
+                                                            "outlet_name": {
+                                                                "type": "string"
+                                                            },
+                                                            "timezone": {
+                                                                "type": "string"
+                                                            },
+                                                            "is_active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "date_from": {
+                                                                "type": "string"
+                                                            },
+                                                            "date_to": {
+                                                                "type": "string"
+                                                            },
+                                                            "window_start_utc": {
+                                                                "type": "string"
+                                                            },
+                                                            "window_end_utc": {
+                                                                "type": "string"
+                                                            },
+                                                            "material_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "inventory_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "movement_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "net_qty_change": {
+                                                                "type": "string"
+                                                            },
+                                                            "inbound_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "outbound_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "transfer_in_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "transfer_out_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "transfer_return_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "in_transit_out_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "in_transit_in_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "in_transit_out_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "in_transit_in_qty": {
+                                                                "type": "string"
+                                                            },
+                                                            "outlet_inventory_value": {
+                                                                "type": "string"
+                                                            },
+                                                            "net_value_change": {
+                                                                "type": "string"
+                                                            },
+                                                            "unvalued_movements_count": {
+                                                                "type": "integer"
+                                                            },
+                                                            "in_transit_out_value": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "in_transit_in_value": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "in_transit_out_unvalued_item_count": {
+                                                                "type": "integer",
+                                                                "const": 0
+                                                            },
+                                                            "in_transit_in_unvalued_item_count": {
+                                                                "type": "integer",
+                                                                "const": 0
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "outlet_id",
+                                                            "outlet_code",
+                                                            "outlet_name",
+                                                            "timezone",
+                                                            "is_active",
+                                                            "date_from",
+                                                            "date_to",
+                                                            "window_start_utc",
+                                                            "window_end_utc",
+                                                            "material_count",
+                                                            "inventory_qty",
+                                                            "movement_count",
+                                                            "net_qty_change",
+                                                            "inbound_qty",
+                                                            "outbound_qty",
+                                                            "transfer_in_qty",
+                                                            "transfer_out_qty",
+                                                            "transfer_return_qty",
+                                                            "in_transit_out_count",
+                                                            "in_transit_in_count",
+                                                            "in_transit_out_qty",
+                                                            "in_transit_in_qty",
+                                                            "outlet_inventory_value",
+                                                            "net_value_change",
+                                                            "unvalued_movements_count",
+                                                            "in_transit_out_value",
+                                                            "in_transit_in_value",
+                                                            "in_transit_out_unvalued_item_count",
+                                                            "in_transit_in_unvalued_item_count"
+                                                        ]
+                                                    }
+                                                },
+                                                "active_transfers": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "summary",
+                                                "by_outlet",
+                                                "active_transfers"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "period",
+                                        "meta",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/reports/consolidated/inventory/export": {
+            "get": {
+                "operationId": "v1.backoffice.reports.consolidated.inventory.export",
+                "tags": [
+                    "ConsolidatedReport"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "outlet_ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "array",
+                                "null"
+                            ],
+                            "items": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "maxItems": 100
+                        }
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
+                        "name": "tz_mode",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "outlet_local",
+                                "reference_tz"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "reference_timezone",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "text/csv; charset=UTF-8": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Transfer-Encoding": {
+                                "required": true,
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "chunked"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/v1/pos/dining-areas": {
             "get": {
                 "operationId": "v1.pos.dining-areas.index",
@@ -8298,6 +9500,9 @@
                                 "REVERSAL",
                                 "SALE_OUT",
                                 "SALE_REVERSAL",
+                                "TRANSFER_OUT",
+                                "TRANSFER_IN",
+                                "TRANSFER_RETURN",
                                 null
                             ]
                         }
@@ -9295,6 +10500,9 @@
                                 "REVERSAL",
                                 "SALE_OUT",
                                 "SALE_REVERSAL",
+                                "TRANSFER_OUT",
+                                "TRANSFER_IN",
+                                "TRANSFER_RETURN",
                                 null
                             ]
                         }
@@ -21581,6 +22789,9 @@
                                 "REVERSAL",
                                 "SALE_OUT",
                                 "SALE_REVERSAL",
+                                "TRANSFER_OUT",
+                                "TRANSFER_IN",
+                                "TRANSFER_RETURN",
                                 null
                             ]
                         }
@@ -23186,6 +24397,822 @@
                                                         "submitted_by_user",
                                                         "approved_by_user",
                                                         "cancelled_by_user"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/inventory/transfers": {
+            "get": {
+                "operationId": "v1.backoffice.inventory.transfers.index",
+                "tags": [
+                    "StockTransfer"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "direction",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "all",
+                                "outgoing",
+                                "incoming",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "draft",
+                                "in_transit",
+                                "received",
+                                "cancelled",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `StockTransferResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "allOf": [
+                                                    {
+                                                        "$ref": "#/components/schemas/StockTransferResource"
+                                                    },
+                                                    {
+                                                        "type": "object",
+                                                        "required": [
+                                                            "source_outlet",
+                                                            "destination_outlet",
+                                                            "items",
+                                                            "events"
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "v1.backoffice.inventory.transfers.store",
+                "tags": [
+                    "StockTransfer"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreStockTransferRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Stock transfer draft created."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/StockTransferResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "source_outlet",
+                                                        "destination_outlet",
+                                                        "items",
+                                                        "events"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/inventory/transfers/{id}": {
+            "get": {
+                "operationId": "v1.backoffice.inventory.transfers.show",
+                "tags": [
+                    "StockTransfer"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/StockTransferResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "source_outlet",
+                                                        "destination_outlet",
+                                                        "items",
+                                                        "events"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "v1.backoffice.inventory.transfers.update",
+                "tags": [
+                    "StockTransfer"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateStockTransferRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Stock transfer draft updated."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/StockTransferResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "source_outlet",
+                                                        "destination_outlet",
+                                                        "items",
+                                                        "events"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/inventory/transfers/{id}/dispatch": {
+            "post": {
+                "operationId": "v1.backoffice.inventory.transfers.dispatch",
+                "tags": [
+                    "StockTransfer"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StockTransferActionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "enum": [
+                                                "Stock transfer was already dispatched.",
+                                                "Stock transfer dispatched."
+                                            ]
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/StockTransferResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "source_outlet",
+                                                        "destination_outlet",
+                                                        "items",
+                                                        "events"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/inventory/transfers/{id}/receive": {
+            "post": {
+                "operationId": "v1.backoffice.inventory.transfers.receive",
+                "tags": [
+                    "StockTransfer"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReceiveStockTransferRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "enum": [
+                                                "Stock transfer was already received.",
+                                                "Stock transfer received."
+                                            ]
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/StockTransferResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "source_outlet",
+                                                        "destination_outlet",
+                                                        "items",
+                                                        "events"
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/inventory/transfers/{id}/cancel": {
+            "post": {
+                "operationId": "v1.backoffice.inventory.transfers.cancel",
+                "tags": [
+                    "StockTransfer"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CancelStockTransferRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Stock transfer cancelled."
+                                        },
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/StockTransferResource"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "source_outlet",
+                                                        "destination_outlet",
+                                                        "items",
+                                                        "events"
                                                     ]
                                                 }
                                             ]
@@ -25808,6 +27835,25 @@
                     "cancel_reason"
                 ],
                 "title": "CancelStockOpnameRequest"
+            },
+            "CancelStockTransferRequest": {
+                "type": "object",
+                "properties": {
+                    "version": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "cancel_reason": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 2000
+                    }
+                },
+                "required": [
+                    "version",
+                    "cancel_reason"
+                ],
+                "title": "CancelStockTransferRequest"
             },
             "CashMovementRequest": {
                 "type": "object",
@@ -31211,6 +33257,83 @@
                 ],
                 "title": "RawMaterialResource"
             },
+            "ReceiveStockTransferRequest": {
+                "type": "object",
+                "properties": {
+                    "version": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "discrepancy_resolution": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "transit_loss",
+                            "return_to_source",
+                            null
+                        ]
+                    },
+                    "discrepancy_notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "minimum": 1
+                                },
+                                "raw_material_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "minimum": 1
+                                },
+                                "received_qty": {
+                                    "type": "number",
+                                    "minimum": 0
+                                },
+                                "discrepancy_reason": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "enum": [
+                                        "damaged_in_transit",
+                                        "spoilage",
+                                        "short_shipped",
+                                        "lost",
+                                        "other",
+                                        null
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "received_qty"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 1000
+                    }
+                },
+                "required": [
+                    "version",
+                    "items"
+                ],
+                "title": "ReceiveStockTransferRequest"
+            },
             "RecipeInventoryResource": {
                 "type": "object",
                 "properties": {
@@ -33406,6 +35529,446 @@
                 },
                 "title": "StockOpnameTransitionRequest"
             },
+            "StockTransferActionRequest": {
+                "type": "object",
+                "properties": {
+                    "version": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                },
+                "required": [
+                    "version"
+                ],
+                "title": "StockTransferActionRequest"
+            },
+            "StockTransferResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "transfer_number": {
+                        "type": "string"
+                    },
+                    "source_outlet_id": {
+                        "type": "integer"
+                    },
+                    "destination_outlet_id": {
+                        "type": "integer"
+                    },
+                    "source_outlet": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "timezone": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "timezone"
+                        ]
+                    },
+                    "destination_outlet": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "timezone": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name",
+                            "timezone"
+                        ]
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "discrepancy_resolution": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "discrepancy_notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cancel_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_by": {
+                        "type": "string"
+                    },
+                    "dispatched_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "dispatched_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "received_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "received_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cancelled_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cancelled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "version": {
+                        "type": "integer"
+                    },
+                    "in_transit_age_hours": {
+                        "type": "number"
+                    },
+                    "is_overdue_24h": {
+                        "type": "boolean"
+                    },
+                    "is_critical_48h": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "stock_transfer_id": {
+                                    "type": "integer"
+                                },
+                                "raw_material_id": {
+                                    "type": "integer"
+                                },
+                                "base_unit_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "base_unit": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "code",
+                                        "name"
+                                    ]
+                                },
+                                "sent_qty": {
+                                    "type": "string"
+                                },
+                                "input_unit_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "input_qty": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "received_qty": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "shortage_qty": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "discrepancy_reason": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "out_movement_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "in_movement_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "return_movement_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "raw_material": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "sku": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "base_unit_id": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "is_active": {
+                                            "type": "boolean"
+                                        },
+                                        "is_deleted": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "sku",
+                                        "name",
+                                        "base_unit_id",
+                                        "is_active",
+                                        "is_deleted"
+                                    ]
+                                },
+                                "unit_cost_snapshot": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "line_value": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "received_value": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "discrepancy_value": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+                                "is_unvalued": {
+                                    "type": "boolean"
+                                },
+                                "cost_source": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "stock_transfer_id",
+                                "raw_material_id",
+                                "base_unit_id",
+                                "base_unit",
+                                "sent_qty",
+                                "input_unit_id",
+                                "input_qty",
+                                "received_qty",
+                                "shortage_qty",
+                                "discrepancy_reason",
+                                "out_movement_id",
+                                "in_movement_id",
+                                "return_movement_id",
+                                "raw_material",
+                                "unit_cost_snapshot",
+                                "line_value",
+                                "received_value",
+                                "discrepancy_value",
+                                "is_unvalued",
+                                "cost_source"
+                            ]
+                        }
+                    },
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "stock_transfer_id": {
+                                    "type": "integer"
+                                },
+                                "event_type": {
+                                    "type": "string"
+                                },
+                                "actor_id": {
+                                    "type": "string"
+                                },
+                                "actor": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "properties": {
+                                        "id": {
+                                            "type": "string"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "name"
+                                    ]
+                                },
+                                "payload": {
+                                    "type": "array",
+                                    "items": {}
+                                },
+                                "created_at": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "stock_transfer_id",
+                                "event_type",
+                                "actor_id",
+                                "actor",
+                                "payload",
+                                "created_at"
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "transfer_number",
+                    "source_outlet_id",
+                    "destination_outlet_id",
+                    "status",
+                    "discrepancy_resolution",
+                    "notes",
+                    "discrepancy_notes",
+                    "cancel_reason",
+                    "created_by",
+                    "dispatched_by",
+                    "dispatched_at",
+                    "received_by",
+                    "received_at",
+                    "cancelled_by",
+                    "cancelled_at",
+                    "version",
+                    "in_transit_age_hours",
+                    "is_overdue_24h",
+                    "is_critical_48h",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "StockTransferResource"
+            },
             "StoreModifierGroupRequest": {
                 "type": "object",
                 "properties": {
@@ -34221,6 +36784,75 @@
                     }
                 },
                 "title": "StoreStockOpnameRequest"
+            },
+            "StoreStockTransferRequest": {
+                "type": "object",
+                "properties": {
+                    "source_outlet_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "destination_outlet_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    },
+                    "discrepancy_notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "raw_material_id": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "sent_qty": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                },
+                                "input_unit_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "input_qty": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "raw_material_id"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 1000
+                    }
+                },
+                "required": [
+                    "destination_outlet_id",
+                    "items"
+                ],
+                "title": "StoreStockTransferRequest"
             },
             "StoreUnitConversionRequest": {
                 "type": "object",
@@ -35185,6 +37817,68 @@
                     "items"
                 ],
                 "title": "UpdateStockOpnameItemsRequest"
+            },
+            "UpdateStockTransferRequest": {
+                "type": "object",
+                "properties": {
+                    "version": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    },
+                    "discrepancy_notes": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 2000
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "raw_material_id": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "sent_qty": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                },
+                                "input_unit_id": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+                                "input_qty": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "raw_material_id"
+                            ]
+                        },
+                        "minItems": 1,
+                        "maxItems": 1000
+                    }
+                },
+                "required": [
+                    "version"
+                ],
+                "title": "UpdateStockTransferRequest"
             },
             "UpdateUnitConversionRequest": {
                 "type": "object",

@@ -591,6 +591,10 @@ class InventoryService
                     throw ReversalNotAllowedException::notAReversibleOrderSale($original->movement_type);
                 }
 
+                if (in_array($original->movement_type, ['TRANSFER_OUT', 'TRANSFER_IN', 'TRANSFER_RETURN'], true)) {
+                    throw ReversalNotAllowedException::transferMovementRequiresTransferWorkflow($original->movement_type);
+                }
+
                 if ($requiredOriginalType === null && in_array($original->movement_type, ['SALE_OUT', 'SALE_REVERSAL'], true)) {
                     throw ReversalNotAllowedException::orderMovementRequiresVoid();
                 }

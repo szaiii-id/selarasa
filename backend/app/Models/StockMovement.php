@@ -42,10 +42,16 @@ class StockMovement extends Model
         'SALE_REVERSAL',
     ];
 
+    public const TRANSFER_TYPES = [
+        'TRANSFER_OUT',
+        'TRANSFER_IN',
+        'TRANSFER_RETURN',
+    ];
+
     /**
      * Whitelist movement types — single source of truth.
      */
-    public const TYPES = [...self::LEGACY_TYPES, ...self::COSTED_TYPES];
+    public const TYPES = [...self::LEGACY_TYPES, ...self::COSTED_TYPES, ...self::TRANSFER_TYPES];
 
     /**
      * Types a client may record through the movement endpoint. REVERSAL is

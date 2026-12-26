@@ -246,6 +246,28 @@ const { count: lowStockCount } = useLowStockAlert();
       </template>
     </SidebarNavLink>
 
+    <!-- Laporan Konsolidasi lintas outlet (timezone-aware) -->
+    <SidebarNavLink
+      v-if="canAccessInventoryReports"
+      to="/reports/consolidated"
+      label="Laporan Konsolidasi"
+    >
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
     <!-- ========================================== -->
     <!-- DINING & OPEN BILL                         -->
     <!-- ========================================== -->

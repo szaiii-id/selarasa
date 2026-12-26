@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useModalFocus } from '@shared/composables/useModalFocus';
 import type { StockMovement } from '@/features/inventory/types/inventory';
-import { MOVEMENT_TYPE_META } from '../utils/movementTypeMeta';
+import { getMovementTypeMeta } from '../utils/movementTypeMeta';
 import {
   baseUnitCodeOf,
   quantityDisplay,
@@ -68,7 +68,7 @@ watch(
 // DERIVED
 // ==========================================
 const typeMeta = computed(() =>
-  props.movement ? MOVEMENT_TYPE_META[props.movement.movement_type] : null,
+  props.movement ? getMovementTypeMeta(props.movement.movement_type) : null,
 );
 
 const quantity = computed(() =>

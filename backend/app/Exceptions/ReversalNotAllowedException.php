@@ -26,6 +26,13 @@ class ReversalNotAllowedException extends UnprocessableEntityHttpException imple
         );
     }
 
+    public static function transferMovementRequiresTransferWorkflow(string $type): self
+    {
+        return new self(
+            "Transfer movements ('{$type}') are corrected through the stock transfer workflow (receive, cancel, or discrepancy resolution), not by a manual reversal."
+        );
+    }
+
     public static function notAReversibleOrderSale(string $type): self
     {
         return new self(

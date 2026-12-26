@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockOpnameController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockTransferController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentIntentBackOfficeContro
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
+use App\Http\Controllers\Api\V1\BackOffice\Report\ConsolidatedReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
@@ -291,7 +293,6 @@ Route::prefix('v1')->group(function () {
                     Route::get('/{order}', [BackOfficeOrderController::class, 'show'])->whereNumber('order')->name('show');
                     Route::post('/{order}/void', [BackOfficeOrderController::class, 'void'])->whereNumber('order')->name('void');
                 });
-
             });
 
             Route::prefix('reports/inventory')
@@ -390,6 +391,19 @@ Route::prefix('v1')->group(function () {
                     Route::post('/{id}/reject', [StockOpnameController::class, 'reject'])->whereNumber('id')->name('reject');
                     Route::post('/{id}/cancel', [StockOpnameController::class, 'cancel'])->whereNumber('id')->name('cancel');
                     Route::post('/{id}/approve', [StockOpnameController::class, 'approve'])->whereNumber('id')->name('approve');
+                });
+
+                // ==========================================
+                // STOCK TRANSFERS (PRD-SR-MOU-002)
+                // ==========================================
+                Route::prefix('transfers')->name('transfers.')->group(function () {
+                    Route::get('/', [StockTransferController::class, 'index'])->name('index');
+                    Route::post('/', [StockTransferController::class, 'store'])->name('store');
+                    Route::get('/{id}', [StockTransferController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::put('/{id}', [StockTransferController::class, 'update'])->whereNumber('id')->name('update');
+                    Route::post('/{id}/dispatch', [StockTransferController::class, 'dispatch'])->whereNumber('id')->name('dispatch');
+                    Route::post('/{id}/receive', [StockTransferController::class, 'receive'])->whereNumber('id')->name('receive');
+                    Route::post('/{id}/cancel', [StockTransferController::class, 'cancel'])->whereNumber('id')->name('cancel');
                 });
 
             });
@@ -580,6 +594,32 @@ Route::prefix('v1')->group(function () {
 
             });
 
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | 3b. CONSOLIDATED MULTI-OUTLET REPORTS (PRD-SR-MOU-002)
+    |--------------------------------------------------------------------------
+    | Deliberately outside `outlet.context`: cross-outlet reports must not be
+    | blocked by a missing or inactive X-Outlet-Id header.
+    */
+    Route::middleware(['auth:sanctum', 'active', 'throttle:api'])
+        ->prefix('backoffice/reports/consolidated')
+        ->name('api.v1.backoffice.reports.consolidated.')
+        ->group(function () {
+            Route::middleware('role:admin,manager')->group(function () {
+                Route::get('/sales', [ConsolidatedReportController::class, 'sales'])->name('sales');
+                Route::get('/sales/export', [ConsolidatedReportController::class, 'salesExport'])
+                    ->middleware('throttle:report-export')
+                    ->name('sales.export');
+            });
+
+            Route::middleware('role:admin,manager,inventory')->group(function () {
+                Route::get('/inventory', [ConsolidatedReportController::class, 'inventory'])->name('inventory');
+                Route::get('/inventory/export', [ConsolidatedReportController::class, 'inventoryExport'])
+                    ->middleware('throttle:report-export')
+                    ->name('inventory.export');
+            });
         });
 
     /*
