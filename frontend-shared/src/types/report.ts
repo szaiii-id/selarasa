@@ -281,11 +281,21 @@ export interface InventoryOverview {
 // INVENTORY OPERATIONAL REPORTS (PRD-SR-REP-002)
 // ==========================================
 
-export type InventoryReportTab = 'ringkasan' | 'opname' | 'waste' | 'kartu-stok';
+export type InventoryReportTab = 'ringkasan' | 'opname' | 'variance' | 'waste' | 'kartu-stok';
 
-export type InventoryReportExportType = 'summary' | 'adjustments' | 'waste' | 'stock-card';
+export type InventoryReportExportType = 'summary' | 'adjustments' | 'variance' | 'waste' | 'stock-card';
 
 export type InventoryAdjustmentDirection = 'all' | 'surplus' | 'deficit';
+
+export type InventoryVarianceSort =
+  | 'name_asc'
+  | 'name_desc'
+  | 'variance_desc'
+  | 'variance_asc'
+  | 'variance_qty_desc'
+  | 'variance_qty_asc'
+  | 'actual_desc'
+  | 'actual_asc';
 
 export interface InventoryReportFilters {
   preset?: ReportPreset;
@@ -297,9 +307,49 @@ export interface InventoryReportFilters {
   raw_material_id?: number;
   direction?: InventoryAdjustmentDirection;
   include_reversed?: boolean;
+  anchor_only?: boolean;
+  sort?: InventoryVarianceSort;
   movement_type?: string;
   page?: number;
   per_page?: number;
+}
+
+export interface InventoryVarianceRow {
+  raw_material_id: number;
+  sku: string;
+  name: string;
+  category_id: number | null;
+  category_name: string | null;
+  base_unit_code: string | null;
+  opening_qty: string;
+  inbound_qty: string;
+  closing_qty: string;
+  sale_usage_qty: string;
+  waste_usage_qty: string;
+  other_usage_qty: string;
+  actual_usage_qty: string;
+  theoretical_qty: string;
+  variance_qty: string;
+  variance_percent: string | null;
+  unexplained_variance_qty: string;
+  is_anchored: boolean;
+  wac_unit_cost?: string | null;
+  theoretical_value?: string | null;
+  actual_usage_value?: string | null;
+  variance_value?: string | null;
+  unexplained_variance_value?: string | null;
+  unvalued_movements_count?: number;
+  has_legacy_unvalued?: boolean;
+}
+
+export interface InventoryVarianceResponse {
+  period: ReportPeriod;
+  bom_source: 'current_recipe';
+  anchor_status: 'anchored' | 'book_only';
+  anchor: { posted_opname_count: number };
+  data: InventoryVarianceRow[];
+  totals: Record<string, unknown>;
+  meta: ReportMeta;
 }
 
 export interface InventoryUnvaluedFields {

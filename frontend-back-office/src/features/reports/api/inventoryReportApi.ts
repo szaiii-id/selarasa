@@ -5,6 +5,7 @@ import type {
   InventoryReportFilters,
   InventoryStockCardResponse,
   InventorySummaryResponse,
+  InventoryVarianceResponse,
   InventoryWasteResponse,
 } from '@shared/types/report';
 
@@ -21,6 +22,10 @@ export const inventoryReportApi = {
 
   waste(params: InventoryReportFilters = {}) {
     return api.get<InventoryWasteResponse>(`${BASE}/waste`, { params });
+  },
+
+  variance(params: InventoryReportFilters = {}) {
+    return api.get<InventoryVarianceResponse>(`${BASE}/variance`, { params });
   },
 
   stockCard(params: InventoryReportFilters = {}) {

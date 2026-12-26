@@ -13,6 +13,7 @@ import type {
   InventoryReportFilters,
   InventoryStockCardResponse,
   InventorySummaryResponse,
+  InventoryVarianceResponse,
   InventoryWasteResponse,
 } from '@shared/types/report';
 
@@ -31,6 +32,7 @@ export const useInventoryReportStore = defineStore('inventoryReport', () => {
   const summary = ref<InventorySummaryResponse | null>(null);
   const adjustments = ref<InventoryAdjustmentsResponse | null>(null);
   const waste = ref<InventoryWasteResponse | null>(null);
+  const variance = ref<InventoryVarianceResponse | null>(null);
   const stockCard = ref<InventoryStockCardResponse | null>(null);
 
   const isLoading = ref(false);
@@ -74,6 +76,11 @@ export const useInventoryReportStore = defineStore('inventoryReport', () => {
       waste.value = (await inventoryReportApi.waste(params)).data;
     }, 'Gagal memuat laporan waste dan shrinkage.');
 
+  const loadVariance = async (params: InventoryReportFilters = {}): Promise<boolean> =>
+    runLoad(async () => {
+      variance.value = (await inventoryReportApi.variance(params)).data;
+    }, 'Gagal memuat laporan variansi BOM.');
+
   const loadStockCard = async (params: InventoryReportFilters = {}): Promise<boolean> =>
     runLoad(async () => {
       stockCard.value = (await inventoryReportApi.stockCard(params)).data;
@@ -114,6 +121,7 @@ export const useInventoryReportStore = defineStore('inventoryReport', () => {
     summary,
     adjustments,
     waste,
+    variance,
     stockCard,
     isLoading,
     isExporting,
@@ -122,6 +130,7 @@ export const useInventoryReportStore = defineStore('inventoryReport', () => {
     loadSummary,
     loadAdjustments,
     loadWaste,
+    loadVariance,
     loadStockCard,
     exportCsv,
     resetStockCard,

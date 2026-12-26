@@ -98,8 +98,8 @@ export const modifierApi = {
   // ==========================================
   // LOOKUPS (inventory/catalog masters)
   // ==========================================
-  getMaterials(params: Record<string, unknown> = {}) {
-    return api.get('/backoffice/inventory/materials', { params });
+  getMaterials(params: Record<string, unknown> = {}, config: { signal?: AbortSignal } = {}) {
+    return api.get('/backoffice/inventory/materials', { params, ...config });
   },
 
   getUnits(params: Record<string, unknown> = {}) {

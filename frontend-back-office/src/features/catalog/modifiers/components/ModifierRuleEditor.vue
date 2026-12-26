@@ -9,6 +9,7 @@ import type {
   ModifierRulePayload,
   ModifierRulesResponse,
 } from '../types/modifier';
+import MaterialCombobox from './MaterialCombobox.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -332,22 +333,11 @@ const handleClose = () => {
 
                 <label class="text-[10px] font-bold uppercase tracking-widest text-text-secondary">
                   Target material
-                  <select
+                  <MaterialCombobox
                     v-model="row.target_raw_material_id"
-                    aria-label="Target material"
+                    combo-label="Target material"
                     :disabled="readonly || lookupsDisabled"
-                    class="mt-1 w-full px-3 py-2 rounded-lg bg-white/70 border text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="
-                      rowError(index, 'target_raw_material_id') || duplicateTargets.has(Number(row.target_raw_material_id))
-                        ? 'border-error'
-                        : 'border-white/70'
-                    "
-                  >
-                    <option value="">Select...</option>
-                    <option v-for="material in materials" :key="material.id" :value="material.id">
-                      {{ material.name }} ({{ material.sku }})
-                    </option>
-                  </select>
+                  />
                   <span v-if="rowError(index, 'target_raw_material_id')" class="mt-1 block text-[10px] text-error normal-case tracking-normal">
                     {{ rowError(index, 'target_raw_material_id') }}
                   </span>
@@ -364,23 +354,12 @@ const handleClose = () => {
                   class="text-[10px] font-bold uppercase tracking-widest text-text-secondary"
                 >
                   Replacement material
-                  <select
+                  <MaterialCombobox
                     v-model="row.replacement_raw_material_id"
-                    aria-label="Replacement material"
+                    combo-label="Replacement material"
                     :disabled="readonly || lookupsDisabled"
-                    class="mt-1 w-full px-3 py-2 rounded-lg bg-white/70 border text-sm font-normal outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    :class="rowError(index, 'replacement_raw_material_id') ? 'border-error' : 'border-white/70'"
-                  >
-                    <option value="">Select...</option>
-                    <option
-                      v-for="material in materials"
-                      :key="material.id"
-                      :value="material.id"
-                      :disabled="material.id === row.target_raw_material_id"
-                    >
-                      {{ material.name }} ({{ material.sku }})
-                    </option>
-                  </select>
+                    :excluded-ids="row.target_raw_material_id === '' ? [] : [Number(row.target_raw_material_id)]"
+                  />
                   <span v-if="rowError(index, 'replacement_raw_material_id')" class="mt-1 block text-[10px] text-error normal-case tracking-normal">
                     {{ rowError(index, 'replacement_raw_material_id') }}
                   </span>

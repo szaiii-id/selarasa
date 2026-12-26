@@ -224,6 +224,8 @@ export interface ModifierLookupMaterial {
   sku: string;
   base_unit_id: number | null;
   is_active: boolean;
+  is_deleted?: boolean;
+  base_unit?: { id: number; code: string; name: string } | null;
 }
 
 export interface ModifierLookupUnit {

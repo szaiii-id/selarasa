@@ -18,7 +18,14 @@ const emit = defineEmits<{
 
 const route = useRoute();
 
-const isInventoryActive = computed(() => route.path.startsWith('/inventory'));
+const isInventoryActive = computed(
+  () =>
+    route.path.startsWith('/inventory') ||
+    route.path.startsWith('/reports/inventory') ||
+    route.path.startsWith('/catalog/recipes'),
+);
+
+const isOpnamesActive = computed(() => route.path.startsWith('/inventory/opnames'));
 
 const toggleInventory = () => {
   emit('update:open', !props.open);
@@ -77,6 +84,30 @@ const toggleInventory = () => {
       leave-to-class="max-h-0 opacity-0"
     >
       <div v-if="open" class="ml-4 pl-3 border-l-2 border-primary/20 space-y-0.5">
+
+        <!-- Stock Opname -->
+        <router-link
+          to="/inventory/opnames"
+          custom
+          v-slot="{ navigate, href }"
+        >
+          <a
+            :href="href"
+            @click="navigate"
+            :class="[
+              'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
+              isOpnamesActive
+                ? 'bg-primary text-surface shadow-sm'
+                : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
+            ]"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" />
+              <path d="M9 3h6v4H9zM9 12l2 2 4-4" />
+            </svg>
+            <span>Stock Opname</span>
+          </a>
+        </router-link>
 
         <!-- Categories -->
         <router-link

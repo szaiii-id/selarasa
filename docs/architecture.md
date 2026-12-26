@@ -33,7 +33,7 @@ Browser BO  (5174) ─┘                                      │
   - Outlet nonaktif → `409 outlet_inactive` untuk mutasi; admin masih boleh GET audit.
 - Fallback outlet: admin → default outlet aktif; non-admin → primary `user_outlets` aktif lalu assignment aktif lain.
 - POS tidak memakai header konteks untuk staf: outlet otoritatif berasal dari `cashier_shifts.outlet_id` saat shift dibuka; `resolve` memakai shift aktif user.
-- Data per outlet: setting pembayaran/dining/katalog, master shift, MDR, shift kasir, Open Bill, order, payment intent, laporan, dan assignment user.
+- Data per outlet: setting pembayaran/dining/katalog, master shift, MDR, shift kasir, Open Bill, order, payment intent, laporan, assignment user, serta sesi `stock_opnames` (+ `stock_opname_active_locks`, `outlet_opname_sequences`).
 
 ## 4. Siklus Pembayaran Gateway ("Pay First, Settle Later")
 
@@ -95,14 +95,17 @@ outlets / payment_global_locks
 
 `closeShift`/`forceClose` mengunci `outlets` → `cashier_shifts` → `payment_intents (id ASC)`. Penulisan `payment_mdr_rates` global memakai `payment_global_locks` (`scope_key = 'mdr_rates_global'`) atau lock `outlets` untuk tarif per-outlet.
 
+Mutasi Stock Opname (`create/start/refresh/update items/submit/reject/cancel/approve`) mengikuti `outlets` → `stock_opnames` → `raw_materials (id ASC)` → `outlet_ingredients (raw_material_id ASC)`; material soft-deleted tetap dikunci/dibaca dengan `withTrashed()` saat approve. `approve` menulis `stock_movements` `MANUAL_ADJUST` (`reference_id = stock_opname:{id}`, `idempotency_key = stock_opname:{id}:item:{itemId}`) untuk item bervariansi: jalur valued memakai `WacCalculationService` kind `adjust` (`cost_source = 'wac'`), jalur `needs_cost_baseline`/WAC ≤ 0 memakai `legacy_unvalued` dengan `unit_cost_snapshot`/`value_delta`/`variance_value` NULL. Zero-variance session tetap `posted` tanpa baris movement; hasil negatif di-rollback `409 opname_would_cause_negative_stock`.
+
 ## 6. Audit, Imutabilitas & Idempotensi
 
-- Trigger PostgreSQL menolak UPDATE/DELETE pada tabel audit kritis: `orders`, `order_payments`, `stock_movements`, `open_bill_events`, item Open Bill setelah fire, `cashier_shift_*` audit, `payment_events`, dan baris revisi.
+- Trigger PostgreSQL menolak UPDATE/DELETE pada tabel audit kritis: `orders`, `order_payments`, `stock_movements`, `stock_opname_events` (append-only), `stock_opnames` (tanpa delete; terminal `posted`/`cancelled` immutable), `stock_opname_items` (terkunci saat parent terminal), `open_bill_events`, item Open Bill setelah fire, `cashier_shift_*` audit, `payment_events`, dan baris revisi.
 - Operasi mutasi memakai `Idempotency-Key` + `request_fingerprint`, versi optimistik, serta transaksi yang ketat.
 - `payment_events`, `payment_refunds`, dan `stock_movements` menyimpan payload/ref sanitized; `qr_string` asli tidak pernah masuk event/log/response BO.
 
 ## 7. Laporan
 
 - `/reports` finansial (admin/manager): Order/Revenue View (berbasis `order_payments`) dipisahkan dari Gateway Cashflow/Intent View (berbasis `payment_intents`), sehingga refund `captured_unsettled` tidak membuat omzet negatif.
-- `/reports/inventory` operasional (admin/manager/inventory): proyeksi RBAC server-side; role `inventory` hanya menerima kuantitas, tanpa field biaya/WAC/nilai.
-- `Opname & Penyesuaian` adalah laporan mutasi penyesuaian stok (`ADJUSTMENT`/`MANUAL_ADJUST`), bukan sesi hitung fisik; modul `stock_opnames` adalah rencana Inventory v2.
+- `/reports/inventory` operasional (admin/manager/inventory): proyeksi RBAC server-side; role `inventory` hanya menerima kuantitas, tanpa field biaya/WAC/nilai (JSON & CSV), termasuk `stock_opname_events.payload` yang diserialisasi dengan allowlist non-finansial dan penyembunyian angka blind count saat `in_progress`.
+- `Opname & Penyesuaian` adalah laporan mutasi penyesuaian stok (`ADJUSTMENT`/`MANUAL_ADJUST`), termasuk hasil posting sesi `stock_opnames`; sesi dikelola di `/inventory/opnames` (lock dilepas hanya saat `posted`/`cancelled`, tetap dipegang saat `reject`).
+- Tab **Variansi BOM** (`/reports/inventory?tab=variance`) memakai `bom_source = 'current_recipe'` (eksplisit di API/UI), `anchored` vs `book_only` berdasarkan opname `posted` di periode, REVERSAL ditelusuri ke `reference_movement_id`, dan nilai `unvalued` ditampilkan “Belum bernilai” (bukan Rp 0).

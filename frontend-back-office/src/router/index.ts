@@ -87,6 +87,18 @@ const routes: RouteRecordRaw[] = [
         meta: { allowedRoles: ['admin', 'manager'] }
       },
       {
+        path: 'inventory/opnames',
+        name: 'InventoryStockOpnames',
+        component: () => import('../pages/inventory/StockOpnameIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
+        path: 'inventory/opnames/:id',
+        name: 'InventoryStockOpnameDetail',
+        component: () => import('../pages/inventory/StockOpnameDetail.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
         path: 'inventory/categories',
         name: 'InventoryCategories',
         component: () => import('../pages/inventory/CategoryIndex.vue'),

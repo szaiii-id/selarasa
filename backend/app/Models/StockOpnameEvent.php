@@ -18,6 +18,22 @@ class StockOpnameEvent extends Model
 
     public const UPDATED_AT = null;
 
+    public const EVENT_CREATED = 'created';
+
+    public const EVENT_STARTED = 'started';
+
+    public const EVENT_ITEMS_UPDATED = 'items_updated';
+
+    public const EVENT_SNAPSHOT_REFRESHED = 'snapshot_refreshed';
+
+    public const EVENT_SUBMITTED = 'submitted';
+
+    public const EVENT_REJECTED = 'rejected';
+
+    public const EVENT_CANCELLED = 'cancelled';
+
+    public const EVENT_POSTED = 'posted';
+
     protected $fillable = [
         'stock_opname_id',
         'event_type',

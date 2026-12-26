@@ -362,10 +362,15 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
     const addRuleButton = rulesDialog.getByRole('button', { name: /Add rule/ });
     await expect(addRuleButton).toBeEnabled({ timeout: 15000 });
     await addRuleButton.click();
-    await selectOptionContaining(
-      rulesDialog.locator('select[aria-label="Target material"]'),
-      RULE_MATERIAL_SKU,
-    );
+    const targetInput = rulesDialog.locator('input[aria-label="Target material"]');
+    await targetInput.click();
+    await targetInput.fill(RULE_MATERIAL_SKU);
+    const materialOption = rulesDialog
+      .getByRole('option')
+      .filter({ hasText: RULE_MATERIAL_SKU })
+      .first();
+    await expect(materialOption).toBeVisible({ timeout: 15000 });
+    await materialOption.click();
 
     const saveRulesButton = rulesDialog.getByRole('button', { name: 'Save rules' });
     await expect(saveRulesButton).toBeEnabled({ timeout: 10000 });
@@ -387,9 +392,9 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
     const reopenedRules = dialogByTitle(page, 'Recipe Rules');
     await expect(reopenedRules).toBeVisible({ timeout: 15000 });
     await expect(reopenedRules.locator('select[aria-label="Rule action"]')).toHaveValue('REMOVE');
-    await expect(
-      reopenedRules.locator('select[aria-label="Target material"] option:checked'),
-    ).toContainText(RULE_MATERIAL_SKU);
+    await expect(reopenedRules.locator('input[aria-label="Target material"]')).toHaveValue(
+      new RegExp(RULE_MATERIAL_SKU),
+    );
 
     await reopenedRules.getByRole('button', { name: 'Cancel' }).click();
     await expect(reopenedRules).toBeHidden();
@@ -546,7 +551,9 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
     await expect(rulesDialog.locator('select[aria-label="Rule action"]')).toBeDisabled();
     await expect(rulesDialog.getByRole('button', { name: 'Save rules' })).toHaveCount(0);
     await expect(rulesDialog.getByRole('button', { name: /Add rule/ })).toHaveCount(0);
-    await expect(rulesDialog).toContainText(RULE_MATERIAL_SKU);
+    await expect(rulesDialog.locator('input[aria-label="Target material"]')).toHaveValue(
+      new RegExp(RULE_MATERIAL_SKU),
+    );
 
     await rulesDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(rulesDialog).toBeHidden();

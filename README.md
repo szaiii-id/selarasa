@@ -25,7 +25,7 @@ Empat role aplikasi (`App\Enums\Role`):
 |---|---|---|
 | `admin` | POS + Back Office | Akses penuh. Hanya admin yang dapat membuat/mengubah master outlet, assignment outlet user, mengubah setting pembayaran/gateway, mengelola tarif MDR, import settlement, resolve intent `captured_unsettled`, dan resolve refund manual. |
 | `manager` | POS + Back Office | Operasional dan laporan: monitoring user/shift/order, void, dining/Open Bill, katalog, refund request, laporan finansial, serta membaca setting outlet/pembayaran (read-only pada area yang digerakkan policy). |
-| `inventory` | Back Office | Operasional gudang: kategori bahan, bahan baku, satuan/konversi, mutasi stok, pengajuan biaya, dan laporan inventory **Qty-only** (tanpa nilai/HPP). Akses baca katalog/resep. Tidak dapat mengakses order, shift, dining, pembayaran, laporan finansial, setting outlet, atau POS. |
+| `inventory` | Back Office | Operasional gudang: kategori bahan, bahan baku, satuan/konversi, mutasi stok, **Stock Opname** (hitungan fisik + submit), pengajuan biaya, dan laporan inventory **Qty-only** (termasuk Variansi BOM tanpa nilai/HPP). Akses baca katalog/resep. Tidak dapat mengakses order, shift, dining, pembayaran, laporan finansial, setting outlet, atau POS. |
 | `cashier` | POS saja | Buka/tutup/handover shift, katalog, checkout, Open Bill, split bill, QRIS dinamis/manual. Operasi sensitif membutuhkan PIN supervisor. Ditolak dari Back Office. |
 
 RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyembunyikan menu/route. User non-admin wajib memiliki assignment outlet aktif di `user_outlets`.
@@ -51,9 +51,9 @@ RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyemb
 - Dining & Open Bill monitoring, area/meja, force cancel, event audit split/merge, setting dining.
 - Pembayaran Gateway (`/payments`): tab **Antrean & Transaksi**, **Refund**, **Rekonsiliasi Settlement**, **Tarif MDR**.
 - Laporan finansial (`/reports`, admin/manager): Penjualan & Kanal, Produk & Margin, Rekap Kas Shift, export CSV.
-- Laporan Inventory (`/reports/inventory`, admin/manager/inventory): Ringkasan, **Opname & Penyesuaian**, Waste, Kartu Stok, export CSV (Qty-only untuk inventory).
+- Laporan Inventory (`/reports/inventory`, admin/manager/inventory): Ringkasan, **Opname & Penyesuaian**, **Variansi BOM** (`bom_source=current_recipe`), Waste, Kartu Stok, export CSV (Qty-only untuk inventory).
 - Pengaturan Outlet (`/settings/outlet?tab=katalog|rekonsiliasi|pembayaran|dining`): admin editable, manager read-only, inventory tidak punya akses; outlet nonaktif memaksa read-only.
-- Inventory: kategori, bahan baku (WAC/yield/min stock), satuan & konversi, mutasi stok immutable, pengajuan biaya + approval.
+- Inventory: kategori, bahan baku (WAC/yield/min stock), satuan & konversi, mutasi stok immutable, **Stock Opname** (`/inventory/opnames`: draft → in_progress → submitted → posted/cancelled, blind count, refresh snapshot, approve atomik `MANUAL_ADJUST`), pengajuan biaya + approval.
 - Katalog: kategori produk, produk/varian/gambar, modifier group/option/rule/simulasi, resep/BOM + revisi append-only, sales channel & matriks harga per channel, bulk pricing.
 
 ## Quick Start (Local Development)
@@ -118,5 +118,6 @@ Workflow: `.github/workflows/backend-ci.yml`, `ci-frontend-pos.yml`, `ci-fronten
 - **`net_settlement_amount`** — nominal bersih yang disettlekan gateway setelah dikurangi MDR (`amount − mdr_amount`).
 - **`Acquirer QRIS`** — lembaga pemroses QRIS di Midtrans. Nilai yang didukung konfigurasi: `gopay` (default) atau `airpay shopee` (`PAYMENT_MIDTRANS_ACQUIRER`). Dukungan partial refund bergantung acquirer; flag `supportsPartialRefundApi()` dan `supportsIdempotentRefundRetry()` saat ini sengaja tetap `false` sampai keputusan terpisah.
 - **`captured_unsettled`** — dana sudah masuk di provider tetapi order belum bisa dibuat (nominal mismatch, shortfall stok, varian nonaktif, atau late capture). Ditangani admin melalui antrean Back Office.
-- **Opname & Penyesuaian** — tab laporan inventory (`/reports/inventory?tab=opname`) yang merangkum mutasi `ADJUSTMENT`/`MANUAL_ADJUST`. Ini **bukan** modul sesi hitung fisik (`stock_opnames` belum ada; direncanakan untuk Inventory v2).
+- **Stock Opname** — sesi hitung fisik (`stock_opnames`) dengan nomor `OPN-{OUTLET_CODE}-{YYYYMMDD}-{SEQ}`, snapshot saldo, lock bahan aktif (`stock_opname_active_locks`), dan posting `MANUAL_ADJUST` saat approve. Tab laporan **Opname & Penyesuaian** (`/reports/inventory?tab=opname`) merangkum semua mutasi `ADJUSTMENT`/`MANUAL_ADJUST`, termasuk hasil opname `stock_opname:{id}`; sesi dikelola di `/inventory/opnames`.
+- **Variansi BOM** (`/reports/inventory?tab=variance`) — `theoretical_qty` (T) dihitung dari resep **saat ini** (`bom_source = current_recipe`, yield sekali, modifier REMOVE→SCALE→REPLACE→ADD via `RecipeResolverService`); actual usage `A = sale_usage + waste_usage + other_usage = opening + inbound - closing`; `variance = A - T`, `unexplained_variance = variance - waste_usage`, status anchor `anchored` bila ada sesi opname `posted` di periode atau `book_only`.
 - **Status Gateway saat ini** — fitur Fase 3 sudah tersedia di kode, tetapi `gateway_enabled` default `false` dan flag refund konservatif; aktivasi produksi mengikuti checklist di `docs/deployment.md`.
