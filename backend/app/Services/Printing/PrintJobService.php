@@ -1091,6 +1091,11 @@ final class PrintJobService
         $document['copy_number'] = max(1, $copyNumber);
         $document['reprint_reason'] = $reason;
 
+        if ($isReprint) {
+            // Defense in depth: never persist or preview a drawer pulse on a reprint.
+            $document['open_drawer'] = false;
+        }
+
         $content = $this->builder->render($document);
         $byteLength = strlen($content);
 

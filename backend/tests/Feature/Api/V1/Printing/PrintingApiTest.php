@@ -647,6 +647,7 @@ describe('pos reprint, open drawer and result reporting', function () {
             ->and($reprintBytes)->toContain('Salinan ke-2')
             ->and($reprintBytes)->toContain('Cetak ulang pelanggan')
             ->and($reprintBytes)->not->toContain(EscPosEncoder::CMD_PULSE)
+            ->and($reprintJob['preview']['open_drawer'])->toBeFalse()
             ->and($reprintJob['events'][0]['event_type'])->toBe('reprinted')
             ->and($reprintJob['events'])->toHaveCount(1);
 
@@ -689,7 +690,11 @@ describe('pos reprint, open drawer and result reporting', function () {
             ->and($bytes)->toContain(EscPosEncoder::CMD_PULSE)
             ->and($bytes)->toContain('BUKA LACI KAS');
 
-        // Reprint of the drawer job is not offered; per-job open-drawer works.
+        // Reprint of the drawer job is blocked server-side; per-job open-drawer works.
+        ($this->pos)('post', '/api/v1/pos/print-jobs/'.$job['id'].'/reprint', [
+            'reason' => 'Tes cetak ulang laci',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['document_type']);
+
         $order = ($this->checkout)();
         $receipt = ($this->printJob)([
             'document_type' => 'receipt',
