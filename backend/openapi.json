@@ -31428,6 +31428,66 @@
                     },
                     "split_group_id": {
                         "type": "integer"
+                    },
+                    "equal_split_parent_bill_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "equal_split_index": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "equal_split_count": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "equal_split_allocated_subtotal": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "equal_split_allocated_service_charge": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "equal_split_allocated_item_tax": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "equal_split_allocated_service_charge_tax": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "equal_split_allocated_tax": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "equal_split_allocated_rounding": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "equal_split_allocated_grand_total": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -31464,7 +31524,17 @@
                     "opened_at",
                     "created_at",
                     "updated_at",
-                    "split_group_id"
+                    "split_group_id",
+                    "equal_split_parent_bill_id",
+                    "equal_split_index",
+                    "equal_split_count",
+                    "equal_split_allocated_subtotal",
+                    "equal_split_allocated_service_charge",
+                    "equal_split_allocated_item_tax",
+                    "equal_split_allocated_service_charge_tax",
+                    "equal_split_allocated_tax",
+                    "equal_split_allocated_rounding",
+                    "equal_split_allocated_grand_total"
                 ],
                 "title": "OpenBill"
             },
@@ -31591,25 +31661,46 @@
                         ]
                     },
                     "equal_split_allocated_subtotal": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "equal_split_allocated_service_charge": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "equal_split_allocated_item_tax": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "equal_split_allocated_service_charge_tax": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "equal_split_allocated_tax": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "equal_split_allocated_rounding": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "equal_split_allocated_grand_total": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "is_equal_split_share": {
                         "type": "boolean"

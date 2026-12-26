@@ -78,7 +78,7 @@ const ensurePrintingFixtures = (): void => {
         'chars_per_line' => 32,
         'supports_cash_drawer' => true,
         'is_active' => true,
-        'version' => 0,
+        'version' => 1,
         'updated_by' => $admin->id,
       ],
     );
@@ -90,7 +90,7 @@ const ensurePrintingFixtures = (): void => {
       'product_category_id' => null,
       'printer_id' => $printer->id,
       'is_active' => true,
-      'version' => 0,
+      'version' => 1,
       'updated_by' => $admin->id,
     ]);
     \\App\\Models\\OutletDiningSetting::updateOrCreate(
