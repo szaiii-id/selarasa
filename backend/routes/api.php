@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryControll
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockOpnameController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
@@ -373,6 +374,22 @@ Route::prefix('v1')->group(function () {
                 // ==========================================
                 Route::get('settings', [InventorySettingController::class, 'show'])->name('settings.show');
                 Route::put('settings', [InventorySettingController::class, 'update'])->name('settings.update');
+
+                // ==========================================
+                // STOCK OPNAME (PRD-SR-REP-002 v1.1)
+                // ==========================================
+                Route::prefix('opnames')->name('opnames.')->group(function () {
+                    Route::get('/', [StockOpnameController::class, 'index'])->name('index');
+                    Route::post('/', [StockOpnameController::class, 'store'])->name('store');
+                    Route::get('/{id}', [StockOpnameController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::put('/{id}/items', [StockOpnameController::class, 'updateItems'])->whereNumber('id')->name('items.update');
+                    Route::post('/{id}/start', [StockOpnameController::class, 'start'])->whereNumber('id')->name('start');
+                    Route::post('/{id}/refresh-snapshot', [StockOpnameController::class, 'refreshSnapshot'])->whereNumber('id')->name('refresh-snapshot');
+                    Route::post('/{id}/submit', [StockOpnameController::class, 'submit'])->whereNumber('id')->name('submit');
+                    Route::post('/{id}/reject', [StockOpnameController::class, 'reject'])->whereNumber('id')->name('reject');
+                    Route::post('/{id}/cancel', [StockOpnameController::class, 'cancel'])->whereNumber('id')->name('cancel');
+                    Route::post('/{id}/approve', [StockOpnameController::class, 'approve'])->whereNumber('id')->name('approve');
+                });
 
             });
 
