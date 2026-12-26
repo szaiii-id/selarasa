@@ -19,7 +19,7 @@ import type {
 interface DraftItemRow {
   key: number;
   raw_material_id: number | '';
-  sent_qty: string;
+  sent_qty: string | number;
 }
 
 const router = useRouter();
@@ -127,13 +127,14 @@ const submitCreate = async (): Promise<void> => {
       localError.value = 'Pilih bahan untuk setiap baris transfer.';
       return;
     }
-    if (row.sent_qty.trim() === '' || Number(row.sent_qty) <= 0) {
+    const sentQty = String(row.sent_qty).trim();
+    if (sentQty === '' || Number(sentQty) <= 0) {
       localError.value = 'Jumlah kirim harus lebih dari 0.';
       return;
     }
     items.push({
       raw_material_id: row.raw_material_id,
-      sent_qty: row.sent_qty.trim(),
+      sent_qty: sentQty,
     });
   }
 
