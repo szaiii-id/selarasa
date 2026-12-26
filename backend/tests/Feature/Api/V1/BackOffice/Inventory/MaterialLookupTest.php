@@ -126,6 +126,12 @@ describe('material lookup extensions', function () {
             'name' => 'Diskon 10\\20 Spesial',
         ]);
 
+        $bang = RawMaterial::factory()->create([
+            'category_id' => $this->category->id,
+            'sku' => 'RM-WILD-BANG',
+            'name' => 'Promo! Diskon',
+        ]);
+
         $this->getJson('/api/v1/backoffice/inventory/materials?search='.urlencode('50%'))
             ->assertStatus(Response::HTTP_OK)
             ->assertJsonPath('meta.total', 1)
@@ -145,6 +151,11 @@ describe('material lookup extensions', function () {
             ->assertStatus(Response::HTTP_OK)
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.id', $backslash->id);
+
+        $this->getJson('/api/v1/backoffice/inventory/materials?search='.urlencode('Promo!'))
+            ->assertStatus(Response::HTTP_OK)
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $bang->id);
     });
 
     it('resolves inactive and soft-deleted materials by ids with compact base_unit', function () {

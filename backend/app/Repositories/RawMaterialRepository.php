@@ -53,8 +53,8 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
             $pattern = '%'.$this->escapeLike((string) $filters['search']).'%';
 
             $query->where(function (Builder $q) use ($pattern) {
-                $q->whereRaw("name ILIKE ? ESCAPE '\\'", [$pattern])
-                    ->orWhereRaw("sku ILIKE ? ESCAPE '\\'", [$pattern]);
+                $q->whereRaw("name ILIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("sku ILIKE ? ESCAPE '!'", [$pattern]);
             });
         }
 
@@ -101,12 +101,17 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
 
     /**
      * Escape PostgreSQL LIKE/ILIKE metacharacters for a literal search term.
+     *
+     * Uses "!" as the ESCAPE character (not backslash): PDO's placeholder
+     * scanner treats a trailing backslash inside a quoted literal as an
+     * escaped quote on older PHP versions. A backslash itself is ordinary text
+     * under this escape character and does not need doubling.
      */
     private function escapeLike(string $value): string
     {
         return str_replace(
-            ['\\', '%', '_'],
-            ['\\\\', '\\%', '\\_'],
+            ['!', '%', '_'],
+            ['!!', '!%', '!_'],
             $value,
         );
     }
