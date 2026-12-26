@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\Inventory;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class CancelStockTransferRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('cancel_reason'))) {
+            $this->merge(['cancel_reason' => trim((string) $this->input('cancel_reason'))]);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'version' => ['required', 'integer', 'min:1'],
+            'cancel_reason' => ['required', 'string', 'min:3', 'max:2000', 'not_regex:/^\s*$/'],
+        ];
+    }
+}

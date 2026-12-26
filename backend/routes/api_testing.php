@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockOpnameController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockTransferController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
@@ -315,8 +316,17 @@ Route::prefix('v1')->group(function () {
                         Route::post('/{id}/cancel', [StockOpnameController::class, 'cancel'])->whereNumber('id')->name('cancel');
                         Route::post('/{id}/approve', [StockOpnameController::class, 'approve'])->whereNumber('id')->name('approve');
                     });
-                });
 
+                    Route::prefix('transfers')->name('transfers.')->group(function () {
+                        Route::get('/', [StockTransferController::class, 'index'])->name('index');
+                        Route::post('/', [StockTransferController::class, 'store'])->name('store');
+                        Route::get('/{id}', [StockTransferController::class, 'show'])->whereNumber('id')->name('show');
+                        Route::put('/{id}', [StockTransferController::class, 'update'])->whereNumber('id')->name('update');
+                        Route::post('/{id}/dispatch', [StockTransferController::class, 'dispatch'])->whereNumber('id')->name('dispatch');
+                        Route::post('/{id}/receive', [StockTransferController::class, 'receive'])->whereNumber('id')->name('receive');
+                        Route::post('/{id}/cancel', [StockTransferController::class, 'cancel'])->whereNumber('id')->name('cancel');
+                    });
+                });
             });
 
             Route::prefix('reports/inventory')

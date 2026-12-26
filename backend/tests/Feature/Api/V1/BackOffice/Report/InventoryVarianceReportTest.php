@@ -263,6 +263,54 @@ describe('inventory BOM variance report', function () {
         ]);
     });
 
+    it('excludes TRANSFER_OUT, TRANSFER_IN and TRANSFER_RETURN from usage without false variance', function () {
+        Sanctum::actingAs($this->admin);
+
+        $material = RawMaterial::factory()->create([
+            'category_id' => $this->category->id,
+            'sku' => 'RM-VAR-TRF',
+            'name' => 'Bahan Transfer Variance',
+            'base_unit_id' => $this->unit->id,
+        ]);
+        OutletIngredient::factory()->create([
+            'outlet_id' => $this->outlet->id,
+            'raw_material_id' => $material->id,
+            'stock_qty' => '46',
+            'wac_unit_cost' => '1000',
+            'inventory_value' => '46000',
+            'needs_cost_baseline' => false,
+        ]);
+
+        $rangeStart = Carbon::parse('2026-12-24', 'Asia/Makassar')->startOfDay()->utc();
+        varianceMovement($this->outlet, $this->admin, $material, 'PURCHASE_IN', '50.0000', [
+            'created_at' => $rangeStart->subDay(),
+            'balance_before' => '0.0000',
+            'balance_after' => '50.0000',
+        ]);
+        varianceMovement($this->outlet, $this->admin, $material, 'TRANSFER_OUT', '-10.0000', ['value_delta' => '-10000.0000']);
+        varianceMovement($this->outlet, $this->admin, $material, 'TRANSFER_IN', '4.0000', ['value_delta' => '4000.0000']);
+        varianceMovement($this->outlet, $this->admin, $material, 'TRANSFER_RETURN', '2.0000', ['value_delta' => '2000.0000']);
+
+        $rows = collect(
+            $this->getJson('/api/v1/backoffice/reports/inventory/variance?preset=custom&date_from=2026-12-24&date_to=2026-12-24')
+                ->assertOk()
+                ->json('data')
+        )->keyBy('raw_material_id');
+
+        expect($rows[$material->id])->toMatchArray([
+            'opening_qty' => '50.0000',
+            'inbound_qty' => '-4.0000',
+            'closing_qty' => '46.0000',
+            'sale_usage_qty' => '0.0000',
+            'waste_usage_qty' => '0.0000',
+            'other_usage_qty' => '0.0000',
+            'actual_usage_qty' => '0.0000',
+            'variance_qty' => '0.0000',
+            'unexplained_variance_qty' => '0.0000',
+            'actual_usage_value' => '0.00',
+        ]);
+    });
+
     it('anchors to posted opnames in the period and supports anchor_only and filters', function () {
         Sanctum::actingAs($this->admin);
 
