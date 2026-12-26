@@ -27,21 +27,34 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
     /**
      * Get all raw materials with optional filtering and relations.
      *
-     * @param  array  $filters  Filters (search, category_id, is_active, is_low_stock).
+     * @param  array  $filters  Filters (search, category_id, is_active, is_low_stock, is_out_of_stock, ids, sort).
      * @param  int|null  $perPage  Number of items per page for pagination.
      */
     public function getAll(array $filters = [], ?int $perPage = null): Collection|LengthAwarePaginator
     {
-        // Always load category relation to prevent N+1 query problem. The
-        // balance is eager-loaded for the outlet this request operates on, so
-        // stock fields never fall back to the legacy material columns.
-        $query = $this->model->with(['category', 'currentOutletIngredient']);
+        // Always load category and base unit relations to prevent N+1 query
+        // problems. The balance is eager-loaded for the outlet this request
+        // operates on, so stock fields never fall back to the legacy material
+        // columns.
+        $query = $this->model->with(['category', 'baseUnit', 'currentOutletIngredient']);
 
-        // Search filter — matches name or SKU
+        // Explicit id lookup (modifier rule editor resolving older rules):
+        // inactive and soft-deleted materials stay resolvable. Without ids
+        // the default query keeps excluding soft-deleted rows.
+        $ids = $filters['ids'] ?? null;
+
+        if (is_array($ids) && $ids !== []) {
+            $query->withTrashed()->whereIn('id', array_map('intval', $ids));
+        }
+
+        // Search filter — matches name or SKU. Escape LIKE wildcards so a
+        // literal "%", "_" or "\" in the term is matched as text.
         if (! empty($filters['search'])) {
-            $query->where(function ($q) use ($filters) {
-                $q->where('name', 'ilike', "%{$filters['search']}%")
-                    ->orWhere('sku', 'ilike', "%{$filters['search']}%");
+            $pattern = '%'.$this->escapeLike((string) $filters['search']).'%';
+
+            $query->where(function (Builder $q) use ($pattern) {
+                $q->whereRaw("name ILIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("sku ILIKE ? ESCAPE '!'", [$pattern]);
             });
         }
 
@@ -71,13 +84,36 @@ class RawMaterialRepository implements RawMaterialRepositoryInterface
             );
         }
 
-        $query->latest();
+        $sort = $filters['sort'] ?? 'latest';
+
+        if ($sort === 'name_asc') {
+            $query->orderBy('name')->orderBy('id');
+        } else {
+            $query->orderByDesc('created_at')->orderByDesc('id');
+        }
 
         if ($perPage) {
             return $query->paginate($perPage);
         }
 
         return $query->get();
+    }
+
+    /**
+     * Escape PostgreSQL LIKE/ILIKE metacharacters for a literal search term.
+     *
+     * Uses "!" as the ESCAPE character (not backslash): PDO's placeholder
+     * scanner treats a trailing backslash inside a quoted literal as an
+     * escaped quote on older PHP versions. A backslash itself is ordinary text
+     * under this escape character and does not need doubling.
+     */
+    private function escapeLike(string $value): string
+    {
+        return str_replace(
+            ['!', '%', '_'],
+            ['!!', '!%', '!_'],
+            $value,
+        );
     }
 
     /**

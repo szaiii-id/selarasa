@@ -242,11 +242,16 @@ describe('settlement reconciliation matching', function () {
         [$fourth] = settlementCreateAndSettle($this, (int) $this->channel->id, (int) $this->variant->id);
 
         // First: amount mismatch, second: mdr mismatch, third: matched, fourth absent -> missing_in_provider.
+        // The "missing in provider" window is computed for the settlement
+        // date in the outlet timezone, so derive it from the captured day
+        // instead of hardcoding a calendar date (the intents are captured
+        // relative to now()).
+        $settlementDate = now($this->outlet->timezone)->toDateString();
         Sanctum::actingAs($this->admin);
 
         $batch = $this->post($this->url, [
             'provider' => 'sandbox',
-            'settlement_date' => '2026-12-25',
+            'settlement_date' => $settlementDate,
             'file' => settlementCsv([
                 [
                     'order_id' => $first->merchant_order_id,
