@@ -1,0 +1,45 @@
+name: Print Bridge CI
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'tools/print-bridge/**'
+      - '.github/workflows/ci-print-bridge.yml'
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - 'tools/print-bridge/**'
+      - '.github/workflows/ci-print-bridge.yml'
+
+jobs:
+  test-print-bridge:
+    name: Test Go Print Bridge
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ./tools/print-bridge
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/print-bridge/go.mod
+          cache: false
+
+      - name: Check Formatting
+        run: |
+          test -z "$(gofmt -l .)"
+
+      - name: Go Vet
+        run: go vet ./...
+
+      - name: Run Tests
+        run: go test -race ./...
+
+      - name: Build
+        run: go build ./...
