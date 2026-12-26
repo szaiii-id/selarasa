@@ -51,6 +51,14 @@ const tableActiveBills = (table: DiningTableSummary): DiningTableActiveBill[] =>
   ];
 };
 
+const tableHasEqualSplit = (table: DiningTableSummary): boolean =>
+  tableActiveBills(table).some((bill) => bill.is_equal_split_share === true);
+
+const tableSplitBadgeText = (table: DiningTableSummary): string =>
+  tableHasEqualSplit(table)
+    ? `Bagi Rata · ${table.active_bills_count} bagian`
+    : `Split · ${table.active_bills_count} tagihan`;
+
 const openTables = async (): Promise<void> => {
   await diningStore.loadAreas();
   await diningStore.loadBills();
@@ -226,7 +234,7 @@ const print = (): void => window.print();
               data-testid="table-split-badge"
               class="mt-1 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary"
             >
-              Split · {{ table.active_bills_count }} tagihan
+              {{ tableSplitBadgeText(table) }}
             </span>
             <span
               v-if="table.status === 'bill_printed'"
@@ -275,6 +283,13 @@ const print = (): void => window.print();
             @click="chooseTableBill(tableBill.id)"
           >
             <span class="font-bold">{{ tableBill.bill_number }}</span>
+            <span
+              v-if="tableBill.is_equal_split_share && tableBill.equal_split_index != null"
+              data-testid="bill-picker-equal-share"
+              class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"
+            >
+              Bagian {{ tableBill.equal_split_index }}/{{ tableBill.equal_split_count }}
+            </span>
             <span class="tabular-nums font-semibold">{{ formatRupiah(toMinorUnits(tableBill.running_subtotal)) }}</span>
             <span v-if="tableBill.bill_printed_at" class="w-full text-[10px] font-semibold text-amber-700">
               Tercetak · Perlu Cetak Ulang

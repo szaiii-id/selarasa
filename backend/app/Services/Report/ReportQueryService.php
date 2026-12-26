@@ -6,6 +6,8 @@ namespace App\Services\Report;
 
 use App\DTOs\Report\ReportDateRange;
 use App\Models\CashierShift;
+use App\Models\OpenBill;
+use App\Models\OpenBillItem;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\Outlet;
@@ -124,18 +126,13 @@ final class ReportQueryService
         $sort = (string) ($filters['sort_by'] ?? 'quantity');
         $categoryIds = $this->categoryIds(isset($filters['category_id']) ? (int) $filters['category_id'] : null);
 
-        $query = DB::table('order_items as oi')
-            ->join('orders as o', 'o.id', '=', 'oi.order_id')
+        $query = $this->saleLineSource($outletId, $range->startUtc, $range->endUtc)
             // No deleted_at filter: historical order items must survive a
             // product/category soft delete.
             ->leftJoin('products as pr', 'pr.id', '=', 'oi.product_id')
-            ->where('o.outlet_id', $outletId)
-            ->where('o.status', Order::STATUS_COMPLETED)
-            ->where('o.completed_at', '>=', $range->startUtc)
-            ->where('o.completed_at', '<', $range->endUtc)
             ->when(
                 isset($filters['channel_id']) && $filters['channel_id'],
-                fn (Builder $query, mixed $channelId) => $query->where('o.sales_channel_id', (int) $channelId),
+                fn (Builder $query, mixed $channelId) => $query->where('oi.sales_channel_id', (int) $channelId),
             )
             ->when(
                 $categoryIds !== [],
@@ -161,7 +158,7 @@ final class ReportQueryService
                  COALESCE(SUM(CASE WHEN oi.hpp_status IN ('complete','not_applicable') THEN 1 ELSE 0 END), 0) as costed_line_count,
                  COALESCE(SUM(CASE WHEN oi.hpp_status IN ('complete','not_applicable') THEN COALESCE(oi.line_hpp_snapshot, 0) ELSE 0 END), 0) as costed_total_hpp,
                  COALESCE(SUM(CASE WHEN oi.hpp_status IN ('complete','not_applicable')
-                     THEN ROUND(oi.line_subtotal * (1 - o.commission_percent_snapshot / 100), 2) ELSE 0 END), 0) as costed_net_proceeds"
+                     THEN ROUND(oi.line_subtotal * (1 - oi.commission_percent_snapshot / 100), 2) ELSE 0 END), 0) as costed_net_proceeds"
             );
 
         match ($sort) {
@@ -903,15 +900,11 @@ final class ReportQueryService
      */
     private function topVariants(CarbonImmutable $start, CarbonImmutable $end, int $outletId, array $filters = []): array
     {
-        return DB::table('order_items as oi')
-            ->join('orders as o', 'o.id', '=', 'oi.order_id')
-            ->where('o.outlet_id', $outletId)
-            ->where('o.status', Order::STATUS_COMPLETED)
-            ->where('o.completed_at', '>=', $start)
-            ->where('o.completed_at', '<', $end)
+        return $this->saleLineSource($outletId, $start, $end)
+            ->whereNotNull('oi.product_variant_id')
             ->when(
                 isset($filters['channel_id']) && $filters['channel_id'],
-                fn (Builder $query) => $query->where('o.sales_channel_id', (int) $filters['channel_id']),
+                fn (Builder $query) => $query->where('oi.sales_channel_id', (int) $filters['channel_id']),
             )
             ->groupBy('oi.product_variant_id')
             ->selectRaw(
@@ -932,6 +925,58 @@ final class ReportQueryService
                 'subtotal' => ReportMath::money($row->subtotal),
             ])
             ->all();
+    }
+
+    /**
+     * Canonical sale lines: regular order_items (excluding synthetic equal
+     * split rows) plus the parent bill's fired items once for an equal split
+     * group after every share is settled.
+     */
+    private function saleLineSource(int $outletId, CarbonImmutable $start, CarbonImmutable $end): Builder
+    {
+        $normal = DB::table('order_items as oi')
+            ->join('orders as o', 'o.id', '=', 'oi.order_id')
+            ->where('o.outlet_id', $outletId)
+            ->where('o.status', Order::STATUS_COMPLETED)
+            ->where('o.completed_at', '>=', $start)
+            ->where('o.completed_at', '<', $end)
+            ->where('oi.is_equal_split_synthetic', false)
+            ->selectRaw(
+                'oi.id as line_id, oi.order_id, oi.product_id, oi.product_variant_id,
+                 oi.product_name_snapshot, oi.variant_name_snapshot, oi.sku_snapshot,
+                 oi.quantity, oi.line_subtotal, oi.hpp_status, oi.line_hpp_snapshot,
+                 o.commission_percent_snapshot, o.sales_channel_id, o.completed_at'
+            );
+
+        $canonical = DB::table('open_bills as parent')
+            ->join('open_bills as last_share', function ($join): void {
+                $join->on('last_share.equal_split_parent_bill_id', '=', 'parent.id')
+                    ->whereColumn('last_share.equal_split_index', 'parent.equal_split_count');
+            })
+            ->join('orders as o', 'o.id', '=', 'last_share.settled_order_id')
+            ->join('open_bill_items as oi', 'oi.open_bill_id', '=', 'parent.id')
+            ->where('parent.outlet_id', $outletId)
+            ->where('parent.status', OpenBill::STATUS_SPLIT)
+            ->where('last_share.status', 'settled')
+            ->where('o.status', Order::STATUS_COMPLETED)
+            ->where('o.completed_at', '>=', $start)
+            ->where('o.completed_at', '<', $end)
+            ->where('oi.status', OpenBillItem::STATUS_FIRED)
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('open_bills as remaining')
+                    ->whereColumn('remaining.equal_split_parent_bill_id', 'parent.id')
+                    ->where('remaining.status', '<>', 'settled');
+            })
+            ->selectRaw(
+                "oi.id as line_id, o.id as order_id, oi.product_id, oi.product_variant_id,
+                 oi.product_name_snapshot, oi.variant_name_snapshot, oi.sku_snapshot,
+                 oi.quantity, oi.line_subtotal_snapshot as line_subtotal,
+                 'not_applicable' as hpp_status, NULL::numeric as line_hpp_snapshot,
+                 o.commission_percent_snapshot, o.sales_channel_id, o.completed_at"
+            );
+
+        return DB::query()->fromSub($normal->unionAll($canonical), 'oi');
     }
 
     /**

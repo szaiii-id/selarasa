@@ -319,6 +319,165 @@ describe('OpenBillPanel (POS)', () => {
     );
   });
 
+  it('shows a Qty Split stepper for quantity > 1 and submits only the chosen quantity', async () => {
+    const qtyThree = { ...firedItem, id: 5, quantity: 3, line_subtotal: '75000.00' };
+    const wrapper = mountPanel(makeBill({ items: [qtyThree] }));
+    await flushPromises();
+
+    const store = useDiningStore();
+    vi.mocked(store.splitBill).mockResolvedValue(true);
+
+    await wrapper.find('[data-testid="split-mode-toggle"]').trigger('click');
+    expect(wrapper.find('[data-testid="split-qty-stepper"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="split-qty-value"]').text()).toBe('1');
+
+    await wrapper.find('[data-testid="split-item-checkbox"]').setValue(true);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="split-selected-total"]').text()).toContain('Rp 25.000');
+    expect(wrapper.find('[data-testid="split-bill-trigger"]').attributes('disabled')).toBeUndefined();
+
+    await wrapper.find('[data-testid="split-qty-increment"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="split-qty-value"]').text()).toBe('2');
+    expect(wrapper.find('[data-testid="split-selected-total"]').text()).toContain('Rp 50.000');
+
+    await wrapper.find('[data-testid="split-qty-increment"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="split-qty-value"]').text()).toBe('3');
+    expect(wrapper.find('[data-testid="split-bill-trigger"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="split-empty-warning"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="split-qty-decrement"]').trigger('click');
+    await flushPromises();
+    await wrapper.find('[data-testid="split-bill-trigger"]').trigger('click');
+    expect(wrapper.find('[data-testid="split-selected-items"]').text()).toContain('2× Nasi Goreng');
+    expect(wrapper.find('[data-testid="split-dialog-total"]').text()).toContain('Rp 50.000');
+    await wrapper.find('[data-testid="split-confirm"]').trigger('click');
+    await flushPromises();
+
+    expect(store.splitBill).toHaveBeenCalledWith(
+      [{ open_bill_item_id: qtyThree.id, qty: 2 }],
+      '',
+      undefined,
+    );
+  });
+
+  it('opens Bagi Rata, previews exact shares and submits parts with reason and PIN for printed bills', async () => {
+    const firedTwo = { ...firedItem, id: 2 };
+    const printed = makeBill({
+      items: [firedTwo],
+      proforma: { printed_at: '2026-12-23T10:10:00+00:00', print_count: 1, needs_reprint: false },
+    });
+    const wrapper = mountPanel(printed);
+    await flushPromises();
+
+    const store = useDiningStore();
+    vi.mocked(store.loadQuote).mockResolvedValue(true);
+    vi.mocked(store.equalSplit).mockResolvedValue(true);
+    store.quote = {
+      bill_id: printed.id,
+      bill_number: printed.bill_number,
+      subtotal_amount: '25000.00',
+      service_charge_amount: '1500.00',
+      item_tax_amount: '2500.00',
+      service_charge_tax_amount: '150.00',
+      tax_amount: '2650.00',
+      rounding_amount: '0.00',
+      grand_total: '29150.00',
+      payment_policy: {
+        cash_rounding_mode: 'none',
+        enabled_payment_methods: ['cash'],
+        require_reference_for_edc: false,
+        require_reference_for_transfer: false,
+        max_split_payments: 4,
+      },
+      items: [],
+    };
+
+    await wrapper.find('[data-testid="equal-split-open"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="equal-split-dialog"]').exists()).toBe(true);
+    expect(store.loadQuote).toHaveBeenCalledWith(printed.id);
+    expect(wrapper.find('[data-testid="equal-split-total"]').text()).toContain('Rp 29.150');
+    expect(wrapper.findAll('[data-testid="equal-split-preview-share"]')).toHaveLength(2);
+    expect(wrapper.find('[data-testid="equal-split-preview"]').text()).toContain('Rp 14.575');
+
+    await wrapper.find('[data-testid="equal-split-parts"]').setValue('3');
+    await flushPromises();
+    const previewTexts = wrapper.findAll('[data-testid="equal-split-preview-share"]').map((node) => node.text());
+    expect(previewTexts).toHaveLength(3);
+    expect(previewTexts[0]).toContain('Rp 9.716,66');
+    expect(previewTexts[1]).toContain('Rp 9.716,67');
+    expect(previewTexts[2]).toContain('Rp 9.716,67');
+
+    const confirm = wrapper.find('[data-testid="equal-split-confirm"]');
+    expect(confirm.attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="equal-split-approval-username"]').exists()).toBe(true);
+
+    await wrapper.find('[data-testid="equal-split-reason"]').setValue('Sala');
+    expect(confirm.attributes('disabled')).toBeDefined();
+    await wrapper.find('[data-testid="equal-split-reason"]').setValue('Bagi rata tamu');
+    expect(confirm.attributes('disabled')).toBeUndefined();
+
+    await wrapper.find('[data-testid="equal-split-approval-username"]').setValue('manager');
+    await wrapper.find('[data-testid="equal-split-approval-pin"]').setValue('123456');
+    await confirm.trigger('click');
+    await flushPromises();
+
+    expect(store.equalSplit).toHaveBeenCalledWith(3, 'Bagi rata tamu', { username: 'manager', pin: '123456' });
+    expect(wrapper.find('[data-testid="equal-split-dialog"]').exists()).toBe(false);
+  });
+
+  it('renders equal-split share view read-only and keeps group move plus settle', async () => {
+    const share = makeBill({
+      status: 'split',
+      is_equal_split_share: true,
+      equal_split_parent_bill_id: 1,
+      equal_split_index: 2,
+      equal_split_count: 3,
+      equal_split_allocated_subtotal: '8333.33',
+      equal_split_allocated_service_charge: '500.00',
+      equal_split_allocated_item_tax: '833.33',
+      equal_split_allocated_service_charge_tax: '50.00',
+      equal_split_allocated_tax: '883.33',
+      equal_split_allocated_rounding: '0.00',
+      equal_split_allocated_grand_total: '9716.66',
+      running_subtotal: '8333.33',
+      items: [],
+      is_split_group: true,
+      active_siblings_count: 2,
+      sibling_bills: [
+        {
+          id: 13,
+          bill_number: 'BILL-02',
+          status: 'open',
+          bill_printed_at: null,
+          running_subtotal: '8333.33',
+          equal_split_index: 1,
+          equal_split_count: 3,
+          is_equal_split_share: true,
+        },
+      ],
+    });
+    const wrapper = mountPanel(share);
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="equal-split-share-view"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="equal-split-share-view"]').text()).toContain('Bagian 2 dari 3');
+    expect(wrapper.find('[data-testid="equal-split-share-grand-total"]').text()).toContain('Rp 9.716,66');
+    expect(wrapper.find('[data-testid="equal-split-share-badge"]').text()).toBe('Bagian 2/3');
+    expect(wrapper.find('[data-testid="split-mode-toggle"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="equal-split-open"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="void-item-trigger"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="merge-submit"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="move-submit"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="move-group-submit"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="move-group-submit"]').attributes('disabled')).toBeUndefined();
+    expect(wrapper.find('[data-testid="settle-submit"]').attributes('disabled')).toBeUndefined();
+    expect(wrapper.find('[data-testid="split-group-badge"]').text()).toContain('Bagi Rata · 3 bagian');
+  });
+
   it('shows the group badge, switches to a sibling bill and disables move table', async () => {
     const bill = makeBill({
       items: [firedItem],
@@ -343,6 +502,12 @@ describe('OpenBillPanel (POS)', () => {
     expect(wrapper.find('[data-testid="split-group-badge"]').text()).toContain('Grup 2 tagihan');
     expect(wrapper.find('[data-testid="move-submit"]').attributes('disabled')).toBeDefined();
     expect(wrapper.find('[data-testid="move-disabled-reason"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="move-group-submit"]').attributes('disabled')).toBeUndefined();
+
+    vi.mocked(store.moveGroup).mockResolvedValue(true);
+    await wrapper.find('[data-testid="move-group-submit"]').trigger('click');
+    await flushPromises();
+    expect(store.moveGroup).toHaveBeenCalledWith(null);
 
     const siblingTab = wrapper
       .findAll('[data-testid="sibling-bill-tab"]')

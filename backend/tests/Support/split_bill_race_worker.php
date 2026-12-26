@@ -56,15 +56,21 @@ try {
 
         if ($payload['mode'] === 'split') {
             $bill = OpenBill::query()->findOrFail((int) $payload['bill_id']);
+            $splitPayload = [
+                'expected_version' => (int) $payload['expected_version'],
+                'reason' => $payload['reason'] ?? null,
+            ];
+
+            if (isset($payload['items'])) {
+                $splitPayload['items'] = $payload['items'];
+            } else {
+                $splitPayload['item_ids'] = $payload['item_ids'];
+            }
 
             $split = app(OpenBillService::class)->split(
                 $shift,
                 $bill,
-                [
-                    'expected_version' => (int) $payload['expected_version'],
-                    'item_ids' => $payload['item_ids'],
-                    'reason' => $payload['reason'] ?? null,
-                ],
+                $splitPayload,
                 (string) $payload['idempotency_key'],
                 $actor,
             );
@@ -101,6 +107,27 @@ try {
                 'status' => 201,
                 'order_id' => (int) $order->id,
                 'order_number' => (string) $order->order_number,
+            ];
+        }
+
+        if ($payload['mode'] === 'move_group') {
+            $bill = OpenBill::query()->findOrFail((int) $payload['bill_id']);
+            $moved = app(OpenBillService::class)->moveGroup(
+                $shift,
+                $bill,
+                isset($payload['target_dining_table_id']) ? (int) $payload['target_dining_table_id'] : null,
+                (int) $payload['expected_group_version'],
+                (int) $payload['expected_bill_version'],
+                (string) $payload['idempotency_key'],
+                $actor,
+                $payload['reason'] ?? null,
+            );
+
+            return [
+                'status' => 200,
+                'bill_id' => (int) $moved->id,
+                'dining_table_id' => $moved->dining_table_id,
+                'version' => (int) $moved->version,
             ];
         }
 

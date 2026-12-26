@@ -18,6 +18,7 @@ use App\Enums\Role;
 use App\Exceptions\BaseUnitLockedException;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\InsufficientStockException;
+use App\Exceptions\InventoryBaselineConflictException;
 use App\Exceptions\OutletNotAvailableException;
 use App\Exceptions\ReversalConflictException;
 use App\Exceptions\ReversalNotAllowedException;
@@ -317,7 +318,7 @@ class InventoryService
 
                 return StockMovementResult::movement($movement);
             });
-        } catch (InsufficientStockException|ModelNotFoundException|InvalidArgumentException|StockMovementRuleException|IdempotencyConflictException $e) {
+        } catch (InventoryBaselineConflictException|InsufficientStockException|ModelNotFoundException|InvalidArgumentException|StockMovementRuleException|IdempotencyConflictException $e) {
             // Business exceptions - rethrow without logging as a system failure.
             throw $e;
         } catch (QueryException $e) {
@@ -834,6 +835,15 @@ class InventoryService
 
         [$gross, $discount, $extra, $net, $costDelta, $costSource] = $this->resolveCost($data, $type, $enteredQty, $isInbound);
 
+        if ($isInbound) {
+            $this->assertInboundBaselineCompatible(
+                $balance,
+                $material,
+                $outlet,
+                $net !== null && bccomp($net, '0', BcMath::MONEY_SCALE) > 0,
+            );
+        }
+
         $kind = match (true) {
             $isInbound => 'in',
             $isOutbound => 'out',
@@ -900,6 +910,40 @@ class InventoryService
             requiresApproval: $requiresApproval,
             variancePercent: $variancePercent,
         );
+    }
+
+    private function assertInboundBaselineCompatible(
+        OutletIngredient $balance,
+        RawMaterial $material,
+        Outlet $outlet,
+        bool $incomingHasCost,
+    ): void {
+        $stock = BcMath::round((string) $balance->stock_qty);
+
+        if (bccomp($stock, '0', BcMath::STORAGE_SCALE) <= 0) {
+            return;
+        }
+
+        $detail = [
+            'outlet_id' => (int) $outlet->id,
+            'raw_material_id' => (int) $material->id,
+            'sku' => (string) $material->sku,
+            'stock_qty' => $stock,
+        ];
+
+        if ($incomingHasCost) {
+            $wac = BcMath::round((string) $balance->wac_unit_cost);
+
+            if ((bool) $balance->needs_cost_baseline || bccomp($wac, '0', BcMath::STORAGE_SCALE) <= 0) {
+                throw InventoryBaselineConflictException::targetNeedsCostBaseline($detail);
+            }
+
+            return;
+        }
+
+        if (! (bool) $balance->needs_cost_baseline) {
+            throw InventoryBaselineConflictException::unvaluedIntoValuedStock($detail);
+        }
     }
 
     /**
@@ -1024,14 +1068,17 @@ class InventoryService
             'inventory_value' => $preview->valueAfter,
         ];
 
-        // The first costed inbound replaces the legacy, cost-less stock with a
-        // real valuation, so the "needs baseline" flag can be cleared.
+        // Regular inbound transitions maintain the cost-baseline flag: a
+        // costed inbound on an empty balance establishes the baseline, while
+        // an unvalued inbound on an empty balance marks it as unvalued.
         if (
-            $balance->needs_cost_baseline
-            && $preview->netTotalCost !== null
+            in_array($preview->movementType, ['IN', 'PURCHASE_IN', 'BONUS_IN'], true)
             && bccomp($preview->qtyDelta, '0', BcMath::SCALE) > 0
         ) {
-            $balanceAttributes['needs_cost_baseline'] = false;
+            $incomingHasCost = $preview->netTotalCost !== null
+                && bccomp((string) $preview->netTotalCost, '0', BcMath::MONEY_SCALE) > 0;
+
+            $balanceAttributes['needs_cost_baseline'] = ! $incomingHasCost;
         }
 
         $this->outletIngredientRepository->update($balance, $balanceAttributes);

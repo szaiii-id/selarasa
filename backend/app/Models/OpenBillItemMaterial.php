@@ -29,6 +29,8 @@ class OpenBillItemMaterial extends Model
 
     public const RELEASE_BILL_SETTLED = 'bill_settled';
 
+    public const RELEASE_ITEM_SPLIT = 'item_split';
+
     protected $fillable = [
         'open_bill_item_id',
         'outlet_id',

@@ -39,7 +39,7 @@ RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyemb
 - Guard shift: penutupan kasir diblokir bila masih ada intent `pending`; `captured_unsettled` tidak mengunci penutupan (kasir tetap bisa pulang, ditindaklanjuti Back Office).
 - Katalog per sales channel: kategori, pencarian, varian, modifier, harga/availability channel.
 - Checkout: quote, split payment, cash rounding, catatan order, riwayat/detail order.
-- Meja & Open Bill: area/meja, draft item, fire per round, void, pindah meja, merge, split bill flat-group (termasuk split bersarang & approval PIN), print proforma, cancel, settle ke order + `SALE_OUT`.
+- Meja & Open Bill: area/meja, draft item, fire per round, void, pindah meja/pindah grup, merge, split bill flat-group (split bersarang, partial-qty dengan stepper `Qty Split`, bagi rata 2–20 bagian dengan preview & PIN untuk bill tercetak), print proforma, cancel, settle per bagian ke order + `SALE_OUT`; laporan produk/BOM menghitung split rata sekali dari item induk.
 - QRIS: mode `manual_static`, `dynamic_gateway`, `both`; menampilkan QR, countdown, polling status 3 detik, status eksplisit termasuk `captured_unsettled`.
 
 ### Back Office (`frontend-back-office`)

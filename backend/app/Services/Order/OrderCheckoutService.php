@@ -351,6 +351,7 @@ final class OrderCheckoutService
         ProcessedPayments $payments,
         bool $isGracePeriodOrder,
         bool $settledAfterShiftClose = false,
+        ?int $equalSplitParentBillId = null,
     ): Order {
         return $this->persistOrder(
             $data,
@@ -366,6 +367,7 @@ final class OrderCheckoutService
             $payments,
             $isGracePeriodOrder,
             $settledAfterShiftClose,
+            $equalSplitParentBillId,
         );
     }
 
@@ -1304,6 +1306,7 @@ final class OrderCheckoutService
         ProcessedPayments $payments,
         bool $isGracePeriodOrder,
         bool $settledAfterShiftClose = false,
+        ?int $equalSplitParentBillId = null,
     ): Order {
         $orderNumber = $this->orderNumbers->next($outlet);
         $completedAt = now();
@@ -1319,6 +1322,7 @@ final class OrderCheckoutService
             'cashier_shift_id' => $shift->id,
             'cashier_user_id' => $actor->getAuthIdentifier(),
             'sales_channel_id' => $channel->id,
+            'equal_split_parent_bill_id' => $equalSplitParentBillId,
             'order_number' => $orderNumber,
             'status' => Order::STATUS_COMPLETED,
             'idempotency_key' => $idempotencyKey,
@@ -1354,31 +1358,57 @@ final class OrderCheckoutService
         foreach ($preparedItems as $index => $prepared) {
             /** @var CheckoutOrderItemData $item */
             $item = $prepared['item'];
-            /** @var ProductVariant $variant */
-            $variant = $prepared['variant'];
-            /** @var Product $product */
-            $product = $prepared['product'];
             $pricedLine = $pricing->lines[$index];
+            $synthetic = (bool) ($prepared['is_equal_split_synthetic'] ?? false);
 
-            $orderItem = OrderItem::query()->create([
-                'order_id' => $order->id,
-                'product_id' => $product->id,
-                'product_variant_id' => $variant->id,
-                'product_name_snapshot' => (string) ($prepared['product_name_snapshot'] ?? $product->name),
-                'variant_name_snapshot' => (string) ($prepared['variant_name_snapshot'] ?? $variant->name),
-                'sku_snapshot' => (string) ($prepared['sku_snapshot'] ?? $variant->sku),
-                'is_taxable_snapshot' => $prepared['is_taxable'],
-                'is_service_chargeable_snapshot' => $prepared['is_service_chargeable'],
-                'unit_base_price' => $prepared['unit_base_price'],
-                'unit_modifiers_total' => $prepared['unit_modifiers_total'],
-                'unit_price' => $prepared['unit_price'],
-                'quantity' => $item->quantity,
-                'line_subtotal' => $pricedLine->lineSubtotal,
-                'unit_hpp_snapshot' => $prepared['unit_hpp'],
-                'line_hpp_snapshot' => $pricedLine->lineHpp,
-                'hpp_status' => $prepared['hpp_status'],
-                'notes' => $item->notes,
-            ]);
+            if ($synthetic) {
+                $orderItem = OrderItem::query()->create([
+                    'order_id' => $order->id,
+                    'product_id' => null,
+                    'product_variant_id' => null,
+                    'is_equal_split_synthetic' => true,
+                    'product_name_snapshot' => (string) $prepared['product_name_snapshot'],
+                    'variant_name_snapshot' => (string) $prepared['variant_name_snapshot'],
+                    'sku_snapshot' => (string) $prepared['sku_snapshot'],
+                    'is_taxable_snapshot' => (bool) $prepared['is_taxable'],
+                    'is_service_chargeable_snapshot' => (bool) $prepared['is_service_chargeable'],
+                    'unit_base_price' => $prepared['unit_base_price'],
+                    'unit_modifiers_total' => $prepared['unit_modifiers_total'],
+                    'unit_price' => $prepared['unit_price'],
+                    'quantity' => $item->quantity,
+                    'line_subtotal' => $pricedLine->lineSubtotal,
+                    'unit_hpp_snapshot' => null,
+                    'line_hpp_snapshot' => null,
+                    'hpp_status' => OrderPricingResult::HPP_NOT_APPLICABLE,
+                    'notes' => $item->notes,
+                ]);
+            } else {
+                /** @var ProductVariant $variant */
+                $variant = $prepared['variant'];
+                /** @var Product $product */
+                $product = $prepared['product'];
+
+                $orderItem = OrderItem::query()->create([
+                    'order_id' => $order->id,
+                    'product_id' => $product->id,
+                    'product_variant_id' => $variant->id,
+                    'is_equal_split_synthetic' => false,
+                    'product_name_snapshot' => (string) ($prepared['product_name_snapshot'] ?? $product->name),
+                    'variant_name_snapshot' => (string) ($prepared['variant_name_snapshot'] ?? $variant->name),
+                    'sku_snapshot' => (string) ($prepared['sku_snapshot'] ?? $variant->sku),
+                    'is_taxable_snapshot' => $prepared['is_taxable'],
+                    'is_service_chargeable_snapshot' => $prepared['is_service_chargeable'],
+                    'unit_base_price' => $prepared['unit_base_price'],
+                    'unit_modifiers_total' => $prepared['unit_modifiers_total'],
+                    'unit_price' => $prepared['unit_price'],
+                    'quantity' => $item->quantity,
+                    'line_subtotal' => $pricedLine->lineSubtotal,
+                    'unit_hpp_snapshot' => $prepared['unit_hpp'],
+                    'line_hpp_snapshot' => $pricedLine->lineHpp,
+                    'hpp_status' => $prepared['hpp_status'],
+                    'notes' => $item->notes,
+                ]);
+            }
 
             foreach ($prepared['selected_modifiers'] as $modifier) {
                 OrderItemModifier::query()->create([

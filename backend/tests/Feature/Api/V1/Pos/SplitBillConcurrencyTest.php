@@ -194,6 +194,7 @@ function splitRaceFixtures(): array
     app(OutletPaymentSettingRepositoryInterface::class)->forOutlet((int) $outlet->id);
 
     $cashier = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
+    $cashier2 = User::factory()->create(['role' => Role::Cashier->value, 'is_active' => true]);
     $masterShift = Shift::factory()->create([
         'outlet_id' => $outlet->id,
         'start_time' => '00:00:00',
@@ -206,12 +207,23 @@ function splitRaceFixtures(): array
         'shift_id' => $masterShift->id,
         'status' => CashierShift::STATUS_OPEN,
     ]);
+    $cashierShift2 = CashierShift::factory()->create([
+        'outlet_id' => $outlet->id,
+        'user_id' => $cashier2->id,
+        'shift_id' => $masterShift->id,
+        'status' => CashierShift::STATUS_OPEN,
+    ]);
 
     $area = DiningArea::factory()->create(['outlet_id' => $outlet->id]);
     $table = DiningTable::factory()->create([
         'outlet_id' => $outlet->id,
         'dining_area_id' => $area->id,
         'code' => 'SR01',
+    ]);
+    $tableB = DiningTable::factory()->create([
+        'outlet_id' => $outlet->id,
+        'dining_area_id' => $area->id,
+        'code' => 'SR02',
     ]);
 
     $channel = SalesChannel::factory()->create(['channel_type' => SalesChannel::TYPE_DIRECT]);
@@ -265,9 +277,12 @@ function splitRaceFixtures(): array
     return [
         'outlet' => $outlet,
         'cashier' => $cashier,
+        'cashier2' => $cashier2,
         'cashierShift' => $cashierShift,
+        'cashierShift2' => $cashierShift2,
         'area' => $area,
         'table' => $table,
+        'tableB' => $tableB,
         'channel' => $channel,
         'product' => $product,
         'variant' => $variant,
@@ -276,7 +291,7 @@ function splitRaceFixtures(): array
     ];
 }
 
-function splitRaceCreateBill(array $fixtures, int $itemCount = 2): OpenBill
+function splitRaceCreateBill(array $fixtures, int $itemCount = 2, int $itemQuantity = 1): OpenBill
 {
     $shift = CashierShift::query()->findOrFail($fixtures['cashierShift']->id);
     $actor = User::query()->findOrFail($fixtures['cashier']->id);
@@ -291,7 +306,7 @@ function splitRaceCreateBill(array $fixtures, int $itemCount = 2): OpenBill
         $openBills->addItem($shift, $bill->fresh(), [
             'expected_version' => $bill->fresh()->version,
             'variant_id' => $fixtures['variant']->id,
-            'quantity' => 1,
+            'quantity' => $itemQuantity,
             'selected_option_ids' => [],
         ], $actor);
     }
@@ -343,15 +358,18 @@ function splitRaceCleanup(array $fixtures): void
     $channelId = (int) $fixtures['channel']->id;
     $userId = (string) $fixtures['cashier']->id;
     $tableId = (int) $fixtures['table']->id;
+    $tableBId = (int) $fixtures['tableB']->id;
     $areaId = (int) $fixtures['area']->id;
     $cashierShiftId = (int) $fixtures['cashierShift']->id;
+    $cashierShift2Id = (int) $fixtures['cashierShift2']->id;
+    $cashier2Id = (string) $fixtures['cashier2']->id;
     $masterShiftId = (int) $fixtures['cashierShift']->shift_id;
     $productCategoryId = (int) $fixtures['product']->category_id;
     $materialCategoryId = (int) $fixtures['material']->category_id;
 
     DB::transaction(function () use (
         $outletId, $variantId, $productId, $materialId, $unitId, $channelId, $userId,
-        $tableId, $areaId, $cashierShiftId, $masterShiftId, $productCategoryId, $materialCategoryId
+        $tableId, $tableBId, $areaId, $cashierShiftId, $cashierShift2Id, $cashier2Id, $masterShiftId, $productCategoryId, $materialCategoryId
     ): void {
         DB::statement('SET LOCAL session_replication_role = replica');
 
@@ -405,14 +423,14 @@ function splitRaceCleanup(array $fixtures): void
         DB::table('units')->where('id', $unitId)->delete();
         DB::table('outlet_sales_channels')->where('outlet_id', $outletId)->delete();
         DB::table('sales_channels')->where('id', $channelId)->delete();
-        DB::table('dining_tables')->where('id', $tableId)->delete();
+        DB::table('dining_tables')->whereIn('id', [$tableId, $tableBId])->delete();
         DB::table('dining_areas')->where('id', $areaId)->delete();
-        DB::table('cashier_shifts')->where('id', $cashierShiftId)->delete();
+        DB::table('cashier_shifts')->whereIn('id', [$cashierShiftId, $cashierShift2Id])->delete();
         DB::table('shifts')->where('id', $masterShiftId)->delete();
         DB::table('outlet_dining_settings')->where('outlet_id', $outletId)->delete();
         DB::table('outlet_payment_settings')->where('outlet_id', $outletId)->delete();
         DB::table('outlet_catalog_settings')->where('outlet_id', $outletId)->delete();
-        DB::table('users')->where('id', $userId)->delete();
+        DB::table('users')->whereIn('id', [$userId, $cashier2Id])->delete();
         DB::table('outlets')->where('id', $outletId)->delete();
     });
 
@@ -677,6 +695,247 @@ describe('split bill under concurrency', function () {
             } else {
                 expect($openResult['code'] ?? null)->toBe('table_occupied');
             }
+        } finally {
+            foreach ($workers as $worker) {
+                if ($worker instanceof Process && $worker->isRunning()) {
+                    $worker->stop(1);
+                }
+            }
+
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            splitRaceCleanup($fixtures);
+        }
+    });
+    it('serializes two concurrent partial-qty splits of the same line without losing reservations', function () {
+        $fixtures = splitRaceFixtures();
+        $workers = [];
+
+        try {
+            $bill = splitRaceCreateBill($fixtures, 1, 3);
+            $item = OpenBillItem::query()
+                ->where('open_bill_id', $bill->id)
+                ->where('status', OpenBillItem::STATUS_FIRED)
+                ->sole();
+            $reservedBefore = (float) OpenBillItemMaterial::query()
+                ->where('open_bill_item_id', $item->id)
+                ->whereNull('released_at')
+                ->sum('reserved_qty');
+            $groupId = (int) $bill->split_group_id;
+            $base = [
+                'shift_id' => (int) $fixtures['cashierShift']->id,
+                'actor_id' => (string) $fixtures['cashier']->id,
+                'bill_id' => (int) $bill->id,
+                'expected_version' => (int) $bill->version,
+                'mode' => 'split',
+                'items' => [['open_bill_item_id' => (int) $item->id, 'qty' => 1]],
+            ];
+
+            DB::beginTransaction();
+            DB::table('open_bill_groups')->where('id', $groupId)->lockForUpdate()->first();
+
+            $workerA = splitRaceStartWorker([
+                ...$base,
+                'idempotency_key' => (string) Str::uuid(),
+            ]);
+            $workerB = splitRaceStartWorker([
+                ...$base,
+                'idempotency_key' => (string) Str::uuid(),
+            ]);
+            $workers = [$workerA, $workerB];
+
+            splitRaceWaitForLockWaiters(2, $workerA, $workerB);
+            DB::commit();
+
+            $results = [splitRaceFinishWorker($workerA), splitRaceFinishWorker($workerB)];
+            $workers = [];
+            $statuses = array_map(static fn (array $r): int => (int) $r['status'], $results);
+            sort($statuses);
+            $rejected = collect($results)->firstWhere('status', 409);
+
+            $activeReserved = (float) OpenBillItemMaterial::query()
+                ->whereIn('open_bill_item_id', OpenBillItem::query()
+                    ->whereIn('open_bill_id', OpenBill::query()->where('split_group_id', $groupId)->pluck('id'))
+                    ->pluck('id'))
+                ->whereNull('released_at')
+                ->sum('reserved_qty');
+
+            expect($statuses)->toBe([201, 409])
+                ->and($rejected['code'] ?? null)->toBe('version_conflict')
+                ->and(collect($results)->where('status', 500))->toBeEmpty()
+                ->and(OpenBill::query()->where('split_group_id', $groupId)->count())->toBe(2)
+                ->and(OpenBillItem::query()->findOrFail($item->id)->status)->toBe(OpenBillItem::STATUS_SPLIT)
+                ->and(OpenBillItem::query()->where('open_bill_id', $bill->id)->where('status', OpenBillItem::STATUS_FIRED)->sum('quantity'))->toBe(2)
+                ->and(OpenBillItem::query()->where('open_bill_id', $bill->id)->where('status', OpenBillItem::STATUS_SPLIT)->count())->toBe(1)
+                ->and(OpenBillItem::query()->whereIn('open_bill_id', OpenBill::query()->where('split_group_id', $groupId)->pluck('id'))->where('status', OpenBillItem::STATUS_FIRED)->sum('quantity'))->toBe(3)
+                ->and($activeReserved)->toBeFloat()->toEqualWithDelta($reservedBefore, 0.001)
+                ->and(StockMovement::query()->where('movement_type', 'SALE_OUT')->count())->toBe(0);
+        } finally {
+            foreach ($workers as $worker) {
+                if ($worker instanceof Process && $worker->isRunning()) {
+                    $worker->stop(1);
+                }
+            }
+
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            splitRaceCleanup($fixtures);
+        }
+    });
+
+    it('settles two equal-split shares concurrently with one SALE_OUT on the last commit', function () {
+        $fixtures = splitRaceFixtures();
+        $workers = [];
+
+        try {
+            $bill = splitRaceCreateBill($fixtures, 1, 1);
+            $shift = CashierShift::query()->findOrFail($fixtures['cashierShift']->id);
+            $actor = User::query()->findOrFail($fixtures['cashier']->id);
+            app(OpenBillService::class)->equalSplit(
+                $shift,
+                $bill->fresh(),
+                ['expected_version' => (int) $bill->fresh()->version, 'parts' => 2],
+                (string) Str::uuid(),
+                $actor,
+            );
+
+            $shares = OpenBill::query()
+                ->where('equal_split_parent_bill_id', $bill->id)
+                ->orderBy('equal_split_index')
+                ->get();
+            $groupId = (int) $bill->split_group_id;
+            $payloads = [];
+
+            foreach ($shares as $share) {
+                $grand = app(OpenBillService::class)->quote($share, (int) $fixtures['outlet']->id)->grandTotal;
+                $payloads[] = [
+                    'mode' => 'settle',
+                    'shift_id' => (int) $fixtures['cashierShift']->id,
+                    'actor_id' => (string) $fixtures['cashier']->id,
+                    'bill_id' => (int) $share->id,
+                    'expected_version' => (int) $share->version,
+                    'expected_grand_total' => $grand,
+                    'idempotency_key' => (string) Str::uuid(),
+                ];
+            }
+
+            DB::beginTransaction();
+            DB::table('cashier_shifts')->where('id', $fixtures['cashierShift']->id)->lockForUpdate()->first();
+
+            $workerA = splitRaceStartWorker($payloads[0]);
+            $workerB = splitRaceStartWorker($payloads[1]);
+            $workers = [$workerA, $workerB];
+
+            splitRaceWaitForLockWaiters(2, $workerA, $workerB);
+            DB::commit();
+
+            $results = [splitRaceFinishWorker($workerA), splitRaceFinishWorker($workerB)];
+            $workers = [];
+
+            $balance = OutletIngredient::query()
+                ->where('outlet_id', $fixtures['outlet']->id)
+                ->where('raw_material_id', $fixtures['material']->id)
+                ->firstOrFail();
+            $saleMovements = StockMovement::query()
+                ->where('outlet_id', $fixtures['outlet']->id)
+                ->where('movement_type', 'SALE_OUT')
+                ->get();
+
+            expect(collect($results)->pluck('status')->sort()->values()->all())->toBe([201, 201])
+                ->and(OpenBill::query()->where('equal_split_parent_bill_id', $bill->id)->where('status', OpenBill::STATUS_SETTLED)->count())->toBe(2)
+                ->and(Order::query()->where('outlet_id', $fixtures['outlet']->id)->count())->toBe(2)
+                ->and($saleMovements)->toHaveCount(1)
+                ->and(bccomp((string) $saleMovements[0]->qty_delta, '-10.0000', 4))->toBe(0)
+                ->and(bccomp((string) $balance->stock_qty, '90.0000', 4))->toBe(0)
+                ->and(OpenBillGroup::query()->findOrFail($groupId)->closed_at)->not->toBeNull()
+                ->and(OpenBillItemMaterial::query()
+                    ->whereIn('open_bill_item_id', OpenBillItem::query()->where('open_bill_id', $bill->id)->pluck('id'))
+                    ->whereNull('released_at')->count())->toBe(0)
+                ->and(OpenBillItemMaterial::query()
+                    ->whereIn('open_bill_item_id', OpenBillItem::query()->where('open_bill_id', $bill->id)->pluck('id'))
+                    ->where('release_reason', OpenBillItemMaterial::RELEASE_BILL_SETTLED)->count())->toBeGreaterThan(0);
+        } finally {
+            foreach ($workers as $worker) {
+                if ($worker instanceof Process && $worker->isRunning()) {
+                    $worker->stop(1);
+                }
+            }
+
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            splitRaceCleanup($fixtures);
+        }
+    });
+
+    it('serializes concurrent group moves under the table and group lock order', function () {
+        $fixtures = splitRaceFixtures();
+        $workers = [];
+
+        try {
+            $bill = splitRaceCreateBill($fixtures, 2, 1);
+            $items = OpenBillItem::query()
+                ->where('open_bill_id', $bill->id)
+                ->where('status', OpenBillItem::STATUS_FIRED)
+                ->orderBy('id')
+                ->pluck('id')
+                ->all();
+            $split = app(OpenBillService::class)->split(
+                CashierShift::query()->findOrFail($fixtures['cashierShift']->id),
+                $bill->fresh(),
+                ['expected_version' => (int) $bill->fresh()->version, 'item_ids' => [$items[0]]],
+                (string) Str::uuid(),
+                User::query()->findOrFail($fixtures['cashier']->id),
+            );
+            $source = $split['source_bill']->fresh();
+            $groupId = (int) $source->split_group_id;
+            $group = OpenBillGroup::query()->findOrFail($groupId);
+            $base = [
+                'mode' => 'move_group',
+                'bill_id' => (int) $source->id,
+                'expected_group_version' => (int) $group->version,
+                'expected_bill_version' => (int) $source->version,
+                'target_dining_table_id' => (int) $fixtures['tableB']->id,
+            ];
+
+            DB::beginTransaction();
+            DB::table('open_bill_groups')->where('id', $groupId)->lockForUpdate()->first();
+
+            $workerA = splitRaceStartWorker([
+                ...$base,
+                'shift_id' => (int) $fixtures['cashierShift']->id,
+                'actor_id' => (string) $fixtures['cashier']->id,
+                'idempotency_key' => (string) Str::uuid(),
+            ]);
+            $workerB = splitRaceStartWorker([
+                ...$base,
+                'shift_id' => (int) $fixtures['cashierShift2']->id,
+                'actor_id' => (string) $fixtures['cashier2']->id,
+                'idempotency_key' => (string) Str::uuid(),
+            ]);
+            $workers = [$workerA, $workerB];
+
+            splitRaceWaitForLockWaiters(2, $workerA, $workerB);
+            DB::commit();
+
+            $results = [splitRaceFinishWorker($workerA), splitRaceFinishWorker($workerB)];
+            $workers = [];
+            $statuses = array_map(static fn (array $r): int => (int) $r['status'], $results);
+            sort($statuses);
+            $rejected = collect($results)->firstWhere('status', 409);
+
+            expect($statuses)->toBe([200, 409])
+                ->and($rejected['code'] ?? null)->toBe('version_conflict')
+                ->and(collect($results)->where('status', 500))->toBeEmpty()
+                ->and((int) OpenBillGroup::query()->findOrFail($groupId)->dining_table_id)->toBe((int) $fixtures['tableB']->id)
+                ->and(OpenBill::query()->where('split_group_id', $groupId)->where('dining_table_id', $fixtures['tableB']->id)->count())->toBe(2)
+                ->and(OpenBill::query()->where('split_group_id', $groupId)->where('status', OpenBill::STATUS_OPEN)->count())->toBe(2)
+                ->and(OpenBillEvent::query()->where('event_type', OpenBillEvent::TABLE_MOVED)->count())->toBe(2);
         } finally {
             foreach ($workers as $worker) {
                 if ($worker instanceof Process && $worker->isRunning()) {

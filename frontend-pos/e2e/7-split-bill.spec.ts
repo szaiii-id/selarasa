@@ -19,6 +19,9 @@ const backendContainer = process.env.BACKEND_CONTAINER || 'selarasa_backend';
 const AREA_NAME = 'E2E Split Bill';
 const TABLE_1 = 'SB01';
 const TABLE_2 = 'SB02';
+const TABLE_3 = 'SB03';
+const TABLE_4 = 'SB04';
+const TABLE_5 = 'SB05';
 const CASHIER_USERNAME = 'e2e_split_bill';
 
 const clearBackendCache = (): void => {
@@ -74,7 +77,13 @@ const ensureSplitFixtures = (): void => {
     $area->update(['is_active' => true]);
 
     $tables = [];
-    foreach (['${TABLE_1}' => 'Meja Split 1', '${TABLE_2}' => 'Meja Split 2'] as $code => $name) {
+    foreach ([
+      '${TABLE_1}' => 'Meja Split 1',
+      '${TABLE_2}' => 'Meja Split 2',
+      '${TABLE_3}' => 'Meja Split 3',
+      '${TABLE_4}' => 'Meja Split 4',
+      '${TABLE_5}' => 'Meja Split 5',
+    ] as $code => $name) {
       $table = \\App\\Models\\DiningTable::firstOrCreate(
         ['outlet_id' => $outlet->id, 'code' => $code],
         [
@@ -132,7 +141,7 @@ const cleanupSplitFixtures = (): void => {
     $admin = \\App\\Models\\User::where('username', 'admin')->firstOrFail();
     $tableIds = \\App\\Models\\DiningTable::query()
       ->where('outlet_id', $outlet->id)
-      ->whereIn('code', ['${TABLE_1}', '${TABLE_2}'])
+      ->whereIn('code', ['${TABLE_1}', '${TABLE_2}', '${TABLE_3}', '${TABLE_4}', '${TABLE_5}'])
       ->pluck('id');
     $service = app(\\App\\Services\\Dining\\OpenBillService::class);
     foreach (\\App\\Models\\OpenBill::query()->whereIn('dining_table_id', $tableIds)->where('status', 'open')->orderBy('id')->get() as $bill) {
@@ -187,6 +196,37 @@ async function addEsTehAndFire(page: Page, count: number): Promise<void> {
   await expect(kotModal).toBeVisible({ timeout: 15000 });
   await kotModal.getByRole('button', { name: 'Tutup' }).click();
   await expect(kotModal).toHaveCount(0);
+}
+
+async function addEsTehQuantityAndFire(page: Page, quantity: number): Promise<void> {
+  const draftSection = page.locator('section').filter({
+    has: page.locator('h3', { hasText: 'Draf (belum dikirim)' }),
+  });
+  const draftRows = draftSection.locator('ul li');
+  await page.click('button:has-text("+ Tambah Item")');
+  const product = page.locator('button', { hasText: 'Es Teh Manis' }).first();
+  await expect(product).toBeVisible({ timeout: 15000 });
+  await product.click();
+  await expect(draftRows).toHaveCount(1, { timeout: 10000 });
+
+  const quantityLabel = draftRows.first().locator('span.tabular-nums').first();
+  for (let current = 1; current < quantity; current += 1) {
+    await draftRows.first().locator('button', { hasText: '+' }).click();
+    await expect(quantityLabel).toHaveText(String(current + 1), { timeout: 10000 });
+  }
+
+  await page.click('[data-testid="fire-submit"]');
+  const kotModal = page.locator('[data-testid="kot-modal"]');
+  await expect(kotModal).toBeVisible({ timeout: 15000 });
+  await kotModal.getByRole('button', { name: 'Tutup' }).click();
+  await expect(kotModal).toHaveCount(0);
+}
+
+async function selectMoveGroupTarget(page: Page, tableName: string): Promise<void> {
+  const moveSection = page.locator('aside section > div').filter({
+    has: page.locator('h3', { hasText: /^Pindah (Meja|Grup)$/ }),
+  });
+  await moveSection.locator('select').selectOption({ label: tableName });
 }
 
 async function currentBillNumber(page: Page): Promise<string> {
@@ -507,5 +547,101 @@ test.describe('Golden journey: Split Bill', () => {
     const table2 = tableLocator(page, TABLE_2);
     await expect(table2).toHaveAttribute('data-table-status', 'occupied', { timeout: 15000 });
     await expect(table2.locator('[data-testid="table-split-badge"]')).toHaveText('Split · 2 tagihan');
+  });
+  test('partial-qty split with Qty Split stepper and move the whole group', async ({ page }) => {
+    await loginAs(page, CASHIER_USERNAME);
+    await page.goto('/tables');
+    await page.selectOption('select', { label: 'Dine In' });
+    await openTable(page, TABLE_3);
+
+    await addEsTehQuantityAndFire(page, 3);
+    await expect(page.locator('aside')).toContainText('3× Es Teh Manis');
+
+    await enterSplitMode(page);
+    const stepper = page.locator('[data-testid="split-qty-stepper"]');
+    await expect(stepper).toBeVisible();
+    await expect(page.locator('[data-testid="split-qty-value"]')).toHaveText('1');
+
+    await page.locator('[data-testid="split-item-checkbox"]').first().check();
+    await expect(page.locator('[data-testid="split-selected-total"]')).toContainText('Rp');
+    await page.click('[data-testid="split-bill-trigger"]');
+    const splitDialog = page.locator('[data-testid="split-dialog"]');
+    await expect(splitDialog).toBeVisible();
+    await expect(page.locator('[data-testid="split-selected-items"]')).toContainText('1× Es Teh Manis');
+    await page.fill('[data-testid="split-reason"]', 'Pisah sebagian qty');
+    await page.click('[data-testid="split-confirm"]');
+    await expect(splitDialog).toHaveCount(0, { timeout: 15000 });
+
+    await expect(page.locator('[data-testid="split-group-badge"]')).toHaveText('Grup 2 tagihan');
+    await expect(page.locator('aside')).toContainText('2× Es Teh Manis');
+    expect(await siblingNumbers(page)).toHaveLength(2);
+
+    // Pindah Grup moves both open bills and frees the original table.
+    await selectMoveGroupTarget(page, 'Meja Split 4');
+    await page.click('[data-testid="move-group-submit"]');
+    await expect(page.locator('aside')).toContainText('Meja Split 4', { timeout: 15000 });
+    await expect(page.locator('[data-testid="move-group-submit"]')).toBeEnabled({ timeout: 15000 });
+    await page.locator('aside').getByRole('button', { name: 'Tutup', exact: true }).click();
+    await expect(page.locator('aside')).toHaveCount(0);
+
+    await expect(tableLocator(page, TABLE_3)).toHaveAttribute('data-table-status', 'available', { timeout: 15000 });
+    const targetTable = tableLocator(page, TABLE_4);
+    await expect(targetTable).toHaveAttribute('data-table-status', 'occupied', { timeout: 15000 });
+    await expect(targetTable.locator('[data-testid="table-split-badge"]')).toHaveText('Split · 2 tagihan');
+  });
+
+  test('equal split preview, read-only share view, group move and settle each share', async ({ page }) => {
+    test.setTimeout(240_000);
+    await loginAs(page, CASHIER_USERNAME);
+    await page.goto('/tables');
+    await page.selectOption('select', { label: 'Dine In' });
+    await openTable(page, TABLE_5);
+
+    await addEsTehAndFire(page, 1);
+    await expect(page.locator('[data-testid="equal-split-open"]')).toBeEnabled();
+
+    await page.click('[data-testid="equal-split-open"]');
+    const equalDialog = page.locator('[data-testid="equal-split-dialog"]');
+    await expect(equalDialog).toBeVisible();
+    await expect(page.locator('[data-testid="equal-split-preview-share"]')).toHaveCount(2, { timeout: 15000 });
+    await page.fill('[data-testid="equal-split-parts"]', '3');
+    await expect(page.locator('[data-testid="equal-split-preview-share"]')).toHaveCount(3);
+    await expect(page.locator('[data-testid="equal-split-confirm"]')).toBeEnabled();
+    await page.fill('[data-testid="equal-split-reason"]', 'Bagi rata tamu');
+    await page.click('[data-testid="equal-split-confirm"]');
+    await expect(equalDialog).toHaveCount(0, { timeout: 15000 });
+
+    await expect(page.locator('[data-testid="equal-split-share-badge"]')).toHaveText('Bagian 1/3');
+    await expect(page.locator('[data-testid="equal-split-share-view"]')).toContainText('Bagian 1 dari 3');
+    await expect(page.locator('[data-testid="split-group-badge"]')).toHaveText('Bagi Rata · 3 bagian');
+    await expect(page.locator('[data-testid="split-mode-toggle"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="equal-split-open"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="void-item-trigger"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="merge-submit"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="move-group-submit"]')).toBeVisible();
+    expect(await siblingNumbers(page)).toHaveLength(3);
+
+    const table = tableLocator(page, TABLE_5);
+    for (let index = 0; index < 3; index += 1) {
+      if (index > 0) {
+        await expect(table).toHaveAttribute('data-table-status', 'occupied', { timeout: 15000 });
+        await table.click();
+        const picker = page.locator('[data-testid="table-bill-picker"]');
+        if (await picker.isVisible()) {
+          await picker.locator('[data-testid="bill-picker-option"]').first().click();
+        }
+        await expect(page.locator('aside h2')).toContainText('Open Bill ·', { timeout: 15000 });
+        await expect(page.locator('[data-testid="equal-split-share-view"]')).toBeVisible();
+      }
+
+      await settleActiveBill(page);
+
+      if (index < 2) {
+        await expect(table).toHaveAttribute('data-table-status', 'occupied', { timeout: 15000 });
+      }
+    }
+
+    await expect(table).toHaveAttribute('data-table-status', 'available', { timeout: 15000 });
+    await expect(table).toContainText('Kosong');
   });
 });

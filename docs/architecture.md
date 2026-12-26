@@ -102,6 +102,10 @@ outlets / payment_global_locks
 
 `closeShift`/`forceClose` mengunci `outlets` → `cashier_shifts` → `payment_intents (id ASC)`. Penulisan `payment_mdr_rates` global memakai `payment_global_locks` (`scope_key = 'mdr_rates_global'`) atau lock `outlets` untuk tarif per-outlet.
 
+Split Bill v1.1: partial-qty split mempertahankan urutan `cashier_shifts` → `open_bill_groups` → `open_bills` → `open_bill_items` → `open_bill_item_materials` dan membagi reservasi proporsional (4 desimal). Equal split mengunci grup lalu share dalam satu transaksi; settle share terakhir menulis `SALE_OUT` dari reservasi parent kanonik. `move-group` mengikuti `cashier_shifts` → `dining_tables [from, target] (id ASC)` → `open_bill_groups` → seluruh `open_bills` grup (id ASC) → `payment_intents (id ASC)`, sehingga sibling terminal tetap di meja historis.
+
+Inbound stok reguler (`IN`, `PURCHASE_IN`, `BONUS_IN`) memakai guard baseline yang sama dengan transfer: inbound berbiaya ditolak `409 inventory_target_needs_cost_baseline` bila saldo non-kosong masih `needs_cost_baseline` atau WAC ≤ 0; inbound unvalued ditolak `409 inventory_unvalued_into_valued_stock` bila saldo non-kosong sudah bernilai. Saldo kosong boleh membentuk baseline baru (berbiaya membersihkan flag, unvalued menandai flag).
+
 Mutasi Stock Opname (`create/start/refresh/update items/submit/reject/cancel/approve`) mengikuti `outlets` → `stock_opnames` → `raw_materials (id ASC)` → `outlet_ingredients (raw_material_id ASC)`; material soft-deleted tetap dikunci/dibaca dengan `withTrashed()` saat approve.
 
 Mutasi Transfer Stok (`create/update/dispatch/receive/cancel`) selalu mengunci `outlets (id ASC)` terlebih dahulu — termasuk kedua outlet pada aksi satu sisi — lalu `outlet_transfer_sequences` (create) → `stock_transfers` → `stock_transfer_items (raw_material_id ASC)` → `raw_materials (id ASC, withTrashed)` → `outlet_ingredients (outlet_id ASC, raw_material_id ASC)`. Urutan ini membuat dispatch A→B dan B→A bersamaan tidak deadlock.

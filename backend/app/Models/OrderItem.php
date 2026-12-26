@@ -14,8 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property int $id
  * @property int $order_id
- * @property int $product_id
- * @property int $product_variant_id
+ * @property int|null $product_id
+ * @property int|null $product_variant_id
  * @property string $product_name_snapshot
  * @property string $variant_name_snapshot
  * @property string $sku_snapshot
@@ -41,6 +41,7 @@ class OrderItem extends Model
         'order_id',
         'product_id',
         'product_variant_id',
+        'is_equal_split_synthetic',
         'product_name_snapshot',
         'variant_name_snapshot',
         'sku_snapshot',
@@ -61,6 +62,7 @@ class OrderItem extends Model
         'order_id' => 'integer',
         'product_id' => 'integer',
         'product_variant_id' => 'integer',
+        'is_equal_split_synthetic' => 'boolean',
         'is_taxable_snapshot' => 'boolean',
         'is_service_chargeable_snapshot' => 'boolean',
         'unit_base_price' => 'decimal:2',

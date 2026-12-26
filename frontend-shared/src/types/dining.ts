@@ -5,9 +5,9 @@
 
 export type DiningTableStatus = 'available' | 'occupied' | 'bill_printed';
 
-export type OpenBillStatus = 'open' | 'settled' | 'cancelled' | 'merged';
+export type OpenBillStatus = 'open' | 'settled' | 'cancelled' | 'merged' | 'split';
 
-export type OpenBillItemStatus = 'draft' | 'fired' | 'voided';
+export type OpenBillItemStatus = 'draft' | 'fired' | 'voided' | 'split';
 
 export interface DiningTableActiveBill {
   id: number;
@@ -15,6 +15,9 @@ export interface DiningTableActiveBill {
   status: OpenBillStatus;
   bill_printed_at: string | null;
   running_subtotal: string;
+  equal_split_index?: number | null;
+  equal_split_count?: number | null;
+  is_equal_split_share?: boolean;
 }
 
 export interface DiningTableSummary {
@@ -49,6 +52,7 @@ export interface OpenBillModifierLine {
 export interface OpenBillItemLine {
   id: number;
   origin_bill_id: number;
+  split_from_item_id?: number | null;
   origin_bill_number: string | null;
   product_name: string;
   variant_name: string;
@@ -72,6 +76,9 @@ export interface OpenBillSiblingLine {
   status: OpenBillStatus;
   bill_printed_at: string | null;
   running_subtotal: string;
+  equal_split_index?: number | null;
+  equal_split_count?: number | null;
+  is_equal_split_share?: boolean;
 }
 
 export interface OpenBillEventLine {
@@ -94,9 +101,22 @@ export interface OpenBill {
   current_round_no: number;
   guest_label: string | null;
   split_group_id: number;
+  split_group_version?: number;
   is_split_group: boolean;
   active_siblings_count: number;
   sibling_bills: OpenBillSiblingLine[];
+  equal_split_parent_bill_id?: number | null;
+  equal_split_index?: number | null;
+  equal_split_count?: number | null;
+  equal_split_allocated_subtotal?: string | null;
+  equal_split_allocated_service_charge?: string | null;
+  equal_split_allocated_item_tax?: string | null;
+  equal_split_allocated_service_charge_tax?: string | null;
+  equal_split_allocated_tax?: string | null;
+  equal_split_allocated_rounding?: string | null;
+  equal_split_allocated_grand_total?: string | null;
+  is_equal_split_share?: boolean;
+  is_equal_split_parent?: boolean;
   payment_intent?: OpenBillPaymentIntentContext | null;
   dining_table: { id: number; code: string; name: string } | null;
   channel: { id: number; code: string; name: string; type: string };
@@ -128,6 +148,12 @@ export interface OpenBill {
 export interface OpenBillSplitResult {
   source_bill: OpenBill;
   child_bill: OpenBill;
+}
+
+export interface OpenBillEqualSplitResult {
+  source_bill: OpenBill;
+  parent_bill: OpenBill;
+  share_bills: OpenBill[];
 }
 
 export interface OpenBillQuote {

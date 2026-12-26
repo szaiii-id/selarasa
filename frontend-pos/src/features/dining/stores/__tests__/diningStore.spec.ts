@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { diningApi } from '../../api/diningApi';
 import { useDiningStore } from '../diningStore';
+import type { OpenBill } from '@shared/types/dining';
 
 vi.mock('../../api/diningApi', () => ({
   diningApi: {
@@ -15,9 +16,11 @@ vi.mock('../../api/diningApi', () => ({
     fire: vi.fn(),
     voidItem: vi.fn(),
     moveTable: vi.fn(),
+    moveGroup: vi.fn(),
     merge: vi.fn(),
     printProforma: vi.fn(),
     split: vi.fn(),
+    equalSplit: vi.fn(),
     cancel: vi.fn(),
     quote: vi.fn(),
     settle: vi.fn(),
@@ -71,7 +74,7 @@ describe('useDiningStore (POS)', () => {
     vi.mocked(diningApi.show).mockResolvedValue({ data: { data: bill() } } as never);
 
     const store = useDiningStore();
-    store.activeBill = bill() as never;
+    store.activeBill = bill() as unknown as OpenBill;
 
     expect(await store.addItem(10, [5], 2, 'Less ice')).toBe(true);
     expect(diningApi.addItem).toHaveBeenCalledWith(12, {
@@ -90,7 +93,7 @@ describe('useDiningStore (POS)', () => {
     vi.mocked(diningApi.show).mockResolvedValue({ data: { data: bill() } } as never);
 
     const store = useDiningStore();
-    store.activeBill = bill() as never;
+    store.activeBill = bill() as unknown as OpenBill;
 
     expect(await store.fire()).toBe(true);
     expect(store.lastKot?.round_no).toBe(2);
@@ -102,7 +105,7 @@ describe('useDiningStore (POS)', () => {
     });
 
     const store = useDiningStore();
-    store.activeBill = bill() as never;
+    store.activeBill = bill() as unknown as OpenBill;
 
     const order = await store.settle(12, [{ payment_method: 'cash', amount: '25000.00', cash_received: '30000.00' }], '25000.00', 'none', 'key');
 
@@ -133,7 +136,7 @@ describe('useDiningStore (POS)', () => {
     vi.mocked(diningApi.bills).mockResolvedValue({ data: { data: [source, child] } } as never);
 
     const store = useDiningStore();
-    store.activeBill = bill() as never;
+    store.activeBill = bill() as unknown as OpenBill;
 
     const success = await store.splitBill([2, 3], '  Pisah pembayaran  ', { username: 'manager', pin: '123456' });
 
@@ -163,7 +166,7 @@ describe('useDiningStore (POS)', () => {
     vi.mocked(diningApi.bills).mockResolvedValue({ data: { data: [] } } as never);
 
     const store = useDiningStore();
-    store.activeBill = bill() as never;
+    store.activeBill = bill() as unknown as OpenBill;
 
     expect(await store.splitBill([2], '   ')).toBe(true);
     expect(diningApi.split).toHaveBeenCalledWith(
@@ -182,11 +185,116 @@ describe('useDiningStore (POS)', () => {
     });
 
     const store = useDiningStore();
-    store.activeBill = bill() as never;
+    store.activeBill = bill() as unknown as OpenBill;
 
     expect(await store.splitBill([2], '')).toBe(false);
     expect(store.error?.code).toBe('split_leaves_no_fired_item');
     expect(store.error?.message).toBe('Tagihan sumber harus menyisakan minimal satu item fired.');
+  });
+
+  it('sends partial-qty split specs when a item moves only part of its quantity', async () => {
+    const source = bill({ version: 4 });
+    const child = bill({ id: 13, bill_number: 'BILL-02' });
+    vi.mocked(diningApi.split).mockResolvedValue({
+      data: { data: { source_bill: source, child_bill: child } },
+    } as never);
+    vi.mocked(diningApi.areas).mockResolvedValue({ data: { data: [] } } as never);
+    vi.mocked(diningApi.bills).mockResolvedValue({ data: { data: [source, child] } } as never);
+
+    const store = useDiningStore();
+    store.activeBill = bill() as unknown as OpenBill;
+
+    expect(await store.splitBill([{ open_bill_item_id: 7, qty: 1 }, 8], '  ')).toBe(true);
+    expect(diningApi.split).toHaveBeenCalledWith(
+      12,
+      {
+        expected_version: 3,
+        items: [{ open_bill_item_id: 7, qty: 1 }, { open_bill_item_id: 8 }],
+        reason: null,
+        approval_username: null,
+        approval_pin: null,
+      },
+      expect.any(String),
+    );
+  });
+
+  it('equal-splits a bill, selects the first share and refreshes summaries', async () => {
+    const parent = bill({ status: 'split', version: 4, is_equal_split_parent: true, equal_split_count: 3 });
+    const share = bill({
+      id: 13,
+      bill_number: 'BILL-02',
+      is_equal_split_share: true,
+      equal_split_parent_bill_id: 12,
+      equal_split_index: 1,
+      equal_split_count: 3,
+      running_subtotal: '8333.33',
+    });
+    vi.mocked(diningApi.equalSplit).mockResolvedValue({
+      data: { data: { source_bill: parent, parent_bill: parent, share_bills: [share] } },
+    } as never);
+    vi.mocked(diningApi.areas).mockResolvedValue({ data: { data: [] } } as never);
+    vi.mocked(diningApi.bills).mockResolvedValue({ data: { data: [share] } } as never);
+
+    const store = useDiningStore();
+    store.activeBill = bill() as unknown as OpenBill;
+
+    expect(await store.equalSplit(3, '  Bagi rata tamu  ', { username: 'manager', pin: '123456' })).toBe(true);
+    expect(diningApi.equalSplit).toHaveBeenCalledWith(
+      12,
+      {
+        expected_version: 3,
+        parts: 3,
+        reason: 'Bagi rata tamu',
+        approval_username: 'manager',
+        approval_pin: '123456',
+      },
+      expect.any(String),
+    );
+    expect(store.activeBill?.id).toBe(13);
+    expect(store.activeBill?.equal_split_index).toBe(1);
+    expect(diningApi.areas).toHaveBeenCalled();
+    expect(diningApi.bills).toHaveBeenCalled();
+  });
+
+  it('moves a split group with group and bill versions', async () => {
+    const moved = bill({ version: 4, split_group_version: 5, is_split_group: true, active_siblings_count: 1 });
+    vi.mocked(diningApi.moveGroup).mockResolvedValue({ data: { data: moved } } as never);
+    vi.mocked(diningApi.areas).mockResolvedValue({ data: { data: [] } } as never);
+    vi.mocked(diningApi.bills).mockResolvedValue({ data: { data: [moved] } } as never);
+
+    const store = useDiningStore();
+    store.activeBill = bill({ split_group_version: 4, is_split_group: true }) as unknown as OpenBill;
+
+    expect(await store.moveGroup(2)).toBe(true);
+    expect(diningApi.moveGroup).toHaveBeenCalledWith(
+      12,
+      {
+        expected_group_version: 4,
+        expected_bill_version: 3,
+        target_dining_table_id: 2,
+      },
+      expect.any(String),
+    );
+    expect(store.activeBill?.version).toBe(4);
+    expect(store.activeBill?.split_group_version).toBe(5);
+  });
+
+  it('maps equal-split conflicts to Indonesian cashier messages', async () => {
+    vi.mocked(diningApi.equalSplit).mockRejectedValue({
+      response: {
+        status: 409,
+        data: { code: 'cannot_modify_equal_split_share', message: 'Equal split shares cannot be modified.' },
+      },
+    });
+
+    const store = useDiningStore();
+    store.activeBill = bill({ is_equal_split_share: true }) as unknown as OpenBill;
+
+    expect(await store.equalSplit(2, '')).toBe(false);
+    expect(store.error?.code).toBe('cannot_modify_equal_split_share');
+    expect(store.error?.message).toBe(
+      'Bagian bagi rata tidak dapat ditambah, di-void, digabung, atau dipisah lagi.',
+    );
   });
 
   it('maps an open bill quote into the checkout drawer quote', async () => {

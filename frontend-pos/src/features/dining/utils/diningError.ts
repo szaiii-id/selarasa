@@ -13,6 +13,13 @@ const DINING_ERROR_MESSAGES: Partial<Record<OrderErrorCode, string>> = {
   split_leaves_no_fired_item: 'Tagihan sumber harus menyisakan minimal satu item fired.',
   cannot_move_split_bill:
     'Grup tagihan dengan lebih dari satu tagihan terbuka tidak dapat dipindahkan meja.',
+  cannot_modify_equal_split_share:
+    'Bagian bagi rata tidak dapat ditambah, di-void, digabung, atau dipisah lagi.',
+  equal_split_partially_settled:
+    'Sebagian bagian bagi rata sudah dibayar; sisa grup tidak dapat dibatalkan.',
+  payment_intent_pending: 'Masih ada QRIS yang menunggu pembayaran. Selesaikan atau batalkan dulu.',
+  payment_unsettled_exists:
+    'Pembayaran QRIS perlu ditindaklanjuti Back Office sebelum tagihan diubah.',
   supervisor_approval_required:
     'Persetujuan supervisor diperlukan untuk memisah atau mencetak ulang bill ini.',
   invalid_supervisor_credentials: 'Username atau PIN supervisor tidak valid.',

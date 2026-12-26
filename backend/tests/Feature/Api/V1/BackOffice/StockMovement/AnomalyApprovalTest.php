@@ -149,7 +149,7 @@ describe('anomaly routing for purchases', function () {
     });
 
     it('falls back to the last purchase cost when WAC is zero', function () {
-        $this->balance->update(['wac_unit_cost' => '0', 'inventory_value' => '0']);
+        $this->balance->update(['stock_qty' => '0', 'wac_unit_cost' => '0', 'inventory_value' => '0']);
 
         StockMovement::factory()->create([
             'raw_material_id' => $this->material->id,
@@ -166,7 +166,7 @@ describe('anomaly routing for purchases', function () {
     });
 
     it('does not flag a purchase when WAC is zero and there is no purchase history', function () {
-        $this->balance->update(['wac_unit_cost' => '0', 'inventory_value' => '0']);
+        $this->balance->update(['stock_qty' => '0', 'wac_unit_cost' => '0', 'inventory_value' => '0']);
         Sanctum::actingAs($this->inventory);
 
         postMovement($this, anomalousPurchase($this->material))

@@ -27,6 +27,7 @@ use App\Models\OutletSalesChannel;
 use App\Models\PaymentIntent;
 use App\Models\SalesChannel;
 use App\Models\User;
+use App\Services\Dining\EqualSplitAllocationService;
 use App\Services\Dining\OpenBillConflictException;
 use App\Services\Order\OrderCheckoutService;
 use App\Services\Order\OrderPricingService;
@@ -34,6 +35,7 @@ use App\Support\BcMath;
 use App\Support\IdempotencyKey;
 use App\Support\OrderChannelConfigHash;
 use App\Support\RequestFingerprint;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -57,6 +59,7 @@ final class PaymentIntentService
         private readonly PaymentIntentBlockerService $blocker,
         private readonly PaymentIntentCaptureService $captures,
         private readonly PaymentIntentSettlementService $settlement,
+        private readonly EqualSplitAllocationService $equalSplit,
     ) {}
 
     public function create(
@@ -370,6 +373,68 @@ final class PaymentIntentService
 
         if ((int) $bill->version !== $expectedBillVersion) {
             throw ShiftVersionConflictException::make($expectedBillVersion, (int) $bill->version);
+        }
+
+        if ($bill->equal_split_parent_bill_id !== null) {
+            $parent = OpenBill::query()->whereKey((int) $bill->equal_split_parent_bill_id)->lockForUpdate()->firstOrFail();
+            $this->blocker->assertOpenBillClear($bill);
+            $channel = new SalesChannel([
+                'code' => (string) $bill->channel_code_snapshot,
+                'name' => (string) $bill->channel_name_snapshot,
+                'channel_type' => (string) $bill->channel_type_snapshot,
+            ]);
+            $channel->id = (int) $bill->sales_channel_id;
+            $channelConfig = new OutletSalesChannel([
+                'outlet_id' => (int) $bill->outlet_id,
+                'sales_channel_id' => (int) $bill->sales_channel_id,
+                'is_active' => true,
+                'commission_percent' => (string) $bill->commission_percent_snapshot,
+                'tax_rate_percent' => (string) $bill->tax_percent_snapshot,
+                'service_charge_rate_percent' => (string) $bill->service_charge_percent_snapshot,
+                'tax_inclusive' => (bool) $bill->tax_inclusive_snapshot,
+                'service_charge_taxable' => (bool) $bill->service_charge_taxable_snapshot,
+                'version' => 0,
+            ]);
+            $pricing = $this->equalSplit->priceShare($bill, $parent);
+            $hash = OrderChannelConfigHash::make($channelConfig, $channel);
+            $pricingSnapshot = $this->snapshots->pricingSnapshot(
+                [
+                    'id' => (int) $channel->id,
+                    'code' => (string) $channel->code,
+                    'name' => (string) $channel->name,
+                    'channel_type' => (string) $channel->channel_type,
+                ],
+                [
+                    'outlet_id' => (int) $channelConfig->outlet_id,
+                    'sales_channel_id' => (int) $channelConfig->sales_channel_id,
+                    'is_active' => true,
+                    'commission_percent' => BcMath::round((string) $channelConfig->commission_percent, BcMath::MONEY_SCALE),
+                    'tax_rate_percent' => BcMath::round((string) $channelConfig->tax_rate_percent, BcMath::MONEY_SCALE),
+                    'service_charge_rate_percent' => BcMath::round((string) $channelConfig->service_charge_rate_percent, BcMath::MONEY_SCALE),
+                    'tax_inclusive' => (bool) $channelConfig->tax_inclusive,
+                    'service_charge_taxable' => (bool) $channelConfig->service_charge_taxable,
+                    'version' => 0,
+                ],
+                $hash,
+                $pricing,
+                [[
+                    'ref' => (int) $bill->id,
+                    'unit_price' => $pricing->subtotalAmount,
+                    'quantity' => 1,
+                    'line_subtotal' => $pricing->subtotalAmount,
+                    'is_taxable' => true,
+                    'is_service_chargeable' => true,
+                ]],
+            );
+
+            return [
+                'open_bill_id' => (int) $bill->id,
+                'open_bill_version' => (int) $bill->version,
+                'open_bill_fingerprint' => $this->snapshots->openBillFingerprint($bill, new Collection),
+                'cart_snapshot' => null,
+                'pricing_snapshot' => $pricingSnapshot,
+                'amount' => $pricing->grandTotal,
+            ];
         }
 
         $items = OpenBillItem::query()

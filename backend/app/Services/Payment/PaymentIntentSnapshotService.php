@@ -31,7 +31,7 @@ final class PaymentIntentSnapshotService
                 ->get()
                 ->groupBy('open_bill_item_id');
 
-        return RequestFingerprint::make([
+        $payload = [
             'source_type' => 'open_bill',
             'outlet_id' => (int) $bill->outlet_id,
             'open_bill_id' => (int) $bill->id,
@@ -68,7 +68,19 @@ final class PaymentIntentSnapshotService
                     ])->values()->all(),
                 ];
             })->values()->all(),
-        ]);
+        ];
+
+        if ($bill->equal_split_parent_bill_id !== null) {
+            $payload['equal_split'] = [
+                'parent_bill_id' => (int) $bill->equal_split_parent_bill_id,
+                'index' => (int) $bill->equal_split_index,
+                'count' => (int) $bill->equal_split_count,
+                'grand_total' => (string) $bill->equal_split_allocated_grand_total,
+                'subtotal' => (string) $bill->equal_split_allocated_subtotal,
+            ];
+        }
+
+        return RequestFingerprint::make($payload);
     }
 
     /**

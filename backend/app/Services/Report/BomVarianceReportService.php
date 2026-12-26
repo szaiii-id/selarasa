@@ -300,14 +300,42 @@ final class BomVarianceReportService
             ->whereNotNull('o.completed_at')
             ->where('o.completed_at', '>=', $range->startUtc)
             ->where('o.completed_at', '<', $range->endUtc)
-            ->select(['oi.id as order_item_id', 'oi.product_variant_id', 'oi.quantity', 'oim.modifier_option_id'])
+            ->whereNotNull('oi.product_variant_id')
+            ->where('oi.is_equal_split_synthetic', false)
+            ->selectRaw("'normal:' || oi.id as usage_row_key, oi.product_variant_id, oi.quantity, oim.modifier_option_id")
             ->get();
 
-        /** @var array<int, array{variant_id: int, quantity: int, option_ids: array<int, int>}> $items */
+        $canonicalRows = DB::table('open_bills as parent')
+            ->join('open_bills as last_share', function ($join): void {
+                $join->on('last_share.equal_split_parent_bill_id', '=', 'parent.id')
+                    ->whereColumn('last_share.equal_split_index', 'parent.equal_split_count');
+            })
+            ->join('orders as o', 'o.id', '=', 'last_share.settled_order_id')
+            ->join('open_bill_items as oi', 'oi.open_bill_id', '=', 'parent.id')
+            ->leftJoin('open_bill_item_modifiers as oim', 'oim.open_bill_item_id', '=', 'oi.id')
+            ->where('parent.outlet_id', $outletId)
+            ->where('parent.status', 'split')
+            ->where('last_share.status', 'settled')
+            ->where('o.status', 'completed')
+            ->where('o.completed_at', '>=', $range->startUtc)
+            ->where('o.completed_at', '<', $range->endUtc)
+            ->where('oi.status', 'fired')
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('open_bills as remaining')
+                    ->whereColumn('remaining.equal_split_parent_bill_id', 'parent.id')
+                    ->where('remaining.status', '<>', 'settled');
+            })
+            ->selectRaw("'canonical:' || oi.id as usage_row_key, oi.product_variant_id, oi.quantity, oim.modifier_option_id")
+            ->get();
+
+        $rows = $rows->concat($canonicalRows);
+
+        /** @var array<string, array{variant_id: int, quantity: int, option_ids: array<int, int>}> $items */
         $items = [];
 
         foreach ($rows as $row) {
-            $itemId = (int) $row->order_item_id;
+            $itemId = (string) $row->usage_row_key;
 
             if (! isset($items[$itemId])) {
                 $items[$itemId] = [

@@ -31,9 +31,12 @@ class OpenBillItem extends Model
 
     public const STATUS_VOIDED = 'voided';
 
+    public const STATUS_SPLIT = 'split';
+
     protected $fillable = [
         'open_bill_id',
         'origin_bill_id',
+        'split_from_item_id',
         'product_id',
         'product_variant_id',
         'product_name_snapshot',
@@ -57,6 +60,7 @@ class OpenBillItem extends Model
     protected $casts = [
         'open_bill_id' => 'integer',
         'origin_bill_id' => 'integer',
+        'split_from_item_id' => 'integer',
         'product_id' => 'integer',
         'product_variant_id' => 'integer',
         'quantity' => 'integer',
@@ -71,6 +75,14 @@ class OpenBillItem extends Model
     public function isDraft(): bool
     {
         return $this->status === self::STATUS_DRAFT;
+    }
+
+    /**
+     * @return BelongsTo<OpenBillItem, $this>
+     */
+    public function splitFrom(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'split_from_item_id');
     }
 
     /**
