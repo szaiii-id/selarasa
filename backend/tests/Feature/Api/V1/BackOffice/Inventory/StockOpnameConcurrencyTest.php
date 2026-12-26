@@ -385,7 +385,8 @@ describe('stock opname concurrency', function () {
             $saleResult = opnameRaceFinishWorker($saleWorker);
             $workers = [];
 
-            expect(collect([$approveResult, $saleResult])->where('status', 500))->toBeEmpty()
+            expect(collect([$approveResult, $saleResult])->where('status', 500)->all())
+                ->toBe([], 'approve='.json_encode($approveResult).' sale='.json_encode($saleResult))
                 ->and($approveResult['status'])->toBe(200)
                 ->and($saleResult['status'])->toBe(201)
                 ->and(StockMovement::query()->where('outlet_id', $fixtures['outlet']->id)->count())->toBe(2)
