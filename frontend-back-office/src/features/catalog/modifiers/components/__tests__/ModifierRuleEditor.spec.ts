@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { useModifierSimulationStore } from '@/features/catalog/modifiers/stores/modifierSimulationStore';
 import ModifierRuleEditor from '../ModifierRuleEditor.vue';
+vi.mock('@/features/catalog/modifiers/api/modifierApi', () => ({
+  modifierApi: {
+    getMaterials: vi.fn(),
+    getUnits: vi.fn(),
+    getProducts: vi.fn(),
+  },
+}));
 import type {
   ModifierLookupMaterial,
   ModifierLookupUnit,
@@ -37,8 +46,14 @@ const units: ModifierLookupUnit[] = [
   { id: 1, code: 'ML', name: 'Milliliter', dimension: 'volume', is_active: true },
 ];
 
-const mountEditor = (props: Record<string, unknown> = {}) =>
-  mount(ModifierRuleEditor, {
+const mountEditor = (props: Record<string, unknown> = {}) => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const simulationStore = useModifierSimulationStore();
+  simulationStore.materials = [...materials];
+  simulationStore.materialSearchResults = [...materials];
+
+  return mount(ModifierRuleEditor, {
     props: {
       isOpen: true,
       isLoading: false,
@@ -51,8 +66,9 @@ const mountEditor = (props: Record<string, unknown> = {}) =>
       readonly: false,
       ...props,
     },
-    global: { stubs: { Teleport: true, Transition: false } },
+    global: { plugins: [pinia], stubs: { Teleport: true, Transition: false } },
   });
+};
 
 describe('ModifierRuleEditor.vue', () => {
   it('renders the existing rules', () => {
@@ -70,7 +86,7 @@ describe('ModifierRuleEditor.vue', () => {
     });
 
     expect(wrapper.find('fieldset').exists()).toBe(true);
-    expect(wrapper.find<HTMLSelectElement>('select[aria-label="Target material"]').element.value).toBe('10');
+    expect(wrapper.find<HTMLInputElement>('input[aria-label="Target material"]').element.value).toContain('Fresh Milk');
   });
 
   it('loads saved rules that arrive after the dialog opens', async () => {
@@ -93,7 +109,7 @@ describe('ModifierRuleEditor.vue', () => {
 
     expect(wrapper.findAll('fieldset')).toHaveLength(1);
     expect(wrapper.find<HTMLSelectElement>('select[aria-label="Rule action"]').element.value).toBe('REMOVE');
-    expect(wrapper.find<HTMLSelectElement>('select[aria-label="Target material"]').element.value).toBe('10');
+    expect(wrapper.find<HTMLInputElement>('input[aria-label="Target material"]').element.value).toContain('Fresh Milk');
   });
 
   it('re-syncs the rows when the dialog is reopened with a fresh response', async () => {
@@ -132,7 +148,7 @@ describe('ModifierRuleEditor.vue', () => {
       ]),
     });
 
-    expect(wrapper.find<HTMLSelectElement>('select[aria-label="Target material"]').element.value).toBe('11');
+    expect(wrapper.find<HTMLInputElement>('input[aria-label="Target material"]').element.value).toContain('Oat Milk');
   });
 
   it('adds a rule up to the backend shape', async () => {
@@ -221,7 +237,9 @@ describe('ModifierRuleEditor.vue', () => {
 
     await wrapper.findAll('button').find((button) => button.text().includes('Add rule'))!.trigger('click');
     await wrapper.find('select[aria-label="Rule action"]').setValue('ADD');
-    await wrapper.find('select[aria-label="Target material"]').setValue('10');
+    const targetInput = wrapper.find('input[aria-label="Target material"]');
+    await targetInput.trigger('focus');
+    await wrapper.find('[role="option"]').trigger('mousedown');
     await wrapper.find('input[aria-label="Rule quantity"]').setValue('10.0000');
     await wrapper.find('select[aria-label="Rule unit"]').setValue('1');
 
