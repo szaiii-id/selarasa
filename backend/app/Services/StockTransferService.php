@@ -442,6 +442,44 @@ final class StockTransferService
             $materials = $this->lockMaterials($materialIds);
             $balances = $this->lockBalances([$sourceId, $destinationId], $materialIds);
 
+            $inboundChecks = [];
+
+            foreach ($items as $item) {
+                $material = $materials->get((int) $item->raw_material_id);
+
+                if (! $material instanceof RawMaterial) {
+                    throw (new ModelNotFoundException)->setModel(RawMaterial::class, [(int) $item->raw_material_id]);
+                }
+
+                $row = $receivedMap[(int) $item->id];
+                $isUnvalued = (bool) $item->is_unvalued;
+
+                if (bccomp($row['received_qty'], '0', BcMath::STORAGE_SCALE) > 0) {
+                    $inboundChecks[] = $this->inboundValuationCheck(
+                        $destinationId,
+                        $item,
+                        $material,
+                        $balances->get("{$destinationId}:{$item->raw_material_id}"),
+                        $isUnvalued,
+                    );
+                }
+
+                if (
+                    bccomp($row['shortage_qty'], '0', BcMath::STORAGE_SCALE) > 0
+                    && $resolution === StockTransfer::RESOLUTION_RETURN_TO_SOURCE
+                ) {
+                    $inboundChecks[] = $this->inboundValuationCheck(
+                        $sourceId,
+                        $item,
+                        $material,
+                        $balances->get("{$sourceId}:{$item->raw_material_id}"),
+                        $isUnvalued,
+                    );
+                }
+            }
+
+            $this->assertInboundValuationCompatible($inboundChecks);
+
             foreach ($items as $item) {
                 $material = $materials->get((int) $item->raw_material_id);
 
@@ -488,7 +526,7 @@ final class StockTransferService
                         $isUnvalued ? 'legacy_unvalued' : 'wac',
                     );
                     $inMovementId = (int) $inMovement->id;
-                    $this->updateBalance($destBalance, $destStockAfter, $destValueAfter, $destWacAfter, $isUnvalued ? null : false);
+                    $this->updateBalance($destBalance, $destStockAfter, $destValueAfter, $destWacAfter, $isUnvalued);
                     $material->current_stock = $destStockAfter;
                     $material->save();
                 }
@@ -530,7 +568,7 @@ final class StockTransferService
                             $isUnvalued ? 'legacy_unvalued' : 'wac',
                         );
                         $returnMovementId = (int) $returnMovement->id;
-                        $this->updateBalance($sourceBalance, $srcStockAfter, $srcValueAfter, $srcWacAfter, $isUnvalued ? null : false);
+                        $this->updateBalance($sourceBalance, $srcStockAfter, $srcValueAfter, $srcWacAfter, $isUnvalued);
                         $material->current_stock = $srcStockAfter;
                         $material->save();
                     }
@@ -609,6 +647,27 @@ final class StockTransferService
                 $sourceId = (int) $transfer->source_outlet_id;
                 $balances = $this->lockBalances([$sourceId], $materialIds);
 
+                $inboundChecks = [];
+
+                foreach ($items as $item) {
+                    $material = $materials->get((int) $item->raw_material_id);
+                    $balance = $balances->get("{$sourceId}:{$item->raw_material_id}");
+
+                    if (! $material instanceof RawMaterial || ! $balance instanceof OutletIngredient) {
+                        throw (new ModelNotFoundException)->setModel(RawMaterial::class, [(int) $item->raw_material_id]);
+                    }
+
+                    $inboundChecks[] = $this->inboundValuationCheck(
+                        $sourceId,
+                        $item,
+                        $material,
+                        $balance,
+                        (bool) $item->is_unvalued,
+                    );
+                }
+
+                $this->assertInboundValuationCompatible($inboundChecks);
+
                 foreach ($items as $item) {
                     $material = $materials->get((int) $item->raw_material_id);
                     $balance = $balances->get("{$sourceId}:{$item->raw_material_id}");
@@ -636,7 +695,7 @@ final class StockTransferService
                         $isUnvalued ? 'legacy_unvalued' : 'wac',
                     );
 
-                    $this->updateBalance($balance, $stockAfter, $valueAfter, $wacAfter, $isUnvalued ? null : false);
+                    $this->updateBalance($balance, $stockAfter, $valueAfter, $wacAfter, $isUnvalued);
                     $material->current_stock = $stockAfter;
                     $material->save();
                     $item->update(['return_movement_id' => $movement->id]);
@@ -857,6 +916,76 @@ final class StockTransferService
         ]);
 
         return [$movement, $stockAfter, $valueAfter, $wacAfter, $receivedValue];
+    }
+
+    /**
+     * @return array{outlet_id: int, raw_material_id: int, sku: string, stock_qty: string, needs_cost_baseline: bool, wac_unit_cost: string, is_unvalued: bool}
+     */
+    private function inboundValuationCheck(
+        int $outletId,
+        StockTransferItem $item,
+        RawMaterial $material,
+        ?OutletIngredient $balance,
+        bool $isUnvalued,
+    ): array {
+        return [
+            'outlet_id' => $outletId,
+            'raw_material_id' => (int) $item->raw_material_id,
+            'sku' => (string) $material->sku,
+            'stock_qty' => $balance instanceof OutletIngredient ? BcMath::round((string) $balance->stock_qty) : '0.0000',
+            'needs_cost_baseline' => $balance instanceof OutletIngredient && (bool) $balance->needs_cost_baseline,
+            'wac_unit_cost' => $balance instanceof OutletIngredient ? BcMath::round((string) $balance->wac_unit_cost) : '0.0000',
+            'is_unvalued' => $isUnvalued,
+        ];
+    }
+
+    /**
+     * Reject mixing costed and legacy-unvalued stock when the receiving
+     * balance is non-empty. An empty balance may establish a fresh baseline
+     * in either direction.
+     *
+     * @param  list<array{outlet_id: int, raw_material_id: int, sku: string, stock_qty: string, needs_cost_baseline: bool, wac_unit_cost: string, is_unvalued: bool}>  $checks
+     */
+    private function assertInboundValuationCompatible(array $checks): void
+    {
+        $baselineConflicts = [];
+        $unvaluedConflicts = [];
+
+        foreach ($checks as $check) {
+            if (bccomp($check['stock_qty'], '0', BcMath::STORAGE_SCALE) <= 0) {
+                continue;
+            }
+
+            $detail = [
+                'outlet_id' => $check['outlet_id'],
+                'raw_material_id' => $check['raw_material_id'],
+                'sku' => $check['sku'],
+                'stock_qty' => $check['stock_qty'],
+            ];
+
+            if ($check['is_unvalued']) {
+                if (! $check['needs_cost_baseline']) {
+                    $unvaluedConflicts[] = $detail;
+                }
+
+                continue;
+            }
+
+            if (
+                $check['needs_cost_baseline']
+                || bccomp($check['wac_unit_cost'], '0', BcMath::STORAGE_SCALE) <= 0
+            ) {
+                $baselineConflicts[] = $detail;
+            }
+        }
+
+        if ($baselineConflicts !== []) {
+            throw StockTransferConflictException::targetNeedsCostBaseline($baselineConflicts);
+        }
+
+        if ($unvaluedConflicts !== []) {
+            throw StockTransferConflictException::unvaluedIntoValuedStock($unvaluedConflicts);
+        }
     }
 
     private function updateBalance(

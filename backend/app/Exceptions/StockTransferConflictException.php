@@ -19,6 +19,10 @@ final class StockTransferConflictException extends ConflictHttpException impleme
 
     public const CODE_INSUFFICIENT_STOCK = 'transfer_insufficient_stock';
 
+    public const CODE_TARGET_NEEDS_COST_BASELINE = 'transfer_target_needs_cost_baseline';
+
+    public const CODE_UNVALUED_INTO_VALUED_STOCK = 'transfer_unvalued_into_valued_stock';
+
     private function __construct(
         public readonly string $errorCode,
         string $message,
@@ -61,6 +65,40 @@ final class StockTransferConflictException extends ConflictHttpException impleme
         return new self(
             self::CODE_INSUFFICIENT_STOCK,
             'Transfer dispatch failed: insufficient stock at source outlet: '.implode(', ', $labels).'.',
+            $items,
+        );
+    }
+
+    /**
+     * @param  list<array{outlet_id: int, raw_material_id: int, sku: string, stock_qty: string}>  $items
+     */
+    public static function targetNeedsCostBaseline(array $items): self
+    {
+        $labels = array_map(
+            static fn (array $row): string => "{$row['sku']} at outlet #{$row['outlet_id']} (stock {$row['stock_qty']})",
+            $items
+        );
+
+        return new self(
+            self::CODE_TARGET_NEEDS_COST_BASELINE,
+            'Stock transfer inbound rejected: the receiving outlet still has stock without a cost baseline: '.implode(', ', $labels).'. Complete the cost baseline for these materials first, then retry.',
+            $items,
+        );
+    }
+
+    /**
+     * @param  list<array{outlet_id: int, raw_material_id: int, sku: string, stock_qty: string}>  $items
+     */
+    public static function unvaluedIntoValuedStock(array $items): self
+    {
+        $labels = array_map(
+            static fn (array $row): string => "{$row['sku']} at outlet #{$row['outlet_id']} (stock {$row['stock_qty']})",
+            $items
+        );
+
+        return new self(
+            self::CODE_UNVALUED_INTO_VALUED_STOCK,
+            'Stock transfer inbound rejected: unvalued stock cannot be mixed into a valued balance at: '.implode(', ', $labels).'. Resolve the stock valuation or use valued stock first.',
             $items,
         );
     }

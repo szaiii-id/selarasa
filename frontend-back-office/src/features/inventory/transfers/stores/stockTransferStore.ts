@@ -16,6 +16,13 @@ interface TransferErrorBody {
   errors?: Record<string, string[]>;
 }
 
+const TRANSFER_ERROR_MESSAGES: Record<string, string> = {
+  transfer_target_needs_cost_baseline:
+    'Outlet penerima masih memiliki stok tanpa baseline biaya. Lengkapi baseline biaya bahan di outlet tujuan/asal terlebih dahulu, lalu coba lagi.',
+  transfer_unvalued_into_valued_stock:
+    'Stok tanpa nilai tidak dapat dicampur ke saldo yang sudah bernilai di outlet penerima. Selesaikan valuasi stok atau gunakan transfer bernilai, lalu coba lagi.',
+};
+
 const emptyMeta = (): StockTransferPaginationMeta => ({
   current_page: 1,
   last_page: 1,
@@ -42,15 +49,18 @@ export const useStockTransferStore = defineStore('stockTransfer', () => {
   const handleError = (error: unknown, fallback: string): void => {
     if (isApiError(error)) {
       const data = (error.response?.data ?? {}) as TransferErrorBody;
-      errorCode.value = typeof data.code === 'string' ? data.code : null;
+      const code = typeof data.code === 'string' ? data.code : null;
+      errorCode.value = code;
       validationErrors.value =
         data.errors && !Array.isArray(data.errors)
           ? (data.errors as Record<string, string[]>)
           : {};
       errorMessage.value =
-        typeof data.message === 'string' && data.message !== ''
-          ? data.message
-          : getErrorMessage(error, fallback);
+        code !== null && TRANSFER_ERROR_MESSAGES[code] !== undefined
+          ? TRANSFER_ERROR_MESSAGES[code]!
+          : typeof data.message === 'string' && data.message !== ''
+            ? data.message
+            : getErrorMessage(error, fallback);
       return;
     }
 

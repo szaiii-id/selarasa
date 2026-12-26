@@ -229,6 +229,7 @@ describe('stock transfer lifecycle', function () {
 
     it('keeps unvalued transfers legacy_unvalued with null valuation and supports soft-deleted materials', function () {
         $this->balanceA->update(['stock_qty' => '10', 'wac_unit_cost' => '0', 'inventory_value' => '0', 'needs_cost_baseline' => true]);
+        $this->balanceB->update(['stock_qty' => '0', 'wac_unit_cost' => '0', 'inventory_value' => '0', 'needs_cost_baseline' => false]);
         Sanctum::actingAs($this->admin);
 
         $created = transferCall($this, $this->outletA->id, 'POST', '', [
@@ -255,13 +256,178 @@ describe('stock transfer lifecycle', function () {
         expect($this->balanceA->fresh()->stock_qty)->toBe('7.0000')
             ->and($this->balanceA->fresh()->inventory_value)->toBe('0.0000')
             ->and($this->balanceA->fresh()->needs_cost_baseline)->toBeTrue()
-            ->and($this->balanceB->fresh()->stock_qty)->toBe('23.0000')
-            ->and($this->balanceB->fresh()->inventory_value)->toBe('24000.0000');
+            ->and($this->balanceB->fresh()->stock_qty)->toBe('3.0000')
+            ->and($this->balanceB->fresh()->inventory_value)->toBe('0.0000')
+            ->and($this->balanceB->fresh()->needs_cost_baseline)->toBeTrue();
 
         $movement = StockMovement::query()->where('movement_type', 'TRANSFER_IN')->firstOrFail();
         expect($movement->cost_source)->toBe('legacy_unvalued')
             ->and($movement->unit_cost_snapshot)->toBeNull()
             ->and($movement->value_delta)->toBeNull();
+    });
+
+    it('rejects valued inbound into a non-empty destination that still needs a cost baseline', function () {
+        Sanctum::actingAs($this->manager);
+
+        $this->balanceB->update([
+            'stock_qty' => '10',
+            'wac_unit_cost' => '0',
+            'inventory_value' => '0',
+            'needs_cost_baseline' => true,
+        ]);
+
+        $id = (int) transferCall($this, $this->outletA->id, 'POST', '', [
+            'destination_outlet_id' => $this->outletB->id,
+            'items' => [['raw_material_id' => $this->material->id, 'sent_qty' => '4']],
+        ])->assertCreated()->json('data.id');
+        transferCall($this, $this->outletA->id, 'POST', "/{$id}/dispatch", ['version' => 1], ['Idempotency-Key' => "bb-d-{$id}"])->assertOk();
+
+        $movementsBefore = StockMovement::query()->count();
+
+        transferCall($this, $this->outletB->id, 'POST', "/{$id}/receive", [
+            'version' => 2,
+            'items' => [['raw_material_id' => $this->material->id, 'received_qty' => '4']],
+        ], ['Idempotency-Key' => "bb-r-{$id}"])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'transfer_target_needs_cost_baseline')
+            ->assertJsonPath('details.0.raw_material_id', $this->material->id)
+            ->assertJsonPath('details.0.sku', 'RM-TRF-001')
+            ->assertJsonPath('details.0.outlet_id', $this->outletB->id)
+            ->assertJsonPath('details.0.stock_qty', '10.0000');
+
+        expect(StockTransfer::query()->findOrFail($id)->status)->toBe(StockTransfer::STATUS_IN_TRANSIT)
+            ->and((int) StockTransfer::query()->findOrFail($id)->version)->toBe(2)
+            ->and(StockMovement::query()->count())->toBe($movementsBefore)
+            ->and(StockMovement::query()->where('movement_type', 'TRANSFER_IN')->count())->toBe(0)
+            ->and($this->balanceB->fresh()->stock_qty)->toBe('10.0000')
+            ->and($this->balanceB->fresh()->inventory_value)->toBe('0.0000')
+            ->and($this->balanceB->fresh()->wac_unit_cost)->toBe('0.0000')
+            ->and($this->balanceB->fresh()->needs_cost_baseline)->toBeTrue()
+            ->and($this->balanceA->fresh()->stock_qty)->toBe('6.0000')
+            ->and($this->balanceA->fresh()->inventory_value)->toBe('6000.0000');
+    });
+
+    it('allows valued inbound into an empty destination that needs a cost baseline', function () {
+        Sanctum::actingAs($this->manager);
+
+        $this->balanceB->update([
+            'stock_qty' => '0',
+            'wac_unit_cost' => '0',
+            'inventory_value' => '0',
+            'needs_cost_baseline' => true,
+        ]);
+
+        $id = (int) transferCall($this, $this->outletA->id, 'POST', '', [
+            'destination_outlet_id' => $this->outletB->id,
+            'items' => [['raw_material_id' => $this->material->id, 'sent_qty' => '4']],
+        ])->assertCreated()->json('data.id');
+        transferCall($this, $this->outletA->id, 'POST', "/{$id}/dispatch", ['version' => 1], ['Idempotency-Key' => "eb-d-{$id}"])->assertOk();
+
+        transferCall($this, $this->outletB->id, 'POST', "/{$id}/receive", [
+            'version' => 2,
+            'items' => [['raw_material_id' => $this->material->id, 'received_qty' => '4']],
+        ], ['Idempotency-Key' => "eb-r-{$id}"])->assertOk()
+            ->assertJsonPath('data.status', StockTransfer::STATUS_RECEIVED);
+
+        expect($this->balanceB->fresh()->stock_qty)->toBe('4.0000')
+            ->and($this->balanceB->fresh()->inventory_value)->toBe('4000.0000')
+            ->and($this->balanceB->fresh()->wac_unit_cost)->toBe('1000.0000')
+            ->and($this->balanceB->fresh()->needs_cost_baseline)->toBeFalse();
+    });
+
+    it('rejects return_to_source and cancel when the source has non-empty stock without a cost baseline', function () {
+        Sanctum::actingAs($this->admin);
+
+        $id = (int) transferCall($this, $this->outletA->id, 'POST', '', [
+            'destination_outlet_id' => $this->outletB->id,
+            'items' => [['raw_material_id' => $this->material->id, 'sent_qty' => '4']],
+        ])->assertCreated()->json('data.id');
+        transferCall($this, $this->outletA->id, 'POST', "/{$id}/dispatch", ['version' => 1], ['Idempotency-Key' => "rb-d-{$id}"])->assertOk();
+
+        // Source now holds 6 valued units; simulating a legacy non-empty
+        // unvalued balance must block any return into it.
+        $this->balanceA->update(['needs_cost_baseline' => true]);
+        $movementsBefore = StockMovement::query()->count();
+
+        transferCall($this, $this->outletB->id, 'POST', "/{$id}/receive", [
+            'version' => 2,
+            'discrepancy_resolution' => 'return_to_source',
+            'items' => [[
+                'raw_material_id' => $this->material->id,
+                'received_qty' => '2',
+                'discrepancy_reason' => 'damaged_in_transit',
+            ]],
+        ], ['Idempotency-Key' => "rb-r-{$id}"])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'transfer_target_needs_cost_baseline')
+            ->assertJsonPath('details.0.outlet_id', $this->outletA->id)
+            ->assertJsonPath('details.0.stock_qty', '6.0000');
+
+        expect(StockTransfer::query()->findOrFail($id)->status)->toBe(StockTransfer::STATUS_IN_TRANSIT)
+            ->and((int) StockTransfer::query()->findOrFail($id)->version)->toBe(2)
+            ->and(StockMovement::query()->count())->toBe($movementsBefore)
+            ->and(StockMovement::query()->whereIn('movement_type', ['TRANSFER_IN', 'TRANSFER_RETURN'])->count())->toBe(0)
+            ->and($this->balanceB->fresh()->stock_qty)->toBe('20.0000')
+            ->and($this->balanceB->fresh()->inventory_value)->toBe('24000.0000')
+            ->and($this->balanceA->fresh()->stock_qty)->toBe('6.0000')
+            ->and($this->balanceA->fresh()->inventory_value)->toBe('6000.0000')
+            ->and($this->balanceA->fresh()->needs_cost_baseline)->toBeTrue();
+
+        transferCall($this, $this->outletA->id, 'POST', "/{$id}/cancel", [
+            'version' => 2,
+            'cancel_reason' => 'batal kirim',
+        ])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'transfer_target_needs_cost_baseline')
+            ->assertJsonPath('details.0.outlet_id', $this->outletA->id);
+
+        expect(StockTransfer::query()->findOrFail($id)->status)->toBe(StockTransfer::STATUS_IN_TRANSIT)
+            ->and((int) StockTransfer::query()->findOrFail($id)->version)->toBe(2)
+            ->and(StockMovement::query()->count())->toBe($movementsBefore)
+            ->and(StockMovement::query()->where('movement_type', 'TRANSFER_RETURN')->count())->toBe(0)
+            ->and($this->balanceA->fresh()->stock_qty)->toBe('6.0000')
+            ->and($this->balanceA->fresh()->inventory_value)->toBe('6000.0000');
+    });
+
+    it('rejects unvalued inbound into a non-empty valued destination', function () {
+        Sanctum::actingAs($this->admin);
+
+        $this->balanceA->update([
+            'stock_qty' => '10',
+            'wac_unit_cost' => '0',
+            'inventory_value' => '0',
+            'needs_cost_baseline' => true,
+        ]);
+
+        $id = (int) transferCall($this, $this->outletA->id, 'POST', '', [
+            'destination_outlet_id' => $this->outletB->id,
+            'items' => [['raw_material_id' => $this->material->id, 'sent_qty' => '3']],
+        ])->assertCreated()->json('data.id');
+        transferCall($this, $this->outletA->id, 'POST', "/{$id}/dispatch", ['version' => 1], ['Idempotency-Key' => "uv-d-{$id}"])
+            ->assertOk()
+            ->assertJsonPath('data.items.0.is_unvalued', true);
+
+        $movementsBefore = StockMovement::query()->count();
+
+        transferCall($this, $this->outletB->id, 'POST', "/{$id}/receive", [
+            'version' => 2,
+            'items' => [['raw_material_id' => $this->material->id, 'received_qty' => '3']],
+        ], ['Idempotency-Key' => "uv-r-{$id}"])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'transfer_unvalued_into_valued_stock')
+            ->assertJsonPath('details.0.raw_material_id', $this->material->id)
+            ->assertJsonPath('details.0.sku', 'RM-TRF-001')
+            ->assertJsonPath('details.0.outlet_id', $this->outletB->id)
+            ->assertJsonPath('details.0.stock_qty', '20.0000');
+
+        expect(StockTransfer::query()->findOrFail($id)->status)->toBe(StockTransfer::STATUS_IN_TRANSIT)
+            ->and((int) StockTransfer::query()->findOrFail($id)->version)->toBe(2)
+            ->and(StockMovement::query()->count())->toBe($movementsBefore)
+            ->and(StockMovement::query()->where('movement_type', 'TRANSFER_IN')->count())->toBe(0)
+            ->and($this->balanceB->fresh()->stock_qty)->toBe('20.0000')
+            ->and($this->balanceB->fresh()->inventory_value)->toBe('24000.0000')
+            ->and($this->balanceB->fresh()->wac_unit_cost)->toBe('1200.0000')
+            ->and($this->balanceB->fresh()->needs_cost_baseline)->toBeFalse();
     });
 
     it('cancels drafts without movement and in-transit only by admin/manager with TRANSFER_RETURN', function () {

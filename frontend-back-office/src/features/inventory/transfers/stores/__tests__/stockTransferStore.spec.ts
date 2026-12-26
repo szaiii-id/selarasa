@@ -114,6 +114,45 @@ describe('useStockTransferStore', () => {
     expect(stockTransferApi.cancel).toHaveBeenCalledWith(11, 2, 'salah input');
   });
 
+  it('maps baseline/valuation conflicts to human-friendly Indonesian messages', async () => {
+    vi.mocked(stockTransferApi.receive).mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          code: 'transfer_target_needs_cost_baseline',
+          message: 'Stock transfer inbound rejected: ...',
+          details: [{ raw_material_id: 7, sku: 'RM-7', outlet_id: 2, stock_qty: '10.0000' }],
+        },
+      },
+    });
+
+    const store = useStockTransferStore();
+    await store.receive(
+      11,
+      { version: 2, items: [{ raw_material_id: 7, received_qty: '4' }] },
+      'key-baseline',
+    );
+
+    expect(store.errorCode).toBe('transfer_target_needs_cost_baseline');
+    expect(store.errorMessage).toContain('baseline biaya');
+    expect(store.errorMessage).toContain('outlet tujuan/asal');
+
+    vi.mocked(stockTransferApi.receive).mockRejectedValue({
+      response: {
+        status: 409,
+        data: { code: 'transfer_unvalued_into_valued_stock', message: 'Rejected' },
+      },
+    });
+    await store.receive(
+      11,
+      { version: 2, items: [{ raw_material_id: 7, received_qty: '3' }] },
+      'key-unvalued',
+    );
+
+    expect(store.errorCode).toBe('transfer_unvalued_into_valued_stock');
+    expect(store.errorMessage).toContain('Stok tanpa nilai');
+  });
+
   it('captures validation errors and conflict codes', async () => {
     vi.mocked(stockTransferApi.create).mockRejectedValue({
       response: {
