@@ -15859,6 +15859,33 @@
                                 null
                             ]
                         }
+                    },
+                    {
+                        "name": "ids[]",
+                        "in": "query",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "maxItems": 100
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "latest",
+                                "name_asc",
+                                null
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -29637,13 +29664,26 @@
                         "type": "number"
                     },
                     "base_unit": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/UnitResource"
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Compact label shape for material lookups.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
                             },
-                            {
-                                "type": "null"
+                            "code": {
+                                "type": "string"
+                            },
+                            "name": {
+                                "type": "string"
                             }
+                        },
+                        "required": [
+                            "id",
+                            "code",
+                            "name"
                         ]
                     },
                     "default_purchase_unit": {
@@ -29673,6 +29713,9 @@
                         "type": "number"
                     },
                     "is_active": {
+                        "type": "boolean"
+                    },
+                    "is_deleted": {
                         "type": "boolean"
                     },
                     "is_low_stock": {
@@ -29723,6 +29766,7 @@
                     "current_stock",
                     "minimum_stock",
                     "is_active",
+                    "is_deleted",
                     "is_low_stock",
                     "created_at",
                     "updated_at"

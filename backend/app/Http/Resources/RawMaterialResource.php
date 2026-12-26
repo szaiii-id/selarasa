@@ -44,12 +44,18 @@ class RawMaterialResource extends JsonResource
             'default_purchase_unit_id' => $this->default_purchase_unit_id,
             'default_recipe_unit_id' => $this->default_recipe_unit_id,
             'yield_percent' => (float) $this->yield_percent,
-            'base_unit' => $this->whenLoaded('baseUnit', fn () => UnitResource::make($this->baseUnit)),
+            // Compact label shape for material lookups.
+            'base_unit' => $this->whenLoaded('baseUnit', fn () => $this->baseUnit === null ? null : [
+                'id' => $this->baseUnit->id,
+                'code' => $this->baseUnit->code,
+                'name' => $this->baseUnit->name,
+            ]),
             'default_purchase_unit' => $this->whenLoaded('defaultPurchaseUnit', fn () => UnitResource::make($this->defaultPurchaseUnit)),
             'default_recipe_unit' => $this->whenLoaded('defaultRecipeUnit', fn () => UnitResource::make($this->defaultRecipeUnit)),
             'current_stock' => $currentStock,
             'minimum_stock' => $minimumStock,
             'is_active' => $this->is_active,
+            'is_deleted' => $this->trashed(),
 
             'is_low_stock' => $currentStock <= $minimumStock,
 

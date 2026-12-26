@@ -37,6 +37,9 @@ class IndexRawMaterialRequest extends FormRequest
             'is_active' => ['sometimes', 'nullable', Rule::in(['true', 'false', '1', '0'])],
             'is_low_stock' => ['sometimes', 'nullable', Rule::in(['true', 'false', '1', '0'])],
             'is_out_of_stock' => ['sometimes', 'nullable', Rule::in(['true', 'false', '1', '0'])],
+            'ids' => ['sometimes', 'array', 'max:100'],
+            'ids.*' => ['integer', 'min:1'],
+            'sort' => ['sometimes', 'nullable', 'string', Rule::in(['latest', 'name_asc'])],
         ];
     }
 }
