@@ -72,11 +72,12 @@ const statusLabel = (status: string): string =>
 </script>
 
 <template>
-  <div
-    data-testid="print-job-detail"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
-    @click.self="emit('close')"
-  >
+  <Teleport to="body">
+    <div
+      data-testid="print-job-detail"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+      @click.self="emit('close')"
+    >
     <div class="max-h-full w-full max-w-4xl overflow-y-auto rounded-3xl border border-custom-border bg-surface p-6 shadow-2xl">
       <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -180,5 +181,6 @@ const statusLabel = (status: string): string =>
         />
       </div>
     </div>
-  </div>
+    </div>
+  </Teleport>
 </template>
