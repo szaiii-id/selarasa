@@ -347,15 +347,19 @@ export const useModifierStore = defineStore('modifier', () => {
   // ==========================================
   // PRODUCT ATTACHMENTS
   // ==========================================
-  const fetchProductAttachments = async (productId: number): Promise<void> => {
+  const fetchProductAttachments = async (
+    productId: number,
+  ): Promise<ProductModifierAttachment[]> => {
     beginRequest();
     clearErrors();
 
     try {
       const response = await modifierApi.getProductAttachments(productId);
       productAttachments.value = response.data.data;
+      return response.data.data;
     } catch (error: unknown) {
       handleError(error, 'Failed to fetch product modifier groups.');
+      return [];
     } finally {
       endRequest();
     }
