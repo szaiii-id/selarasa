@@ -8,6 +8,7 @@ SelaRasa adalah sistem **POS restoran multi-outlet + Back Office** dalam satu re
 | `frontend-pos/` | Vue 3 + TypeScript + Vite + Tailwind CSS + Pinia | Aplikasi kasir / POS |
 | `frontend-back-office/` | Vue 3 + TypeScript + Vite + Tailwind CSS + Pinia | Aplikasi admin, manajer, staf gudang |
 | `frontend-shared/` | TypeScript types, utils, composable, komponen identik | Kode bersama dua frontend (tanpa build step) |
+| `tools/print-bridge/` | Go stdlib-only daemon + mock TCP printer | Jembatan cetak thermal lokal (HTTP `127.0.0.1:9199` → TCP 9100 / USB ESC/POS) |
 | `docker-compose.yml` | Backend `:8000`, POS `:5173`, Back Office `:5174`, PostgreSQL `:5432`, PgBouncer `:6432`, Redis `:6379`, backend test `:8001` | Stack pengembangan & CI lokal |
 
 Dokumen pendalaman:
@@ -41,6 +42,7 @@ RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyemb
 - Checkout: quote, split payment, cash rounding, catatan order, riwayat/detail order.
 - Meja & Open Bill: area/meja, draft item, fire per round, void, pindah meja/pindah grup, merge, split bill flat-group (split bersarang, partial-qty dengan stepper `Qty Split`, bagi rata 2–20 bagian dengan preview & PIN untuk bill tercetak), print proforma, cancel, settle per bagian ke order + `SALE_OUT`; laporan produk/BOM menghitung split rata sekali dari item induk.
 - QRIS: mode `manual_static`, `dynamic_gateway`, `both`; menampilkan QR, countdown, polling status 3 detik, status eksplisit termasuk `captured_unsettled`.
+- Cetak thermal: auto-print struk, KOT per ronde, bill sementara (proforma), void item, dan Z-Report (blind-close aman kasir) lewat print bridge lokal (`127.0.0.1:9199`) dengan header `X-Bridge-Token`; fallback WebUSB untuk printer USB dan fallback cetak browser bila bridge gagal. Indikator status bridge di topbar, pengaturan lokal (URL/token/fallback), toast gagal dengan Coba Lagi / Cetak via Browser, serta Print Center berisi riwayat sesi, **Virtual Receipt Preview**, cetak ulang dan buka laci dengan alasan + PIN supervisor untuk kasir.
 
 ### Back Office (`frontend-back-office`)
 
@@ -54,6 +56,7 @@ RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyemb
 - Laporan Inventory (`/reports/inventory`, admin/manager/inventory): Ringkasan, **Opname & Penyesuaian**, **Variansi BOM** (`bom_source=current_recipe`), Waste, Kartu Stok, export CSV (Qty-only untuk inventory).
 - Laporan Konsolidasi (`/reports/consolidated`, admin/manager/inventory): filter rentang tanggal (maks. 92 hari), multi-outlet, `tz_mode` lokal per outlet atau satu zona referensi, dan `include_inactive` (admin). Tab **Penjualan** (admin/manager) menampilkan KPI, tren harian, perbandingan outlet + zona/jendela UTC, dan ekspor CSV; tab **Stok & In-Transit** (ketiga role; Qty-only untuk inventory) menampilkan KPI stok, tabel per outlet, transfer aktif in-transit, dan `total_company_inventory_value` khusus admin/manager.
 - Pengaturan Outlet (`/settings/outlet?tab=katalog|rekonsiliasi|pembayaran|dining`): admin editable, manager read-only, inventory tidak punya akses; outlet nonaktif memaksa read-only.
+- Pengaturan Printer (`/settings/printers?tab=printer|routing|riwayat`): admin editable, manager read-only, inventory tidak punya akses; outlet nonaktif memaksa read-only. Tab **Printer** (jaringan TCP 9100 atau USB path, chars/line 32/42/48, dukungan laci kas, test print), **Routing Stasiun** (dokumen struk/KOT/proforma/void/Z-Report ke printer, KOT opsional per kategori produk), dan **Riwayat Cetak** (filter dokumen/status/referensi, event audit job, **Virtual Receipt Preview**, cetak ulang dan buka laci dengan alasan).
 - Inventory: kategori, bahan baku (WAC/yield/min stock), satuan & konversi, mutasi stok immutable, **Stock Opname** (`/inventory/opnames`: draft → in_progress → submitted → posted/cancelled, blind count, refresh snapshot, approve atomik `MANUAL_ADJUST`), **Transfer Stok** (`/inventory/transfers`, `/inventory/transfers/:id`: draft → in_transit → received/cancelled, kirim/terima sebagian, selisih + alasan/penyelesaian, pembatalan, riwayat event; nilai Rp disembunyikan untuk inventory), pengajuan biaya + approval.
 - Katalog: kategori produk, produk/varian/gambar, modifier group/option/rule/simulasi, resep/BOM + revisi append-only, sales channel & matriks harga per channel, bulk pricing.
 
@@ -94,6 +97,21 @@ npm run build        # vue-tsc type-check + vite build
 PLAYWRIGHT_REUSE_SERVER=1 npx playwright test  # E2E (butuh stack berjalan & ter-seed)
 ```
 
+### Local Print Bridge (cetak thermal)
+
+Cetak thermal memakai daemon Go di `tools/print-bridge/` pada PC kasir. Backend hanya merender ESC/POS dan mencatat print job/event; bridge meneruskan byte ke printer TCP 9100 atau path USB.
+
+```bash
+cd tools/print-bridge
+go build -o selarasa-print-bridge .
+./selarasa-print-bridge --token "token-panjang-acak" --allow-loopback --mock-printer
+```
+
+- Default bind `127.0.0.1:9199`; token wajib sama dengan pengaturan lokal POS (`X-Bridge-Token`).
+- `--mock-printer` menyalakan printer TCP palsu di `9101/9102/9103` (decoder ESC/POS + flag fault `offline`/`paper_out`) untuk uji lokal.
+- Target jaringan dibatasi ke RFC1918/ULA; `--allow-loopback` hanya untuk mock printer lokal. CORS hanya origin frontend yang diizinkan (default `localhost`/`127.0.0.1`/`selarasa` port `5173`/`5174`).
+- Detail flag, header, dan endpoint ada di [`tools/print-bridge/README.md`](tools/print-bridge/README.md). CI bridge: `.github/workflows/ci-print-bridge.yml` (path filter `tools/print-bridge/**`).
+
 ---
 
 ## Baseline CI — `main @ c7425ec`
@@ -109,7 +127,7 @@ Hasil check GitHub Actions terakhir untuk isi yang sama dengan `main @ c7425ec`:
 | Frontend Back Office Playwright E2E | **140 passed** |
 | Docker Image Build | **sukses** (build 3 image produksi, tanpa push registry) |
 
-Workflow: `.github/workflows/backend-ci.yml`, `ci-frontend-pos.yml`, `ci-frontend-backoffice.yml`, `docker-build.yml`. `k6` load test hanya dijalankan manual via `workflow_dispatch`.
+Workflow: `.github/workflows/backend-ci.yml`, `ci-frontend-pos.yml`, `ci-frontend-backoffice.yml`, `ci-print-bridge.yml`, `docker-build.yml`. `k6` load test hanya dijalankan manual via `workflow_dispatch`.
 
 ## Glossary
 

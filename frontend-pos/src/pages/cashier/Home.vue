@@ -13,6 +13,7 @@ import OrderHistoryPanel from '@/features/order/components/OrderHistoryPanel.vue
 import OrderReceipt from '@/features/order/components/OrderReceipt.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { useNoticeQueue } from '@/features/cashier/composables/useNoticeQueue';
+import { usePrintService } from '@/features/printing/services/printService';
 import { formatRupiah, toMinorUnits } from '@shared/utils/money';
 import type { PosOrder } from '@shared/types/order';
 import type {
@@ -28,6 +29,7 @@ const catalogStore = useCatalogStore();
 const cartStore = useCartStore();
 const orderStore = useOrderStore();
 const { activeNotice, showNotice, dismissNotice } = useNoticeQueue();
+const printService = usePrintService();
 
 // Template helper: money string -> BigInt minor units.
 const toMinor = toMinorUnits;
@@ -186,6 +188,10 @@ const handlePaid = (order: PosOrder): void => {
   cartStore.clear();
   receiptOrder.value = order;
   isReceiptOpen.value = true;
+
+  if (order.id) {
+    void printService.printDocument({ document_type: 'receipt', order_id: order.id });
+  }
 
   if (shiftStore.shiftStatus === 'overtime' || shiftStore.isFinishingOvertimeTransaction) {
     shiftStore.isFinishingOvertimeTransaction = false;

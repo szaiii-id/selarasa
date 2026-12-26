@@ -41,6 +41,9 @@ use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentIntentBackOfficeContro
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
+use App\Http\Controllers\Api\V1\BackOffice\Printing\PrinterController as BackOfficePrinterController;
+use App\Http\Controllers\Api\V1\BackOffice\Printing\PrintJobController as BackOfficePrintJobController;
+use App\Http\Controllers\Api\V1\BackOffice\Printing\StationRouteController as BackOfficeStationRouteController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ConsolidatedReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
@@ -53,6 +56,7 @@ use App\Http\Controllers\Api\V1\Pos\Catalog\PosCatalogController;
 use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
 use App\Http\Controllers\Api\V1\Pos\Payment\PaymentIntentController;
+use App\Http\Controllers\Api\V1\Pos\Printing\PrintingController as PosPrintingController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
 use App\Http\Controllers\Api\V1\Webhook\WebhookController;
@@ -283,6 +287,32 @@ Route::prefix('v1')->group(function () {
                         ->whereUuid('uuid')
                         ->middleware('role:admin')
                         ->name('refunds.resolve-manual');
+                });
+
+                // ==========================================
+                // THERMAL PRINTING (PRD-SR-PRT-001)
+                // ==========================================
+                Route::prefix('printers')->name('api.v1.backoffice.printers.')->group(function () {
+                    Route::get('/', [BackOfficePrinterController::class, 'index'])->name('index');
+                    Route::post('/', [BackOfficePrinterController::class, 'store'])->middleware('role:admin')->name('store');
+                    Route::get('/{id}', [BackOfficePrinterController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::put('/{id}', [BackOfficePrinterController::class, 'update'])->whereNumber('id')->middleware('role:admin')->name('update');
+                    Route::delete('/{id}', [BackOfficePrinterController::class, 'destroy'])->whereNumber('id')->middleware('role:admin')->name('destroy');
+                    Route::post('/{id}/test-print', [BackOfficePrinterController::class, 'testPrint'])->whereNumber('id')->middleware('role:admin')->name('test-print');
+                });
+
+                Route::prefix('print-station-routes')->name('api.v1.backoffice.print-station-routes.')->group(function () {
+                    Route::get('/', [BackOfficeStationRouteController::class, 'index'])->name('index');
+                    Route::post('/', [BackOfficeStationRouteController::class, 'store'])->middleware('role:admin')->name('store');
+                    Route::put('/{id}', [BackOfficeStationRouteController::class, 'update'])->whereNumber('id')->middleware('role:admin')->name('update');
+                    Route::delete('/{id}', [BackOfficeStationRouteController::class, 'destroy'])->whereNumber('id')->middleware('role:admin')->name('destroy');
+                });
+
+                Route::prefix('print-jobs')->name('api.v1.backoffice.print-jobs.')->group(function () {
+                    Route::get('/', [BackOfficePrintJobController::class, 'index'])->name('index');
+                    Route::get('/{id}', [BackOfficePrintJobController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::post('/{id}/reprint', [BackOfficePrintJobController::class, 'reprint'])->whereNumber('id')->middleware('role:admin')->name('reprint');
+                    Route::post('/{id}/open-drawer', [BackOfficePrintJobController::class, 'openDrawer'])->whereNumber('id')->middleware('role:admin')->name('open-drawer');
                 });
 
                 // ==========================================
@@ -783,6 +813,21 @@ Route::prefix('v1')->group(function () {
                     Route::get('/categories', [PosCatalogController::class, 'categories'])->name('categories');
                     Route::get('/', [PosCatalogController::class, 'index'])->name('index');
                 });
+
+            // ==========================================
+            // THERMAL PRINTING (PRD-SR-PRT-001)
+            // ==========================================
+            Route::prefix('printing')->name('api.v1.pos.printing.')->middleware('pos.shift')->group(function () {
+                Route::get('/config', [PosPrintingController::class, 'config'])->middleware('throttle:pos-catalog')->name('config');
+                Route::post('/open-drawer', [PosPrintingController::class, 'openDrawer'])->middleware('throttle:pin-verification')->name('open-drawer');
+            });
+
+            Route::prefix('print-jobs')->name('api.v1.pos.print-jobs.')->group(function () {
+                Route::post('/', [PosPrintingController::class, 'store'])->name('store');
+                Route::post('/{id}/result', [PosPrintingController::class, 'result'])->whereNumber('id')->name('result');
+                Route::post('/{id}/reprint', [PosPrintingController::class, 'reprint'])->whereNumber('id')->middleware('throttle:pin-verification')->name('reprint');
+                Route::post('/{id}/open-drawer', [PosPrintingController::class, 'openDrawerForJob'])->whereNumber('id')->middleware('throttle:pin-verification')->name('open-drawer');
+            });
 
             // ==========================================
             // ACTIVE CASHIERS (For Shift Handover Dropdown)

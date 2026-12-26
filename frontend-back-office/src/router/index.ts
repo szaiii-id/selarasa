@@ -45,6 +45,12 @@ const routes: RouteRecordRaw[] = [
         meta: { allowedRoles: ['admin', 'manager'] }
       },
       {
+        path: 'settings/printers',
+        name: 'PrintersSettings',
+        component: () => import('../pages/settings/PrintersSettingsPage.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
         path: 'users',
         name: 'UserManagement',
         component: () => import('../pages/users/UserIndex.vue'),
