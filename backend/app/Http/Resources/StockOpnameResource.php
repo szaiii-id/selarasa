@@ -10,7 +10,6 @@ use App\Models\StockOpnameEvent;
 use App\Models\StockOpnameItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Arr;
 
 /** @mixin StockOpname */
 class StockOpnameResource extends JsonResource
@@ -137,9 +136,17 @@ class StockOpnameResource extends JsonResource
             'events' => $this->whenLoaded('events', fn () => $this->events->map(
                 function (StockOpnameEvent $event) use ($canViewValuation): array {
                     $payload = $event->payload ?? [];
-                    $visiblePayload = $canViewValuation
-                        ? $payload
-                        : Arr::only($payload, self::INVENTORY_EVENT_PAYLOAD_KEYS);
+                    $visiblePayload = [];
+
+                    if ($canViewValuation) {
+                        $visiblePayload = $payload;
+                    } else {
+                        foreach (self::INVENTORY_EVENT_PAYLOAD_KEYS as $key) {
+                            if (array_key_exists($key, $payload)) {
+                                $visiblePayload[$key] = $payload[$key];
+                            }
+                        }
+                    }
 
                     return [
                         'id' => $event->id,

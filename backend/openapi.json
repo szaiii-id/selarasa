@@ -33199,66 +33199,7 @@
                                     ]
                                 },
                                 "payload": {
-                                    "anyOf": [
-                                        {
-                                            "type": "string"
-                                        },
-                                        {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "string"
-                                            },
-                                            "minItems": 0,
-                                            "maxItems": 0
-                                        },
-                                        {
-                                            "type": "object",
-                                            "properties": {
-                                                "scope_type": {
-                                                    "type": "string"
-                                                },
-                                                "item_count": {
-                                                    "type": "string"
-                                                },
-                                                "is_blind_count": {
-                                                    "type": "string"
-                                                },
-                                                "cutoff_at": {
-                                                    "type": "string"
-                                                },
-                                                "refresh_count": {
-                                                    "type": "string"
-                                                },
-                                                "flagged_item_count": {
-                                                    "type": "string"
-                                                },
-                                                "variance_item_count": {
-                                                    "type": "string"
-                                                },
-                                                "changed_item_count": {
-                                                    "type": "string"
-                                                },
-                                                "reason": {
-                                                    "type": "string"
-                                                },
-                                                "version": {
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "scope_type",
-                                                "item_count",
-                                                "is_blind_count",
-                                                "cutoff_at",
-                                                "refresh_count",
-                                                "flagged_item_count",
-                                                "variance_item_count",
-                                                "changed_item_count",
-                                                "reason",
-                                                "version"
-                                            ]
-                                        }
-                                    ]
+                                    "type": "string"
                                 },
                                 "created_at": {
                                     "type": "string"
