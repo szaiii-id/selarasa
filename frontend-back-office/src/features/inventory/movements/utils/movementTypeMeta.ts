@@ -149,6 +149,39 @@ export const MOVEMENT_TYPE_META: Record<MovementType, MovementTypeMeta> = {
     border: 'border-success/20',
     arrow: ARROW_IN,
   },
+  TRANSFER_OUT: {
+    type: 'TRANSFER_OUT',
+    label: 'TRF-KELUAR',
+    title: 'Transfer Keluar',
+    description: 'Stok keluar dari outlet sumber menuju outlet tujuan (in-transit)',
+    category: 'out',
+    bg: 'bg-warning/10',
+    text: 'text-warning',
+    border: 'border-warning/20',
+    arrow: ARROW_OUT,
+  },
+  TRANSFER_IN: {
+    type: 'TRANSFER_IN',
+    label: 'TRF-MASUK',
+    title: 'Transfer Masuk',
+    description: 'Stok diterima di outlet tujuan dari transfer antar outlet',
+    category: 'in',
+    bg: 'bg-success/10',
+    text: 'text-success',
+    border: 'border-success/20',
+    arrow: ARROW_IN,
+  },
+  TRANSFER_RETURN: {
+    type: 'TRANSFER_RETURN',
+    label: 'TRF-KEMBALI',
+    title: 'Transfer Dikembalikan',
+    description: 'Stok dikembalikan ke outlet sumber (selisih atau pembatalan transfer)',
+    category: 'in',
+    bg: 'bg-info/10',
+    text: 'text-info',
+    border: 'border-info/20',
+    arrow: ARROW_IN,
+  },
 };
 
 /**
@@ -181,6 +214,7 @@ export const MOVEMENT_TYPE_FILTER_GROUPS: ReadonlyArray<{
   { label: 'Keluar', types: ['OUT', 'MANUAL_OUT', 'WASTE_OUT', 'SALE_OUT'] },
   { label: 'Penyesuaian', types: ['ADJUSTMENT', 'MANUAL_ADJUST'] },
   { label: 'Koreksi', types: ['REVERSAL', 'SALE_REVERSAL'] },
+  { label: 'Transfer', types: ['TRANSFER_OUT', 'TRANSFER_IN', 'TRANSFER_RETURN'] },
 ];
 
 export interface MovementCategoryOption {

@@ -2,7 +2,7 @@
 import { computed, ref, useId } from 'vue';
 import { useModalFocus } from '@shared/composables/useModalFocus';
 import type { StockMovement, MovementType } from '@/features/inventory/types/inventory';
-import { MOVEMENT_TYPE_META } from '../utils/movementTypeMeta';
+import { getMovementTypeMeta } from '../utils/movementTypeMeta';
 import { costSourceBadgeClass, costSourceLabel } from '../utils/costSourceMeta';
 import {
   baseUnitCodeOf,
@@ -76,11 +76,18 @@ const inputUnitCode = computed(() =>
   unitCodeOf(props.unitLabels, props.movement?.input_unit_id),
 );
 
+const NON_REVERSIBLE_TYPES: MovementType[] = [
+  'REVERSAL',
+  'TRANSFER_OUT',
+  'TRANSFER_IN',
+  'TRANSFER_RETURN',
+];
+
 const canReverseThis = computed(
   () =>
     props.canReverse &&
     props.movement !== null &&
-    props.movement.movement_type !== 'REVERSAL' &&
+    !NON_REVERSIBLE_TYPES.includes(props.movement.movement_type) &&
     !props.movement.reversed_by_movement_id,
 );
 
@@ -141,7 +148,7 @@ const getTypeMeta = (type: MovementType) => {
         arrow: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
       };
     default: {
-      const meta = MOVEMENT_TYPE_META[type];
+      const meta = getMovementTypeMeta(type);
       return {
         label: meta.title,
         shortLabel: meta.label,

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Role;
+use App\Exceptions\ReversalNotAllowedException;
 use App\Models\Outlet;
 use App\Models\OutletIngredient;
 use App\Models\RawMaterial;
@@ -12,6 +13,7 @@ use App\Models\StockTransfer;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\UserOutlet;
+use App\Services\InventoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -119,6 +121,13 @@ describe('stock transfer lifecycle', function () {
             ->and($out->reference_id)->toBe("stock_transfer:{$id}")
             ->and($out->idempotency_key)->toBe("stock_transfer:{$id}:out:{$itemId}")
             ->and($out->cost_source)->toBe('wac');
+
+        expect(fn () => app(InventoryService::class)->reverseStockMovement(
+            (int) $out->id,
+            $this->manager,
+            'Tidak boleh reversal generik',
+            'reverse-transfer-out-'.$id,
+        ))->toThrow(ReversalNotAllowedException::class);
 
         $received = transferCall($this, $this->outletB->id, 'POST', "/{$id}/receive", [
             'version' => 2,

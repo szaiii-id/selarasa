@@ -163,7 +163,10 @@ export type MovementType =
   | 'MANUAL_ADJUST'
   | 'REVERSAL'
   | 'SALE_OUT'
-  | 'SALE_REVERSAL';
+  | 'SALE_REVERSAL'
+  | 'TRANSFER_OUT'
+  | 'TRANSFER_IN'
+  | 'TRANSFER_RETURN';
 
 /**
  * Asal biaya yang ditulis backend pada setiap baris ledger.

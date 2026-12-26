@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import type { CostSource, MovementType } from '@/features/inventory/types/inventory';
 import {
   MOVEMENT_TYPE_FILTER_GROUPS,
-  MOVEMENT_TYPE_META,
+  getMovementTypeMeta,
 } from '../utils/movementTypeMeta';
 import { COST_SOURCE_OPTIONS } from '../utils/costSourceMeta';
 
@@ -132,7 +132,7 @@ const hasDateFilter = computed(() => !!props.startDate || !!props.endDate);
             :label="group.label"
           >
             <option v-for="type in group.types" :key="type" :value="type">
-              {{ type }} — {{ MOVEMENT_TYPE_META[type].title }}
+              {{ type }} — {{ getMovementTypeMeta(type).title }}
             </option>
           </optgroup>
         </select>

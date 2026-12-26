@@ -96,7 +96,10 @@ describe('MovementFilterBar.vue (Component Testing)', () => {
       expect(typeSelect.text()).toContain('WASTE_OUT');
       expect(typeSelect.text()).toContain('MANUAL_ADJUST');
       expect(typeSelect.text()).toContain('REVERSAL');
-      expect(typeSelect.findAll('optgroup')).toHaveLength(4);
+      expect(typeSelect.text()).toContain('TRANSFER_OUT');
+      expect(typeSelect.text()).toContain('TRANSFER_IN');
+      expect(typeSelect.text()).toContain('TRANSFER_RETURN');
+      expect(typeSelect.findAll('optgroup')).toHaveLength(5);
     });
 
     it('[Happy Path] merender opsi sumber biaya', () => {
