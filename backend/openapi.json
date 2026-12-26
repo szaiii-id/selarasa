@@ -8832,6 +8832,264 @@
                 }
             }
         },
+        "/v1/backoffice/reports/inventory/variance": {
+            "get": {
+                "operationId": "v1.backoffice.reports.inventory.variance",
+                "tags": [
+                    "InventoryReport"
+                ],
+                "parameters": [
+                    {
+                        "name": "preset",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "today",
+                                "7d",
+                                "30d",
+                                "this_month",
+                                "custom",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "category_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "anchor_only",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "name_asc",
+                                "name_desc",
+                                "variance_desc",
+                                "variance_asc",
+                                "variance_qty_desc",
+                                "variance_qty_asc",
+                                "actual_desc",
+                                "actual_asc",
+                                null
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "period": {
+                                            "type": "object",
+                                            "properties": {
+                                                "preset": {
+                                                    "type": "string"
+                                                },
+                                                "timezone": {
+                                                    "type": "string"
+                                                },
+                                                "date_from": {
+                                                    "type": "string"
+                                                },
+                                                "date_to": {
+                                                    "type": "string"
+                                                },
+                                                "previous_date_from": {
+                                                    "type": "string"
+                                                },
+                                                "previous_date_to": {
+                                                    "type": "string"
+                                                },
+                                                "granularity": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "preset",
+                                                "timezone",
+                                                "date_from",
+                                                "date_to",
+                                                "previous_date_from",
+                                                "previous_date_to",
+                                                "granularity"
+                                            ]
+                                        },
+                                        "bom_source": {
+                                            "type": "string",
+                                            "const": "current_recipe"
+                                        },
+                                        "anchor_status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "anchored",
+                                                "book_only"
+                                            ]
+                                        },
+                                        "anchor": {
+                                            "type": "object",
+                                            "properties": {
+                                                "posted_opname_count": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "posted_opname_count"
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {}
+                                        },
+                                        "totals": {
+                                            "type": "object",
+                                            "additionalProperties": {}
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {},
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {},
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "period",
+                                        "bom_source",
+                                        "anchor_status",
+                                        "anchor",
+                                        "data",
+                                        "totals",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/reports/inventory/export": {
             "get": {
                 "operationId": "v1.backoffice.reports.inventory.export",
@@ -8934,7 +9192,8 @@
                                 "summary",
                                 "adjustments",
                                 "waste",
-                                "stock-card"
+                                "stock-card",
+                                "variance"
                             ]
                         }
                     },
@@ -8982,6 +9241,37 @@
                             "type": [
                                 "boolean",
                                 "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "anchor_only",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "name_asc",
+                                "name_desc",
+                                "variance_desc",
+                                "variance_asc",
+                                "variance_qty_desc",
+                                "variance_qty_asc",
+                                "actual_desc",
+                                "actual_asc",
+                                null
                             ]
                         }
                     },

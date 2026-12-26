@@ -15,7 +15,7 @@ class InventoryReportExportRequest extends InventoryReportRangeRequest
     public function rules(): array
     {
         return array_merge(parent::rules(), [
-            'type' => ['required', 'string', 'in:summary,adjustments,waste,stock-card'],
+            'type' => ['required', 'string', 'in:summary,adjustments,waste,stock-card,variance'],
             'raw_material_id' => [
                 'nullable',
                 'integer',
@@ -26,6 +26,8 @@ class InventoryReportExportRequest extends InventoryReportRangeRequest
             'only_with_movements' => ['sometimes', 'nullable', 'boolean'],
             'direction' => ['sometimes', 'nullable', 'string', 'in:surplus,deficit,all'],
             'include_reversed' => ['sometimes', 'nullable', 'boolean'],
+            'anchor_only' => ['sometimes', 'nullable', 'boolean'],
+            'sort' => ['sometimes', 'nullable', 'string', 'in:name_asc,name_desc,variance_desc,variance_asc,variance_qty_desc,variance_qty_asc,actual_desc,actual_asc'],
             'movement_type' => ['sometimes', 'nullable', 'string', Rule::in(StockMovement::TYPES)],
         ]);
     }

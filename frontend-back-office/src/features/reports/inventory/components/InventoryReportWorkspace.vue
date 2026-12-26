@@ -22,6 +22,7 @@ import type {
   InventoryStockCardMaterial,
   InventoryStockCardRow,
   InventorySummaryRow,
+  InventoryVarianceSort,
   ReportFilters,
 } from '@shared/types/report';
 import type { UserRole } from '@shared/types/auth';
@@ -47,7 +48,7 @@ const emit = defineEmits<{
 const reportStore = useInventoryReportStore();
 const rawMaterialStore = useRawMaterialStore();
 const { options: categoryOptions, load: loadCategoryOptions } = useCategoryOptions();
-const { summary, adjustments, waste, stockCard, isLoading, isExporting, errorMessage } =
+const { summary, adjustments, waste, variance, stockCard, isLoading, isExporting, errorMessage } =
   storeToRefs(reportStore);
 
 const range = ref<ReportFilters>({ preset: 'today' });
@@ -57,6 +58,8 @@ const onlyWithMovements = ref(false);
 const adjustmentMaterialId = ref<number | ''>('');
 const direction = ref<InventoryAdjustmentDirection>('all');
 const includeReversed = ref(true);
+const anchorOnly = ref(false);
+const varianceSort = ref<InventoryVarianceSort>('name_asc');
 const stockCardMaterialId = ref<number | ''>(props.rawMaterialId ?? '');
 const stockCardMovementType = ref<MovementType | ''>('');
 const page = ref(1);
@@ -120,6 +123,7 @@ const stockMaterialName = computed(() => {
 const currentMeta = computed(() => {
   if (props.activeTab === 'ringkasan') return summary.value?.meta ?? null;
   if (props.activeTab === 'opname') return adjustments.value?.meta ?? null;
+  if (props.activeTab === 'variance') return variance.value?.meta ?? null;
   if (props.activeTab === 'waste') return waste.value?.meta ?? null;
   return stockCard.value?.meta ?? null;
 });
@@ -190,6 +194,15 @@ const paramsForActiveTab = (withPagination: boolean): InventoryReportFilters => 
     return { ...base, ...paging };
   }
 
+  if (props.activeTab === 'variance') {
+    return {
+      ...base,
+      ...(anchorOnly.value ? { anchor_only: true } : {}),
+      sort: varianceSort.value,
+      ...paging,
+    };
+  }
+
   return {
     ...rangeParams(),
     ...(stockCardMaterialId.value === '' ? {} : { raw_material_id: stockCardMaterialId.value }),
@@ -214,6 +227,11 @@ const loadActive = async (): Promise<void> => {
     return;
   }
 
+  if (props.activeTab === 'variance') {
+    await reportStore.loadVariance(paramsForActiveTab(true));
+    return;
+  }
+
   if (stockCardMaterialId.value === '') {
     reportStore.resetStockCard();
     return;
@@ -225,6 +243,7 @@ const loadActive = async (): Promise<void> => {
 const exportTypeByTab: Record<InventoryReportTab, InventoryReportExportType> = {
   ringkasan: 'summary',
   opname: 'adjustments',
+  variance: 'variance',
   waste: 'waste',
   'kartu-stok': 'stock-card',
 };
@@ -636,7 +655,10 @@ onMounted(() => {
 
       <p class="rounded-2xl border border-info/20 bg-info/5 p-3 text-[11px] text-info">
         Data disajikan per mutasi <strong>ADJUSTMENT</strong> / <strong>MANUAL_ADJUST</strong>.
-        Sesi opname terpisah belum tersedia di versi ini.
+        <router-link to="/inventory/opnames" class="ml-1 font-bold underline">
+          Buka sesi Stock Opname
+        </router-link>
+        untuk menghitung fisik dan posting penyesuaian.
       </p>
 
       <template v-if="adjustments && adjustmentTotals">
@@ -743,6 +765,154 @@ onMounted(() => {
               class="rounded-lg border border-custom-border px-3 py-1.5 disabled:opacity-40"
               :disabled="adjustments.meta.current_page >= adjustments.meta.last_page"
               @click="changePage(adjustments.meta.current_page + 1)"
+            >
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      </template>
+    </template>
+
+    <!-- ========================================== -->
+    <!-- VARIANSI BOM                               -->
+    <!-- ========================================== -->
+    <template v-else-if="props.activeTab === 'variance'">
+      <section class="flex flex-wrap items-end gap-3 rounded-2xl border border-white/60 bg-white/40 p-4">
+        <label class="text-[11px]">
+          <span class="font-semibold text-text-secondary">Kategori</span>
+          <select
+            v-model="categoryId"
+            aria-label="Filter kategori variansi"
+            class="mt-1 block rounded-xl border border-custom-border bg-surface px-3 py-1.5"
+          >
+            <option value="">Semua kategori</option>
+            <option v-for="option in categoryOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+        <label class="min-w-48 flex-1 text-[11px]">
+          <span class="font-semibold text-text-secondary">Cari bahan</span>
+          <input
+            v-model="search"
+            aria-label="Cari bahan variansi"
+            class="mt-1 block w-full rounded-xl border border-custom-border bg-surface px-3 py-1.5"
+            placeholder="Nama atau SKU bahan"
+            @keyup.enter="applyFilters"
+          />
+        </label>
+        <label class="text-[11px]">
+          <span class="font-semibold text-text-secondary">Urutkan</span>
+          <select
+            v-model="varianceSort"
+            aria-label="Urutkan variansi"
+            class="mt-1 block rounded-xl border border-custom-border bg-surface px-3 py-1.5"
+            @change="applyFilters"
+          >
+            <option value="name_asc">Nama A-Z</option>
+            <option value="variance_qty_desc">Variansi terbesar</option>
+            <option value="variance_qty_asc">Variansi terkecil</option>
+            <option value="actual_desc">Actual usage terbesar</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 pb-1.5 text-[11px] font-semibold text-text-secondary">
+          <input v-model="anchorOnly" type="checkbox" @change="applyFilters" />
+          Hanya yang ter-anchor opname
+        </label>
+        <button
+          type="button"
+          class="rounded-xl bg-primary px-4 py-2 text-[11px] font-bold text-surface"
+          @click="applyFilters"
+        >
+          Terapkan
+        </button>
+      </section>
+
+      <div class="rounded-2xl border border-info/20 bg-info/5 p-3 text-[11px] text-info">
+        <p>
+          <strong>bom_source = current_recipe</strong> — theoretical usage dihitung dari resep
+          aktif saat ini (bukan snapshot historis). Anchor:
+          <strong>{{ variance?.anchor_status === 'anchored' ? 'anchored' : 'book_only' }}</strong>
+          ({{ variance?.anchor?.posted_opname_count ?? 0 }} opname posted).
+        </p>
+      </div>
+
+      <template v-if="variance">
+        <div
+          v-if="canViewFinancials && Boolean(variance.totals.has_legacy_unvalued)"
+          data-testid="variance-legacy-unvalued-banner"
+          class="rounded-2xl border border-warning/30 bg-warning/10 p-3 text-xs font-medium text-warning"
+        >
+          Ada mutasi unvalued pada periode ini; nilai Rp yang tidak bernilai ditampilkan
+          sebagai “Belum bernilai”, bukan Rp 0.
+        </div>
+
+        <section class="overflow-x-auto rounded-2xl border border-white/60 bg-white/40">
+          <table class="w-full min-w-[1100px] text-left text-[11px]">
+            <thead class="border-b border-custom-border bg-background/60 text-[9px] uppercase text-text-secondary">
+              <tr>
+                <th class="px-4 py-2">Bahan</th>
+                <th class="px-4 py-2 text-right">Theoretical</th>
+                <th class="px-4 py-2 text-right">Sale</th>
+                <th class="px-4 py-2 text-right">Waste</th>
+                <th class="px-4 py-2 text-right">Lain</th>
+                <th class="px-4 py-2 text-right">Actual</th>
+                <th class="px-4 py-2 text-right">Variansi</th>
+                <th class="px-4 py-2 text-right">%</th>
+                <th class="px-4 py-2 text-right">Unexplained</th>
+                <th v-if="canViewFinancials" class="px-4 py-2 text-right">Nilai Variansi</th>
+                <th class="px-4 py-2">Anchor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in variance.data" :key="row.raw_material_id" class="border-b border-custom-border/40 last:border-0">
+                <td class="px-4 py-2">
+                  <p class="font-semibold">{{ row.name }}</p>
+                  <p class="text-[9px] text-text-secondary">{{ row.sku }}</p>
+                </td>
+                <td class="px-4 py-2 text-right tabular-nums">{{ displayQty(row.theoretical_qty) }}</td>
+                <td class="px-4 py-2 text-right tabular-nums">{{ displayQty(row.sale_usage_qty) }}</td>
+                <td class="px-4 py-2 text-right tabular-nums">{{ displayQty(row.waste_usage_qty) }}</td>
+                <td class="px-4 py-2 text-right tabular-nums">{{ displayQty(row.other_usage_qty) }}</td>
+                <td class="px-4 py-2 text-right font-semibold tabular-nums">{{ displayQty(row.actual_usage_qty) }}</td>
+                <td class="px-4 py-2 text-right font-bold tabular-nums">{{ displayQty(row.variance_qty) }}</td>
+                <td class="px-4 py-2 text-right tabular-nums">{{ displayPercent(row.variance_percent) }}</td>
+                <td class="px-4 py-2 text-right tabular-nums">{{ displayQty(row.unexplained_variance_qty) }}</td>
+                <td v-if="canViewFinancials" class="px-4 py-2 text-right tabular-nums" :title="moneyTitle(row.variance_value ?? null)">
+                  {{ displayMoney(row.variance_value ?? null) }}
+                </td>
+                <td class="px-4 py-2">
+                  <span
+                    class="rounded-full px-2 py-0.5 text-[9px] font-bold"
+                    :class="row.is_anchored ? 'bg-success/10 text-success' : 'bg-text-disabled/10 text-text-secondary'"
+                  >
+                    {{ row.is_anchored ? 'anchored' : 'book_only' }}
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="variance.data.length === 0" class="p-8 text-center text-xs text-text-secondary">
+            Tidak ada data variansi BOM untuk filter ini.
+          </p>
+        </section>
+
+        <div class="flex items-center justify-between text-[11px] text-text-secondary">
+          <span>Halaman {{ variance.meta.current_page }} dari {{ variance.meta.last_page }} · {{ variance.meta.total }} bahan</span>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="rounded-lg border border-custom-border px-3 py-1.5 disabled:opacity-40"
+              :disabled="variance.meta.current_page <= 1"
+              @click="changePage(variance.meta.current_page - 1)"
+            >
+              Sebelumnya
+            </button>
+            <button
+              type="button"
+              class="rounded-lg border border-custom-border px-3 py-1.5 disabled:opacity-40"
+              :disabled="variance.meta.current_page >= variance.meta.last_page"
+              @click="changePage(variance.meta.current_page + 1)"
             >
               Berikutnya
             </button>

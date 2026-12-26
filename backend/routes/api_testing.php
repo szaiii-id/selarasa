@@ -297,7 +297,8 @@ Route::prefix('v1')->group(function () {
                         Route::get('/', [StockMovementRequestController::class, 'index'])->name('index');
                         Route::post('/{id}/approve', [StockMovementRequestController::class, 'approve'])->name('approve');
                         Route::post('/{id}/reject', [StockMovementRequestController::class, 'reject'])->name('reject');
-                    });                    Route::apiResource('units', UnitController::class)->names('units');
+                    });
+                    Route::apiResource('units', UnitController::class)->names('units');
                     Route::apiResource('unit-conversions', UnitConversionController::class)->names('unit-conversions');
                     Route::get('settings', [InventorySettingController::class, 'show'])->name('settings.show');
                     Route::put('settings', [InventorySettingController::class, 'update'])->name('settings.update');
@@ -326,6 +327,7 @@ Route::prefix('v1')->group(function () {
                     Route::get('/adjustments', [InventoryReportController::class, 'adjustments'])->name('adjustments');
                     Route::get('/waste', [InventoryReportController::class, 'waste'])->name('waste');
                     Route::get('/stock-card', [InventoryReportController::class, 'stockCard'])->name('stock-card');
+                    Route::get('/variance', [InventoryReportController::class, 'variance'])->name('variance');
                     Route::get('/export', [InventoryReportController::class, 'export'])->name('export');
                 });
 

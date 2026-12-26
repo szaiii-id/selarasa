@@ -11,8 +11,10 @@ use App\Http\Requests\Report\InventoryAdjustmentsReportRequest;
 use App\Http\Requests\Report\InventoryReportExportRequest;
 use App\Http\Requests\Report\InventoryStockCardReportRequest;
 use App\Http\Requests\Report\InventorySummaryReportRequest;
+use App\Http\Requests\Report\InventoryVarianceReportRequest;
 use App\Http\Requests\Report\InventoryWasteReportRequest;
 use App\Models\Outlet;
+use App\Services\Report\BomVarianceReportService;
 use App\Services\Report\CsvExportService;
 use App\Services\Report\InventoryReportQueryService;
 use App\Services\Report\ReportDateRangeResolver;
@@ -33,6 +35,7 @@ class InventoryReportController extends Controller
     public function __construct(
         private readonly ReportDateRangeResolver $ranges,
         private readonly InventoryReportQueryService $reports,
+        private readonly BomVarianceReportService $varianceReport,
         private readonly CsvExportService $csv,
         private readonly OutletContext $outletContext,
     ) {}
@@ -77,6 +80,21 @@ class InventoryReportController extends Controller
         );
     }
 
+    public function variance(InventoryVarianceReportRequest $request): JsonResponse
+    {
+        $outlet = $this->outletContext->outlet();
+        $range = $this->ranges->resolve($request->validated(), $outlet);
+
+        return response()->json(
+            $this->varianceReport->variance(
+                $range,
+                $outlet,
+                $request->validated(),
+                $this->includeValues($request),
+            ),
+        );
+    }
+
     public function export(InventoryReportExportRequest $request): StreamedResponse|JsonResponse
     {
         $outlet = $this->outletContext->outlet();
@@ -84,13 +102,20 @@ class InventoryReportController extends Controller
         $filters = $request->validated();
         $type = (string) $filters['type'];
 
-        $export = $this->reports->exportData(
-            $type,
-            $range,
-            $outlet,
-            $filters,
-            $this->includeValues($request),
-        );
+        $export = $type === 'variance'
+            ? $this->varianceReport->export(
+                $range,
+                $outlet,
+                $filters,
+                $this->includeValues($request),
+            )
+            : $this->reports->exportData(
+                $type,
+                $range,
+                $outlet,
+                $filters,
+                $this->includeValues($request),
+            );
 
         if ($export['count'] > InventoryReportQueryService::EXPORT_LIMIT) {
             return $this->exportLimitExceeded();

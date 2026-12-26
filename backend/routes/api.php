@@ -302,6 +302,7 @@ Route::prefix('v1')->group(function () {
                     Route::get('/adjustments', [InventoryReportController::class, 'adjustments'])->name('adjustments');
                     Route::get('/waste', [InventoryReportController::class, 'waste'])->name('waste');
                     Route::get('/stock-card', [InventoryReportController::class, 'stockCard'])->name('stock-card');
+                    Route::get('/variance', [InventoryReportController::class, 'variance'])->name('variance');
                     Route::get('/export', [InventoryReportController::class, 'export'])
                         ->middleware('throttle:report-export')
                         ->name('export');

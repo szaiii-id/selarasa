@@ -6,7 +6,7 @@ import { useActiveOutletStore } from '@/shared/stores/activeOutletStore';
 import InventoryReportWorkspace from '@/features/reports/inventory/components/InventoryReportWorkspace.vue';
 import type { InventoryReportTab } from '@shared/types/report';
 
-const TABS = ['ringkasan', 'opname', 'waste', 'kartu-stok'] as const;
+const TABS = ['ringkasan', 'opname', 'variance', 'waste', 'kartu-stok'] as const;
 
 const TAB_META: Record<InventoryReportTab, { label: string; description: string }> = {
   ringkasan: {
@@ -16,6 +16,10 @@ const TAB_META: Record<InventoryReportTab, { label: string; description: string 
   opname: {
     label: 'Opname & Penyesuaian',
     description: 'Mutasi ADJUSTMENT/MANUAL_ADJUST dengan selisih sistem dan aktual.',
+  },
+  variance: {
+    label: 'Variansi BOM',
+    description: 'Theoretical vs actual usage per bahan dengan sumber resep saat ini.',
   },
   waste: {
     label: 'Waste & Shrinkage',

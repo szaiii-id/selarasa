@@ -23,6 +23,7 @@ const { routeState, replaceMock, apiMocks } = vi.hoisted(() => {
     summary: vi.fn(),
     adjustments: vi.fn(),
     waste: vi.fn(),
+    variance: vi.fn(),
     stockCard: vi.fn(),
     exportCsv: vi.fn(),
   };
@@ -151,6 +152,46 @@ const adjustmentsResponse = {
       created_at_local: '2026-12-24 09:00:00',
       value_delta: '950.00',
       is_unvalued: false,
+    },
+  ],
+  meta,
+};
+
+const varianceResponse = {
+  period,
+  bom_source: 'current_recipe',
+  anchor_status: 'anchored',
+  anchor: { posted_opname_count: 1 },
+  totals: {
+    material_count: 1,
+    theoretical_qty: '20.0000',
+    actual_usage_qty: '19.0000',
+    variance_qty: '-1.0000',
+    unexplained_variance_qty: '-5.0000',
+    variance_value: '-1000.00',
+    has_legacy_unvalued: true,
+  },
+  data: [
+    {
+      raw_material_id: 7,
+      sku: 'RM-7',
+      name: 'Beras Laporan',
+      category_id: 1,
+      category_name: 'Bahan Pokok',
+      base_unit_code: 'kg',
+      opening_qty: '100.0000',
+      inbound_qty: '50.0000',
+      closing_qty: '131.0000',
+      sale_usage_qty: '10.0000',
+      waste_usage_qty: '4.0000',
+      other_usage_qty: '5.0000',
+      actual_usage_qty: '19.0000',
+      theoretical_qty: '20.0000',
+      variance_qty: '-1.0000',
+      variance_percent: '-5.00',
+      unexplained_variance_qty: '-5.0000',
+      is_anchored: true,
+      variance_value: '-1000.00',
     },
   ],
   meta,
@@ -396,6 +437,7 @@ describe('InventoryReportIndex.vue', () => {
     apiMocks.summary.mockResolvedValue({ data: makeSummary() });
     apiMocks.adjustments.mockResolvedValue({ data: adjustmentsResponse });
     apiMocks.waste.mockResolvedValue({ data: wasteResponse });
+    apiMocks.variance.mockResolvedValue({ data: varianceResponse });
     apiMocks.stockCard.mockResolvedValue({ data: makeStockCard() });
     apiMocks.exportCsv.mockResolvedValue({
       data: new Blob(['a,b'], { type: 'text/csv' }),
@@ -552,6 +594,22 @@ describe('InventoryReportIndex.vue', () => {
     expect(apiMocks.stockCard).toHaveBeenCalledWith(
       expect.objectContaining({ raw_material_id: 7 }),
     );
+  });
+
+  it('renders the BOM variance tab with explicit current_recipe and anchored banner', async () => {
+    routeState.query = { tab: 'variance' };
+    const wrapper = mountPage();
+    await flushPromises();
+
+    expect(apiMocks.variance).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: 'name_asc', page: 1 }),
+    );
+    expect(wrapper.text()).toContain('Variansi BOM');
+    expect(wrapper.text()).toContain('current_recipe');
+    expect(wrapper.text()).toContain('anchored');
+    expect(wrapper.text()).toContain('Beras Laporan');
+    expect(wrapper.text()).toContain('-5.00%');
+    expect(wrapper.find('[data-testid="variance-legacy-unvalued-banner"]').exists()).toBe(true);
   });
 
   it('remounts the report workspace and refetches when the active outlet changes', async () => {
