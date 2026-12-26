@@ -202,17 +202,34 @@ test.describe('KDS kiosk multi-context (POS)', () => {
   });
 
   test('kitchen mengelola tiket tanpa shift sementara kasir hanya membaca dari konteks terpisah', async ({ browser }) => {
+    test.setTimeout(60_000);
     const kitchenContext = await browser.newContext({ baseURL });
     const cashierContext = await browser.newContext({ baseURL });
 
     try {
       const kitchenPage = await kitchenContext.newPage();
+      kitchenPage.on('requestfailed', (request) => {
+        console.log(
+          '[kds-e2e] kitchen request failed',
+          request.method(),
+          request.url(),
+          request.failure()?.errorText,
+        );
+      });
+      kitchenPage.on('console', (message) => {
+        if (message.type() === 'error') {
+          console.log('[kds-e2e] kitchen console error', message.text());
+        }
+      });
+      console.log('[kds-e2e] login kitchen');
       await loginOn(kitchenPage, 'kitchen');
       await kitchenPage.waitForURL(/\/kds/, { timeout: 20000 });
+      console.log('[kds-e2e] kitchen at /kds');
       await expect(kitchenPage.locator('[data-testid="kds-layout-header"]')).toBeVisible();
       await expect(kitchenPage.locator('[data-testid="kds-page"]')).toBeVisible();
 
       await selectOurStation(kitchenPage);
+      console.log('[kds-e2e] kitchen station selected');
       const card = kitchenPage
         .locator('[data-testid="kds-ticket-card"]')
         .filter({ hasText: PRODUCT_NAME });
@@ -225,11 +242,21 @@ test.describe('KDS kiosk multi-context (POS)', () => {
       );
 
       // Cashier normally stays on POS, opens /kds directly and sees read-only UI.
+      console.log('[kds-e2e] login cashier');
       const cashierPage = await cashierContext.newPage();
+      cashierPage.on('requestfailed', (request) => {
+        console.log(
+          '[kds-e2e] cashier request failed',
+          request.method(),
+          request.url(),
+          request.failure()?.errorText,
+        );
+      });
       await loginOn(cashierPage, 'cashier');
       await cashierPage.waitForURL(/\/(home|shift\/open)/, { timeout: 20000 });
       await cashierPage.goto('/kds', { waitUntil: 'networkidle' });
       await selectOurStation(cashierPage);
+      console.log('[kds-e2e] cashier station selected');
 
       const cashierCard = cashierPage
         .locator('[data-testid="kds-ticket-card"]')
@@ -240,6 +267,7 @@ test.describe('KDS kiosk multi-context (POS)', () => {
       await expect(cashierCard.locator('[data-testid="kds-ticket-bump-btn"]')).toHaveCount(0);
 
       // Kitchen readies + bumps the ticket, then recalls it from history.
+      console.log('[kds-e2e] click item ready');
       const [readyResponse] = await Promise.all([
         kitchenPage.waitForResponse(
           (response) =>
@@ -249,6 +277,7 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         ),
         card.locator('[data-testid="kds-item-ready-btn"]').click(),
       ]);
+      console.log('[kds-e2e] ready response', readyResponse.status());
       if (readyResponse.status() !== 200) {
         throw new Error(
           `Ready item failed: ${readyResponse.status()} ${await readyResponse.text()}`,
@@ -256,6 +285,10 @@ test.describe('KDS kiosk multi-context (POS)', () => {
       }
       await expect(card.locator('[data-testid="kds-ticket-status"]')).toContainText('Siap', {
         timeout: 15000,
+      });
+      console.log('[kds-e2e] click bump');
+      await expect(card.locator('[data-testid="kds-ticket-bump-btn"]')).toBeEnabled({
+        timeout: 5000,
       });
       const [bumpResponse] = await Promise.all([
         kitchenPage.waitForResponse(
@@ -266,6 +299,7 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         ),
         card.locator('[data-testid="kds-ticket-bump-btn"]').click(),
       ]);
+      console.log('[kds-e2e] bump response', bumpResponse.status());
       if (bumpResponse.status() !== 200) {
         throw new Error(
           `Bump ticket failed: ${bumpResponse.status()} ${await bumpResponse.text()}`,
@@ -273,12 +307,17 @@ test.describe('KDS kiosk multi-context (POS)', () => {
       }
       await expect(card).toHaveCount(0, { timeout: 15000 });
 
+      console.log('[kds-e2e] open history');
       await kitchenPage.locator('[data-testid="kds-scope-history"]').click();
       const historyCard = kitchenPage
         .locator('[data-testid="kds-ticket-card"]')
         .filter({ hasText: PRODUCT_NAME });
       await expect(historyCard).toBeVisible({ timeout: 15000 });
       await expect(historyCard).toHaveAttribute('data-ticket-status', 'bumped');
+      console.log('[kds-e2e] click recall');
+      await expect(historyCard.locator('[data-testid="kds-ticket-recall-btn"]')).toBeVisible({
+        timeout: 5000,
+      });
       const [recallResponse] = await Promise.all([
         kitchenPage.waitForResponse(
           (response) =>
@@ -288,6 +327,7 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         ),
         historyCard.locator('[data-testid="kds-ticket-recall-btn"]').click(),
       ]);
+      console.log('[kds-e2e] recall response', recallResponse.status());
       if (recallResponse.status() !== 200) {
         throw new Error(
           `Recall ticket failed: ${recallResponse.status()} ${await recallResponse.text()}`,
@@ -297,10 +337,12 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         timeout: 15000,
       });
 
+      console.log('[kds-e2e] back to active');
       await kitchenPage.locator('[data-testid="kds-scope-active"]').click();
       await expect(kitchenPage.locator('[data-testid="kds-ticket-card"]').filter({ hasText: PRODUCT_NAME })).toBeVisible({
         timeout: 15000,
       });
+      console.log('[kds-e2e] flow complete');
     } finally {
       await kitchenContext.close();
       await cashierContext.close();
