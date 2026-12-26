@@ -150,7 +150,7 @@ describe('multi-outlet schema', function () {
 
         $outletId = (int) Outlet::query()->where('code', Outlet::DEFAULT_CODE)->value('id');
 
-        foreach (['manager', 'inventory', 'cashier'] as $role) {
+        foreach (['manager', 'inventory', 'cashier', 'kitchen'] as $role) {
             $user = User::query()->where('role', $role)->firstOrFail();
             expect(
                 UserOutlet::query()->where('user_id', $user->id)->where('outlet_id', $outletId)->exists()

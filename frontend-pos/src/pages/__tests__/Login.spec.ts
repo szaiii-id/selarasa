@@ -284,4 +284,34 @@ describe('Login.vue - Frontend Integration Test', () => {
 
     expect(store.clearError).toHaveBeenCalledWith('username');
   });
+
+  it('Kitchen role redirects to /kds after successful login', async () => {
+    const wrapper = mount(Login, {
+      global: {
+        plugins: [createTestingPinia({ createSpy: vi.fn })],
+      },
+    });
+
+    const store = useAuthStore();
+    store.user = {
+      id: 'kitchen-id',
+      name: 'Kitchen',
+      username: 'kitchen',
+      role: 'kitchen',
+      is_active: true,
+      joined_at: null,
+    };
+    vi.mocked(store.login).mockResolvedValue(true);
+
+    await wrapper.find('input[placeholder="Enter your username"]').setValue('kitchen');
+    await wrapper.find('input[placeholder="••••••••"]').setValue('selarasa01');
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(store.login).toHaveBeenCalledWith({
+      username: 'kitchen',
+      password: 'selarasa01',
+    });
+    expect(mockReplace).toHaveBeenCalledWith('/kds');
+  });
 });

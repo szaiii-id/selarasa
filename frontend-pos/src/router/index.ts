@@ -1,6 +1,7 @@
 import type { Component } from 'vue';
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import AuthLayout from '@shared/layouts/AuthLayout.vue';
+import KdsLayout from '@/layouts/KdsLayout.vue';
 import PosLayout from '@/layouts/PosLayout.vue';
 import Login from '@/pages/Login.vue';
 import Home from '@/pages/cashier/Home.vue';
@@ -12,6 +13,7 @@ declare module 'vue-router' {
     layout?: Component;
     requiresAuth?: boolean;
     requiresShift?: boolean;
+    allowedRoles?: ('admin' | 'manager' | 'inventory' | 'cashier' | 'kitchen')[];
   }
 }
 
@@ -69,6 +71,21 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/kds',
+    component: KdsLayout,
+    meta: {
+      requiresAuth: true,
+      allowedRoles: ['admin', 'manager', 'cashier', 'kitchen'],
+    },
+    children: [
+      {
+        path: '',
+        name: 'Kds',
+        component: () => import('@/pages/kds/KdsPage.vue'),
+      }
+    ]
+  },
+  {
     path: '/',
     redirect: '/home'
   },
@@ -101,8 +118,23 @@ router.beforeEach(async (to) => {
     return { name: 'Login' };
   }
 
+  const role = authStore.user?.role;
+
   if (to.name === 'Login' && isAuthenticated) {
-    return { name: 'Home' };
+    return { name: role === 'kitchen' ? 'Kds' : 'Home' };
+  }
+
+  if (to.meta.allowedRoles && role && !to.meta.allowedRoles.includes(role)) {
+    return role === 'kitchen' ? { name: 'Kds' } : { name: 'Login' };
+  }
+
+  // Kitchen accounts are kiosk-only; they never need a cashier shift.
+  if (isAuthenticated && role === 'kitchen' && to.meta.requiresShift) {
+    return { name: 'Kds' };
+  }
+
+  if (isAuthenticated && to.name === 'OpenShift' && role === 'kitchen') {
+    return { name: 'Kds' };
   }
 
   if (to.meta.requiresShift && isAuthenticated) {

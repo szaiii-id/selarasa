@@ -48,6 +48,7 @@ use App\Models\SalesChannel;
 use App\Models\Shift;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\Kds\KdsTicketService;
 use App\Services\Payment\CashRoundingCalculator;
 use App\Services\Payment\PaymentIntentBlockerService;
 use App\Services\SalesChannel\ChannelPricingService;
@@ -107,6 +108,7 @@ final class OrderCheckoutService
         private readonly CashRoundingCalculator $cashRounding,
         private readonly ShiftOvertimeGuard $overtimeGuard,
         private readonly PaymentIntentBlockerService $paymentIntents,
+        private readonly KdsTicketService $kds,
     ) {}
 
     public function checkout(CheckoutOrderData $data, string $idempotencyKey, User $actor): CheckoutOrderResult
@@ -227,6 +229,7 @@ final class OrderCheckoutService
                 );
 
                 $this->deductStock($prepared['items'], $order, $outlet, $actor);
+                $this->kds->createTicketsForDirectOrder($order, $actor);
 
                 return new CheckoutOrderResult($this->loadOrder($order), replayed: false);
             });

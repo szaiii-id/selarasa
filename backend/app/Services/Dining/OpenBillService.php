@@ -31,6 +31,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SalesChannel;
 use App\Models\User;
+use App\Services\Kds\KdsTicketService;
 use App\Services\Order\OrderPricingService;
 use App\Services\Payment\PaymentIntentBlockerService;
 use App\Services\Shift\ShiftOvertimeGuard;
@@ -62,6 +63,7 @@ final class OpenBillService
         private readonly OpenBillGroupService $groups,
         private readonly PaymentIntentBlockerService $paymentIntents,
         private readonly EqualSplitAllocationService $equalSplit,
+        private readonly KdsTicketService $kds,
     ) {}
 
     /**
@@ -719,6 +721,8 @@ final class OpenBillService
 
             $this->recordEvent($lockedBill, OpenBillEvent::ROUND_FIRED, $actor, null, null, $metadata, $idempotencyKey, $fingerprint);
 
+            $this->kds->createTicketsForOpenBillRound($lockedBill, $round, $actor);
+
             return [
                 'bill_id' => $lockedBill->id,
                 'bill_number' => $lockedBill->bill_number,
@@ -1060,6 +1064,8 @@ final class OpenBillService
                 'round_no' => $locked->round_no,
             ], $idempotencyKey, $fingerprint);
 
+            $this->kds->notifyOpenBillItemVoided($locked, trim($reason), $actor);
+
             return $locked->fresh(['modifiers']);
         });
     }
@@ -1145,6 +1151,8 @@ final class OpenBillService
                 'from_table_id' => $previous,
                 'to_table_id' => $targetTableId,
             ], $idempotencyKey, $fingerprint);
+
+            $this->kds->updateTableLabelsForOpenBills([(int) $lockedBill->id], $targetTableId, $actor);
 
             return $this->find($lockedBill->id, $outletId);
         });
@@ -1392,6 +1400,7 @@ final class OpenBillService
 
             $this->recordEvent($lockedBill, OpenBillEvent::BILL_CANCELLED, $actor, $approver, trim($reason), [], $idempotencyKey, $fingerprint);
             $this->groups->closeIfNoOpenBills((int) $lockedBill->split_group_id);
+            $this->kds->markOpenBillCancelled($lockedBill, trim($reason), $actor);
 
             return $this->find($lockedBill->id, $outletId);
         });
@@ -1512,6 +1521,7 @@ final class OpenBillService
 
             $this->recordEvent($lockedBill, OpenBillEvent::BILL_FORCE_CANCELLED, $actor, null, trim($reason), [], $idempotencyKey, $fingerprint);
             $this->groups->closeIfNoOpenBills((int) $lockedBill->split_group_id);
+            $this->kds->markOpenBillCancelled($lockedBill, trim($reason), $actor);
 
             return $this->find($lockedBill->id, (int) $lockedBill->outlet_id);
         });
@@ -2096,6 +2106,12 @@ final class OpenBillService
 
                 $this->recordEvent($openBill, OpenBillEvent::TABLE_MOVED, $actor, null, $reason, $metadata);
             }
+
+            $this->kds->updateTableLabelsForOpenBills(
+                $openBills->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+                $targetTableId,
+                $actor,
+            );
 
             return $this->find((int) $lockedBill->id, $outletId);
         });
