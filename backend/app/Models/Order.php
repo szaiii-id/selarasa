@@ -87,6 +87,16 @@ class Order extends Model
         'void_reason',
         'version',
         'completed_at',
+        'client_order_uuid',
+        'pos_device_id',
+        'offline_ref_number',
+        'is_offline_order',
+        'device_occurred_at',
+        'offline_occurred_at',
+        'synced_at',
+        'catalog_version_snapshot',
+        'inventory_deduction_status',
+        'sync_review_status',
     ];
 
     protected $casts = [
@@ -94,6 +104,11 @@ class Order extends Model
         'cashier_shift_id' => 'integer',
         'sales_channel_id' => 'integer',
         'equal_split_parent_bill_id' => 'integer',
+        'pos_device_id' => 'integer',
+        'is_offline_order' => 'boolean',
+        'device_occurred_at' => 'datetime',
+        'offline_occurred_at' => 'datetime',
+        'synced_at' => 'datetime',
         'is_grace_period_order' => 'boolean',
         'has_stock_warning' => 'boolean',
         'commission_percent_snapshot' => 'decimal:2',
@@ -178,5 +193,21 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(OrderPayment::class);
+    }
+
+    /**
+     * @return BelongsTo<PosDevice, $this>
+     */
+    public function posDevice(): BelongsTo
+    {
+        return $this->belongsTo(PosDevice::class);
+    }
+
+    /**
+     * @return HasMany<OfflineSyncIssue, $this>
+     */
+    public function offlineSyncIssues(): HasMany
+    {
+        return $this->hasMany(OfflineSyncIssue::class);
     }
 }
