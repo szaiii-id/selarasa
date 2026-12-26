@@ -516,6 +516,47 @@ describe('purchase order and goods receipt flow', function () {
         }
     });
 
+    it('updates a draft goods receipt before posting', function () {
+        $supplier = purCreateSupplier($this);
+        $po = purCreatePo($this, $this->outletId, (int) $supplier['id'], [[
+            'raw_material_id' => $this->material->id,
+            'purchase_unit_id' => $this->gram->id,
+            'conversion_factor' => '1',
+            'ordered_input_qty' => '10',
+            'unit_price_gross' => '1000',
+        ]]);
+        $poItemId = (int) $po['items'][0]['id'];
+        purIssuePo($this, $this->outletId, (int) $po['id'], 1);
+        $gr = purCreateGr($this, $this->outletId, (int) $po['id'], [[
+            'purchase_order_item_id' => $poItemId,
+            'received_input_qty' => '6',
+        ]])->assertCreated()->json('data');
+
+        purCall($this, 'PUT', "/goods-receipts/{$gr['id']}", [
+            'version' => 1,
+            'received_date' => '2026-12-23',
+            'delivery_note_number' => 'DN-UPDATED',
+            'notes' => 'Diperbarui',
+            'items' => [[
+                'purchase_order_item_id' => $poItemId,
+                'received_input_qty' => '10.0000',
+                'rejected_input_qty' => '0.0000',
+                'reject_reason' => null,
+                'reject_notes' => null,
+            ]],
+        ], [], $this->outletId)->assertOk()
+            ->assertJsonPath('data.version', 2)
+            ->assertJsonPath('data.delivery_note_number', 'DN-UPDATED')
+            ->assertJsonPath('data.items.0.received_input_qty', '10.0000');
+
+        purPostGr($this, $this->outletId, (int) $gr['id'], 2, 'gr-update-post')->assertOk();
+        $this->assertDatabaseHas('outlet_ingredients', [
+            'outlet_id' => $this->outletId,
+            'raw_material_id' => $this->material->id,
+            'stock_qty' => '10.0000',
+        ]);
+    });
+
     it('rolls back goods receipt posting when the target balance needs a cost baseline', function () {
         $supplier = purCreateSupplier($this);
         OutletIngredient::factory()->create([

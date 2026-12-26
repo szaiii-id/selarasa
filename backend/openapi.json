@@ -29995,8 +29995,15 @@
                         "in": "query",
                         "schema": {
                             "type": [
-                                "boolean",
+                                "string",
                                 "null"
+                            ],
+                            "enum": [
+                                "true",
+                                "false",
+                                "1",
+                                "0",
+                                null
                             ]
                         }
                     }

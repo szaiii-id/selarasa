@@ -206,6 +206,54 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../pages/catalog/VariantRecipe.vue'),
         meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
       },
+      {
+        path: 'purchasing/suppliers',
+        name: 'PurchasingSuppliers',
+        component: () => import('../pages/purchasing/SupplierIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
+        path: 'purchasing/purchase-orders',
+        name: 'PurchasingPurchaseOrders',
+        component: () => import('../pages/purchasing/PurchaseOrderIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
+        path: 'purchasing/goods-receipts',
+        name: 'PurchasingGoodsReceipts',
+        component: () => import('../pages/purchasing/GoodsReceiptIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
+        path: 'purchasing/goods-receipts/:id',
+        name: 'PurchasingGoodsReceiptDetail',
+        component: () => import('../pages/purchasing/GoodsReceiptDetail.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
+        path: 'purchasing/invoices',
+        name: 'PurchasingInvoices',
+        component: () => import('../pages/purchasing/InvoiceIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
+        path: 'purchasing/invoices/:id',
+        name: 'PurchasingInvoiceDetail',
+        component: () => import('../pages/purchasing/InvoiceDetail.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
+        path: 'purchasing/payments',
+        name: 'PurchasingPayments',
+        component: () => import('../pages/purchasing/PaymentIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
+        path: 'purchasing/ap-aging',
+        name: 'PurchasingApAging',
+        component: () => import('../pages/purchasing/ApAgingIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
     ]
   },
 

@@ -32,7 +32,7 @@ class IndexSupplierRequest extends FormRequest
             'page' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'is_active' => ['sometimes', 'nullable', 'boolean'],
+            'is_active' => ['sometimes', 'nullable', 'in:true,false,1,0'],
         ];
     }
 }

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router';
 import type { StockMovement, MovementType } from '@/features/inventory/types/inventory';
 import { getMovementTypeMeta } from '../utils/movementTypeMeta';
 import {
+  goodsReceiptIdOf,
   quantityDisplay,
   toneClass,
 } from '../utils/movementDisplay';
@@ -37,7 +39,9 @@ const NON_REVERSIBLE_TYPES: MovementType[] = [
 ];
 
 const canReverseMovement = (movement: StockMovement): boolean =>
-  !NON_REVERSIBLE_TYPES.includes(movement.movement_type) && !movement.reversed_by_movement_id;
+  !NON_REVERSIBLE_TYPES.includes(movement.movement_type) &&
+  !movement.reversed_by_movement_id &&
+  goodsReceiptIdOf(movement) === null;
 
 const focusLinked = (
   id: number | null | undefined,
@@ -335,6 +339,18 @@ const getAvatarColor = (name: string | null | undefined): string => {
           <!-- Actions -->
           <td class="px-6 py-4 text-right">
             <div class="inline-flex items-center gap-1">
+              <RouterLink
+                v-if="goodsReceiptIdOf(movement) !== null"
+                :to="{ name: 'PurchasingGoodsReceiptDetail', params: { id: goodsReceiptIdOf(movement) } }"
+                data-testid="movement-goods-receipt-link"
+                class="w-8 h-8 rounded-lg hover:bg-primary/10 text-primary transition-colors flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                aria-label="Buka dokumen penerimaan barang terkait"
+                title="Koreksi lewat Penerimaan Barang"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+              </RouterLink>
               <button
                 @click="$emit('view', movement)"
                 aria-label="View movement details"
