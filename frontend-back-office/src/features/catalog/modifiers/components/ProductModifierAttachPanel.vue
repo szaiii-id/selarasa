@@ -7,7 +7,7 @@ import type { ProductModifierAttachmentPayload } from '../types/modifier';
 defineProps<{ canWrite: boolean }>();
 
 const store = useModifierStore();
-const { products, allGroups, productAttachments, isLoading, validationErrors, errorMessage } =
+const { products, allGroups, isLoading, validationErrors, errorMessage } =
   storeToRefs(store);
 
 const selectedProductId = ref<number | ''>('');
@@ -16,6 +16,8 @@ const rows = ref<
 >([]);
 const groupToAdd = ref<number | ''>('');
 const successMessage = ref<string | null>(null);
+const isLoadingAttachments = ref(false);
+let attachmentRequestId = 0;
 
 const selectedProduct = computed(() =>
   products.value.find((product) => product.id === selectedProductId.value),
@@ -66,13 +68,48 @@ const rowWarning = (row: { modifier_group_id: number; min_select_override: strin
   return null;
 };
 
+type AttachmentRow = {
+  modifier_group_id: number;
+  min_select_override: string;
+  max_select_override: string;
+  sort_order: number;
+};
+
+const toRows = (
+  attachments: { modifier_group_id: number; min_select_override: number | null; max_select_override: number | null; sort_order: number }[],
+): AttachmentRow[] =>
+  attachments.map((attachment) => ({
+    modifier_group_id: attachment.modifier_group_id,
+    min_select_override:
+      attachment.min_select_override === null ? '' : String(attachment.min_select_override),
+    max_select_override:
+      attachment.max_select_override === null ? '' : String(attachment.max_select_override),
+    sort_order: attachment.sort_order,
+  }));
+
 const loadAttachments = async () => {
+  const requestId = ++attachmentRequestId;
   successMessage.value = null;
   rows.value = [];
 
-  if (selectedProductId.value === '') return;
+  if (selectedProductId.value === '') {
+    isLoadingAttachments.value = false;
+    return;
+  }
 
-  await store.fetchProductAttachments(Number(selectedProductId.value));
+  isLoadingAttachments.value = true;
+
+  try {
+    const attachments = await store.fetchProductAttachments(Number(selectedProductId.value));
+
+    if (requestId !== attachmentRequestId) return;
+
+    rows.value = toRows(attachments);
+  } finally {
+    if (requestId === attachmentRequestId) {
+      isLoadingAttachments.value = false;
+    }
+  }
 };
 
 const addRow = () => {
@@ -105,21 +142,11 @@ const save = async () => {
 
   if (success) {
     successMessage.value = 'Attachments saved.';
+    rows.value = toRows(store.productAttachments);
   }
 };
 
 watch(selectedProductId, loadAttachments);
-
-watch(productAttachments, (attachments) => {
-  rows.value = attachments.map((attachment) => ({
-    modifier_group_id: attachment.modifier_group_id,
-    min_select_override:
-      attachment.min_select_override === null ? '' : String(attachment.min_select_override),
-    max_select_override:
-      attachment.max_select_override === null ? '' : String(attachment.max_select_override),
-    sort_order: attachment.sort_order,
-  }));
-});
 
 onMounted(() => {
   store.fetchProducts();
@@ -139,7 +166,7 @@ onMounted(() => {
       <button
         v-if="canWrite"
         type="button"
-        :disabled="isLoading || selectedProductId === ''"
+        :disabled="isLoading || isLoadingAttachments || selectedProductId === ''"
         class="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold disabled:opacity-40"
         @click="save"
       >
@@ -188,6 +215,14 @@ onMounted(() => {
 
     <p v-if="selectedProductId === ''" class="text-sm text-text-secondary py-6 text-center">
       Select a product to see its attached modifier groups.
+    </p>
+
+    <p
+      v-else-if="isLoadingAttachments"
+      role="status"
+      class="text-sm text-text-secondary py-6 text-center"
+    >
+      Loading modifier groups...
     </p>
 
     <template v-else>

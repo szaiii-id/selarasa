@@ -857,7 +857,13 @@ final class StockOpnameService
 
     private function lockOutlet(int $outletId): Outlet
     {
-        $outlet = Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+        // Outlet-level inventory mutex. FOR NO KEY UPDATE still serializes
+        // against other stock-opname/transfer/settlement writers (which take
+        // FOR NO KEY UPDATE/FOR UPDATE on the outlet), but stays compatible
+        // with the implicit FOR KEY SHARE that stock_movements inserts take
+        // on the referenced outlet row. FOR UPDATE there deadlocks against a
+        // SALE_OUT transaction that already holds raw_materials.
+        $outlet = Outlet::query()->whereKey($outletId)->lock('for no key update')->first();
 
         if (! $outlet instanceof Outlet) {
             throw (new ModelNotFoundException)->setModel(Outlet::class, [$outletId]);
