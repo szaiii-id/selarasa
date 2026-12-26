@@ -184,6 +184,54 @@ describe('POS payment intent creation', function () {
             ->assertJsonPath('code', 'gateway_disabled');
     });
 
+    it('creates dynamic QRIS intents per equal-split share and settles each share with one SALE_OUT on the last', function () {
+        $bill = ($this->makeOpenBill)();
+        $service = app(OpenBillService::class);
+        $service->equalSplit(
+            $this->cashierShift->fresh(),
+            $bill,
+            ['expected_version' => $bill->fresh()->version, 'parts' => 2],
+            (string) Str::uuid(),
+            $this->cashier,
+        );
+        $shares = OpenBill::query()
+            ->where('equal_split_parent_bill_id', $bill->id)
+            ->orderBy('equal_split_index')
+            ->get();
+        $parentTotal = bcadd((string) $shares[0]->equal_split_allocated_grand_total, (string) $shares[1]->equal_split_allocated_grand_total, 2);
+
+        $created = [];
+        foreach ($shares as $share) {
+            $response = ($this->createOpenBillIntent)($share)->assertCreated()
+                ->assertJsonPath('data.amount', (string) $share->equal_split_allocated_grand_total);
+            $created[] = PaymentIntent::query()->where('uuid', $response->json('data.uuid'))->firstOrFail();
+        }
+
+        expect($created[0]->amount)->toBe($shares[0]->equal_split_allocated_grand_total)
+            ->and($created[1]->amount)->toBe($shares[1]->equal_split_allocated_grand_total);
+
+        payFlowWebhookRequest($this, payFlowCapturedPayload($created[0]))->assertOk();
+
+        expect($shares[0]->fresh()->status)->toBe(OpenBill::STATUS_SETTLED)
+            ->and($shares[1]->fresh()->status)->toBe(OpenBill::STATUS_OPEN)
+            ->and(Order::query()->where('equal_split_parent_bill_id', $bill->id)->count())->toBe(1)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_OUT')->count())->toBe(0)
+            ->and($created[0]->fresh()->status)->toBe(PaymentIntent::STATUS_SETTLED);
+
+        payFlowWebhookRequest($this, payFlowCapturedPayload($created[1]))->assertOk();
+
+        $shareOrders = Order::query()->where('equal_split_parent_bill_id', $bill->id)->orderBy('id')->get();
+        $synthetic = $shareOrders->flatMap->items;
+
+        expect($shares[1]->fresh()->status)->toBe(OpenBill::STATUS_SETTLED)
+            ->and($shareOrders)->toHaveCount(2)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_OUT')->count())->toBe(1)
+            ->and(OpenBillGroup::query()->findOrFail($bill->fresh()->split_group_id)->closed_at)->not->toBeNull()
+            ->and((float) $shareOrders->sum('grand_total'))->toBeFloat()->toEqualWithDelta((float) $parentTotal, 0.001)
+            ->and($synthetic)->toHaveCount(2)
+            ->and($synthetic->every(fn ($item) => $item->is_equal_split_synthetic === true && $item->product_id === null))->toBeTrue();
+    });
+
     it('blocks manual checkout while a direct intent is pending and releases it on cancel', function () {
         $created = ($this->createDirectIntent)()->assertCreated();
         $uuid = (string) $created->json('data.uuid');

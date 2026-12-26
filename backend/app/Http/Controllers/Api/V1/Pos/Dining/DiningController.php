@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Api\V1\Pos\Dining;
 use App\Contracts\Repositories\OutletPaymentSettingRepositoryInterface;
 use App\Exceptions\NoOpenShiftException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Dining\EqualSplitOpenBillRequest;
+use App\Http\Requests\Dining\MoveGroupOpenBillRequest;
 use App\Http\Requests\Dining\SplitOpenBillRequest;
 use App\Http\Resources\DiningAreaResource;
 use App\Http\Resources\OpenBillResource;
@@ -291,6 +293,59 @@ class DiningController extends Controller
         }
 
         return $response;
+    }
+
+    public function equalSplit(EqualSplitOpenBillRequest $request, int $id): JsonResponse
+    {
+        $shift = $this->activeShift();
+        $bill = $this->openBills->find($id, (int) $shift->outlet_id);
+        $key = IdempotencyKey::normalize((string) $request->header('Idempotency-Key', ''));
+
+        $result = $this->openBills->equalSplit(
+            $shift,
+            $bill,
+            $request->validated(),
+            $key,
+            $request->user(),
+        );
+
+        $response = response()->json([
+            'data' => [
+                'source_bill' => new OpenBillResource($result['source_bill']),
+                'parent_bill' => new OpenBillResource($result['parent_bill']),
+                'share_bills' => array_map(
+                    static fn ($share): OpenBillResource => new OpenBillResource($share),
+                    $result['share_bills'],
+                ),
+            ],
+        ], Response::HTTP_CREATED);
+
+        if ($result['replayed']) {
+            $response->header('Idempotent-Replay', 'true');
+        }
+
+        return $response;
+    }
+
+    public function moveGroup(MoveGroupOpenBillRequest $request, int $id): JsonResponse
+    {
+        $shift = $this->activeShift();
+        $bill = $this->openBills->find($id, (int) $shift->outlet_id);
+        $data = $request->validated();
+        $key = IdempotencyKey::normalize((string) $request->header('Idempotency-Key', ''));
+
+        $moved = $this->openBills->moveGroup(
+            $shift,
+            $bill,
+            isset($data['target_dining_table_id']) ? (int) $data['target_dining_table_id'] : null,
+            (int) $data['expected_group_version'],
+            (int) $data['expected_bill_version'],
+            $key,
+            $request->user(),
+            isset($data['reason']) ? (string) $data['reason'] : null,
+        );
+
+        return response()->json(['data' => new OpenBillResource($moved)]);
     }
 
     public function quote(int $id): JsonResponse

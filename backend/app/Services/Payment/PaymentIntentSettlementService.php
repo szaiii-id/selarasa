@@ -37,6 +37,7 @@ use App\Models\ProductVariant;
 use App\Models\SalesChannel;
 use App\Models\User;
 use App\Services\Dining\DiningReservationService;
+use App\Services\Dining\EqualSplitAllocationService;
 use App\Services\Dining\OpenBillConflictException;
 use App\Services\Dining\OpenBillGroupService;
 use App\Services\Dining\OpenBillSettleService;
@@ -67,6 +68,7 @@ final class PaymentIntentSettlementService
         private readonly DiningReservationService $reservations,
         private readonly ShiftOvertimeGuard $overtime,
         private readonly PaymentIntentSnapshotService $snapshots,
+        private readonly EqualSplitAllocationService $equalSplit,
     ) {}
 
     public function settleCapturedIntent(int $intentId, ?int $dispatchId = null): PaymentSettlementOutcome
@@ -136,6 +138,8 @@ final class PaymentIntentSettlementService
 
         $openBill = null;
         $openBillItems = new Collection;
+        $equalSplitParent = null;
+        $isEqualSplitShare = false;
         $groupIds = [];
         $optionIds = [];
         $productIds = [];
@@ -160,13 +164,6 @@ final class PaymentIntentSettlementService
                 throw new PaymentSettlementConflictException('open_bill_fingerprint_mismatch', 'The bill group changed.');
             }
 
-            $openBillItems = OpenBillItem::query()
-                ->with('modifiers')
-                ->where('open_bill_id', $openBill->id)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
-
             if (! $openBill->isOpen()) {
                 throw new PaymentSettlementConflictException('open_bill_not_open', 'The bill is no longer open.');
             }
@@ -175,30 +172,57 @@ final class PaymentIntentSettlementService
                 throw new PaymentSettlementConflictException('open_bill_version_mismatch', 'The bill version changed after the QR was issued.');
             }
 
-            if ($openBillItems->contains(fn (OpenBillItem $item): bool => $item->status === OpenBillItem::STATUS_DRAFT)) {
-                throw new PaymentSettlementConflictException('open_bill_fingerprint_mismatch', 'The bill has draft items that were not part of the QR.');
-            }
+            if ($openBill->equal_split_parent_bill_id !== null) {
+                $equalSplitParent = OpenBill::query()
+                    ->whereKey((int) $openBill->equal_split_parent_bill_id)
+                    ->lockForUpdate()
+                    ->first();
 
-            $fired = $openBillItems->where('status', OpenBillItem::STATUS_FIRED)->values();
+                if (! $equalSplitParent instanceof OpenBill
+                    || (int) $equalSplitParent->split_group_id !== (int) $openBill->split_group_id
+                    || $equalSplitParent->status !== OpenBill::STATUS_SPLIT) {
+                    throw new PaymentSettlementConflictException('open_bill_not_open', 'The equal split parent bill no longer exists.');
+                }
 
-            if ($fired->isEmpty()) {
-                throw new PaymentSettlementConflictException('open_bill_fingerprint_mismatch', 'The bill has no fired items.');
-            }
+                $isEqualSplitShare = true;
+                $fingerprint = $this->snapshots->openBillFingerprint($openBill, new Collection);
 
-            $fingerprint = $this->snapshots->openBillFingerprint($openBill, $fired);
+                if (! hash_equals((string) $preview->open_bill_fingerprint, $fingerprint)) {
+                    throw new PaymentSettlementConflictException('open_bill_fingerprint_mismatch', 'The equal split share changed after the QR was issued.');
+                }
+            } else {
+                $openBillItems = OpenBillItem::query()
+                    ->with('modifiers')
+                    ->where('open_bill_id', $openBill->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
 
-            if (! hash_equals((string) $preview->open_bill_fingerprint, $fingerprint)) {
-                throw new PaymentSettlementConflictException('open_bill_fingerprint_mismatch', 'The bill content changed after the QR was issued.');
-            }
+                if ($openBillItems->contains(fn (OpenBillItem $item): bool => $item->status === OpenBillItem::STATUS_DRAFT)) {
+                    throw new PaymentSettlementConflictException('open_bill_fingerprint_mismatch', 'The bill has draft items that were not part of the QR.');
+                }
 
-            foreach ($fired as $item) {
-                $variantIds[] = (int) $item->product_variant_id;
-                $productIds[] = (int) $item->product_id;
+                $fired = $openBillItems->where('status', OpenBillItem::STATUS_FIRED)->values();
 
-                foreach ($item->modifiers as $modifier) {
-                    /** @var OpenBillItemModifier $modifier */
-                    $groupIds[] = (int) $modifier->modifier_group_id;
-                    $optionIds[] = (int) $modifier->modifier_option_id;
+                if ($fired->isEmpty()) {
+                    throw new PaymentSettlementConflictException('open_bill_fingerprint_mismatch', 'The bill has no fired items.');
+                }
+
+                $fingerprint = $this->snapshots->openBillFingerprint($openBill, $fired);
+
+                if (! hash_equals((string) $preview->open_bill_fingerprint, $fingerprint)) {
+                    throw new PaymentSettlementConflictException('open_bill_fingerprint_mismatch', 'The bill content changed after the QR was issued.');
+                }
+
+                foreach ($fired as $item) {
+                    $variantIds[] = (int) $item->product_variant_id;
+                    $productIds[] = (int) $item->product_id;
+
+                    foreach ($item->modifiers as $modifier) {
+                        /** @var OpenBillItemModifier $modifier */
+                        $groupIds[] = (int) $modifier->modifier_group_id;
+                        $optionIds[] = (int) $modifier->modifier_option_id;
+                    }
                 }
             }
         } else {
@@ -293,20 +317,36 @@ final class PaymentIntentSettlementService
             ->value('target_food_cost_percent');
         $targetFoodCost = $targetFoodCost !== null ? (string) $targetFoodCost : null;
 
-        $built = $openBill instanceof OpenBill
-            ? $this->buildOpenBillPrepared(
+        if ($isEqualSplitShare) {
+            $prepared = $this->equalSplit->syntheticPrepared($openBill, $equalSplitParent);
+            $subtotal = BcMath::round((string) $openBill->equal_split_allocated_subtotal, BcMath::MONEY_SCALE);
+            $built = [
+                'prepared_items' => $prepared,
+                'item_dtos' => [$prepared[0]['item']],
+                'priced_lines' => [[
+                    'unit_price' => $subtotal,
+                    'line_subtotal' => $subtotal,
+                    'quantity' => 1,
+                    'line_hpp' => null,
+                    'hpp_status' => OrderPricingResult::HPP_NOT_APPLICABLE,
+                ]],
+            ];
+        } elseif ($openBill instanceof OpenBill) {
+            $built = $this->buildOpenBillPrepared(
                 $openBill,
                 $openBillItems->where('status', OpenBillItem::STATUS_FIRED)->values(),
                 $pricingSnapshot,
                 $catalog,
                 $targetFoodCost,
-            )
-            : $this->buildDirectPrepared(
+            );
+        } else {
+            $built = $this->buildDirectPrepared(
                 is_array($intent->cart_snapshot) ? $intent->cart_snapshot : [],
                 $pricingSnapshot,
                 $catalog,
                 $targetFoodCost,
             );
+        }
 
         $pricing = $this->pricingFromSnapshot($pricingSnapshot, $built['priced_lines']);
         $channelArray = $pricingSnapshot['channel'];
@@ -399,9 +439,22 @@ final class PaymentIntentSettlementService
             payments: $processed,
             isGracePeriodOrder: $isGracePeriodOrder,
             settledAfterShiftClose: $settledAfterShiftClose,
+            equalSplitParentBillId: $isEqualSplitShare ? (int) $equalSplitParent->id : null,
         );
 
-        if ($openBill instanceof OpenBill) {
+        if ($isEqualSplitShare) {
+            $this->openBillSettle->finalizeEqualSplitShare(
+                $order,
+                $openBill,
+                $equalSplitParent,
+                $outlet,
+                $actor,
+                null,
+                null,
+                '0.00',
+                $intent->uuid,
+            );
+        } elseif ($openBill instanceof OpenBill) {
             $this->openBillSettle->issueSaleOut($order, $openBill, $outlet, $actor);
             $this->reservations->releaseForBill($openBill, OpenBillItemMaterial::RELEASE_BILL_SETTLED);
 

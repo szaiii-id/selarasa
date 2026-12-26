@@ -75,6 +75,16 @@ final class OpenBillConflictException extends ConflictHttpException
         return new self('cannot_move_split_bill', 'A split group with more than one open bill cannot be moved.');
     }
 
+    public static function cannotModifyEqualSplitShare(): self
+    {
+        return new self('cannot_modify_equal_split_share', 'Equal split shares cannot add items, void, merge, or split again.');
+    }
+
+    public static function equalSplitPartiallySettled(): self
+    {
+        return new self('equal_split_partially_settled', 'This equal split group already has a settled share and cannot be cancelled.');
+    }
+
     public function code(): string
     {
         return $this->errorCode;

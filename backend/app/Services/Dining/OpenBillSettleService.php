@@ -65,6 +65,7 @@ final class OpenBillSettleService
         private readonly DiningReservationService $reservations,
         private readonly OpenBillGroupService $groups,
         private readonly PaymentIntentBlockerService $paymentIntents,
+        private readonly EqualSplitAllocationService $equalSplit,
     ) {}
 
     /**
@@ -119,6 +120,21 @@ final class OpenBillSettleService
 
             if ((int) $lockedBill->version !== $expectedVersion) {
                 throw ShiftVersionConflictException::make($expectedVersion, (int) $lockedBill->version);
+            }
+
+            if ($lockedBill->equal_split_parent_bill_id !== null) {
+                return $this->settleEqualSplitShare(
+                    $lockedShift,
+                    $lockedBill,
+                    $expectedVersion,
+                    $expectedGrandTotal,
+                    $expectedRoundingMode,
+                    $paymentLines,
+                    $idempotencyKey,
+                    $fingerprint,
+                    $actor,
+                    $outlet,
+                );
             }
 
             $items = OpenBillItem::query()
@@ -296,6 +312,160 @@ final class OpenBillSettleService
 
             return $order->load(['items.modifiers', 'payments', 'salesChannel']);
         });
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $paymentLines
+     */
+    private function settleEqualSplitShare(
+        CashierShift $shift,
+        OpenBill $share,
+        int $expectedVersion,
+        string $expectedGrandTotal,
+        ?string $expectedRoundingMode,
+        array $paymentLines,
+        string $idempotencyKey,
+        string $fingerprint,
+        User $actor,
+        Outlet $outlet,
+    ): Order {
+        $parent = OpenBill::query()
+            ->whereKey((int) $share->equal_split_parent_bill_id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ((int) $parent->split_group_id !== (int) $share->split_group_id
+            || $parent->status !== OpenBill::STATUS_SPLIT) {
+            throw (new ModelNotFoundException)->setModel(OpenBill::class, [(int) $share->equal_split_parent_bill_id]);
+        }
+
+        $this->paymentIntents->assertOpenBillClear($share);
+
+        $pricing = $this->equalSplit->priceShare($share, $parent);
+
+        if (bccomp($pricing->grandTotal, $expectedGrandTotal, BcMath::MONEY_SCALE) !== 0) {
+            throw OrderCatalogChangedException::withChanges([[
+                'type' => 'grand_total_changed',
+                'expected_grand_total' => $expectedGrandTotal,
+                'current_grand_total' => $pricing->grandTotal,
+            ]]);
+        }
+
+        $settings = $this->paymentSettings->forOutlet((int) $outlet->id);
+        $paymentContext = new PaymentContext(
+            channelType: SalesChannel::TYPE_DIRECT,
+            grandTotal: $pricing->grandTotal,
+            expectedRoundingMode: $expectedRoundingMode,
+            settings: $settings,
+            lines: array_map(static fn (array $line): PaymentLineData => PaymentLineData::fromArray($line), $paymentLines),
+        );
+        $processed = $this->paymentProcessor->process($paymentContext);
+
+        $channel = SalesChannel::query()->findOrFail($share->sales_channel_id);
+        $channel->forceFill([
+            'code' => $share->channel_code_snapshot,
+            'name' => $share->channel_name_snapshot,
+            'channel_type' => $share->channel_type_snapshot,
+        ]);
+        $channelConfig = $this->lockedChannelConfig($share);
+        $prepared = $this->equalSplit->syntheticPrepared($share, $parent);
+        $isGracePeriodOrder = $this->overtime->resolveGracePeriod($shift, $outlet);
+
+        $orderData = new CheckoutOrderData(
+            channelId: (int) $share->sales_channel_id,
+            expectedChannelConfigHash: '',
+            expectedGrandTotal: $expectedGrandTotal,
+            items: [$prepared[0]['item']],
+            payments: array_map(static fn (array $line): CheckoutPaymentData => CheckoutPaymentData::fromArray($line), $paymentLines),
+            expectedRoundingMode: $expectedRoundingMode,
+            customerNote: null,
+        );
+
+        $order = $this->checkout->writeSettledOrder(
+            data: $orderData,
+            idempotencyKey: $idempotencyKey,
+            fingerprint: $fingerprint,
+            actor: $actor,
+            outlet: $outlet,
+            shift: $shift,
+            channel: $channel,
+            channelConfig: $channelConfig,
+            preparedItems: $prepared,
+            pricing: $pricing,
+            payments: $processed,
+            isGracePeriodOrder: $isGracePeriodOrder,
+            settledAfterShiftClose: false,
+            equalSplitParentBillId: (int) $parent->id,
+        );
+
+        $this->finalizeEqualSplitShare(
+            $order,
+            $share,
+            $parent,
+            $outlet,
+            $actor,
+            $idempotencyKey,
+            $fingerprint,
+            $processed->roundingAmount,
+            null,
+        );
+
+        return $order->load(['items.modifiers', 'payments', 'salesChannel']);
+    }
+
+    public function finalizeEqualSplitShare(
+        Order $order,
+        OpenBill $share,
+        OpenBill $parent,
+        Outlet $outlet,
+        User $actor,
+        ?string $idempotencyKey,
+        ?string $fingerprint,
+        string $roundingAmount,
+        ?string $paymentIntentUuid,
+    ): void {
+        $share->update([
+            'status' => OpenBill::STATUS_SETTLED,
+            'settled_order_id' => $order->id,
+            'settled_by_user_id' => $actor->id,
+            'settled_at' => now(),
+            'version' => (int) $share->version + 1,
+        ]);
+
+        OpenBillEvent::query()->create([
+            'outlet_id' => $share->outlet_id,
+            'open_bill_id' => $share->id,
+            'event_type' => OpenBillEvent::BILL_SETTLED,
+            'actor_user_id' => $actor->id,
+            'approved_by_user_id' => null,
+            'reason' => null,
+            'metadata' => [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'equal_split_parent_bill_id' => (int) $parent->id,
+                'equal_split_index' => (int) $share->equal_split_index,
+                'equal_split_count' => (int) $share->equal_split_count,
+                'rounding_amount' => $roundingAmount,
+                'payment_intent_uuid' => $paymentIntentUuid,
+            ],
+            'idempotency_key' => $idempotencyKey,
+            'request_fingerprint' => $fingerprint,
+            'occurred_at' => now(),
+        ]);
+
+        $remainingOpen = OpenBill::query()
+            ->where('equal_split_parent_bill_id', $parent->id)
+            ->where('status', OpenBill::STATUS_OPEN)
+            ->lockForUpdate()
+            ->get();
+
+        if ($remainingOpen->isEmpty()) {
+            // The canonical parent reservations are consumed exactly once,
+            // after every share has been settled.
+            $this->issueSaleOut($order, $parent, $outlet, $actor);
+            $this->reservations->releaseForBill($parent, OpenBillItemMaterial::RELEASE_BILL_SETTLED);
+            $this->groups->closeIfNoOpenBills((int) $share->split_group_id);
+        }
     }
 
     public function issueSaleOut(Order $order, OpenBill $bill, Outlet $outlet, User $actor): void

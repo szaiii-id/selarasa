@@ -742,6 +742,13 @@ Route::prefix('v1')->group(function () {
                     ->whereNumber('id')
                     ->middleware('throttle:pin-verification')
                     ->name('split');
+                Route::post('/{id}/equal-split', [DiningController::class, 'equalSplit'])
+                    ->whereNumber('id')
+                    ->middleware('throttle:pin-verification')
+                    ->name('equal-split');
+                Route::post('/{id}/move-group', [DiningController::class, 'moveGroup'])
+                    ->whereNumber('id')
+                    ->name('move-group');
                 Route::post('/{id}/print-proforma', [DiningController::class, 'printProforma'])
                     ->whereNumber('id')
                     ->middleware('throttle:pin-verification')

@@ -34,10 +34,22 @@ class OpenBill extends Model
 
     public const STATUS_MERGED = 'merged';
 
+    public const STATUS_SPLIT = 'split';
+
     protected $fillable = [
         'outlet_id',
         'dining_table_id',
         'split_group_id',
+        'equal_split_parent_bill_id',
+        'equal_split_index',
+        'equal_split_count',
+        'equal_split_allocated_subtotal',
+        'equal_split_allocated_service_charge',
+        'equal_split_allocated_item_tax',
+        'equal_split_allocated_service_charge_tax',
+        'equal_split_allocated_tax',
+        'equal_split_allocated_rounding',
+        'equal_split_allocated_grand_total',
         'sales_channel_id',
         'channel_code_snapshot',
         'channel_name_snapshot',
@@ -72,6 +84,16 @@ class OpenBill extends Model
         'outlet_id' => 'integer',
         'dining_table_id' => 'integer',
         'split_group_id' => 'integer',
+        'equal_split_parent_bill_id' => 'integer',
+        'equal_split_index' => 'integer',
+        'equal_split_count' => 'integer',
+        'equal_split_allocated_subtotal' => 'decimal:2',
+        'equal_split_allocated_service_charge' => 'decimal:2',
+        'equal_split_allocated_item_tax' => 'decimal:2',
+        'equal_split_allocated_service_charge_tax' => 'decimal:2',
+        'equal_split_allocated_tax' => 'decimal:2',
+        'equal_split_allocated_rounding' => 'decimal:2',
+        'equal_split_allocated_grand_total' => 'decimal:2',
         'sales_channel_id' => 'integer',
         'tax_percent_snapshot' => 'decimal:2',
         'service_charge_percent_snapshot' => 'decimal:2',
@@ -95,7 +117,7 @@ class OpenBill extends Model
      * Request-scoped sibling summary attached by OpenBillService; not an
      * Eloquent attribute so it is never serialized or persisted.
      *
-     * @var array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>}|null
+     * @var array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>, group_version: int}|null
      */
     protected ?array $splitContext = null;
 
@@ -124,8 +146,34 @@ class OpenBill extends Model
         return $this->status === self::STATUS_OPEN;
     }
 
+    public function isEqualSplitParent(): bool
+    {
+        return $this->status === self::STATUS_SPLIT && $this->equal_split_parent_bill_id === null;
+    }
+
+    public function isEqualSplitShare(): bool
+    {
+        return $this->equal_split_parent_bill_id !== null;
+    }
+
     /**
-     * @param  array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>}  $context
+     * @return BelongsTo<OpenBill, $this>
+     */
+    public function equalSplitParent(): BelongsTo
+    {
+        return $this->belongsTo(OpenBill::class, 'equal_split_parent_bill_id');
+    }
+
+    /**
+     * @return HasMany<OpenBill, $this>
+     */
+    public function equalSplitShares(): HasMany
+    {
+        return $this->hasMany(OpenBill::class, 'equal_split_parent_bill_id');
+    }
+
+    /**
+     * @param  array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>, group_version: int}  $context
      */
     public function setSplitContext(array $context): void
     {
@@ -133,7 +181,7 @@ class OpenBill extends Model
     }
 
     /**
-     * @return array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>}|null
+     * @return array{is_split_group: bool, active_siblings_count: int, sibling_bills: list<array<string, mixed>>, group_version: int}|null
      */
     public function getSplitContext(): ?array
     {

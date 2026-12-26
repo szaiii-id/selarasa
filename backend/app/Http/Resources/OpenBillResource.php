@@ -23,12 +23,15 @@ class OpenBillResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $runningSubtotal = $this->items
-            ->where('status', OpenBillItem::STATUS_FIRED)
-            ->reduce(
-                static fn (string $carry, OpenBillItem $item): string => bcadd($carry, (string) $item->line_subtotal_snapshot, BcMath::SCALE),
-                '0',
-            );
+        $isEqualSplitShare = $this->equal_split_parent_bill_id !== null;
+        $runningSubtotal = $isEqualSplitShare
+            ? (string) ($this->equal_split_allocated_subtotal ?? '0')
+            : $this->items
+                ->where('status', OpenBillItem::STATUS_FIRED)
+                ->reduce(
+                    static fn (string $carry, OpenBillItem $item): string => bcadd($carry, (string) $item->line_subtotal_snapshot, BcMath::SCALE),
+                    '0',
+                );
 
         $pricing = $this->resource instanceof OpenBill ? $this->resource->getAttribute('pricing') : null;
 
@@ -45,6 +48,7 @@ class OpenBillResource extends JsonResource
             'is_split_group' => false,
             'active_siblings_count' => 0,
             'sibling_bills' => [],
+            'group_version' => 0,
         ];
 
         return [
@@ -55,6 +59,19 @@ class OpenBillResource extends JsonResource
             'current_round_no' => $this->current_round_no,
             'guest_label' => $this->guest_label,
             'split_group_id' => (int) $this->split_group_id,
+            'split_group_version' => (int) $splitContext['group_version'],
+            'equal_split_parent_bill_id' => $this->equal_split_parent_bill_id !== null ? (int) $this->equal_split_parent_bill_id : null,
+            'equal_split_index' => $this->equal_split_index !== null ? (int) $this->equal_split_index : null,
+            'equal_split_count' => $this->equal_split_count !== null ? (int) $this->equal_split_count : null,
+            'equal_split_allocated_subtotal' => $this->equal_split_allocated_subtotal,
+            'equal_split_allocated_service_charge' => $this->equal_split_allocated_service_charge,
+            'equal_split_allocated_item_tax' => $this->equal_split_allocated_item_tax,
+            'equal_split_allocated_service_charge_tax' => $this->equal_split_allocated_service_charge_tax,
+            'equal_split_allocated_tax' => $this->equal_split_allocated_tax,
+            'equal_split_allocated_rounding' => $this->equal_split_allocated_rounding,
+            'equal_split_allocated_grand_total' => $this->equal_split_allocated_grand_total,
+            'is_equal_split_share' => $isEqualSplitShare,
+            'is_equal_split_parent' => $this->status === OpenBill::STATUS_SPLIT && ! $isEqualSplitShare,
             'is_split_group' => (bool) $splitContext['is_split_group'],
             'active_siblings_count' => (int) $splitContext['active_siblings_count'],
             'sibling_bills' => $splitContext['sibling_bills'],
@@ -98,6 +115,7 @@ class OpenBillResource extends JsonResource
                 ->map(fn (OpenBillItem $item): array => [
                     'id' => $item->id,
                     'origin_bill_id' => $item->origin_bill_id,
+                    'split_from_item_id' => $item->split_from_item_id !== null ? (int) $item->split_from_item_id : null,
                     'origin_bill_number' => $item->origin_bill_id !== $item->open_bill_id
                         ? $item->originBill?->bill_number
                         : null,

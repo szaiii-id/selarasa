@@ -146,11 +146,20 @@ final class DiningReservationService
     public function snapshot(OpenBillItem $item, int $outletId, array $materials): void
     {
         foreach ($materials as $materialId => $quantity) {
+            $reservedQty = BcMath::round(
+                bcmul($quantity, (string) (int) $item->quantity, BcMath::SCALE),
+                4,
+            );
+
+            if (BcMath::isZero($reservedQty)) {
+                continue;
+            }
+
             OpenBillItemMaterial::query()->create([
                 'open_bill_item_id' => $item->id,
                 'outlet_id' => $outletId,
                 'raw_material_id' => (int) $materialId,
-                'reserved_qty' => $quantity,
+                'reserved_qty' => $reservedQty,
                 'released_at' => null,
                 'release_reason' => null,
             ]);
