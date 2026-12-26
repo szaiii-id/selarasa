@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useModalFocus } from '@shared/composables/useModalFocus';
 import type { StockMovement, MovementType } from '@/features/inventory/types/inventory';
 import { getMovementTypeMeta } from '../utils/movementTypeMeta';
 import { costSourceBadgeClass, costSourceLabel } from '../utils/costSourceMeta';
 import {
   baseUnitCodeOf,
+  goodsReceiptIdOf,
   quantityDisplay,
   signedApiNumber,
   toneClass,
@@ -88,7 +90,12 @@ const canReverseThis = computed(
     props.canReverse &&
     props.movement !== null &&
     !NON_REVERSIBLE_TYPES.includes(props.movement.movement_type) &&
-    !props.movement.reversed_by_movement_id,
+    !props.movement.reversed_by_movement_id &&
+    goodsReceiptIdOf(props.movement) === null,
+);
+
+const goodsReceiptLinkId = computed(() =>
+  props.movement ? goodsReceiptIdOf(props.movement) : null,
 );
 
 const focusLinked = (
@@ -415,6 +422,9 @@ const createdAt = computed(() =>
               <p class="text-sm font-mono font-semibold">
                 {{ movement.reference_id }}
               </p>
+              <p v-if="goodsReceiptLinkId !== null" class="mt-2 text-[11px] text-info">
+                Movement pembelian dikoreksi melalui alur Penerimaan Barang, bukan reversal manual.
+              </p>
             </div>
 
             <!-- Performed By -->
@@ -480,7 +490,15 @@ const createdAt = computed(() =>
           <!-- ========================================== -->
           <!-- FOOTER                                     -->
           <!-- ========================================== -->
-          <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
+          <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex flex-wrap justify-end gap-2">
+            <RouterLink
+              v-if="goodsReceiptLinkId !== null"
+              :to="{ name: 'PurchasingGoodsReceiptDetail', params: { id: goodsReceiptLinkId } }"
+              data-testid="movement-detail-goods-receipt-link"
+              class="px-5 py-2.5 rounded-xl bg-primary text-surface text-sm font-bold hover:opacity-90 transition inline-flex items-center gap-2"
+            >
+              Buka Penerimaan Barang
+            </RouterLink>
             <button
               v-if="canReverseThis"
               @click="emit('reverse', movement)"

@@ -5,6 +5,7 @@ import { useAuthStore } from '@/shared/stores/authStore';
 import { useLowStockAlert } from '@/shared/composables/useLowStockAlert';
 import SidebarNavLink from './SidebarNavLink.vue';
 import SidebarInventorySection from './SidebarInventorySection.vue';
+import SidebarPurchasingSection from './SidebarPurchasingSection.vue';
 
 withDefaults(
   defineProps<{
@@ -49,6 +50,14 @@ const canAccessCatalog = computed(() =>
   ['admin', 'manager', 'inventory'].includes(authStore.user?.role || '')
 );
 
+const canAccessPurchasing = computed(() =>
+  ['admin', 'manager', 'inventory'].includes(authStore.user?.role || '')
+);
+
+const canManagePurchasing = computed(
+  () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
+);
+
 // Sales channels are money data: inventory is denied by the backend too.
 const canManageChannels = computed(
   () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
@@ -63,12 +72,16 @@ const canManageOutletSettings = computed(
 // INVENTORY SECTION STATE
 // ==========================================
 const inventoryOpen = ref(route.path.startsWith('/inventory'));
+const purchasingOpen = ref(route.path.startsWith('/purchasing'));
 
 watch(
   () => route.path,
   (path) => {
     if (path.startsWith('/inventory')) {
       inventoryOpen.value = true;
+    }
+    if (path.startsWith('/purchasing')) {
+      purchasingOpen.value = true;
     }
   },
 );
@@ -287,6 +300,15 @@ const { count: lowStockCount } = useLowStockAlert();
         </svg>
       </template>
     </SidebarNavLink>
+
+    <!-- ========================================== -->
+    <!-- PURCHASING GROUP (collapsible)             -->
+    <!-- ========================================== -->
+    <SidebarPurchasingSection
+      v-if="canAccessPurchasing"
+      v-model:open="purchasingOpen"
+      :can-manage="canManagePurchasing"
+    />
 
     <!-- ========================================== -->
     <!-- INVENTORY GROUP (collapsible)              -->

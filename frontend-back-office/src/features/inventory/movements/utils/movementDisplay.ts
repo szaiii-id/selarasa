@@ -128,3 +128,17 @@ export const toneClass = (tone: QuantityTone): string => {
   if (tone === 'negative') return 'text-error';
   return 'text-text-secondary';
 };
+
+/**
+ * Goods receipt linked to a purchase ledger row. Purchasing IN rows are
+ * corrected through the goods receipt workflow, never via generic reversal.
+ */
+export const goodsReceiptIdOf = (movement: StockMovement): number | null => {
+  if (movement.movement_type !== 'PURCHASE_IN') return null;
+  const reference = movement.reference_id;
+  if (!reference || !reference.startsWith('goods_receipt:')) return null;
+
+  const id = Number(reference.slice('goods_receipt:'.length));
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+

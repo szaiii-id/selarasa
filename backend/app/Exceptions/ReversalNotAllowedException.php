@@ -33,6 +33,13 @@ class ReversalNotAllowedException extends UnprocessableEntityHttpException imple
         );
     }
 
+    public static function goodsReceiptMovementRequiresGrWorkflow(string $type): self
+    {
+        return new self(
+            "Purchasing movements ('{$type}') with a goods receipt reference are corrected through the goods receipt workflow, not by a manual reversal."
+        );
+    }
+
     public static function notAReversibleOrderSale(string $type): self
     {
         return new self(

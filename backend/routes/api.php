@@ -46,6 +46,12 @@ use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
 use App\Http\Controllers\Api\V1\BackOffice\Printing\PrinterController as BackOfficePrinterController;
 use App\Http\Controllers\Api\V1\BackOffice\Printing\PrintJobController as BackOfficePrintJobController;
 use App\Http\Controllers\Api\V1\BackOffice\Printing\StationRouteController as BackOfficeStationRouteController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\ApAgingController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\GoodsReceiptController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\PurchaseOrderController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\SupplierController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\SupplierInvoiceController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\SupplierPaymentController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ConsolidatedReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
@@ -456,6 +462,67 @@ Route::prefix('v1')->group(function () {
                     Route::post('/{id}/cancel', [StockTransferController::class, 'cancel'])->whereNumber('id')->name('cancel');
                 });
 
+            });
+
+            /*
+            |----------------------------------------------------------------------
+            | PURCHASING (PRD-SR-PUR-001 v1)
+            |----------------------------------------------------------------------
+            */
+            Route::prefix('purchasing')->name('api.v1.backoffice.purchasing.')->group(function () {
+                Route::prefix('suppliers')->name('suppliers.')->group(function () {
+                    Route::get('/', [SupplierController::class, 'index'])->name('index');
+                    Route::post('/', [SupplierController::class, 'store'])->middleware('role:admin,manager')->name('store');
+                    Route::get('/{id}', [SupplierController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::put('/{id}', [SupplierController::class, 'update'])->whereNumber('id')->middleware('role:admin,manager')->name('update');
+                    Route::delete('/{id}', [SupplierController::class, 'destroy'])->whereNumber('id')->middleware('role:admin,manager')->name('destroy');
+                    Route::put('/{id}/items', [SupplierController::class, 'updateItems'])->whereNumber('id')->middleware('role:admin,manager')->name('items.update');
+                });
+
+                Route::middleware('role:admin,manager')->group(function () {
+                    Route::prefix('purchase-orders')->name('purchase-orders.')->group(function () {
+                        Route::get('/', [PurchaseOrderController::class, 'index'])->name('index');
+                        Route::post('/', [PurchaseOrderController::class, 'store'])->name('store');
+                        Route::get('/export', [PurchaseOrderController::class, 'export'])->middleware('throttle:report-export')->name('export');
+                        Route::get('/{id}', [PurchaseOrderController::class, 'show'])->whereNumber('id')->name('show');
+                        Route::put('/{id}', [PurchaseOrderController::class, 'update'])->whereNumber('id')->name('update');
+                        Route::post('/{id}/issue', [PurchaseOrderController::class, 'issue'])->whereNumber('id')->name('issue');
+                        Route::post('/{id}/cancel', [PurchaseOrderController::class, 'cancel'])->whereNumber('id')->name('cancel');
+                        Route::post('/{id}/short-close', [PurchaseOrderController::class, 'shortClose'])->whereNumber('id')->name('short-close');
+                    });
+
+                    Route::prefix('invoices')->name('invoices.')->group(function () {
+                        Route::get('/', [SupplierInvoiceController::class, 'index'])->name('index');
+                        Route::post('/', [SupplierInvoiceController::class, 'store'])->name('store');
+                        Route::get('/export', [SupplierInvoiceController::class, 'export'])->middleware('throttle:report-export')->name('export');
+                        Route::get('/{id}', [SupplierInvoiceController::class, 'show'])->whereNumber('id')->name('show');
+                        Route::post('/{id}/void', [SupplierInvoiceController::class, 'void'])->whereNumber('id')->name('void');
+                        Route::post('/{invoiceId}/payments', [SupplierPaymentController::class, 'store'])->whereNumber('invoiceId')->name('payments.store');
+                    });
+
+                    Route::prefix('payments')->name('payments.')->group(function () {
+                        Route::get('/', [SupplierPaymentController::class, 'index'])->name('index');
+                        Route::post('/', [SupplierPaymentController::class, 'store'])->name('store');
+                        Route::get('/{id}', [SupplierPaymentController::class, 'show'])->whereNumber('id')->name('show');
+                        Route::post('/{id}/void', [SupplierPaymentController::class, 'void'])->whereNumber('id')->name('void');
+                    });
+
+                    Route::prefix('ap-aging')->name('ap-aging.')->group(function () {
+                        Route::get('/', [ApAgingController::class, 'index'])->name('index');
+                        Route::get('/export', [ApAgingController::class, 'export'])->middleware('throttle:report-export')->name('export');
+                    });
+                });
+
+                Route::get('receivable-pos', [GoodsReceiptController::class, 'receivablePos'])->name('receivable-pos.index');
+
+                Route::prefix('goods-receipts')->name('goods-receipts.')->group(function () {
+                    Route::get('/', [GoodsReceiptController::class, 'index'])->name('index');
+                    Route::post('/', [GoodsReceiptController::class, 'store'])->name('store');
+                    Route::get('/{id}', [GoodsReceiptController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::put('/{id}', [GoodsReceiptController::class, 'update'])->whereNumber('id')->name('update');
+                    Route::post('/{id}/post', [GoodsReceiptController::class, 'post'])->whereNumber('id')->name('post');
+                    Route::post('/{id}/cancel', [GoodsReceiptController::class, 'cancel'])->whereNumber('id')->name('cancel');
+                });
             });
 
             /*

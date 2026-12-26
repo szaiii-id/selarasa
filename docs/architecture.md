@@ -115,7 +115,7 @@ Dispatch memakai `WacCalculationService` kind `out` dari WAC sumber dan menyimpa
 
 ## 6. Audit, Imutabilitas & Idempotensi
 
-- Trigger PostgreSQL menolak UPDATE/DELETE pada tabel audit kritis: `orders`, `order_payments`, `stock_movements`, `stock_opname_events` (append-only), `stock_opnames` (tanpa delete; terminal `posted`/`cancelled` immutable), `stock_opname_items` (terkunci saat parent terminal), `stock_transfer_events` (append-only), `stock_transfers` (tanpa delete; terminal `received`/`cancelled` immutable), `stock_transfer_items` (terkunci saat parent terminal), `open_bill_events`, item Open Bill setelah fire, `cashier_shift_*` audit, `payment_events`, dan baris revisi.
+- Trigger PostgreSQL menolak UPDATE/DELETE pada tabel audit kritis: `orders`, `order_payments`, `stock_movements`, `stock_opname_events` (append-only), `stock_opnames` (tanpa delete; terminal `posted`/`cancelled` immutable), `stock_opname_items` (terkunci saat parent terminal), `stock_transfer_events` (append-only), `stock_transfers` (tanpa delete; terminal `received`/`cancelled` immutable), `stock_transfer_items` (terkunci saat parent terminal), `purchasing_events` (append-only), `purchase_orders` (terminal `received`/`short_closed`/`cancelled` immutable), `purchase_order_items` (terminal immutable kecuali progres `invoiced_input_qty`), `goods_receipts`/`goods_receipt_items` (`posted`/`cancelled` immutable), `supplier_invoices` (voided immutable, tanpa delete) beserta itemnya, `supplier_payments` (tanpa delete; hanya `posted → voided` dengan jumlah/metode/identitas tidak berubah), `open_bill_events`, item Open Bill setelah fire, `cashier_shift_*` audit, `payment_events`, dan baris revisi.
 - Operasi mutasi memakai `Idempotency-Key` + `request_fingerprint`, versi optimistik, serta transaksi yang ketat.
 - `payment_events`, `payment_refunds`, dan `stock_movements` menyimpan payload/ref sanitized; `qr_string` asli tidak pernah masuk event/log/response BO.
 
@@ -167,3 +167,35 @@ Dispatch memakai `WacCalculationService` kind `out` dari WAC sumber dan menyimpa
 
 - Mutasi tiket KDS selalu mengunci `kds_tickets (id ASC)` -> `kds_ticket_items (id ASC)` (dan tidak pernah menulis/mengunci `raw_materials`, `outlet_ingredients`, `open_bills`, atau `orders`). Hook void/bump bersamaan diserialisasi oleh baris tiket: pemenang bump membuat tiket `bumped` tanpa void tertunda, sedangkan pemenang void menandai item pending ack dan bump berikutnya ditolak `409 void_ack_required`. Dua bump/status bersamaan: satu sukses, satu `409 version_conflict`, tanpa deadlock (diuji multi-proses PostgreSQL di `KdsConcurrencyTest`).
 - Kode konflik stabil: `version_conflict`, `kds_station_in_use`, `void_ack_required`, `kds_items_not_ready`, `kds_invalid_state`, `kds_recall_window_expired`.
+
+## 10. Purchasing (`PRD-SR-PUR-001 v1`)
+
+### Data & alur
+
+- Tabel: `suppliers` + `supplier_items` (SKU supplier, satuan beli, faktor konversi, harga terakhir, min order), `purchase_orders` + `purchase_order_items`, `goods_receipts` + `goods_receipt_items`, `supplier_invoices` + `supplier_invoice_items`, `supplier_payments`, serta `purchasing_events` append-only. Nomor PO/GR memakai sequence atomik per outlet+tanggal lokal (`outlet_po_sequences`, `outlet_gr_sequences`). Prefix `PO-`/`GR-` `{OUTLET_CODE}-{YYYYMMDD}-{0001}`.
+- PO disusun dengan bcmath: `ordered_base_qty = ordered_input_qty × conversion_factor_snapshot`, diskon hanya level baris, `tax_treatment` `non_pkp_capitalize|pkp_exclude_from_cost`, `is_tax_inclusive` true/false; PPN dihitung dari DPP; `unit_price_gross > 0` wajib. PO draft dapat diedit; issue mengubah status; terminal (`received|short_closed|cancelled`) immutable di trigger. `short-close`/`cancel` menolak draft receipt yang belum selesai.
+- Posting GR wajib `Idempotency-Key` + `version`. Kuantitas `rejected_input_qty` tidak menambah stok dan tidak mengurangi sisa PO; `received_input_qty` tidak boleh melebihi sisa (`409 gr_exceeds_po_remaining`). Biaya baris: penerimaan parsial `round(line_capitalizable_cost_total × received / ordered, 2)`; penerimaan terakhir (closing) memakai `line_capitalizable_cost_total − posted_inventory_cost_total` sehingga drift Rp0 hilang. GR menulis `stock_movements` `PURCHASE_IN` langsung dalam transaksi yang sama (tanpa jalur approval anomali dan tanpa blok `stock_opname_active_locks`), `reference_id = goods_receipt:{id}`, `idempotency_key = goods_receipt:{id}:item:{itemId}`, `cost_source = 'purchase'`. Guard baseline WAC yang sama berlaku (`409 inventory_target_needs_cost_baseline`) dan seluruh posting rollback atomik. Bahan soft-deleted tetap dibaca/dikunci dengan `withTrashed()`.
+- `InventoryService::reverseMovement` menolak reversal generik `PURCHASE_IN` dengan `reference_id` berawalan `goods_receipt:` (`ReversalNotAllowedException`); UI Stock Movements menyembunyikan tombol reversal dan menautkan baris ke detail Penerimaan Barang.
+- Invoice supplier: `normalized_invoice_number` (trim, collapse whitespace, uppercase) unik parsial per supplier `(supplier_id, normalized_invoice_number) WHERE status <> 'voided'`; duplikat aktif `409 duplicate_invoice_number`. `billed_input_qty <= received_input_qty − invoiced_input_qty` dicek di bawah lock PO item (`409 invoice_exceeds_goods_receipt`) dan menaikkan `invoiced_input_qty`. `price_variance` dihitung dari selisih DPP/unit sebelum PPN; bila total ≠ 0 wajib `variance_reason` (admin/manager) atau 422. Pembuatan/void invoice tidak pernah menulis `stock_movements`/`outlet_ingredients` (tidak ada revaluasi WAC retroaktif). Due date default `invoice_date + payment_terms_days_snapshot` (tanggal lokal outlet).
+- Void invoice hanya bila `paid_amount == 0` (`409 invoice_not_voidable`), mengembalikan `invoiced_input_qty` PO item; setelah void nomor invoice supplier dapat dipakai kembali. Invoice voided immutable.
+- Pembayaran supplier: `Idempotency-Key` wajib (unique per payment + `request_fingerprint`, replay mengembalikan pembayaran yang sama, payload berbeda `409 idempotency_conflict`), overpayment `409 invoice_overpayment`, status invoice `unpaid → partially_paid → paid`; void payment wajib alasan dan mengembalikan `paid_amount`/status invoice. Tidak ada delete payment; trigger hanya mengizinkan `posted → voided` tanpa mengubah amount/method/identitas.
+- AP Aging: hanya invoice `unpaid|partially_paid`, `remaining = grand_total − paid_amount`, bucket menurut `due_date` vs tanggal bisnis lokal outlet (`outlet.timezone`) atau `as_of_date`: `not_due`, `overdue_1_7`, `overdue_8_30`, `overdue_31_60`, `overdue_61_plus`.
+- Export CSV (PO, invoice, AP Aging) memakai `CsvExportService`: batas 10.000 baris (`422 export_limit_exceeded`), throttle `report-export` 10/menit, guard formula injection pada kolom teks.
+
+### API & RBAC
+
+- Semua route di `/api/v1/backoffice/purchasing/*` (dicerminkan di `routes/api_testing.php`) berada di grup BO `role:admin,manager,inventory` + `outlet.context`:
+  - `suppliers*` GET boleh admin/manager/inventory (inventory menerima proyeksi ringkas tanpa bank/termin/items); mutasi admin/manager saja.
+  - `goods-receipts*` + `receivable-pos` boleh ketiga role; untuk `inventory`, resource & event payload di-whitelist Qty-only (tanpa biaya/nilai/harga).
+  - `purchase-orders*`, `invoices*`, `payments*`, `ap-aging*` hanya admin/manager (inventory 403; cashier/kitchen 403 dari middleware BO).
+- Nomor PO/GR/export invoice/AP aging dilindungi `version` optimistik; `409 outlet_inactive` berlaku untuk mutasi pada outlet nonaktif.
+
+### Lock order & concurrency
+
+- GR: `outlets → purchase_orders → goods_receipts → purchase_order_items (id ASC) → raw_materials (id ASC, withTrashed) → outlet_ingredients (outlet_id ASC, raw_material_id ASC)`.
+- Invoice/payment: `outlets → purchase_orders → purchase_order_items (id ASC) → supplier_invoices → supplier_payments`; tidak pernah mengunci `raw_materials`/`outlet_ingredients`.
+- Uji multi-proses PostgreSQL: double-post GR yang sama (satu sukses, satu 409, satu movement), dua GR 6+6 pada PO 10 (satu sukses, satu `409 gr_exceeds_po_remaining`, tanpa deadlock), dan dua pembayaran 600k pada sisa invoice 1M (satu sukses, satu `409 invoice_overpayment`, tanpa deadlock) ada di `backend/tests/Feature/Api/V1/BackOffice/Purchasing/PurchasingConcurrencyTest.php` dan `PurchasingPaymentConcurrencyTest.php`.
+
+### UI
+
+- BO `/purchasing/suppliers`, `/purchasing/purchase-orders`, `/purchasing/goods-receipts`, `/purchasing/goods-receipts/:id`, `/purchasing/invoices`, `/purchasing/invoices/:id`, `/purchasing/payments`, `/purchasing/ap-aging`; sidebar grup **Pembelian** (inventory hanya Supplier + Penerimaan Barang). Halaman detail GR menyembunyikan kolom biaya untuk inventory dan menampilkan riwayat event; Invoice detail memuat form pembayaran, daftar pembayaran + void, dan void invoice.
