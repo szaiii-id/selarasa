@@ -178,7 +178,18 @@ async function selectOurStation(page: Page): Promise<void> {
   await expect(select).toBeVisible({ timeout: 15000 });
   const option = select.locator('option', { hasText: STATION_NAME }).first();
   await expect(option).toHaveCount(1, { timeout: 15000 });
-  await select.selectOption((await option.getAttribute('value')) ?? '');
+  const value = (await option.getAttribute('value')) ?? '';
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        response.url().includes('/pos/kds/tickets') &&
+        response.url().includes(`station_id=${value}`),
+      { timeout: 15000 },
+    ),
+    select.selectOption(value),
+  ]);
+  await page.waitForTimeout(200);
 }
 
 test.describe('KDS kiosk multi-context (POS)', () => {
@@ -229,11 +240,37 @@ test.describe('KDS kiosk multi-context (POS)', () => {
       await expect(cashierCard.locator('[data-testid="kds-ticket-bump-btn"]')).toHaveCount(0);
 
       // Kitchen readies + bumps the ticket, then recalls it from history.
-      await card.locator('[data-testid="kds-item-ready-btn"]').click();
+      const [readyResponse] = await Promise.all([
+        kitchenPage.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().includes('/pos/kds/tickets/') &&
+            response.url().endsWith('/status'),
+        ),
+        card.locator('[data-testid="kds-item-ready-btn"]').click(),
+      ]);
+      if (readyResponse.status() !== 200) {
+        throw new Error(
+          `Ready item failed: ${readyResponse.status()} ${await readyResponse.text()}`,
+        );
+      }
       await expect(card.locator('[data-testid="kds-ticket-status"]')).toContainText('Siap', {
         timeout: 15000,
       });
-      await card.locator('[data-testid="kds-ticket-bump-btn"]').click();
+      const [bumpResponse] = await Promise.all([
+        kitchenPage.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().includes('/pos/kds/tickets/') &&
+            response.url().endsWith('/status'),
+        ),
+        card.locator('[data-testid="kds-ticket-bump-btn"]').click(),
+      ]);
+      if (bumpResponse.status() !== 200) {
+        throw new Error(
+          `Bump ticket failed: ${bumpResponse.status()} ${await bumpResponse.text()}`,
+        );
+      }
       await expect(card).toHaveCount(0, { timeout: 15000 });
 
       await kitchenPage.locator('[data-testid="kds-scope-history"]').click();
@@ -242,7 +279,20 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         .filter({ hasText: PRODUCT_NAME });
       await expect(historyCard).toBeVisible({ timeout: 15000 });
       await expect(historyCard).toHaveAttribute('data-ticket-status', 'bumped');
-      await historyCard.locator('[data-testid="kds-ticket-recall-btn"]').click();
+      const [recallResponse] = await Promise.all([
+        kitchenPage.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().includes('/pos/kds/tickets/') &&
+            response.url().endsWith('/status'),
+        ),
+        historyCard.locator('[data-testid="kds-ticket-recall-btn"]').click(),
+      ]);
+      if (recallResponse.status() !== 200) {
+        throw new Error(
+          `Recall ticket failed: ${recallResponse.status()} ${await recallResponse.text()}`,
+        );
+      }
       await expect(historyCard).toHaveAttribute('data-ticket-status', 'ready', {
         timeout: 15000,
       });

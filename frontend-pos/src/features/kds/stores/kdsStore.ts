@@ -91,6 +91,25 @@ export const useKdsStore = defineStore('kds', () => {
   const actionMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
 
+  /**
+   * Monotonic epoch/token guards: a poll response that started before a
+   * station/scope change or mutation must never overwrite newer state.
+   */
+  let stateEpoch = 0;
+  let ticketRequestSeq = 0;
+  let expoRequestSeq = 0;
+  let activeFetches = 0;
+
+  const beginFetch = (): void => {
+    activeFetches += 1;
+    isSyncing.value = true;
+  };
+
+  const endFetch = (): void => {
+    activeFetches = Math.max(0, activeFetches - 1);
+    isSyncing.value = activeFetches > 0;
+  };
+
   const outletId = computed<number | null>(
     () =>
       shiftStore.currentShift?.outlet_id ??
@@ -188,11 +207,13 @@ export const useKdsStore = defineStore('kds', () => {
     selectedStationId.value = stationId;
     persistStationId(stationId);
     fullSync.value = true;
+    stateEpoch += 1;
   };
 
   const setView = (next: KdsView): void => {
     if (view.value === next) return;
     view.value = next;
+    stateEpoch += 1;
     clearFeedback();
   };
 
@@ -201,12 +222,15 @@ export const useKdsStore = defineStore('kds', () => {
     scope.value = next;
     fullSync.value = true;
     tickets.value = [];
+    stateEpoch += 1;
     clearFeedback();
   };
 
   const fetchTickets = async (options: { reset?: boolean } = {}): Promise<boolean> => {
     const reset = options.reset ?? fullSync.value;
-    isSyncing.value = true;
+    const epoch = stateEpoch;
+    const requestSeq = ++ticketRequestSeq;
+    beginFetch();
 
     try {
       if (scope.value === 'history') {
@@ -218,6 +242,9 @@ export const useKdsStore = defineStore('kds', () => {
           },
           outletId.value,
         );
+        if (epoch !== stateEpoch || requestSeq !== ticketRequestSeq) {
+          return false;
+        }
         const payload = response.data.data;
         tickets.value = payload.tickets;
         allDayCounts.value = payload.all_day_counts;
@@ -236,6 +263,9 @@ export const useKdsStore = defineStore('kds', () => {
         },
         outletId.value,
       );
+      if (epoch !== stateEpoch || requestSeq !== ticketRequestSeq) {
+        return false;
+      }
       const payload = response.data.data;
 
       if (reset || payload.full_sync) {
@@ -254,30 +284,39 @@ export const useKdsStore = defineStore('kds', () => {
       fullSync.value = false;
       return true;
     } catch (error: unknown) {
-      handleError(error, 'Gagal memuat tiket KDS.');
+      if (epoch === stateEpoch) {
+        handleError(error, 'Gagal memuat tiket KDS.');
+      }
       return false;
     } finally {
-      isSyncing.value = false;
+      endFetch();
     }
   };
 
   const fetchExpo = async (): Promise<boolean> => {
-    isSyncing.value = true;
+    const epoch = stateEpoch;
+    const requestSeq = ++expoRequestSeq;
+    beginFetch();
     try {
       const response = await kdsApi.getExpo(
         { scope: scope.value },
         outletId.value,
       );
+      if (epoch !== stateEpoch || requestSeq !== expoRequestSeq) {
+        return false;
+      }
       const payload = response.data.data;
       expoGroups.value = payload.groups;
       serverTime.value = payload.server_time;
       lastSyncedAt.value = payload.server_time;
       return true;
     } catch (error: unknown) {
-      handleError(error, 'Gagal memuat layar Expo KDS.');
+      if (epoch === stateEpoch) {
+        handleError(error, 'Gagal memuat layar Expo KDS.');
+      }
       return false;
     } finally {
-      isSyncing.value = false;
+      endFetch();
     }
   };
 
@@ -296,6 +335,7 @@ export const useKdsStore = defineStore('kds', () => {
     isLoading.value = true;
     clearFeedback();
     fullSync.value = true;
+    stateEpoch += 1;
     try {
       await loadStations();
       await refresh({ reset: true });
@@ -329,8 +369,11 @@ export const useKdsStore = defineStore('kds', () => {
     }
     isMutating.value = true;
     clearFeedback();
+    stateEpoch += 1;
     try {
       const updated = await operation();
+      // Invalidate any poll that started while this mutation was in flight.
+      stateEpoch += 1;
       upsertTicket(updated);
       if (view.value === 'expo' && scope.value === 'active') {
         await fetchExpo();
@@ -338,6 +381,7 @@ export const useKdsStore = defineStore('kds', () => {
       return true;
     } catch (error: unknown) {
       handleError(error, fallback);
+      stateEpoch += 1;
       await refresh({ reset: true });
       return false;
     } finally {
@@ -413,6 +457,7 @@ export const useKdsStore = defineStore('kds', () => {
 
     isMutating.value = true;
     clearFeedback();
+    stateEpoch += 1;
     try {
       await kdsApi.bumpGroup(
         {
@@ -421,10 +466,12 @@ export const useKdsStore = defineStore('kds', () => {
         },
         outletId.value,
       );
+      stateEpoch += 1;
       await refresh({ reset: true });
       return true;
     } catch (error: unknown) {
       handleError(error, 'Gagal bump grup tiket KDS.');
+      stateEpoch += 1;
       await refresh({ reset: true });
       return false;
     } finally {

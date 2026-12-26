@@ -104,7 +104,7 @@ const detectNewTickets = (): void => {
 };
 
 const syncNow = async (options: { reset?: boolean } = {}): Promise<void> => {
-  const ok = await store.refresh({ reset: options.reset ?? false });
+  const ok = await store.refresh(options);
   if (ok) detectNewTickets();
 };
 
@@ -112,7 +112,7 @@ const poll = async (): Promise<void> => {
   if (pollInFlight || document.hidden) return;
   pollInFlight = true;
   try {
-    await syncNow({ reset: false });
+    await syncNow();
   } finally {
     pollInFlight = false;
   }
