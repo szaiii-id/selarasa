@@ -248,8 +248,9 @@ onMounted(async () => {
   }, 3000);
 
   document.addEventListener('visibilitychange', onVisibilityChange);
-  window.addEventListener('pointerdown', onUserGesture);
-  window.addEventListener('keydown', onUserGesture);
+  // Unlock audio on the click bubble (after the target handler) so the first
+  // kiosk tap is never lost to a synchronous layout change.
+  window.addEventListener('click', onUserGesture);
   void requestWakeLock();
 });
 
@@ -263,8 +264,7 @@ onBeforeUnmount(() => {
     pollTimer = null;
   }
   document.removeEventListener('visibilitychange', onVisibilityChange);
-  window.removeEventListener('pointerdown', onUserGesture);
-  window.removeEventListener('keydown', onUserGesture);
+  window.removeEventListener('click', onUserGesture);
   void releaseWakeLock();
 });
 </script>
@@ -385,7 +385,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             data-testid="kds-audio-btn"
-            class="rounded-xl border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-400/10"
+            class="inline-flex w-32 items-center justify-center rounded-xl border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-400/10"
             @click="enableAudio"
           >
             {{ audioUnlocked ? 'Suara Aktif' : 'Aktifkan Suara' }}
