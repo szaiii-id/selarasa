@@ -194,7 +194,12 @@ describe('movement preview', function () {
     it('has no variance when there is no WAC baseline', function () {
         Sanctum::actingAs($this->admin);
 
-        $this->balance->update(['wac_unit_cost' => '0', 'inventory_value' => '0']);
+        $this->balance->update([
+            'stock_qty' => '0',
+            'wac_unit_cost' => '0',
+            'inventory_value' => '0',
+            'needs_cost_baseline' => true,
+        ]);
 
         $this->postJson('/api/v1/backoffice/inventory/movements/preview', [
             'raw_material_id' => $this->material->id,
@@ -475,6 +480,11 @@ describe('movement costing', function () {
     });
 
     it('keeps the legacy contract while filling the costing columns', function () {
+        $this->balance->update([
+            'wac_unit_cost' => '0',
+            'inventory_value' => '0',
+            'needs_cost_baseline' => true,
+        ]);
         Sanctum::actingAs($this->admin);
 
         postMovement($this, [
@@ -519,7 +529,7 @@ describe('movement costing', function () {
         ]);
     });
 
-    it('values bonus stock at zero cost and dilutes WAC', function () {
+    it('rejects zero-cost bonus inbound into valued stock to protect WAC', function () {
         Sanctum::actingAs($this->admin);
 
         postMovement($this, [
@@ -528,15 +538,13 @@ describe('movement costing', function () {
             'input_qty' => '5',
             'reason' => 'Bonus supplier',
         ])
-            ->assertStatus(Response::HTTP_CREATED)
-            ->assertJsonPath('data.wac_after', '10000.0000')
-            ->assertJsonPath('data.value_after', '150000.0000');
+            ->assertStatus(Response::HTTP_CONFLICT)
+            ->assertJsonPath('code', 'inventory_unvalued_into_valued_stock');
 
-        $this->assertDatabaseHas('outlet_ingredients', [
-            'id' => $this->balance->id,
-            'stock_qty' => '15',
-            'inventory_value' => '150000',
-        ]);
+        expect(StockMovement::query()->count())->toBe(0)
+            ->and($this->balance->fresh()->stock_qty)->toBe('10.0000')
+            ->and($this->balance->fresh()->wac_unit_cost)->toBe('15000.0000')
+            ->and($this->balance->fresh()->inventory_value)->toBe('150000.0000');
     });
 
     it('keeps current_stock equal to the outlet balance for every material', function () {
@@ -586,8 +594,9 @@ describe('movement costing', function () {
 
 describe('cost baseline flag', function () {
 
-    it('clears needs_cost_baseline on the first costed inbound', function () {
+    it('clears needs_cost_baseline on the first costed inbound into empty stock', function () {
         $this->balance->update([
+            'stock_qty' => '0',
             'wac_unit_cost' => '0',
             'inventory_value' => '0',
             'needs_cost_baseline' => true,

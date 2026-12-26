@@ -75,7 +75,7 @@ beforeEach(function () {
     ]);
 
     foreach ([$this->beras, $this->gula, $this->garam] as $material) {
-        seedOutletBalance($material);
+        seedOutletBalance($material)->update(['needs_cost_baseline' => true]);
     }
 });
 

@@ -24,7 +24,7 @@ beforeEach(function () {
         'current_stock' => '10',
     ]);
 
-    seedOutletBalance($this->material, '10', '0');
+    seedOutletBalance($this->material, '10', '0')->update(['needs_cost_baseline' => true]);
 
     Sanctum::actingAs($this->admin);
 
