@@ -551,7 +551,9 @@ test.describe('Alur Modifier (E2E - Full Journey)', () => {
     await expect(rulesDialog.locator('select[aria-label="Rule action"]')).toBeDisabled();
     await expect(rulesDialog.getByRole('button', { name: 'Save rules' })).toHaveCount(0);
     await expect(rulesDialog.getByRole('button', { name: /Add rule/ })).toHaveCount(0);
-    await expect(rulesDialog).toContainText(RULE_MATERIAL_SKU);
+    await expect(rulesDialog.locator('input[aria-label="Target material"]')).toHaveValue(
+      new RegExp(RULE_MATERIAL_SKU),
+    );
 
     await rulesDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(rulesDialog).toBeHidden();
