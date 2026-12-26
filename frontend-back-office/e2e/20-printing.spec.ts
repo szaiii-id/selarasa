@@ -84,8 +84,9 @@ test.describe('Pengaturan Printer (Back Office)', () => {
     await expect(row).toBeVisible({ timeout: 15000 });
     await row.locator('[data-testid="open-job-btn"]').click();
     await expect(page.locator('[data-testid="print-job-detail"]')).toBeVisible();
-    await page.locator('[data-testid="job-reprint-btn"]').click();
-    await page.locator('[data-testid="job-action-reason"]').fill('Struk test rusak');
+    await expect(page.locator('[data-testid="job-reprint-btn"]')).toHaveCount(0);
+    await page.locator('[data-testid="job-open-drawer-btn"]').click();
+    await page.locator('[data-testid="job-action-reason"]').fill('Tes buka laci kas');
     await page.locator('[data-testid="job-action-submit"]').click();
     await expect(page.locator('[data-testid="print-job-detail"]')).toHaveCount(0);
   });

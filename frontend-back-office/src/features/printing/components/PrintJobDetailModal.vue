@@ -22,9 +22,12 @@ const action = ref<'reprint' | 'open-drawer' | null>(null);
 const reason = ref('');
 const actionError = ref<string | null>(null);
 
+const REPRINTABLE_DOCUMENT_TYPES = ['receipt', 'kot', 'proforma', 'void', 'shift_report'];
+
 const title = computed(() =>
   action.value === 'reprint' ? 'Cetak Ulang Job' : 'Buka Laci Kas',
 );
+const canReprint = computed(() => REPRINTABLE_DOCUMENT_TYPES.includes(props.job.document_type));
 const canOpenDrawer = computed(
   () => props.job.printer?.connection_type === 'network' && props.job.printer.supports_cash_drawer,
 );
@@ -122,6 +125,7 @@ const statusLabel = (status: string): string =>
           <div v-if="canEdit" class="space-y-3 rounded-2xl border border-custom-border p-4">
             <div class="flex flex-wrap gap-2">
               <button
+                v-if="canReprint"
                 type="button"
                 data-testid="job-reprint-btn"
                 class="rounded-xl border border-primary/30 px-3 py-2 text-xs font-semibold text-primary"
