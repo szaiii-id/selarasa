@@ -84,14 +84,23 @@ export const useShiftStore = defineStore('shift', () => {
     errorMessage.value = getErrorMessage(error, defaultMessage);
   };
 
+  let cashierShiftsRequestToken = 0;
+
   const fetchCashierShifts = async (params: Record<string, unknown> = {}): Promise<boolean> => {
+    const requestToken = ++cashierShiftsRequestToken;
     isLoading.value = true;
     errorMessage.value = null;
 
     try {
       const queryParams = { per_page: pagination.value.per_page, ...params };
       const response = await shiftApi.getCashierShifts(queryParams);
-      
+
+      // Ignore a stale response (for example the initial unfiltered list
+      // arriving after a status filter was already applied).
+      if (requestToken !== cashierShiftsRequestToken) {
+        return true;
+      }
+
       const laravelResponse = response.data;
       shiftHistory.value = laravelResponse.data || [];
       
@@ -104,10 +113,15 @@ export const useShiftStore = defineStore('shift', () => {
 
       return true;
     } catch (error: unknown) {
+      if (requestToken !== cashierShiftsRequestToken) {
+        return false;
+      }
       handleError(error, 'Failed to fetch cashier shifts history.');
       return false;
     } finally {
-      isLoading.value = false;
+      if (requestToken === cashierShiftsRequestToken) {
+        isLoading.value = false;
+      }
     }
   };
 
