@@ -52,6 +52,9 @@ export interface PosCatalogProduct {
   category: { id: number; name: string } | null;
   image_url: string | null;
   variants: PosCatalogVariant[];
+  /** Selling-tax flags (also present in the offline bootstrap snapshot). */
+  is_taxable?: boolean;
+  is_service_chargeable?: boolean;
 }
 
 export interface PosCatalogChannelMeta {

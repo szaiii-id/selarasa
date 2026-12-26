@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { useOrderStore } from '@/features/order/stores/orderStore';
 import { useDiningStore } from '@/features/dining/stores/diningStore';
+import { useOfflineStore } from '@/features/offline/stores/offlineStore';
+import type { OfflineOutboxOrder } from '@/features/offline/types';
 import QrisPaymentPanel from '@/features/payment/components/QrisPaymentPanel.vue';
 import { newIdempotencyKey } from '@shared/utils/idempotencyKey';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
@@ -25,6 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'paid', order: PosOrder): void;
+  (e: 'offline-paid', order: OfflineOutboxOrder): void;
   (e: 'catalog-changed'): void;
   (e: 'shift-ended', code: 'no_open_shift' | 'shift_not_open'): void;
   (e: 'grace-exhausted'): void;
@@ -41,8 +44,12 @@ interface PaymentDraft {
 
 const orderStore = useOrderStore();
 const diningStore = useDiningStore();
+const offlineStore = useOfflineStore();
 
 const isSettle = computed(() => props.mode === 'settle-open-bill');
+const isOfflineMode = computed(
+  () => !isSettle.value && (offlineStore.isOffline || orderStore.isOfflineQuote),
+);
 const isQuoting = computed(() => (isSettle.value ? diningStore.isQuoting : orderStore.isQuoting));
 const isSubmitting = computed(() => (isSettle.value ? diningStore.isSubmitting : orderStore.isSubmitting));
 const activeError = computed(() => (isSettle.value ? diningStore.error : orderStore.error));
@@ -153,6 +160,11 @@ const canPay = computed(() => {
 const allowedMethods = computed<PaymentMethod[]>(() => {
   const methods = (policy.value?.enabled_payment_methods ?? ['cash']) as PaymentMethod[];
 
+  if (isOfflineMode.value) {
+    const offlineMethods: PaymentMethod[] = ['cash', 'edc_debit', 'edc_credit'];
+    return methods.filter((method) => offlineMethods.includes(method));
+  }
+
   return methods;
 });
 
@@ -168,7 +180,7 @@ const newDraft = (method: PaymentMethod = 'cash'): PaymentDraft => ({
 const resetDrafts = (): void => {
   drafts.value = isAggregator.value
     ? [newDraft('external_aggregator')]
-    : [newDraft('cash')];
+    : [newDraft(isOfflineMode.value ? (allowedMethods.value[0] ?? 'cash') : 'cash')];
 };
 
 const addLine = (): void => {
@@ -208,6 +220,23 @@ const submit = async (): Promise<void> => {
     external_reference: line.method === 'external_aggregator' ? line.reference.trim() : null,
   }));
 
+  if (isOfflineMode.value) {
+    const offlineOrder = await orderStore.checkoutOffline(
+      payments,
+      idempotencyKey.value,
+      roundingMode.value,
+      props.lines,
+    );
+
+    if (offlineOrder !== null) {
+      emit('offline-paid', offlineOrder);
+      return;
+    }
+
+    reactToError();
+    return;
+  }
+
   const order = isSettle.value && props.openBillId !== null && props.openBillId !== undefined
     ? await diningStore.settle(
         props.openBillId,
@@ -221,6 +250,22 @@ const submit = async (): Promise<void> => {
   if (order !== null) {
     emit('paid', order);
     return;
+  }
+
+  // Network loss mid-checkout: queue the same client_order_uuid locally
+  // instead of silently losing the money already taken.
+  if (!isSettle.value && orderStore.lastNetworkFailure) {
+    const offlineOrder = await orderStore.checkoutOffline(
+      payments,
+      idempotencyKey.value,
+      roundingMode.value,
+      props.lines,
+    );
+
+    if (offlineOrder !== null) {
+      emit('offline-paid', offlineOrder);
+      return;
+    }
   }
 
   reactToError();
@@ -246,6 +291,11 @@ const selectPaymentMode = (mode: 'manual' | 'dynamic'): void => {
 const applyDefaultPaymentMode = (): void => {
   if (props.resumeIntentUuid) {
     paymentMode.value = 'dynamic';
+    return;
+  }
+
+  if (isOfflineMode.value) {
+    paymentMode.value = 'manual';
     return;
   }
 
@@ -317,6 +367,14 @@ watch(
         </header>
 
         <div class="flex-1 space-y-4 overflow-y-auto p-5">
+          <div
+            v-if="isOfflineMode"
+            data-testid="checkout-offline-banner"
+            class="rounded-xl border border-warning/30 bg-warning/10 p-3 text-[11px] font-semibold text-warning"
+          >
+            Mode Offline — hanya Tunai dan EDC manual. Transaksi disimpan aman di antrean perangkat.
+          </div>
+
           <div v-if="isQuoting" class="py-16 text-center text-sm text-text-secondary">
             Calculating the bill...
           </div>
@@ -350,7 +408,7 @@ watch(
               <div v-if="quote.service_charge_amount !== '0.00'" class="flex justify-between"><span class="text-text-secondary">Service charge</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.service_charge_amount)) }}</span></div>
               <div v-if="quote.tax_amount !== '0.00'" class="flex justify-between"><span class="text-text-secondary">Tax{{ quote.tax_inclusive ? ' (included)' : '' }}</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.tax_amount)) }}</span></div>
               <div v-if="quote.rounding_amount !== '0.00'" class="flex justify-between"><span class="text-text-secondary">Rounding</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(quote.rounding_amount)) }}</span></div>
-              <div class="flex justify-between border-t border-custom-border/50 pt-2 font-black"><span>Tagihan</span><span class="tabular-nums">{{ formatMoney(grandTotalMinor) }}</span></div>
+              <div class="flex justify-between border-t border-custom-border/50 pt-2 font-black"><span>Tagihan</span><span class="tabular-nums" data-testid="checkout-grand-total">{{ formatMoney(grandTotalMinor) }}</span></div>
             </section>
 
             <section class="space-y-3 rounded-xl border border-custom-border p-4 text-xs">
@@ -393,12 +451,20 @@ watch(
                   data-testid="payment-mode-dynamic"
                   class="rounded-xl border px-3 py-2 text-[11px] font-semibold disabled:opacity-40"
                   :class="paymentMode === 'dynamic' ? 'border-primary bg-primary/10 text-primary' : 'border-custom-border'"
-                  :disabled="isSubmitting"
+                  :disabled="isSubmitting || isOfflineMode"
+                  :title="isOfflineMode ? 'Butuh koneksi internet' : undefined"
                   @click="selectPaymentMode('dynamic')"
                 >
                   QRIS Dinamis
                 </button>
               </div>
+              <p
+                v-if="isOfflineMode && qrisMode === 'both'"
+                data-testid="qris-offline-hint"
+                class="text-[10px] font-semibold text-text-secondary"
+              >
+                QRIS Dinamis butuh koneksi internet.
+              </p>
 
               <QrisPaymentPanel
                 v-if="isDynamicPayment"
@@ -431,7 +497,7 @@ watch(
 
                 <div v-for="(line, index) in drafts" :key="index" :data-testid="`payment-line-${index}`" class="space-y-2 rounded-xl border border-custom-border p-3">
                   <div class="flex items-center justify-between">
-                    <select v-model="line.method" class="rounded-lg border border-custom-border bg-surface px-2 py-1 text-xs">
+                    <select v-model="line.method" :data-testid="`payment-method-select-${index}`" class="rounded-lg border border-custom-border bg-surface px-2 py-1 text-xs">
                       <option v-for="method in allowedMethods" :key="method" :value="method" :disabled="method === 'cash' && drafts.some((row, rowIndex) => rowIndex !== index && row.method === 'cash')">
                         {{ method }}
                       </option>

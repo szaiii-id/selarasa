@@ -13,6 +13,12 @@ const browserPath = process.env.PLAYWRIGHT_BROWSER_PATH ?? (isCI ? null : '/usr/
 const server = new URL(baseURL);
 const listenHost = ['127.0.0.1', 'localhost'].includes(server.hostname) ? server.hostname : '0.0.0.0';
 const port = server.port || '5173';
+// Service workers require a secure context. CI uses 127.0.0.1 (secure);
+// local E2E uses the selarasa host alias, so Brave/Chromium needs this flag.
+const localSecureOriginArgs =
+  browserPath !== null && !['127.0.0.1', 'localhost'].includes(server.hostname)
+    ? [`--unsafely-treat-insecure-origin-as-secure=${server.origin}`]
+    : [];
 
 export default defineConfig({
   testDir: './e2e',
@@ -31,7 +37,10 @@ export default defineConfig({
       name: browserPath === null ? 'chromium' : 'brave',
       use: {
         ...devices['Desktop Chrome'],
-        launchOptions: browserPath === null ? {} : { executablePath: browserPath },
+        launchOptions:
+          browserPath === null
+            ? {}
+            : { executablePath: browserPath, args: localSecureOriginArgs },
       },
     },
   ],

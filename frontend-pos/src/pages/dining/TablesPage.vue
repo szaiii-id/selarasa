@@ -9,6 +9,7 @@ import ProformaBillReceipt from '@/features/dining/components/ProformaBillReceip
 import CheckoutDrawer from '@/features/order/components/CheckoutDrawer.vue';
 import OrderReceipt from '@/features/order/components/OrderReceipt.vue';
 import { usePrintService } from '@/features/printing/services/printService';
+import { useOfflineStore } from '@/features/offline/stores/offlineStore';
 import { formatRupiah, toMinorUnits } from '@shared/utils/money';
 import type { DiningTableActiveBill, DiningTableSummary, OpenBillKotTicket } from '@shared/types/dining';
 import type { PosOrder } from '@shared/types/order';
@@ -16,6 +17,7 @@ import type { PosOrder } from '@shared/types/order';
 const router = useRouter();
 const diningStore = useDiningStore();
 const catalogStore = useCatalogStore();
+const offlineStore = useOfflineStore();
 const printService = usePrintService();
 
 const activeAreaId = ref<number | null>(null);
@@ -71,6 +73,8 @@ const openTables = async (): Promise<void> => {
 onMounted(openTables);
 
 const selectTable = async (table: DiningTableSummary): Promise<void> => {
+  if (offlineStore.isOffline) return;
+
   const activeBills = tableActiveBills(table);
 
   if (activeBills.length > 1) {
@@ -107,7 +111,7 @@ const closeBillPicker = (): void => {
 };
 
 const openHold = async (): Promise<void> => {
-  if (channelId.value === null) return;
+  if (offlineStore.isOffline || channelId.value === null) return;
 
   if (await diningStore.openBill({ channel_id: channelId.value, dining_table_id: null, guest_label: 'Hold / Takeaway' })) {
     isPanelOpen.value = true;
@@ -197,7 +201,13 @@ const print = (): void => window.print();
         </select>
       </label>
 
-      <button type="button" class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60" @click="openHold">
+      <button
+        type="button"
+        data-testid="open-hold-btn"
+        class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
+        :disabled="offlineStore.isOffline"
+        @click="openHold"
+      >
         + Hold Order (Tanpa Meja)
       </button>
 
@@ -223,6 +233,10 @@ const print = (): void => window.print();
       </div>
     </header>
 
+    <p v-if="offlineStore.isOffline" data-testid="tables-offline-banner" class="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs font-semibold text-warning">
+      Mode offline — Open Bill, Split Bill, dan pindah meja membutuhkan koneksi internet.
+    </p>
+
     <p v-if="diningStore.error" class="rounded-xl border border-error/30 bg-error/5 p-3 text-xs font-semibold text-error">
       {{ diningStore.error.message }}
     </p>
@@ -239,6 +253,7 @@ const print = (): void => window.print();
             :class="statusClass(table.status)"
             :data-table-status="table.status"
             :data-table-code="table.code"
+            :disabled="offlineStore.isOffline"
             @click="selectTable(table)"
           >
             <p class="text-sm font-black">{{ table.code }}</p>

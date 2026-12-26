@@ -1,8 +1,12 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { orderApi } from '@/features/order/api/orderApi';
+import { useOfflineStore } from '@/features/offline/stores/offlineStore';
+import { isApiError } from '@shared/utils/getErrorMessage';
 import { toOrderError } from '@shared/utils/orderError';
+import type { CashRoundingMode } from '@shared/utils/paymentRounding';
 import type { CartLine } from '@/features/cashier/stores/cartStore';
+import type { OfflineOutboxOrder } from '@/features/offline/types';
 import type {
   CheckoutPaymentLine,
   OrderCheckoutRequest,
@@ -26,35 +30,75 @@ export interface QuotedCartItem {
   selected_option_ids: number[];
 }
 
+const isNetworkFailure = (error: unknown): boolean => {
+  if (isApiError(error)) {
+    const status = error.response?.status;
+    const code = error.code ?? '';
+    return status === undefined || code === 'ECONNABORTED' || code === 'ERR_NETWORK';
+  }
+
+  return true;
+};
+
 /**
  * POS order state: server quote for the payment drawer, checkout submission,
  * and the open shift's order history.
  *
- * The quote is the single source of truth for totals: the cart's client-side
- * prices are only used to display the catalog, never to build the bill.
+ * When offline (or when a quote/checkout request dies on the network) the
+ * store falls back to the cached bootstrap snapshot and queues a bounded
+ * append-only outbox order in IndexedDB.
  */
 export const useOrderStore = defineStore('order', () => {
+  const offline = useOfflineStore();
   const quote = ref<OrderQuote | null>(null);
   const quotedItems = ref<QuotedCartItem[]>([]);
   const isQuoting = ref(false);
   const isSubmitting = ref(false);
   const error = ref<OrderError | null>(null);
   const lastOrder = ref<PosOrder | null>(null);
+  const lastOfflineOrder = ref<OfflineOutboxOrder | null>(null);
+  const lastNetworkFailure = ref(false);
 
   const history = ref<PosOrderSummary[]>([]);
   const historyMeta = ref<HistoryMeta | null>(null);
   const isHistoryLoading = ref(false);
 
   const hasQuote = computed(() => quote.value !== null);
+  const isOfflineQuote = computed(() => quote.value?.offline === true);
 
   const clearError = (): void => {
     error.value = null;
+    lastNetworkFailure.value = false;
   };
 
   const resetCheckout = (): void => {
     quote.value = null;
     quotedItems.value = [];
     error.value = null;
+    lastNetworkFailure.value = false;
+  };
+
+  const buildItems = (lines: CartLine[]): QuotedCartItem[] =>
+    lines.map((line) => ({
+      variant_id: line.variantId,
+      quantity: line.qty,
+      selected_option_ids: [...line.optionIds],
+    }));
+
+  const loadOfflineQuote = (channelId: number, lines: CartLine[]): boolean => {
+    const offlineQuote = offline.buildQuote(channelId, lines);
+    if (offlineQuote === null) {
+      error.value = {
+        code: 'unknown',
+        status: null,
+        message: 'Mode offline belum siap. Sinkronkan perangkat saat online terlebih dahulu.',
+      };
+      return false;
+    }
+
+    quote.value = offlineQuote;
+    quotedItems.value = buildItems(lines);
+    return true;
   };
 
   const loadQuote = async (channelId: number, lines: CartLine[]): Promise<boolean> => {
@@ -62,24 +106,31 @@ export const useOrderStore = defineStore('order', () => {
 
     isQuoting.value = true;
     error.value = null;
+    lastNetworkFailure.value = false;
     quote.value = null;
     quotedItems.value = [];
 
-    const items = lines.map((line) => ({
-      variant_id: line.variantId,
-      quantity: line.qty,
-      selected_option_ids: [...line.optionIds],
-    }));
+    if (offline.isOffline) {
+      const loaded = loadOfflineQuote(channelId, lines);
+      isQuoting.value = false;
+      return loaded;
+    }
 
     try {
-      const response = await orderApi.quote({ channel_id: channelId, items });
+      const response = await orderApi.quote({
+        channel_id: channelId,
+        items: buildItems(lines),
+      });
       quote.value = response.data.data as OrderQuote;
-      quotedItems.value = items;
+      quotedItems.value = buildItems(lines);
 
       return true;
     } catch (caught: unknown) {
-      error.value = toOrderError(caught);
+      if (isNetworkFailure(caught) && loadOfflineQuote(channelId, lines)) {
+        return true;
+      }
 
+      error.value = toOrderError(caught);
       return false;
     } finally {
       isQuoting.value = false;
@@ -91,10 +142,11 @@ export const useOrderStore = defineStore('order', () => {
     idempotencyKey: string,
     expectedRoundingMode: string | null = null,
   ): Promise<PosOrder | null> => {
-    if (quote.value === null) return null;
+    if (quote.value === null || quote.value.offline === true) return null;
 
     isSubmitting.value = true;
     error.value = null;
+    lastNetworkFailure.value = false;
 
     const payload: OrderCheckoutRequest = {
       channel_id: quote.value.channel.id,
@@ -123,8 +175,47 @@ export const useOrderStore = defineStore('order', () => {
 
       return lastOrder.value;
     } catch (caught: unknown) {
+      lastNetworkFailure.value = isNetworkFailure(caught);
       error.value = toOrderError(caught);
 
+      return null;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
+  /**
+   * Queue a cash/EDC order in IndexedDB using the same client_order_uuid as
+   * the online attempt, so a timeout fallback never duplicates a sale.
+   */
+  const checkoutOffline = async (
+    payments: CheckoutPaymentLine[],
+    idempotencyKey: string,
+    expectedRoundingMode: string | null,
+    lines: CartLine[],
+  ): Promise<OfflineOutboxOrder | null> => {
+    if (quote.value === null) return null;
+
+    isSubmitting.value = true;
+    error.value = null;
+
+    try {
+      const order = await offline.enqueueOrder({
+        quote: quote.value,
+        lines,
+        payments,
+        idempotencyKey,
+        roundingMode: (expectedRoundingMode ?? 'none') as CashRoundingMode,
+      });
+      lastOfflineOrder.value = order;
+
+      return order;
+    } catch (caught: unknown) {
+      error.value = {
+        code: 'unknown',
+        status: null,
+        message: caught instanceof Error ? caught.message : 'Gagal menyimpan transaksi offline.',
+      };
       return null;
     } finally {
       isSubmitting.value = false;
@@ -143,7 +234,6 @@ export const useOrderStore = defineStore('order', () => {
       return true;
     } catch (caught: unknown) {
       error.value = toOrderError(caught);
-
       return false;
     } finally {
       isHistoryLoading.value = false;
@@ -159,7 +249,6 @@ export const useOrderStore = defineStore('order', () => {
       return response.data.data as PosOrder;
     } catch (caught: unknown) {
       error.value = toOrderError(caught);
-
       return null;
     }
   };
@@ -176,14 +265,18 @@ export const useOrderStore = defineStore('order', () => {
     isSubmitting,
     error,
     lastOrder,
+    lastOfflineOrder,
+    lastNetworkFailure,
     history,
     historyMeta,
     isHistoryLoading,
     hasQuote,
+    isOfflineQuote,
     clearError,
     resetCheckout,
     loadQuote,
     checkout,
+    checkoutOffline,
     loadHistory,
     loadOrder,
     clearHistory,

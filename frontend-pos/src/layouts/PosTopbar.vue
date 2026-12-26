@@ -13,12 +13,40 @@ import PrintCenterModal from '@/features/printing/components/PrintCenterModal.vu
 import PrintFailureToast from '@/features/printing/components/PrintFailureToast.vue';
 import { usePrintingStore } from '@/features/printing/stores/printingStore';
 import { usePrintService } from '@/features/printing/services/printService';
+import OfflineStatusWidget from '@/features/offline/components/OfflineStatusWidget.vue';
+import { useOfflineStore } from '@/features/offline/stores/offlineStore';
 
 const authStore = useAuthStore();
 const shiftStore = useShiftStore();
 const sessionStore = useSessionStore();
 const printingStore = usePrintingStore();
 const printService = usePrintService();
+const offlineStore = (() => {
+  try {
+    return useOfflineStore();
+  } catch {
+    return null;
+  }
+})();
+
+const guardOutbox = (action: string): boolean => {
+  if (offlineStore !== null && offlineStore.hasUnsyncedOutbox) {
+    offlineStore.openGuard(action);
+    return false;
+  }
+
+  return true;
+};
+
+const openCloseShift = (): void => {
+  if (!guardOutbox('Tutup Shift')) return;
+  isCloseShiftModalOpen.value = true;
+};
+
+const openHandover = (): void => {
+  if (!guardOutbox('Handover / Ganti Outlet')) return;
+  isHandoverModalOpen.value = true;
+};
 
 const branchLabel = computed(() => {
   const shift = shiftStore.currentShift;
@@ -48,6 +76,20 @@ onMounted(async () => {
   await shiftStore.fetchCurrentShift();
   void printingStore.loadConfig();
   void printService.checkBridge();
+
+  if (
+    offlineStore !== null &&
+    offlineStore.isOnline &&
+    authStore.user !== null &&
+    shiftStore.currentShift !== null
+  ) {
+    void offlineStore.registerAndBootstrap({
+      user: authStore.user,
+      accessibleOutlets: authStore.accessibleOutlets,
+      defaultOutletId: authStore.defaultOutletId,
+      shift: shiftStore.currentShift,
+    });
+  }
 });
 
 // ==========================================
@@ -59,6 +101,10 @@ watch(
   ([status, usedGrace, isFinishing]) => {
     // If overtime, grace period is used, and not currently finishing the last transaction
     if (status === 'overtime' && usedGrace && !isFinishing && shiftStore.currentShift) {
+      if (offlineStore !== null && offlineStore.hasUnsyncedOutbox) {
+        offlineStore.openGuard('Tutup Shift');
+        return;
+      }
       isCloseShiftModalOpen.value = true; // FORCE OPEN MODAL!
     }
   },
@@ -77,7 +123,8 @@ const handleHandoverSuccessfully = async () => {
   await authStore.logout();
 };
 
-const handleHandoverFromLockScreen = () => {
+const handleHandoverFromLockScreen = (): void => {
+  if (!guardOutbox('Handover / Ganti Outlet')) return;
   isHandoverModalOpen.value = true;
 };
 </script>
@@ -158,6 +205,9 @@ const handleHandoverFromLockScreen = () => {
     <!-- ============================================ -->
     <div class="relative z-10 flex shrink-0 items-center gap-2 lg:gap-3">
 
+      <!-- Offline outbox connection status -->
+      <OfflineStatusWidget />
+
       <!-- Local Print Bridge status -->
       <div class="flex items-center gap-1 rounded-2xl border border-custom-border bg-white/60 p-1 shadow-sm">
         <button
@@ -208,7 +258,7 @@ const handleHandoverFromLockScreen = () => {
 
       <!-- Handover Button -->
       <button 
-        @click="isHandoverModalOpen = true" 
+        @click="openHandover" 
         :disabled="shiftStore.shiftStatus === 'overtime'" 
         aria-label="Handover shift"
         class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-info/10 border border-info/20 text-info hover:bg-info hover:text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -220,9 +270,24 @@ const handleHandoverFromLockScreen = () => {
         <span class="hidden sm:inline text-sm font-bold">Handover</span>
       </button>
 
+      <!-- Logout Button -->
+      <button
+        type="button"
+        data-testid="pos-logout-btn"
+        aria-label="Logout"
+        class="flex items-center gap-2 rounded-2xl border border-error/30 bg-error/10 px-3 py-3 text-error shadow-sm transition-colors hover:bg-error hover:text-white"
+        title="Logout"
+        @click="authStore.logout()"
+      >
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+        </svg>
+        <span class="hidden xl:inline text-sm font-bold">Logout</span>
+      </button>
+
       <!-- End Shift Button -->
       <button 
-        @click="isCloseShiftModalOpen = true" 
+        @click="openCloseShift" 
         aria-label="End shift"
         class="px-4 lg:px-5 py-3 bg-warning/80 border border-warning backdrop-blur-md text-surface font-semibold shadow-sm hover:bg-warning transition-colors flex items-center gap-2 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
