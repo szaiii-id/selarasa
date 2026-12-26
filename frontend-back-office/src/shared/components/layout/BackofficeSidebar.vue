@@ -346,6 +346,28 @@ const { count: lowStockCount } = useLowStockAlert();
       </template>
     </SidebarNavLink>
 
+    <SidebarNavLink
+      v-if="canManageOutletSettings"
+      to="/settings/kds"
+      label="KDS"
+    >
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="4" width="18" height="14" rx="2" />
+          <path d="M8 21h8M12 18v3M7 9h3M7 13h6" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
     <!-- ========================================== -->
     <!-- MENU CATALOG                               -->
     <!-- ========================================== -->

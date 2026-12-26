@@ -53,6 +53,7 @@ defineEmits<{
         <option value="manager">Manager</option>
         <option value="inventory">Inventory</option>
         <option value="cashier">Cashier</option>
+        <option value="kitchen">Kitchen</option>
       </select>
 
       <!-- Status Filter -->

@@ -20,14 +20,15 @@ Dokumen pendalaman:
 
 ## Peran & Hak Akses
 
-Empat role aplikasi (`App\Enums\Role`):
+Lima role aplikasi (`App\Enums\Role`):
 
 | Role | Area | Ringkasan akses |
 |---|---|---|
 | `admin` | POS + Back Office | Akses penuh. Hanya admin yang dapat membuat/mengubah master outlet, assignment outlet user, mengubah setting pembayaran/gateway, mengelola tarif MDR, import settlement, resolve intent `captured_unsettled`, dan resolve refund manual. |
-| `manager` | POS + Back Office | Operasional dan laporan: monitoring user/shift/order, void, dining/Open Bill, katalog, refund request, laporan finansial, serta membaca setting outlet/pembayaran (read-only pada area yang digerakkan policy). |
+| `manager` | POS + Back Office | Operasional dan laporan: monitoring user/shift/order, void, dining/Open Bill, katalog, refund request, laporan finansial, mengelola stasiun/routing KDS, serta membaca setting outlet/pembayaran (read-only pada area yang digerakkan policy). |
 | `inventory` | Back Office | Operasional gudang: kategori bahan, bahan baku, satuan/konversi, mutasi stok, **Stock Opname** (hitungan fisik + submit), **Transfer Stok** in-transit (Qty-only), pengajuan biaya, serta laporan inventory & konsolidasi stok **Qty-only** (termasuk Variansi BOM tanpa nilai/HPP). Akses baca katalog/resep. Tidak dapat mengakses order, shift, dining, pembayaran, laporan finansial, setting outlet, atau POS. |
-| `cashier` | POS saja | Buka/tutup/handover shift, katalog, checkout, Open Bill, split bill, QRIS dinamis/manual. Operasi sensitif membutuhkan PIN supervisor. Ditolak dari Back Office. |
+| `cashier` | POS saja | Buka/tutup/handover shift, katalog, checkout, Open Bill, split bill, QRIS dinamis/manual. Operasi sensitif membutuhkan PIN supervisor. Dapat membuka `/kds` read-only. Ditolak dari Back Office. |
+| `kitchen` | POS kiosk KDS | Login POS langsung diarahkan ke `/kds` (tanpa shift kasir): memantau tiket per stasiun/Expo, mengubah status item, bump/recall, dan menerima void. Tidak dapat mengakses order/checkout POS maupun Back Office. |
 
 RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyembunyikan menu/route. User non-admin wajib memiliki assignment outlet aktif di `user_outlets`.
 
@@ -43,6 +44,7 @@ RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyemb
 - Meja & Open Bill: area/meja, draft item, fire per round, void, pindah meja/pindah grup, merge, split bill flat-group (split bersarang, partial-qty dengan stepper `Qty Split`, bagi rata 2–20 bagian dengan preview & PIN untuk bill tercetak), print proforma, cancel, settle per bagian ke order + `SALE_OUT`; laporan produk/BOM menghitung split rata sekali dari item induk.
 - QRIS: mode `manual_static`, `dynamic_gateway`, `both`; menampilkan QR, countdown, polling status 3 detik, status eksplisit termasuk `captured_unsettled`.
 - Cetak thermal: auto-print struk, KOT per ronde, bill sementara (proforma), void item, dan Z-Report (blind-close aman kasir) lewat print bridge lokal (`127.0.0.1:9199`) dengan header `X-Bridge-Token`; fallback WebUSB untuk printer USB dan fallback cetak browser bila bridge gagal. Indikator status bridge di topbar, pengaturan lokal (URL/token/fallback), toast gagal dengan Coba Lagi / Cetak via Browser, serta Print Center berisi riwayat sesi, **Virtual Receipt Preview**, cetak ulang dan buka laci dengan alasan + PIN supervisor untuk kasir.
+- KDS kiosk (`/kds`, layout terpisah `KdsLayout`): papan tiket per stasiun/Semua stasiun, tampilan **Expo** per grup bill/order dengan Bump Semua, tab **Aktif/Riwayat** dengan Recall dalam recall window, waktu berjalan + warna SLA warning/overdue, **All-Day Count** (`new` + `in_progress` aktif saja), Terima Void untuk item yang dibatalkan, suara notifikasi (WebAudio), dan Screen Wake Lock. Payload KDS bebas nominal (tanpa harga/total/pajak/biaya); cashier hanya bisa membaca. Login kitchen diarahkan langsung ke `/kds` tanpa shift.
 
 ### Back Office (`frontend-back-office`)
 
@@ -57,6 +59,7 @@ RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyemb
 - Laporan Konsolidasi (`/reports/consolidated`, admin/manager/inventory): filter rentang tanggal (maks. 92 hari), multi-outlet, `tz_mode` lokal per outlet atau satu zona referensi, dan `include_inactive` (admin). Tab **Penjualan** (admin/manager) menampilkan KPI, tren harian, perbandingan outlet + zona/jendela UTC, dan ekspor CSV; tab **Stok & In-Transit** (ketiga role; Qty-only untuk inventory) menampilkan KPI stok, tabel per outlet, transfer aktif in-transit, dan `total_company_inventory_value` khusus admin/manager.
 - Pengaturan Outlet (`/settings/outlet?tab=katalog|rekonsiliasi|pembayaran|dining`): admin editable, manager read-only, inventory tidak punya akses; outlet nonaktif memaksa read-only.
 - Pengaturan Printer (`/settings/printers?tab=printer|routing|riwayat`): admin editable, manager read-only, inventory tidak punya akses; outlet nonaktif memaksa read-only. Tab **Printer** (jaringan TCP 9100 atau USB path, chars/line 32/42/48, dukungan laci kas, test print), **Routing Stasiun** (dokumen struk/KOT/proforma/void/Z-Report ke printer, KOT opsional per kategori produk), dan **Riwayat Cetak** (filter dokumen/status/referensi, event audit job, **Virtual Receipt Preview**, cetak ulang dan buka laci dengan alasan).
+- Pengaturan KDS (`/settings/kds`, admin/manager, inventory tidak punya akses): stasiun Kitchen/Bar/Checker dengan SLA warning/overdue/recall, suara, default per role, printer thermal terhubung (aktif & satu per outlet; checker tidak boleh terhubung), nonaktifkan stasiun dengan konfirmasi lepas routing bila masih dipakai, serta editor **Routing Override** per kategori/produk (disimpan atomik via `PUT /backoffice/kds/routes`). Outlet nonaktif memaksa read-only.
 - Inventory: kategori, bahan baku (WAC/yield/min stock), satuan & konversi, mutasi stok immutable, **Stock Opname** (`/inventory/opnames`: draft → in_progress → submitted → posted/cancelled, blind count, refresh snapshot, approve atomik `MANUAL_ADJUST`), **Transfer Stok** (`/inventory/transfers`, `/inventory/transfers/:id`: draft → in_transit → received/cancelled, kirim/terima sebagian, selisih + alasan/penyelesaian, pembatalan, riwayat event; nilai Rp disembunyikan untuk inventory), pengajuan biaya + approval.
 - Katalog: kategori produk, produk/varian/gambar, modifier group/option/rule/simulasi, resep/BOM + revisi append-only, sales channel & matriks harga per channel, bulk pricing.
 

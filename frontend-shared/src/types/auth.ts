@@ -1,7 +1,7 @@
 /**
  * Available user roles in the system.
  */
-export type UserRole = 'admin' | 'manager' | 'inventory' | 'cashier';
+export type UserRole = 'admin' | 'manager' | 'inventory' | 'cashier' | 'kitchen';
 
 /**
  * Credentials submitted to the login endpoint.

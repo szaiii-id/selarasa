@@ -34,6 +34,8 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockOpnameController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockTransferController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
+use App\Http\Controllers\Api\V1\BackOffice\Kds\StationController as BackOfficeKdsStationController;
+use App\Http\Controllers\Api\V1\BackOffice\Kds\StationRouteController as BackOfficeKdsRouteController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
@@ -54,6 +56,7 @@ use App\Http\Controllers\Api\V1\Pos\Auth\LoginController as PosLoginController;
 use App\Http\Controllers\Api\V1\Pos\Auth\VerifyPinController;
 use App\Http\Controllers\Api\V1\Pos\Catalog\PosCatalogController;
 use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
+use App\Http\Controllers\Api\V1\Pos\Kds\KdsController as PosKdsController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
 use App\Http\Controllers\Api\V1\Pos\Payment\PaymentIntentController;
 use App\Http\Controllers\Api\V1\Pos\Printing\PrintingController as PosPrintingController;
@@ -313,6 +316,23 @@ Route::prefix('v1')->group(function () {
                     Route::get('/{id}', [BackOfficePrintJobController::class, 'show'])->whereNumber('id')->name('show');
                     Route::post('/{id}/reprint', [BackOfficePrintJobController::class, 'reprint'])->whereNumber('id')->middleware('role:admin')->name('reprint');
                     Route::post('/{id}/open-drawer', [BackOfficePrintJobController::class, 'openDrawer'])->whereNumber('id')->middleware('role:admin')->name('open-drawer');
+                });
+
+                // ==========================================
+                // KDS STATION & ROUTING SETTINGS (PRD-SR-KDS-001)
+                // ==========================================
+                Route::prefix('kds')->name('api.v1.backoffice.kds.')->group(function () {
+                    Route::prefix('stations')->name('stations.')->group(function () {
+                        Route::get('/', [BackOfficeKdsStationController::class, 'index'])->name('index');
+                        Route::post('/', [BackOfficeKdsStationController::class, 'store'])->name('store');
+                        Route::put('/{id}', [BackOfficeKdsStationController::class, 'update'])->whereNumber('id')->name('update');
+                        Route::delete('/{id}', [BackOfficeKdsStationController::class, 'destroy'])->whereNumber('id')->name('destroy');
+                    });
+
+                    Route::prefix('routes')->name('routes.')->group(function () {
+                        Route::get('/', [BackOfficeKdsRouteController::class, 'index'])->name('index');
+                        Route::put('/', [BackOfficeKdsRouteController::class, 'update'])->name('update');
+                    });
                 });
 
                 // ==========================================
@@ -835,6 +855,33 @@ Route::prefix('v1')->group(function () {
             Route::get('/active-cashiers', [UserController::class, 'getActiveCashiers'])
                 ->name('api.v1.pos.active-cashiers');
 
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | 4b. POS KDS DISPLAY ROUTES (PRD-SR-KDS-001)
+    |--------------------------------------------------------------------------
+    | Deliberately outside `pos.shift` so the kitchen role can display tickets
+    | without a cashier shift. All GETs are read-only for cashier; mutations
+    | are limited to admin/manager/kitchen.
+    */
+    Route::middleware(['auth:sanctum', 'active', 'throttle:api', 'role:admin,manager,kitchen,cashier', 'outlet.context'])
+        ->prefix('pos/kds')
+        ->name('api.v1.pos.kds.')
+        ->group(function () {
+            Route::get('/stations', [PosKdsController::class, 'stations'])->name('stations');
+            Route::get('/tickets', [PosKdsController::class, 'tickets'])->name('tickets');
+            Route::get('/expo', [PosKdsController::class, 'expo'])->name('expo');
+
+            Route::middleware('role:admin,manager,kitchen')->group(function () {
+                Route::post('/tickets/{ticket}/items/{item}/status', [PosKdsController::class, 'itemStatus'])
+                    ->whereNumber('ticket')->whereNumber('item')->name('tickets.items.status');
+                Route::post('/tickets/{ticket}/status', [PosKdsController::class, 'ticketStatus'])
+                    ->whereNumber('ticket')->name('tickets.status');
+                Route::post('/tickets/{ticket}/items/{item}/ack-void', [PosKdsController::class, 'ackVoid'])
+                    ->whereNumber('ticket')->whereNumber('item')->name('tickets.items.ack-void');
+                Route::post('/expo/bump-group', [PosKdsController::class, 'bumpGroup'])->name('expo.bump-group');
+            });
         });
 
 });

@@ -20,7 +20,7 @@ const showPassword = ref(false);
 const handleLogin = async () => {
   const success = await authStore.login(form.value);
   if (success) {
-    router.replace('/home');
+    router.replace(authStore.user?.role === 'kitchen' ? '/kds' : '/home');
   }
 };
 </script>

@@ -288,7 +288,9 @@ function orderRaceRunTwo(array $fixtures): array
  */
 function orderRaceCleanup(array $fixtures): void
 {
-    DB::transaction(function () use ($fixtures): void {
+    $productCategoryId = (int) $fixtures['product']->category_id;
+
+    DB::transaction(function () use ($fixtures, $productCategoryId): void {
         // Order tables reject DELETE via trigger; connect as a replica just
         // for the cleanup of committed test fixtures.
         DB::statement('SET LOCAL session_replication_role = replica');
@@ -309,6 +311,7 @@ function orderRaceCleanup(array $fixtures): void
         DB::table('outlet_product_variants')->where('product_variant_id', $fixtures['variant']->id)->delete();
         DB::table('product_variants')->where('id', $fixtures['variant']->id)->delete();
         DB::table('products')->where('id', $fixtures['product']->id)->delete();
+        DB::table('product_categories')->where('id', $productCategoryId)->delete();
         DB::table('outlet_sales_channels')->where('id', $fixtures['channelConfig']->id)->delete();
         DB::table('sales_channels')->where('id', $fixtures['channel']->id)->delete();
         DB::table('cashier_shifts')->where('id', $fixtures['cashierShift']->id)->delete();

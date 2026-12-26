@@ -15,6 +15,7 @@ use App\Models\OrderVoid;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\Kds\KdsTicketService;
 use App\Support\IdempotencyKey;
 use App\Support\OrderStockReference;
 use App\Support\RequestFingerprint;
@@ -36,6 +37,7 @@ final class OrderVoidService
 {
     public function __construct(
         private readonly InventoryService $inventory,
+        private readonly KdsTicketService $kds,
     ) {}
 
     public function void(
@@ -136,6 +138,8 @@ final class OrderVoidService
                     'reason' => $reason,
                     'expected_version' => $expectedVersion,
                 ]);
+
+                $this->kds->markDirectOrderVoided($locked, $reason, $actor);
 
                 return new VoidOrderResult($this->loadOrder($locked->refresh()), replayed: false);
             });

@@ -41,6 +41,7 @@ use App\Services\Dining\EqualSplitAllocationService;
 use App\Services\Dining\OpenBillConflictException;
 use App\Services\Dining\OpenBillGroupService;
 use App\Services\Dining\OpenBillSettleService;
+use App\Services\Kds\KdsTicketService;
 use App\Services\Order\OrderCheckoutService;
 use App\Services\Order\OrderLineCostResolver;
 use App\Services\Shift\ShiftOvertimeGuard;
@@ -69,6 +70,7 @@ final class PaymentIntentSettlementService
         private readonly ShiftOvertimeGuard $overtime,
         private readonly PaymentIntentSnapshotService $snapshots,
         private readonly EqualSplitAllocationService $equalSplit,
+        private readonly KdsTicketService $kds,
     ) {}
 
     public function settleCapturedIntent(int $intentId, ?int $dispatchId = null): PaymentSettlementOutcome
@@ -487,6 +489,7 @@ final class PaymentIntentSettlementService
             $this->groups->closeIfNoOpenBills((int) $openBill->split_group_id);
         } else {
             $this->checkout->deductPreparedStock($built['prepared_items'], $order, $outlet, $actor);
+            $this->kds->createTicketsForDirectOrder($order, $actor);
         }
 
         $intent->status = PaymentIntent::STATUS_SETTLED;

@@ -23,6 +23,7 @@ class LoginController extends Controller
         Role::Admin,
         Role::Manager,
         Role::Cashier,
+        Role::Kitchen,
     ];
 
     /**

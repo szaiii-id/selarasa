@@ -60,6 +60,7 @@ const availableRoles = computed(() => {
     { value: 'manager', label: 'Manager' },
     { value: 'inventory', label: 'Inventory' },
     { value: 'cashier', label: 'Cashier' },
+    { value: 'kitchen', label: 'Kitchen' },
   ];
   if (authStore.user?.role === 'admin') {
     roles.unshift({ value: 'admin', label: 'Admin' });

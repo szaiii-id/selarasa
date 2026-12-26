@@ -45,6 +45,11 @@ class UserSeeder extends Seeder
                 'username' => Role::Cashier->value,
                 'role' => Role::Cashier,
             ],
+            [
+                'name' => 'Kitchen SelaRasa',
+                'username' => Role::Kitchen->value,
+                'role' => Role::Kitchen,
+            ],
         ];
 
         foreach ($users as $userData) {

@@ -12,18 +12,26 @@ describe('Role enum', function () {
         expect(Role::Admin->value)->toBe('admin')
             ->and(Role::Manager->value)->toBe('manager')
             ->and(Role::Inventory->value)->toBe('inventory')
-            ->and(Role::Cashier->value)->toBe('cashier');
+            ->and(Role::Cashier->value)->toBe('cashier')
+            ->and(Role::Kitchen->value)->toBe('kitchen');
     });
 
     it('returns all values', function () {
-        expect(Role::values())->toBe([Role::Admin->value, Role::Manager->value, Role::Inventory->value, Role::Cashier->value]);
+        expect(Role::values())->toBe([
+            Role::Admin->value,
+            Role::Manager->value,
+            Role::Inventory->value,
+            Role::Cashier->value,
+            Role::Kitchen->value,
+        ]);
     });
 
     it('identifies back office roles', function () {
         expect(Role::Admin->isBackOffice())->toBeTrue()
             ->and(Role::Manager->isBackOffice())->toBeTrue()
             ->and(Role::Inventory->isBackOffice())->toBeTrue()
-            ->and(Role::Cashier->isBackOffice())->toBeFalse();
+            ->and(Role::Cashier->isBackOffice())->toBeFalse()
+            ->and(Role::Kitchen->isBackOffice())->toBeFalse();
     });
 });
 
