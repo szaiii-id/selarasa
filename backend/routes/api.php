@@ -46,9 +46,12 @@ use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
 use App\Http\Controllers\Api\V1\BackOffice\Printing\PrinterController as BackOfficePrinterController;
 use App\Http\Controllers\Api\V1\BackOffice\Printing\PrintJobController as BackOfficePrintJobController;
 use App\Http\Controllers\Api\V1\BackOffice\Printing\StationRouteController as BackOfficeStationRouteController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\ApAgingController;
 use App\Http\Controllers\Api\V1\BackOffice\Purchasing\GoodsReceiptController;
 use App\Http\Controllers\Api\V1\BackOffice\Purchasing\PurchaseOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Purchasing\SupplierController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\SupplierInvoiceController;
+use App\Http\Controllers\Api\V1\BackOffice\Purchasing\SupplierPaymentController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ConsolidatedReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
@@ -486,6 +489,27 @@ Route::prefix('v1')->group(function () {
                         Route::post('/{id}/issue', [PurchaseOrderController::class, 'issue'])->whereNumber('id')->name('issue');
                         Route::post('/{id}/cancel', [PurchaseOrderController::class, 'cancel'])->whereNumber('id')->name('cancel');
                         Route::post('/{id}/short-close', [PurchaseOrderController::class, 'shortClose'])->whereNumber('id')->name('short-close');
+                    });
+
+                    Route::prefix('invoices')->name('invoices.')->group(function () {
+                        Route::get('/', [SupplierInvoiceController::class, 'index'])->name('index');
+                        Route::post('/', [SupplierInvoiceController::class, 'store'])->name('store');
+                        Route::get('/export', [SupplierInvoiceController::class, 'export'])->middleware('throttle:report-export')->name('export');
+                        Route::get('/{id}', [SupplierInvoiceController::class, 'show'])->whereNumber('id')->name('show');
+                        Route::post('/{id}/void', [SupplierInvoiceController::class, 'void'])->whereNumber('id')->name('void');
+                        Route::post('/{invoiceId}/payments', [SupplierPaymentController::class, 'store'])->whereNumber('invoiceId')->name('payments.store');
+                    });
+
+                    Route::prefix('payments')->name('payments.')->group(function () {
+                        Route::get('/', [SupplierPaymentController::class, 'index'])->name('index');
+                        Route::post('/', [SupplierPaymentController::class, 'store'])->name('store');
+                        Route::get('/{id}', [SupplierPaymentController::class, 'show'])->whereNumber('id')->name('show');
+                        Route::post('/{id}/void', [SupplierPaymentController::class, 'void'])->whereNumber('id')->name('void');
+                    });
+
+                    Route::prefix('ap-aging')->name('ap-aging.')->group(function () {
+                        Route::get('/', [ApAgingController::class, 'index'])->name('index');
+                        Route::get('/export', [ApAgingController::class, 'export'])->middleware('throttle:report-export')->name('export');
                     });
                 });
 
