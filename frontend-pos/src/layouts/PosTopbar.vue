@@ -89,7 +89,7 @@ const handleHandoverFromLockScreen = () => {
     <!-- ============================================ -->
     <!-- LEFT: BrandLogo + Shift Info                 -->
     <!-- ============================================ -->
-    <div class="flex items-center gap-3 lg:gap-5 min-w-0">
+    <div class="flex min-w-0 flex-1 items-center gap-3 overflow-hidden lg:gap-5">
       
       <!-- BrandLogo - Implementation like in StartShift -->
       <div class="flex items-center shrink-0">
@@ -119,7 +119,7 @@ const handleHandoverFromLockScreen = () => {
         </div>
         
         <!-- Shift Schedule (Shift Name + Start - End Time) -->
-        <div class="hidden lg:flex items-center gap-2 px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
+        <div class="hidden xl:flex items-center gap-2 px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
           <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
@@ -132,7 +132,7 @@ const handleHandoverFromLockScreen = () => {
         </div>
         
         <!-- Time Remaining (Remaining Shift Time) -->
-        <div class="hidden xl:flex items-center gap-2 px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
+        <div class="hidden 2xl:flex items-center gap-2 px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
           <svg class="w-4 h-4 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
@@ -156,7 +156,7 @@ const handleHandoverFromLockScreen = () => {
     <!-- ============================================ -->
     <!-- RIGHT: Action Buttons                        -->
     <!-- ============================================ -->
-    <div class="flex items-center gap-2 lg:gap-3 shrink-0">
+    <div class="relative z-10 flex shrink-0 items-center gap-2 lg:gap-3">
 
       <!-- Local Print Bridge status -->
       <div class="flex items-center gap-1 rounded-2xl border border-custom-border bg-white/60 p-1 shadow-sm">
@@ -176,7 +176,7 @@ const handleHandoverFromLockScreen = () => {
               'bg-warning': printingStore.bridgeStatus === 'unknown',
             }"
           ></span>
-          <span class="hidden sm:inline">Printer</span>
+          <span class="hidden xl:inline">Printer</span>
         </button>
         <button
           type="button"
