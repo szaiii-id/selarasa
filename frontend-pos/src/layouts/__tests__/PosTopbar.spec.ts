@@ -24,6 +24,40 @@ vi.mock('@/shared/composables/useIdleTimeout', () => ({
   useIdleTimeout: vi.fn(),
 }));
 
+// Mock printing stores/services (topbar hosts bridge status and modals)
+vi.mock('@/features/printing/stores/printingStore', () => ({
+  usePrintingStore: () => ({
+    bridgeStatus: 'unknown',
+    recentJobs: [],
+    failures: [],
+    loadConfig: vi.fn(),
+    updateRecentJob: vi.fn(),
+    addFailure: vi.fn(),
+    removeFailure: vi.fn(),
+    removeFailureForJob: vi.fn(),
+    setBridgeStatus: vi.fn(),
+  }),
+}));
+vi.mock('@/features/printing/stores/printSettingsStore', () => ({
+  usePrintSettingsStore: () => ({
+    enabled: true,
+    bridgeUrl: 'http://127.0.0.1:9199',
+    bridgeToken: '',
+    browserFallback: true,
+    normalizedBridgeUrl: () => 'http://127.0.0.1:9199',
+    save: vi.fn(),
+  }),
+}));
+vi.mock('@/features/printing/services/printService', () => ({
+  usePrintService: () => ({
+    checkBridge: vi.fn().mockResolvedValue(true),
+    retryJob: vi.fn(),
+    fallbackJob: vi.fn(),
+    reprintJob: vi.fn(),
+    openDrawerForJob: vi.fn(),
+  }),
+}));
+
 // Mock child components
 vi.mock('@/features/shift/components/CloseShift.vue', () => ({
   default: {

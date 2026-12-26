@@ -24,6 +24,13 @@ vi.mock('@/features/shift/composables/usePinKeyboard', () => ({
   usePinKeyboard: vi.fn(),
 }));
 
+// Mock print service (Z-report auto print)
+vi.mock('@/features/printing/services/printService', () => ({
+  usePrintService: () => ({
+    printDocument: vi.fn().mockResolvedValue([]),
+  }),
+}));
+
 // Mock useCurrencyInput - Menggunakan computed dari vue
 vi.mock('@/features/shift/composables/useCurrencyInput', () => ({
   useCurrencyInput: vi.fn((getValue: () => number | null | undefined, setValue: (val: number) => void) => {

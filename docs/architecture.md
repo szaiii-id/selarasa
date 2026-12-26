@@ -8,8 +8,9 @@ Dokumen ini merangkum alur utama yang perlu dipahami sebelum mengubah kode atau 
 Browser POS (5173) ─┐
                     ├─ HTTPS + cookie sesi Sanctum ──> Laravel API (8000) ──> PostgreSQL (via PgBouncer)
 Browser BO  (5174) ─┘                                      │
-                                                           ├─ Redis (cache, rate limiter, lock scheduler)
-                                                           └─ Midtrans Core API / Sandbox (HTTP keluar)
+                    │                                      ├─ Redis (cache, rate limiter, lock scheduler)
+                    └─ HTTP lokal + X-Bridge-Token ──> print-bridge (127.0.0.1:9199) ──> printer TCP 9100 / USB
+                                                                                  └─ Midtrans Core API / Sandbox (HTTP keluar)
 ```
 
 - Backend berada di `backend/app` dengan layering **Controller → Service → Repository**; binding repository ada di `RepositoryServiceProvider`.
@@ -128,3 +129,20 @@ Dispatch memakai `WacCalculationService` kind `out` dari WAC sumber dan menyimpa
   - Penjualan (admin/manager): agregasi `orders` completed per jendela outlet, tanpa merata-ratakan rasio; `aov_total = Σgrand_total / Σcompleted_order_count`, `gross_margin_pct = (Σcosted_net_proceeds − Σcosted_total_hpp) / Σcosted_net_proceeds`, sementara `uncosted_order_count`/`unvalued_order_count` dipisah dari margin. Tren harian dibucket ulang ke zona masing-masing outlet (atau zona referensi).
   - Stok & In-Transit (admin/manager/inventory): qty saldo `outlet_ingredients` saat ini + mutasi periode (termasuk `transfer_*_qty`) + daftar transfer `in_transit` aktif. Untuk admin/manager, `total_company_inventory_value = Σoutlet_inventory_value + in_transit_value`; item in-transit tanpa nilai ditandai `unvalued` dan tidak dianggap Rp 0 (nilai agregat NULL bila semua tidak bernilai). Proyeksi inventory Qty-only menghapus semua key nilai/biaya/unvalued dari JSON maupun CSV.
   - Export CSV memakai `CsvExportService` (batas 10.000 baris, throttle `report-export`, formula guard pada kolom teks `outlet_code`/`outlet_name`/`timezone`).
+
+## 8. Thermal Printing & Local Print Bridge (`PRD-SR-PRT-001`)
+
+### Data & layering
+
+- Tabel: `outlet_printers` (koneksi `network` host/port atau `usb` device path, `chars_per_line` 32/42/48, `supports_cash_drawer`, versi optimistik per outlet), `print_station_routes` (jenis dokumen `receipt|kot|proforma|void|shift_report`, `station_key`, printer tujuan, `product_category_id` hanya untuk KOT; KOT per kategori unik dan route kategori-null unik per `(document_type, station_key)`), `print_jobs` (snapshot printer/stasiun/referensi, `batch_id`, `copy_number`, `is_reprint`, `source_job_id`, `content_base64` + `sha256` + `byte_length`, status `pending|printed|failed`, attempts/error), serta `print_job_events` append-only (trigger menolak UPDATE/DELETE).
+- `App\Services\Printing\`: `EscPosEncoder` (init `ESC @`, sanitasi ASCII ketat, wrap ≤ `chars_per_line`, kolom kanan prioritas pada baris panjang, `ESC p` hanya untuk salinan pertama struk/buka laci, banner reprint atas-bawah), `PrintDocumentBuilder` (struk, KOT hanya ronde fired baru tanpa harga, proforma, void, Z-Report blind-close aman kasir, equal-split `BAGIAN i/N`), `PrintJobService` (routing, idempotensi, reprint, buka laci, PIN supervisor untuk aksi kasir).
+- API BO (`/api/v1/backoffice`, `outlet.context`): `printers` GET/POST/PUT/DELETE + `POST /printers/{id}/test-print` (mutasi admin-only), `print-station-routes` GET/POST/PUT/DELETE, `print-jobs` GET list/show + `POST /{id}/reprint` + `POST /{id}/open-drawer`. Respons daftar/detail BO tidak menyertakan `content_base64`; aksi reprint/open-drawer mengembalikan job baru berisi `content_base64` + `preview`.
+- API POS (`/api/v1/pos`, `pos.shift`): `GET /printing/config` (`pos-catalog`), `POST /printing/open-drawer` (`pin-verification`), `POST /print-jobs` (idempoten per `Idempotency-Key`, membuat satu job per printer tujuan; replay `Idempotent-Replay: true`), `POST /print-jobs/{id}/result`, `POST /print-jobs/{id}/reprint`, `POST /print-jobs/{id}/open-drawer`. Tipe `receipt` wajib `order_id`; `kot`/`proforma` wajib `open_bill_id` (KOT opsional `round_no`); `void` wajib `order_id` atau `open_bill_item_id`; `shift_report` wajib `shift_id` (authorize `viewZReport`). Reprint/buka laci wajib `reason` 5–255; kasir wajib PIN supervisor untuk buka laci dan untuk reprint bila `require_pin_for_reprint` aktif.
+- Semua route dicerminkan di `routes/api_testing.php`; `backend/openapi.json` di-generate ulang via Scramble.
+
+### Local bridge contract
+
+- `tools/print-bridge/` adalah daemon Go stdlib-only, bind default `127.0.0.1:9199`; token wajib (`--token` / `PRINT_BRIDGE_TOKEN`). `POST /print` menerima body mentah ESC/POS (maks. 256 KB) dengan header `X-Bridge-Token` (atau `Authorization: Bearer`), `X-Job-Id` (dedupe LRU 5 menit), `X-Printer-Connection` (`network` default / `usb`), `X-Printer-Host`, `X-Printer-Port` (default 9100), `X-Printer-Usb-Path`.
+- Keamanan: target jaringan hanya RFC1918/ULA (loopback butuh `--allow-loopback`), path USB dibatasi `/dev/` (override testing `--allow-any-usb-path`), CORS origin eksplisit (bukan wildcard) + preflight Private Network Access. `GET /health` publik untuk indikator POS; `GET /mock/printers` dan `POST /mock/printers/{port}/fault` (token) untuk mock printer `--mock-printer` di `9101/9102/9103` yang men-decode ESC/POS dan mensimulasikan `offline`/`paper_out`.
+- POS `PrintService` membuat job backend lalu mengirim byte ke bridge tanpa memblokir alur kasir. Kegagalan bridge menghasilkan toast dengan Coba Lagi / fallback (WebUSB untuk printer USB bila tersedia, lalu cetak preview via browser). Status/report `printed|failed` dikirim balik ke `POST /print-jobs/{id}/result`. Pengaturan lokal (URL default `http://127.0.0.1:9199`, token, aktif/nonaktif, fallback browser) disimpan di localStorage; Print Center menampilkan riwayat sesi dan `PrintReceiptPreview` bersama di `frontend-shared`.
+- Auto-print hooks POS: settle (receipt), fire KOT per ronde, proforma, void item, dan penutupan shift (Z-Report). UI BO `/settings/printers?tab=printer|routing|riwayat` memakai pola tab kanonik + remount per outlet + read-only manager/outlet nonaktif.

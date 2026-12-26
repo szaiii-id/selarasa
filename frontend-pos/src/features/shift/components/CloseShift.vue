@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { paymentIntentApi } from '@/features/payment/api/paymentIntentApi';
+import { usePrintService } from '@/features/printing/services/printService';
 import type { CloseShiftPayload } from '@/features/shift/types/shift';
 import type { PendingShiftPaymentIntent } from '@shared/types/payment';
 import ShiftPin from '@/features/shift/components/ShiftPin.vue';
@@ -179,6 +180,10 @@ const handleCloseShift = async (): Promise<void> => {
 
   if (success && shiftStore.lastZReport) {
     currentStep.value = 3;
+    usePrintService().printDocument({
+      document_type: 'shift_report',
+      shift_id: shiftStore.lastZReport.shift_id,
+    }).catch(() => undefined);
     return;
   }
 

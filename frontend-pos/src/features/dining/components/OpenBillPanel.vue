@@ -21,6 +21,7 @@ const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'kot', ticket: OpenBillKotTicket): void;
   (e: 'proforma'): void;
+  (e: 'voided', itemId: number): void;
   (e: 'settle', billId: number): void;
 }>();
 
@@ -299,12 +300,14 @@ const fire = async (): Promise<void> => {
 
 const submitVoid = async (): Promise<void> => {
   if (voidingItemId.value === null || hasActivePaymentIntent.value) return;
+  const itemId = voidingItemId.value;
 
-  if (await diningStore.voidItem(voidingItemId.value, voidReason.value.trim(), approval.value)) {
+  if (await diningStore.voidItem(itemId, voidReason.value.trim(), approval.value)) {
     voidingItemId.value = null;
     voidReason.value = '';
     approvalUsername.value = '';
     approvalPin.value = '';
+    emit('voided', itemId);
   }
 };
 

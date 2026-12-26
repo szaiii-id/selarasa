@@ -8,6 +8,7 @@ import KitchenOrderTicket from '@/features/dining/components/KitchenOrderTicket.
 import ProformaBillReceipt from '@/features/dining/components/ProformaBillReceipt.vue';
 import CheckoutDrawer from '@/features/order/components/CheckoutDrawer.vue';
 import OrderReceipt from '@/features/order/components/OrderReceipt.vue';
+import { usePrintService } from '@/features/printing/services/printService';
 import { formatRupiah, toMinorUnits } from '@shared/utils/money';
 import type { DiningTableActiveBill, DiningTableSummary, OpenBillKotTicket } from '@shared/types/dining';
 import type { PosOrder } from '@shared/types/order';
@@ -15,6 +16,7 @@ import type { PosOrder } from '@shared/types/order';
 const router = useRouter();
 const diningStore = useDiningStore();
 const catalogStore = useCatalogStore();
+const printService = usePrintService();
 
 const activeAreaId = ref<number | null>(null);
 const channelId = ref<number | null>(null);
@@ -120,10 +122,26 @@ const closePanel = (): void => {
 
 const showKot = (ticket: OpenBillKotTicket): void => {
   kotTicket.value = ticket;
+  const bill = activeBill.value;
+  if (bill) {
+    void printService.printDocument({
+      document_type: 'kot',
+      open_bill_id: bill.id,
+      round_no: ticket.round_no,
+    });
+  }
 };
 
 const showProformaReceipt = (): void => {
   showProforma.value = true;
+  const bill = activeBill.value;
+  if (bill) {
+    void printService.printDocument({ document_type: 'proforma', open_bill_id: bill.id });
+  }
+};
+
+const handleVoided = (itemId: number): void => {
+  void printService.printDocument({ document_type: 'void', open_bill_item_id: itemId });
 };
 
 const pay = (billId: number): void => {
@@ -150,6 +168,9 @@ const onPaid = (order: PosOrder): void => {
   isPanelOpen.value = false;
   receiptOrder.value = order;
   isReceiptOpen.value = true;
+  if (order.id) {
+    void printService.printDocument({ document_type: 'receipt', order_id: order.id });
+  }
   void diningStore.loadAreas();
 };
 
@@ -307,6 +328,7 @@ const print = (): void => window.print();
       @close="closePanel"
       @kot="showKot"
       @proforma="showProformaReceipt"
+      @voided="handleVoided"
       @settle="pay"
     />
 
