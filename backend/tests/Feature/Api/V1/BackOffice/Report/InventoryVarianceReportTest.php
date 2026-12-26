@@ -385,6 +385,11 @@ describe('inventory BOM variance report', function () {
     it('exports variance CSV with valuation for admin/manager and qty-only for inventory', function () {
         Sanctum::actingAs($this->admin);
 
+        $this->materialD->update([
+            'name' => '=1+1',
+            'sku' => '+2+2',
+        ]);
+
         $adminCsv = $this->getJson('/api/v1/backoffice/reports/inventory/export?type=variance&preset=custom&date_from=2026-12-24&date_to=2026-12-24')
             ->assertOk();
 
@@ -395,6 +400,12 @@ describe('inventory BOM variance report', function () {
         expect($adminBody)->toContain('theoretical_qty')
             ->and($adminBody)->toContain('variance_value')
             ->and($adminBody)->toContain('Bahan Variance A');
+
+        $injectedLine = collect(explode("\n", $adminBody))
+            ->first(fn (string $line): bool => str_contains($line, '=1+1'));
+        expect($injectedLine)->not->toBeNull()
+            ->and($injectedLine)->toContain("'=1+1")
+            ->and($injectedLine)->toContain("'+2+2");
 
         Sanctum::actingAs($this->inventory);
         $inventoryCsv = $this->getJson('/api/v1/backoffice/reports/inventory/export?type=variance&preset=custom&date_from=2026-12-24&date_to=2026-12-24')

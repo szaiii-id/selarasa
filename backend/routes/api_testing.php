@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentIntentBackOfficeContro
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
+use App\Http\Controllers\Api\V1\BackOffice\Report\ConsolidatedReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
@@ -508,6 +509,30 @@ Route::prefix('v1')->group(function () {
 
             });
 
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | 3b. CONSOLIDATED MULTI-OUTLET REPORTS (PRD-SR-MOU-002)
+    |--------------------------------------------------------------------------
+    | Deliberately outside `outlet.context`: cross-outlet reports must not be
+    | blocked by a missing or inactive X-Outlet-Id header.
+    */
+    Route::middleware(['auth:sanctum', 'active'])
+        ->prefix('backoffice/reports/consolidated')
+        ->name('test.v1.backoffice.reports.consolidated.')
+        ->group(function () {
+            Route::middleware('role:admin,manager')->group(function () {
+                Route::get('/sales', [ConsolidatedReportController::class, 'sales'])->name('sales');
+                Route::get('/sales/export', [ConsolidatedReportController::class, 'salesExport'])
+                    ->name('sales.export');
+            });
+
+            Route::middleware('role:admin,manager,inventory')->group(function () {
+                Route::get('/inventory', [ConsolidatedReportController::class, 'inventory'])->name('inventory');
+                Route::get('/inventory/export', [ConsolidatedReportController::class, 'inventoryExport'])
+                    ->name('inventory.export');
+            });
         });
 
     /*
