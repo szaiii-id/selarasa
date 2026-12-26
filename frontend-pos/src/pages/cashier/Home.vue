@@ -327,6 +327,15 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
         </button>
 
         <button
+          type="button"
+          data-testid="open-kds-btn"
+          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          @click="router.push({ name: 'Kds' })"
+        >
+          Layar Dapur
+        </button>
+
+        <button
           v-if="shiftStore.currentShift"
           type="button"
           class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"

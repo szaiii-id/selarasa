@@ -7,7 +7,7 @@ declare module 'vue-router' {
   interface RouteMeta {
     layout?: typeof AuthLayout;
     requiresAuth?: boolean;
-    allowedRoles?: ('admin' | 'manager' | 'inventory' | 'cashier')[];
+    allowedRoles?: ('admin' | 'manager' | 'inventory' | 'cashier' | 'kitchen')[];
   }
 }
 
@@ -48,6 +48,12 @@ const routes: RouteRecordRaw[] = [
         path: 'settings/printers',
         name: 'PrintersSettings',
         component: () => import('../pages/settings/PrintersSettingsPage.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
+        path: 'settings/kds',
+        name: 'KdsSettings',
+        component: () => import('../pages/settings/KdsSettingsPage.vue'),
         meta: { allowedRoles: ['admin', 'manager'] }
       },
       {

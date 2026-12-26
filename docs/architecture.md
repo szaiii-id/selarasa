@@ -20,7 +20,7 @@ Browser BO  (5174) ─┘                                      │
 ## 2. Autentikasi & Otorisasi
 
 - Autentikasi memakai **Sanctum SPA cookie** (`statefulApi()`), bukan bearer token. Frontend memanggil `/sanctum/csrf-cookie` lalu mengirim `X-XSRF-TOKEN` untuk mutasi.
-- Endpoint login dipisah: `/api/v1/pos/auth/login` (role `admin,manager,cashier`) dan `/api/v1/backoffice/auth/login` (role `admin,manager,inventory`).
+- Endpoint login dipisah: `/api/v1/pos/auth/login` (role `admin,manager,cashier,kitchen`) dan `/api/v1/backoffice/auth/login` (role `admin,manager,inventory`).
 - Middleware utama: `auth:sanctum` → `active` → `role:...` → `outlet.context` (BO) atau `pos.shift` (POS).
 - `admin` bersifat global; non-admin wajib punya assignment `user_outlets` ke outlet aktif.
 - Rate limiter di `AppServiceProvider`: `auth-strict`, `api`, `pos-catalog`, `catalog-preview`, `report-export`, `pin-verification`, `payment-webhook`.
@@ -146,3 +146,24 @@ Dispatch memakai `WacCalculationService` kind `out` dari WAC sumber dan menyimpa
 - Keamanan: target jaringan hanya RFC1918/ULA (loopback butuh `--allow-loopback`), path USB dibatasi `/dev/` (override testing `--allow-any-usb-path`), CORS origin eksplisit (bukan wildcard) + preflight Private Network Access. `GET /health` publik untuk indikator POS; `GET /mock/printers` dan `POST /mock/printers/{port}/fault` (token) untuk mock printer `--mock-printer` di `9101/9102/9103` yang men-decode ESC/POS dan mensimulasikan `offline`/`paper_out`.
 - POS `PrintService` membuat job backend lalu mengirim byte ke bridge tanpa memblokir alur kasir. Kegagalan bridge menghasilkan toast dengan Coba Lagi / fallback (WebUSB untuk printer USB bila tersedia, lalu cetak preview via browser). Status/report `printed|failed` dikirim balik ke `POST /print-jobs/{id}/result`. Pengaturan lokal (URL default `http://127.0.0.1:9199`, token, aktif/nonaktif, fallback browser) disimpan di localStorage; Print Center menampilkan riwayat sesi dan `PrintReceiptPreview` bersama di `frontend-shared`.
 - Auto-print hooks POS: settle (receipt), fire KOT per ronde, proforma, void item, dan penutupan shift (Z-Report). UI BO `/settings/printers?tab=printer|routing|riwayat` memakai pola tab kanonik + remount per outlet + read-only manager/outlet nonaktif.
+
+
+## 9. Kitchen Display System (`PRD-SR-KDS-001 v1.1`)
+
+### Data & routing
+
+- Tabel: `kds_stations` (role `kitchen|bar|checker`, SLA `warning/overdue/recall`, suara, default per role unik parsial per outlet, `linked_printer_id` nullable ke `outlet_printers`; checker dilarang terhubung printer; satu printer hanya untuk satu stasiun aktif), `kds_station_routes` (override `category` atau `product` unik per outlet -> stasiun produksi), `kds_tickets` (snapshot bebas nominal: sumber `open_bill_round|direct_order`, `source_group_key`, nomor/meja/tamu/channel, status `new|in_progress|ready|bumped|cancelled`, versi optimistik), `kds_ticket_items` (qty awal tidak pernah dipecah; `voided_qty`/`acked_void_qty` monoton, `last_void_*`), `kds_ticket_item_voids` (append idempoten per `source_key`), dan `kds_ticket_events` append-only (trigger menolak UPDATE/DELETE).
+- Hook lifecycle memanggil `KdsTicketService` dari `OpenBillService` (`fire` per ronde baru, `voidItem`, `moveTable`, `moveGroup`, `cancel`, `forceCancel`), `OrderCheckoutService` (direct checkout), `PaymentIntentSettlementService` (direct QRIS settled sekali), dan `OrderVoidService`. Settlement Open Bill dan equal-split share tidak membuat tiket direct order; partial-qty split/void child ditelusuri ke root item via `split_from_item_id`; void per porsi menambah `voided_qty` dan wajib ack sebelum bump; bump/cancel terminal tidak diubah move table.
+- Resolusi stasiun (hybrid, berurutan): override `product` -> override `category` -> warisan printer lewat `kds_stations.linked_printer_id` yang cocok dengan `print_station_routes` KOT aktif (`product_category_id` lalu route default) -> stasiun Kitchen default (lalu Kitchen aktif pertama) -> no-op bila tidak ada stasiun aktif. Tiket dikelompokkan per stasiun per ronde; idempotency key `open_bill:{bill}:r:{round}:st:{station}` / `order:{order}:st:{station}`.
+- All-Day Count outlet-wide hanya menjumlahkan `active_qty = quantity - voided_qty` untuk item `new|in_progress` pada tiket aktif. `GET /api/v1/pos/kds/tickets` mendukung `scope=active|history`, `station_id`, `updated_after`, `limit` dan mengembalikan `server_time` detik, `full_sync`, `tickets`, `removed_ticket_ids`, `all_day_counts`; `GET /api/v1/pos/kds/expo` mengelompokkan tiket per `source_group_key`.
+
+### API & RBAC
+
+- BO `/api/v1/backoffice/kds/*` (`outlet.context`): `stations` GET/POST/PUT/DELETE (`expected_version`; delete nonaktifkan stasiun, `409 kds_station_in_use` bila masih dipakai routing kecuali `detach_routes=true`), `routes` GET/PUT (replace atomik). Admin/manager saja; inventory/kitchen ditolak. Outlet nonaktif memaksa baca saja (`409 outlet_inactive`).
+- POS `/api/v1/pos/kds/*` **tidak memakai `pos.shift`**: middleware `auth:sanctum`, `active`, `role:admin,manager,kitchen,cashier`, `outlet.context`. Semua GET boleh untuk cashier (read-only); mutasi (`items/{item}/status`, `tickets/{ticket}/status`, `items/{item}/ack-void`, `expo/bump-group`) hanya `admin,manager,kitchen`; `inventory` 403. Respons seluruh endpoint KDS zero-money (tanpa harga/subtotal/pajak/diskon/total/pembayaran/biaya); UI merender teks catatan/nama tanpa `v-html`.
+- Frontend: BO `/settings/kds` (pengelolaan stasiun & routing), POS `/kds` memakai `KdsLayout` terpisah dari `PosLayout`/`PosTopbar`; router mengarahkan role `kitchen` langsung ke `/kds` tanpa shift, sedangkan cashier tetap `/home` dan dapat membuka `/kds` read-only. Kiosk melakukan polling 3 detik (inkremental + `removed_ticket_ids`), menampilkan All-Day Count, Expo, riwayat/recall, ack void, suara WebAudio, dan Screen Wake Lock.
+
+### Lock order & concurrency
+
+- Mutasi tiket KDS selalu mengunci `kds_tickets (id ASC)` -> `kds_ticket_items (id ASC)` (dan tidak pernah menulis/mengunci `raw_materials`, `outlet_ingredients`, `open_bills`, atau `orders`). Hook void/bump bersamaan diserialisasi oleh baris tiket: pemenang bump membuat tiket `bumped` tanpa void tertunda, sedangkan pemenang void menandai item pending ack dan bump berikutnya ditolak `409 void_ack_required`. Dua bump/status bersamaan: satu sukses, satu `409 version_conflict`, tanpa deadlock (diuji multi-proses PostgreSQL di `KdsConcurrencyTest`).
+- Kode konflik stabil: `version_conflict`, `kds_station_in_use`, `void_ack_required`, `kds_items_not_ready`, `kds_invalid_state`, `kds_recall_window_expired`.
