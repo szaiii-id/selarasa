@@ -81,6 +81,12 @@ const routes: RouteRecordRaw[] = [
         meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
       },
       {
+        path: 'reports/consolidated',
+        name: 'ConsolidatedReports',
+        component: () => import('../pages/reports/ConsolidatedReportIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
         path: 'dining',
         name: 'Dining',
         component: () => import('../pages/dining/DiningIndex.vue'),
@@ -96,6 +102,18 @@ const routes: RouteRecordRaw[] = [
         path: 'inventory/opnames/:id',
         name: 'InventoryStockOpnameDetail',
         component: () => import('../pages/inventory/StockOpnameDetail.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
+        path: 'inventory/transfers',
+        name: 'InventoryTransfers',
+        component: () => import('../pages/inventory/TransferIndex.vue'),
+        meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
+      },
+      {
+        path: 'inventory/transfers/:id',
+        name: 'InventoryTransferDetail',
+        component: () => import('../pages/inventory/TransferDetail.vue'),
         meta: { allowedRoles: ['admin', 'manager', 'inventory'] }
       },
       {

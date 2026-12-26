@@ -26,6 +26,7 @@ const isInventoryActive = computed(
 );
 
 const isOpnamesActive = computed(() => route.path.startsWith('/inventory/opnames'));
+const isTransfersActive = computed(() => route.path.startsWith('/inventory/transfers'));
 
 const toggleInventory = () => {
   emit('update:open', !props.open);
@@ -106,6 +107,29 @@ const toggleInventory = () => {
               <path d="M9 3h6v4H9zM9 12l2 2 4-4" />
             </svg>
             <span>Stock Opname</span>
+          </a>
+        </router-link>
+
+        <!-- Stock Transfers -->
+        <router-link
+          to="/inventory/transfers"
+          custom
+          v-slot="{ navigate, href }"
+        >
+          <a
+            :href="href"
+            @click="navigate"
+            :class="[
+              'flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors duration-200',
+              isTransfersActive
+                ? 'bg-primary text-surface shadow-sm'
+                : 'text-text-secondary hover:bg-white/60 hover:text-text-primary',
+            ]"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 7h12m0 0l-3-3m3 3l-3 3M16 17H4m0 0l3 3m-3-3l3-3" />
+            </svg>
+            <span>Transfer Stok</span>
           </a>
         </router-link>
 
