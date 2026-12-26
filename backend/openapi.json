@@ -32881,10 +32881,10 @@
                 "type": "object",
                 "properties": {
                     "id": {
-                        "type": "string"
+                        "type": "integer"
                     },
                     "outlet_id": {
-                        "type": "string"
+                        "type": "integer"
                     },
                     "opname_number": {
                         "type": "string"
@@ -32893,7 +32893,11 @@
                         "type": "string"
                     },
                     "scope_meta": {
-                        "type": "string"
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {}
                     },
                     "status": {
                         "type": "string"
@@ -32911,25 +32915,43 @@
                         "type": "integer"
                     },
                     "notes": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "rejection_reason": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "cancel_reason": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "created_by": {
                         "type": "string"
                     },
                     "submitted_by": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "approved_by": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "cancelled_by": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "submitted_at": {
                         "type": [
@@ -32991,16 +33013,19 @@
                             "type": "object",
                             "properties": {
                                 "id": {
-                                    "type": "string"
+                                    "type": "integer"
                                 },
                                 "stock_opname_id": {
-                                    "type": "string"
+                                    "type": "integer"
                                 },
                                 "raw_material_id": {
-                                    "type": "string"
+                                    "type": "integer"
                                 },
                                 "base_unit_id": {
-                                    "type": "string"
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
                                 },
                                 "base_unit": {
                                     "type": [
@@ -33025,25 +33050,46 @@
                                     ]
                                 },
                                 "counted_qty": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "input_unit_id": {
-                                    "type": "string"
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
                                 },
                                 "input_qty": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "reason_code": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "notes": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "stock_movement_id": {
-                                    "type": "string"
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
                                 },
                                 "counted_by": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "counted_at": {
                                     "type": [
@@ -33125,17 +33171,29 @@
                                     ]
                                 },
                                 "system_qty_snapshot": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "variance_qty": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "concurrent_movements_qty": {},
                                 "wac_snapshot": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 },
                                 "variance_value": {
-                                    "type": "string"
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
                                 }
                             },
                             "required": [
