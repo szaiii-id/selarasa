@@ -33169,10 +33169,10 @@
                             "type": "object",
                             "properties": {
                                 "id": {
-                                    "type": "string"
+                                    "type": "integer"
                                 },
                                 "stock_opname_id": {
-                                    "type": "string"
+                                    "type": "integer"
                                 },
                                 "event_type": {
                                     "type": "string"

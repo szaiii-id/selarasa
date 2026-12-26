@@ -149,8 +149,8 @@ class StockOpnameResource extends JsonResource
                     }
 
                     return [
-                        'id' => $event->id,
-                        'stock_opname_id' => $event->stock_opname_id,
+                        'id' => (int) $event->id,
+                        'stock_opname_id' => (int) $event->stock_opname_id,
                         'event_type' => $event->event_type,
                         'actor_id' => $event->actor_id,
                         'actor' => $event->relationLoaded('actor') && $event->actor !== null
