@@ -287,7 +287,7 @@ export const useDiningStore = defineStore('dining', () => {
   };
 
   const splitBill = async (
-    itemIds: number[],
+    items: Array<number | { open_bill_item_id: number; qty: number }>,
     reason: string,
     approval?: { username: string; pin: string },
   ): Promise<boolean> => {
@@ -298,11 +298,20 @@ export const useDiningStore = defineStore('dining', () => {
 
     try {
       const trimmedReason = reason.trim();
+      const usesPartialSpecs = items.some((item) => typeof item !== 'number');
       const result = (await diningApi.split(
         bill.id,
         {
           expected_version: bill.version,
-          item_ids: itemIds,
+          ...(usesPartialSpecs
+            ? {
+                items: items.map((item) =>
+                  typeof item === 'number'
+                    ? { open_bill_item_id: item }
+                    : { open_bill_item_id: item.open_bill_item_id, qty: item.qty },
+                ),
+              }
+            : { item_ids: items as number[] }),
           reason: trimmedReason === '' ? null : trimmedReason,
           approval_username: approval?.username ?? null,
           approval_pin: approval?.pin ?? null,
@@ -315,6 +324,68 @@ export const useDiningStore = defineStore('dining', () => {
       return true;
     } catch (caught) {
       handleError(caught, 'Gagal memisahkan tagihan.');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
+  const equalSplit = async (
+    parts: number,
+    reason: string,
+    approval?: { username: string; pin: string },
+  ): Promise<boolean> => {
+    const bill = activeBill.value;
+    if (bill === null) return false;
+    isSubmitting.value = true;
+    clearError();
+
+    try {
+      const trimmedReason = reason.trim();
+      const result = (await diningApi.equalSplit(
+        bill.id,
+        {
+          expected_version: bill.version,
+          parts,
+          reason: trimmedReason === '' ? null : trimmedReason,
+          approval_username: approval?.username ?? null,
+          approval_pin: approval?.pin ?? null,
+        },
+        newIdempotencyKey(),
+      )).data.data;
+      activeBill.value = result.share_bills[0] ?? result.source_bill;
+      await loadAreas();
+      await loadBills();
+      return true;
+    } catch (caught) {
+      handleError(caught, 'Gagal membagi rata tagihan.');
+      return false;
+    } finally {
+      isSubmitting.value = false;
+    }
+  };
+
+  const moveGroup = async (targetTableId: number | null): Promise<boolean> => {
+    const bill = activeBill.value;
+    if (bill === null) return false;
+    isSubmitting.value = true;
+    clearError();
+
+    try {
+      activeBill.value = (await diningApi.moveGroup(
+        bill.id,
+        {
+          expected_group_version: bill.split_group_version ?? 0,
+          expected_bill_version: bill.version,
+          target_dining_table_id: targetTableId,
+        },
+        newIdempotencyKey(),
+      )).data.data;
+      await loadAreas();
+      await loadBills();
+      return true;
+    } catch (caught) {
+      handleError(caught, 'Gagal memindahkan grup tagihan.');
       return false;
     } finally {
       isSubmitting.value = false;
@@ -447,8 +518,10 @@ export const useDiningStore = defineStore('dining', () => {
     voidItem,
     moveTable,
     mergeInto,
+    moveGroup,
     printProforma,
     splitBill,
+    equalSplit,
     cancelBill,
     loadQuote,
     settle,

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useDiningStore } from '@/features/dining/stores/diningStore';
 import { useCatalogStore } from '@/features/cashier/stores/catalogStore';
 import { formatRupiah, toMinorUnits } from '@shared/utils/money';
+import { allocateEqualSplitGrandTotals } from '../utils/equalSplitPreview';
 import type {
   DiningTableSummary,
   OpenBill,
@@ -42,10 +43,26 @@ const approvalPin = ref('');
 const cancelling = ref(false);
 const splitMode = ref(false);
 const selectedSplitIds = ref<number[]>([]);
+const splitQuantities = ref<Record<number, number>>({});
 const showSplitDialog = ref(false);
 const splitReason = ref('');
 
+const showEqualSplitDialog = ref(false);
+const equalParts = ref(2);
+const equalReason = ref('');
+const equalApprovalUsername = ref('');
+const equalApprovalPin = ref('');
+
 const bill = computed(() => diningStore.activeBill ?? props.bill);
+const isEqualSplitShare = computed(
+  () => bill.value?.is_equal_split_share === true || bill.value?.equal_split_parent_bill_id != null,
+);
+const isEqualSplitParent = computed(() => bill.value?.is_equal_split_parent === true);
+const isEqualSplitGroup = computed(
+  () =>
+    isEqualSplitShare.value
+    || siblings.value.some((sibling) => sibling.is_equal_split_share === true),
+);
 
 const drafts = computed(() => bill.value?.items.filter((item) => item.status === 'draft') ?? []);
 const firedItems = computed(() => bill.value?.items.filter((item) => item.status === 'fired') ?? []);
@@ -59,6 +76,19 @@ const hasSplitSiblings = computed(
 const groupBillCount = computed(
   () => 1 + (bill.value?.active_siblings_count ?? siblings.value.length),
 );
+const equalPartsCount = computed(() => bill.value?.equal_split_count ?? groupBillCount.value);
+const groupBadgeText = computed(() =>
+  isEqualSplitGroup.value
+    ? `Bagi Rata · ${equalPartsCount.value} bagian`
+    : `Grup ${groupBillCount.value} tagihan`,
+);
+const headerBillBadge = computed(() => {
+  if (isEqualSplitShare.value && bill.value?.equal_split_index != null) {
+    return `Bagian ${bill.value.equal_split_index}/${equalPartsCount.value}`;
+  }
+
+  return null;
+});
 const firedRounds = computed(() => {
   const groups = new Map<number, OpenBillItemLine[]>();
 
@@ -109,16 +139,43 @@ const approval = computed(() =>
     : undefined,
 );
 
+const money = (value?: string | null): string => formatRupiah(toMinorUnits(value ?? '0.00'));
+
 const selectedSplitItems = computed(() =>
   firedItems.value.filter((item) => selectedSplitIds.value.includes(item.id)),
 );
 
+const splitQtyFor = (item: OpenBillItemLine): number => {
+  if (item.quantity <= 1) return 1;
+  const current = splitQuantities.value[item.id];
+  return current == null ? 1 : Math.min(Math.max(current, 1), item.quantity);
+};
+
+const selectedSplitUnits = computed(() =>
+  selectedSplitItems.value.reduce((total, item) => total + splitQtyFor(item), 0),
+);
+
+const totalFiredUnits = computed(() =>
+  firedItems.value.reduce((total, item) => total + item.quantity, 0),
+);
+
+const partialLineSubtotal = (item: OpenBillItemLine, qty: number): bigint => {
+  const full = toMinorUnits(item.line_subtotal);
+
+  if (qty >= item.quantity) return full;
+
+  return (full * BigInt(qty)) / BigInt(item.quantity);
+};
+
 const selectedSplitTotal = computed(() =>
-  selectedSplitItems.value.reduce((total, item) => total + toMinorUnits(item.line_subtotal), 0n),
+  selectedSplitItems.value.reduce(
+    (total, item) => total + partialLineSubtotal(item, splitQtyFor(item)),
+    0n,
+  ),
 );
 
 const splitWouldEmptySource = computed(
-  () => firedItems.value.length > 0 && selectedSplitItems.value.length >= firedItems.value.length,
+  () => firedItems.value.length > 0 && selectedSplitUnits.value >= totalFiredUnits.value,
 );
 
 const canOpenSplitDialog = computed(
@@ -142,11 +199,61 @@ const canConfirmSplit = computed(
   () => canOpenSplitDialog.value && splitReasonValid.value,
 );
 
+const canOpenEqualSplit = computed(
+  () =>
+    !isEqualSplitShare.value
+    && !isEqualSplitParent.value
+    && firedItems.value.length > 0
+    && drafts.value.length === 0
+    && !diningStore.isSubmitting
+    && !hasActivePaymentIntent.value,
+);
+
+const equalPartsValid = computed(
+  () => Number.isInteger(equalParts.value) && equalParts.value >= 2 && equalParts.value <= 20,
+);
+
+const equalQuoteReady = computed(
+  () => diningStore.quote !== null && diningStore.quote.bill_id === bill.value?.id,
+);
+
+const equalPreviewTotals = computed(() => {
+  if (!equalPartsValid.value || !equalQuoteReady.value || diningStore.quote === null) return [];
+
+  return allocateEqualSplitGrandTotals(diningStore.quote.grand_total, equalParts.value);
+});
+
+const equalReasonValid = computed(() => {
+  const length = equalReason.value.trim().length;
+
+  return printedBill.value ? length >= 5 && length <= 255 : length <= 255;
+});
+
+const equalApproval = computed(() =>
+  equalApprovalUsername.value.trim() !== '' && equalApprovalPin.value.length === 6
+    ? { username: equalApprovalUsername.value.trim(), pin: equalApprovalPin.value }
+    : undefined,
+);
+
+const canConfirmEqualSplit = computed(
+  () =>
+    canOpenEqualSplit.value
+    && equalPartsValid.value
+    && equalQuoteReady.value
+    && equalPreviewTotals.value.length > 0
+    && equalReasonValid.value
+    && !diningStore.isQuoting,
+);
+
 const activePaymentIntent = computed(() => bill.value?.payment_intent ?? null);
 const hasActivePaymentIntent = computed(() => activePaymentIntent.value !== null);
 const activePaymentIntentStatus = computed(() => activePaymentIntent.value?.status ?? '');
 
 const canMoveTable = computed(() => !hasSplitSiblings.value && !hasActivePaymentIntent.value);
+const canUseGroupMove = computed(() => hasSplitSiblings.value || isEqualSplitShare.value);
+const canMoveGroup = computed(
+  () => canUseGroupMove.value && !hasActivePaymentIntent.value && !diningStore.isSubmitting,
+);
 
 onMounted(async () => {
   catalogStore.activeChannelId = bill.value?.channel.id ?? null;
@@ -209,6 +316,14 @@ const move = async (): Promise<void> => {
   }
 };
 
+const moveGroup = async (): Promise<void> => {
+  if (!canMoveGroup.value) return;
+
+  if (await diningStore.moveGroup(targetTableId.value)) {
+    targetTableId.value = null;
+  }
+};
+
 const merge = async (): Promise<void> => {
   if (mergeSourceId.value === null || hasActivePaymentIntent.value) return;
   await diningStore.mergeInto(mergeSourceId.value, approval.value);
@@ -217,6 +332,7 @@ const merge = async (): Promise<void> => {
 const clearSplitState = (): void => {
   splitMode.value = false;
   selectedSplitIds.value = [];
+  splitQuantities.value = {};
   showSplitDialog.value = false;
   splitReason.value = '';
 };
@@ -232,10 +348,22 @@ const toggleSplitMode = (): void => {
   splitMode.value = true;
 };
 
-const toggleSplitItem = (itemId: number): void => {
-  selectedSplitIds.value = selectedSplitIds.value.includes(itemId)
-    ? selectedSplitIds.value.filter((id) => id !== itemId)
-    : [...selectedSplitIds.value, itemId];
+const toggleSplitItem = (item: OpenBillItemLine): void => {
+  if (selectedSplitIds.value.includes(item.id)) {
+    selectedSplitIds.value = selectedSplitIds.value.filter((id) => id !== item.id);
+    delete splitQuantities.value[item.id];
+    return;
+  }
+
+  selectedSplitIds.value = [...selectedSplitIds.value, item.id];
+  splitQuantities.value[item.id] = item.quantity > 1 ? 1 : item.quantity;
+};
+
+const adjustSplitQty = (item: OpenBillItemLine, delta: number): void => {
+  if (!selectedSplitIds.value.includes(item.id)) return;
+
+  const next = Math.min(Math.max(splitQtyFor(item) + delta, 1), item.quantity);
+  splitQuantities.value[item.id] = next;
 };
 
 const openSplitDialog = (): void => {
@@ -256,13 +384,53 @@ const confirmSplit = async (): Promise<void> => {
   if (!canConfirmSplit.value || hasActivePaymentIntent.value) return;
 
   const success = await diningStore.splitBill(
-    selectedSplitItems.value.map((item) => item.id),
+    selectedSplitItems.value.map((item) =>
+      item.quantity > 1
+        ? { open_bill_item_id: item.id, qty: splitQtyFor(item) }
+        : item.id,
+    ),
     splitReason.value.trim(),
     approval.value,
   );
 
   if (success) {
     clearSplitState();
+  }
+};
+
+const openEqualSplitDialog = async (): Promise<void> => {
+  if (!canOpenEqualSplit.value) return;
+
+  equalParts.value = 2;
+  equalReason.value = '';
+  equalApprovalUsername.value = '';
+  equalApprovalPin.value = '';
+  diningStore.error = null;
+  showEqualSplitDialog.value = true;
+  await diningStore.loadQuote(bill.value.id);
+};
+
+const closeEqualSplitDialog = (): void => {
+  if (diningStore.isSubmitting) return;
+
+  showEqualSplitDialog.value = false;
+  equalReason.value = '';
+  equalApprovalUsername.value = '';
+  equalApprovalPin.value = '';
+  diningStore.error = null;
+};
+
+const confirmEqualSplit = async (): Promise<void> => {
+  if (!canConfirmEqualSplit.value || hasActivePaymentIntent.value) return;
+
+  const success = await diningStore.equalSplit(
+    equalParts.value,
+    equalReason.value.trim(),
+    printedBill.value ? equalApproval.value : undefined,
+  );
+
+  if (success) {
+    showEqualSplitDialog.value = false;
   }
 };
 
@@ -277,6 +445,7 @@ watch(
   () => bill.value?.id,
   () => {
     clearSplitState();
+    showEqualSplitDialog.value = false;
   },
 );
 
@@ -303,13 +472,22 @@ const proforma = async (): Promise<void> => {
     <aside class="flex h-full w-full max-w-3xl flex-col bg-surface shadow-2xl">
       <header class="flex items-center justify-between border-b border-custom-border p-5">
         <div>
-          <h2 class="text-sm font-bold">Open Bill · {{ bill.bill_number }}</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-bold">Open Bill · {{ bill.bill_number }}</h2>
+            <span
+              v-if="headerBillBadge"
+              data-testid="equal-split-share-badge"
+              class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary"
+            >
+              {{ headerBillBadge }}
+            </span>
+          </div>
           <p class="text-[11px] text-text-secondary">
             {{ bill.dining_table?.name ?? 'Hold / Takeaway' }} · {{ bill.channel.name }} · v{{ bill.version }}
           </p>
-          <div v-if="hasSplitSiblings" class="mt-2 flex flex-wrap items-center gap-1.5" data-testid="split-siblings">
+          <div v-if="hasSplitSiblings || isEqualSplitShare" class="mt-2 flex flex-wrap items-center gap-1.5" data-testid="split-siblings">
             <span data-testid="split-group-badge" class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-              Grup {{ groupBillCount }} tagihan
+              {{ groupBadgeText }}
             </span>
             <button
               type="button"
@@ -319,6 +497,10 @@ const proforma = async (): Promise<void> => {
               @click="switchBill(bill.id)"
             >
               {{ bill.bill_number }}
+              <template v-if="isEqualSplitShare && bill.equal_split_index != null">
+                · Bagian {{ bill.equal_split_index }}/{{ equalPartsCount }}
+              </template>
+              · {{ formatRupiah(toMinorUnits(bill.running_subtotal)) }}
             </button>
             <button
               v-for="sibling in siblings"
@@ -329,7 +511,11 @@ const proforma = async (): Promise<void> => {
               class="rounded-full border border-custom-border px-2 py-0.5 text-[10px] font-semibold text-text-secondary hover:bg-background/60"
               @click="switchBill(sibling.id)"
             >
-              {{ sibling.bill_number }} · {{ formatRupiah(toMinorUnits(sibling.running_subtotal)) }}
+              {{ sibling.bill_number }}
+              <template v-if="sibling.is_equal_split_share && sibling.equal_split_index != null">
+                · Bagian {{ sibling.equal_split_index }}/{{ sibling.equal_split_count }}
+              </template>
+              · {{ formatRupiah(toMinorUnits(sibling.running_subtotal)) }}
               <span v-if="sibling.bill_printed_at" class="ml-1 text-warning">Tercetak</span>
             </button>
           </div>
@@ -381,6 +567,62 @@ const proforma = async (): Promise<void> => {
           </button>
         </div>
 
+        <section
+          v-if="isEqualSplitShare"
+          data-testid="equal-split-share-view"
+          class="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold">
+                Bagian {{ bill.equal_split_index ?? 1 }} dari {{ equalPartsCount }}
+              </h3>
+              <p class="mt-1 text-[11px] text-text-secondary">
+                Nominal bagi rata dari tagihan induk. Item asli dan reservasi bahan melekat pada tagihan induk.
+              </p>
+            </div>
+            <span class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">Bagi Rata</span>
+          </div>
+
+          <p class="text-[11px] text-text-secondary">
+            Bagian ini tidak dapat ditambah item, di-void, digabung, atau dipisah ulang. Bayar atau batalkan bagian melalui tombol di bawah.
+          </p>
+
+          <dl class="space-y-1 rounded-xl bg-surface/70 p-3 text-[11px]">
+            <div class="flex justify-between gap-2">
+              <dt class="text-text-secondary">Subtotal</dt>
+              <dd class="tabular-nums">{{ money(bill.equal_split_allocated_subtotal) }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-text-secondary">Service charge</dt>
+              <dd class="tabular-nums">{{ money(bill.equal_split_allocated_service_charge) }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-text-secondary">Pajak item</dt>
+              <dd class="tabular-nums">{{ money(bill.equal_split_allocated_item_tax) }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-text-secondary">Pajak service charge</dt>
+              <dd class="tabular-nums">{{ money(bill.equal_split_allocated_service_charge_tax) }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-text-secondary">Total pajak</dt>
+              <dd class="tabular-nums">{{ money(bill.equal_split_allocated_tax) }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-text-secondary">Pembulatan</dt>
+              <dd class="tabular-nums">{{ money(bill.equal_split_allocated_rounding) }}</dd>
+            </div>
+            <div class="flex justify-between gap-2 border-t border-custom-border pt-2 text-xs font-bold">
+              <dt>Total bagian</dt>
+              <dd data-testid="equal-split-share-grand-total" class="tabular-nums">
+                {{ money(bill.equal_split_allocated_grand_total ?? bill.running_subtotal) }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <template v-if="!isEqualSplitShare && !isEqualSplitParent">
         <!-- Draft section -->
         <section class="rounded-2xl border border-custom-border p-4">
           <div class="flex items-center justify-between">
@@ -505,6 +747,33 @@ const proforma = async (): Promise<void> => {
           </div>
         </section>
 
+        <!-- Bagi Rata -->
+        <section class="rounded-2xl border border-custom-border p-4" data-testid="equal-split-section">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold">Bagi Rata</h3>
+              <p class="mt-1 text-[11px] text-text-secondary">
+                Bagi total tagihan menjadi beberapa bagian nominal yang sama. Setiap bagian menjadi tagihan terbuka sendiri.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="equal-split-open"
+              class="rounded-xl border border-primary/40 px-3 py-1.5 text-[11px] font-bold text-primary disabled:opacity-40"
+              :disabled="!canOpenEqualSplit"
+              @click="openEqualSplitDialog"
+            >
+              Bagi Rata
+            </button>
+          </div>
+          <p v-if="drafts.length > 0" class="mt-2 text-[10px] font-semibold text-warning">
+            Kirim atau hapus draf item terlebih dahulu sebelum membagi rata.
+          </p>
+          <p v-else-if="firedItems.length === 0" class="mt-2 text-[10px] text-text-secondary">
+            Belum ada item fired yang dapat dibagi rata.
+          </p>
+        </section>
+
         <!-- Fired rounds -->
         <section v-for="[round, items] in firedRounds" :key="round" class="rounded-2xl border border-custom-border p-4">
           <h3 class="mb-2 text-sm font-bold">Ronde {{ round }}</h3>
@@ -526,10 +795,41 @@ const proforma = async (): Promise<void> => {
                     :data-item-id="item.id"
                     :checked="selectedSplitIds.includes(item.id)"
                     :disabled="diningStore.isSubmitting"
-                    @change="toggleSplitItem(item.id)"
+                    @change="toggleSplitItem(item)"
                   />
                   Pisah
                 </label>
+                <div
+                  v-if="splitMode && item.status === 'fired' && item.quantity > 1"
+                  data-testid="split-qty-stepper"
+                  class="inline-flex items-center gap-1 rounded-lg border border-custom-border bg-surface px-1.5 py-0.5 text-[10px]"
+                >
+                  <span class="text-text-secondary">Qty Split</span>
+                  <button
+                    type="button"
+                    data-testid="split-qty-decrement"
+                    aria-label="Kurangi qty split"
+                    class="h-5 w-5 rounded border border-custom-border font-bold disabled:opacity-30"
+                    :disabled="!selectedSplitIds.includes(item.id) || splitQtyFor(item) <= 1 || diningStore.isSubmitting"
+                    @click="adjustSplitQty(item, -1)"
+                  >
+                    −
+                  </button>
+                  <span data-testid="split-qty-value" class="min-w-4 text-center font-bold tabular-nums">
+                    {{ splitQtyFor(item) }}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="split-qty-increment"
+                    aria-label="Tambah qty split"
+                    class="h-5 w-5 rounded border border-custom-border font-bold disabled:opacity-30"
+                    :disabled="!selectedSplitIds.includes(item.id) || splitQtyFor(item) >= item.quantity || diningStore.isSubmitting"
+                    @click="adjustSplitQty(item, 1)"
+                  >
+                    +
+                  </button>
+                  <span class="text-text-secondary">/ {{ item.quantity }}</span>
+                </div>
                 <button
                   v-if="item.status === 'fired'"
                   type="button"
@@ -560,29 +860,63 @@ const proforma = async (): Promise<void> => {
           </ul>
         </section>
 
+        </template>
+
         <!-- Operations -->
-        <section class="grid gap-3 rounded-2xl border border-custom-border p-4 md:grid-cols-2">
-          <div class="space-y-2">
+        <section class="grid gap-3 rounded-2xl border border-custom-border p-4" :class="isEqualSplitShare ? '' : 'md:grid-cols-2'">
+          <div v-if="!isEqualSplitShare" class="space-y-2">
             <h3 class="text-xs font-bold">Pindah Meja</h3>
             <select v-model="targetTableId" class="w-full rounded-xl border border-custom-border bg-surface px-3 py-2 text-[11px]">
               <option :value="null">-- Hold / Takeaway --</option>
               <option v-for="table in availableTables" :key="table.id" :value="table.id">{{ table.name }}</option>
             </select>
-            <button
-              type="button"
-              data-testid="move-submit"
-              class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40"
-              :disabled="!canMoveTable || diningStore.isSubmitting"
-              @click="move"
-            >
-              Pindahkan
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="move-submit"
+                class="rounded-xl border border-custom-border px-3 py-1.5 text-[11px] font-semibold disabled:opacity-40"
+                :disabled="!canMoveTable || diningStore.isSubmitting"
+                @click="move"
+              >
+                Pindahkan
+              </button>
+              <button
+                v-if="canUseGroupMove"
+                type="button"
+                data-testid="move-group-submit"
+                class="rounded-xl border border-primary/40 bg-primary/5 px-3 py-1.5 text-[11px] font-bold text-primary disabled:opacity-40"
+                :disabled="!canMoveGroup"
+                @click="moveGroup"
+              >
+                Pindah Grup
+              </button>
+            </div>
             <p v-if="!canMoveTable" data-testid="move-disabled-reason" class="text-[10px] font-semibold text-warning">
-              Grup memiliki lebih dari satu tagihan terbuka; pindah meja dinonaktifkan.
+              {{ canUseGroupMove
+                ? 'Grup memiliki lebih dari satu tagihan terbuka; gunakan Pindah Grup untuk memindahkan semua tagihan.'
+                : 'Grup memiliki lebih dari satu tagihan terbuka; pindah meja dinonaktifkan.' }}
             </p>
           </div>
 
-          <div class="space-y-2">
+          <div v-if="isEqualSplitShare" class="space-y-2" data-testid="equal-split-move-group">
+            <h3 class="text-xs font-bold">Pindah Grup</h3>
+            <select v-model="targetTableId" data-testid="move-group-table" class="w-full rounded-xl border border-custom-border bg-surface px-3 py-2 text-[11px]">
+              <option :value="null">-- Hold / Takeaway --</option>
+              <option v-for="table in availableTables" :key="table.id" :value="table.id">{{ table.name }}</option>
+            </select>
+            <button
+              type="button"
+              data-testid="move-group-submit"
+              class="rounded-xl border border-primary/40 bg-primary/5 px-3 py-1.5 text-[11px] font-bold text-primary disabled:opacity-40"
+              :disabled="!canMoveGroup"
+              @click="moveGroup"
+            >
+              Pindah Grup
+            </button>
+            <p class="text-[10px] text-text-secondary">Semua bagian yang masih terbuka dipindahkan bersama ke meja tujuan.</p>
+          </div>
+
+          <div v-if="!isEqualSplitShare" class="space-y-2">
             <h3 class="text-xs font-bold">Gabung Tagihan</h3>
             <select v-model="mergeSourceId" class="w-full rounded-xl border border-custom-border bg-surface px-3 py-2 text-[11px]">
               <option :value="null">-- Pilih bill sumber --</option>
@@ -610,7 +944,11 @@ const proforma = async (): Promise<void> => {
         </button>
 
         <div v-if="cancelling" class="flex w-full flex-wrap items-center gap-2 rounded-xl bg-error/5 p-3">
-          <span class="text-[11px] text-error">Pembatalan bill wajib alasan (dan PIN bila sudah fired/printed).</span>
+          <span class="text-[11px] text-error">
+            {{ isEqualSplitShare
+              ? 'Pembatalan bagian akan membatalkan semua bagian yang belum dibayar (wajib alasan dan PIN).'
+              : 'Pembatalan bill wajib alasan (dan PIN bila sudah fired/printed).' }}
+          </span>
           <input v-model="approvalUsername" placeholder="Username supervisor" class="rounded-lg border border-custom-border px-2 py-1 text-[11px]" />
           <input v-model="approvalPin" type="password" maxlength="6" placeholder="PIN" class="w-20 rounded-lg border border-custom-border px-2 py-1 text-[11px]" />
           <button type="button" class="rounded-lg bg-error px-3 py-1 text-[10px] font-bold text-white" @click="cancel">Konfirmasi Batal</button>
@@ -634,8 +972,8 @@ const proforma = async (): Promise<void> => {
 
         <ul data-testid="split-selected-items" class="max-h-40 space-y-1 overflow-y-auto rounded-xl bg-background/60 p-3 text-[11px]">
           <li v-for="item in selectedSplitItems" :key="item.id" class="flex justify-between gap-2">
-            <span>{{ item.quantity }}× {{ item.product_name }} · {{ item.variant_name }}</span>
-            <span class="tabular-nums">{{ formatRupiah(toMinorUnits(item.line_subtotal)) }}</span>
+            <span>{{ splitQtyFor(item) }}× {{ item.product_name }} · {{ item.variant_name }}<span v-if="item.quantity > 1" class="text-text-secondary"> (dari {{ item.quantity }})</span></span>
+            <span class="tabular-nums">{{ formatRupiah(partialLineSubtotal(item, splitQtyFor(item))) }}</span>
           </li>
         </ul>
 
@@ -701,6 +1039,126 @@ const proforma = async (): Promise<void> => {
             class="rounded-xl border border-custom-border px-3 py-2 text-xs font-semibold disabled:opacity-40"
             :disabled="diningStore.isSubmitting"
             @click="closeSplitDialog"
+          >
+            Batal
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-if="showEqualSplitDialog"
+      data-testid="equal-split-dialog"
+      class="fixed inset-0 z-[175] flex items-center justify-center bg-black/50 p-4"
+      @click.self="closeEqualSplitDialog"
+    >
+      <div class="w-full max-w-md space-y-3 rounded-2xl bg-surface p-5 shadow-2xl">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold">Bagi Rata · {{ bill.bill_number }}</h3>
+            <p class="text-[11px] text-text-secondary">
+              Total tagihan dibagi menjadi nominal rupiah penuh. Bagian terakhir menampung selisih Rp1.
+            </p>
+          </div>
+          <button type="button" class="rounded-lg border border-custom-border px-2 py-1 text-[10px] font-semibold" @click="closeEqualSplitDialog">Tutup</button>
+        </div>
+
+        <label class="block text-[11px] font-semibold">
+          Jumlah bagian (2–20)
+          <input
+            v-model.number="equalParts"
+            data-testid="equal-split-parts"
+            type="number"
+            min="2"
+            max="20"
+            step="1"
+            class="mt-1 w-full rounded-xl border border-custom-border px-3 py-2 text-xs"
+          />
+        </label>
+        <p v-if="!equalPartsValid" data-testid="equal-split-parts-error" class="text-[10px] font-semibold text-error">
+          Jumlah bagian harus bilangan bulat 2 sampai 20.
+        </p>
+
+        <div class="rounded-xl bg-background/60 p-3">
+          <div class="flex items-center justify-between gap-2 text-[11px] font-semibold">
+            <span>Pratinjau pembagian</span>
+            <span v-if="equalQuoteReady" data-testid="equal-split-total" class="tabular-nums">
+              Total: {{ money(diningStore.quote?.grand_total) }}
+            </span>
+          </div>
+          <p v-if="diningStore.isQuoting" class="mt-2 text-[11px] text-text-secondary">Menghitung total tagihan…</p>
+          <p v-else-if="!equalQuoteReady" class="mt-2 text-[11px] text-error">Total tagihan belum dapat dimuat.</p>
+          <ul v-else data-testid="equal-split-preview" class="mt-2 max-h-40 space-y-1 overflow-y-auto text-[11px]">
+            <li
+              v-for="(amount, index) in equalPreviewTotals"
+              :key="index"
+              data-testid="equal-split-preview-share"
+              class="flex justify-between gap-2 rounded-lg bg-surface px-2 py-1"
+            >
+              <span>Bagian {{ index + 1 }} / {{ equalParts }}</span>
+              <span class="tabular-nums font-semibold">{{ money(amount) }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <label class="block text-[11px] font-semibold">
+          Alasan bagi rata
+          <input
+            v-model="equalReason"
+            data-testid="equal-split-reason"
+            type="text"
+            maxlength="255"
+            :placeholder="printedBill ? 'Alasan bagi rata (wajib 5–255)' : 'Alasan bagi rata (opsional)'"
+            class="mt-1 w-full rounded-xl border border-custom-border px-3 py-2 text-xs"
+          />
+        </label>
+
+        <template v-if="printedBill">
+          <p class="text-[10px] text-text-secondary">
+            Bill sudah dicetak: alasan wajib 5–255 karakter. Persetujuan supervisor wajib untuk kasir.
+          </p>
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              v-model="equalApprovalUsername"
+              data-testid="equal-split-approval-username"
+              placeholder="Username supervisor"
+              class="rounded-lg border border-custom-border px-2 py-1 text-[11px]"
+            />
+            <input
+              v-model="equalApprovalPin"
+              data-testid="equal-split-approval-pin"
+              type="password"
+              maxlength="6"
+              placeholder="PIN"
+              class="rounded-lg border border-custom-border px-2 py-1 text-[11px]"
+            />
+          </div>
+        </template>
+
+        <p
+          v-if="diningStore.error"
+          data-testid="equal-split-error"
+          class="rounded-xl border border-error/30 bg-error/5 p-2 text-[11px] font-semibold text-error"
+        >
+          {{ diningStore.error.message }}
+        </p>
+
+        <div class="flex gap-2">
+          <button
+            type="button"
+            data-testid="equal-split-confirm"
+            class="flex-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-surface disabled:opacity-40"
+            :disabled="!canConfirmEqualSplit || diningStore.isSubmitting"
+            @click="confirmEqualSplit"
+          >
+            Bagi Rata Sekarang
+          </button>
+          <button
+            type="button"
+            data-testid="equal-split-cancel"
+            class="rounded-xl border border-custom-border px-3 py-2 text-xs font-semibold disabled:opacity-40"
+            :disabled="diningStore.isSubmitting"
+            @click="closeEqualSplitDialog"
           >
             Batal
           </button>

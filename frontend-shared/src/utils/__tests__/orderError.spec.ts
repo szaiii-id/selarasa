@@ -52,6 +52,8 @@ describe('toOrderError', () => {
       [409, 'item_not_fired'],
       [409, 'split_leaves_no_fired_item'],
       [409, 'cannot_move_split_bill'],
+      [409, 'cannot_modify_equal_split_share'],
+      [409, 'equal_split_partially_settled'],
       [403, 'supervisor_approval_required'],
       [403, 'invalid_supervisor_credentials'],
     ] as const;

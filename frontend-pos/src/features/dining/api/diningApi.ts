@@ -2,6 +2,7 @@ import api from '@/shared/api/axios';
 import type {
   DiningAreaWithTables,
   OpenBill,
+  OpenBillEqualSplitResult,
   OpenBillQuote,
   OpenBillSplitResult,
 } from '@shared/types/dining';
@@ -61,6 +62,18 @@ export const diningApi = {
 
   merge(id: number, payload: Record<string, unknown>, idempotencyKey: string) {
     return api.post(`/pos/open-bills/${id}/merge`, payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
+  },
+
+  moveGroup(id: number, payload: Record<string, unknown>, idempotencyKey: string) {
+    return api.post<{ data: OpenBill }>(`/pos/open-bills/${id}/move-group`, payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
+  },
+
+  equalSplit(id: number, payload: Record<string, unknown>, idempotencyKey: string) {
+    return api.post<{ data: OpenBillEqualSplitResult }>(`/pos/open-bills/${id}/equal-split`, payload, {
       headers: { 'Idempotency-Key': idempotencyKey },
     });
   },

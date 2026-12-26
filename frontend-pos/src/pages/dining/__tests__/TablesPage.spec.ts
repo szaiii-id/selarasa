@@ -119,6 +119,48 @@ describe('TablesPage (POS split bill)', () => {
     expect(wrapper.find('[data-testid="table-bill-picker"]').exists()).toBe(false);
   });
 
+  it('labels equal-split shares on the table badge and bill picker', async () => {
+    const equalTable = makeTable({
+      status: 'occupied',
+      active_bill_id: 21,
+      running_subtotal: '50000.00',
+      active_bills_count: 2,
+      has_split_bills: true,
+      active_bills: [
+        {
+          id: 21,
+          bill_number: 'BILL-OUTLET-01-0021',
+          status: 'open',
+          bill_printed_at: null,
+          running_subtotal: '25000.00',
+          equal_split_index: 1,
+          equal_split_count: 2,
+          is_equal_split_share: true,
+        },
+        {
+          id: 22,
+          bill_number: 'BILL-OUTLET-01-0022',
+          status: 'open',
+          bill_printed_at: null,
+          running_subtotal: '25000.00',
+          equal_split_index: 2,
+          equal_split_count: 2,
+          is_equal_split_share: true,
+        },
+      ],
+    });
+    const { wrapper, store } = await mountPage([equalTable]);
+    vi.mocked(store.loadBill).mockResolvedValue(true);
+
+    expect(wrapper.find('[data-testid="table-split-badge"]').text()).toContain('Bagi Rata · 2 bagian');
+    await wrapper.find('[data-table-code="A01"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="bill-picker-equal-share"]')).toHaveLength(2);
+    expect(wrapper.find('[data-testid="table-bill-picker"]').text()).toContain('Bagian 1/2');
+    expect(wrapper.find('[data-testid="table-bill-picker"]').text()).toContain('Bagian 2/2');
+  });
+
   it('loads a single active bill directly without the picker', async () => {
     const single = makeTable({
       status: 'occupied',

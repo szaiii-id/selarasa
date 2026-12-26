@@ -30,6 +30,8 @@ const KNOWN_ERROR_CODES: OrderErrorCode[] = [
   'item_not_fired',
   'split_leaves_no_fired_item',
   'cannot_move_split_bill',
+  'cannot_modify_equal_split_share',
+  'equal_split_partially_settled',
   'supervisor_approval_required',
   'invalid_supervisor_credentials',
   'insufficient_available_stock',
