@@ -208,6 +208,9 @@ test.describe('KDS kiosk multi-context (POS)', () => {
 
     try {
       const kitchenPage = await kitchenContext.newPage();
+      kitchenPage.on('pageerror', (error) => {
+        console.log('[kds-e2e] kitchen pageerror', error.message);
+      });
       kitchenPage.on('requestfailed', (request) => {
         console.log(
           '[kds-e2e] kitchen request failed',
@@ -219,6 +222,22 @@ test.describe('KDS kiosk multi-context (POS)', () => {
       kitchenPage.on('console', (message) => {
         if (message.type() === 'error') {
           console.log('[kds-e2e] kitchen console error', message.text());
+        }
+      });
+      const kitchenRequests: string[] = [];
+      kitchenPage.on('request', (request) => {
+        if (request.method() !== 'GET') {
+          kitchenRequests.push(`${request.method()} ${request.url()}`);
+          console.log('[kds-e2e] kitchen request', request.method(), request.url());
+        }
+      });
+      kitchenPage.on('response', (response) => {
+        if (response.request().method() !== 'GET') {
+          console.log(
+            '[kds-e2e] kitchen response',
+            response.status(),
+            response.url(),
+          );
         }
       });
       console.log('[kds-e2e] login kitchen');
@@ -268,14 +287,19 @@ test.describe('KDS kiosk multi-context (POS)', () => {
 
       // Kitchen readies + bumps the ticket, then recalls it from history.
       console.log('[kds-e2e] click item ready');
+      const clickReady = async (): Promise<void> => {
+        await card.locator('[data-testid="kds-item-ready-btn"]').click({ timeout: 10000 });
+        console.log('[kds-e2e] click item ready done');
+      };
       const [readyResponse] = await Promise.all([
         kitchenPage.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
-            response.url().includes('/pos/kds/tickets/') &&
-            response.url().endsWith('/status'),
+            response.url().includes('/pos/kds/') &&
+            response.url().includes('/status'),
+          { timeout: 30000 },
         ),
-        card.locator('[data-testid="kds-item-ready-btn"]').click(),
+        clickReady(),
       ]);
       console.log('[kds-e2e] ready response', readyResponse.status());
       if (readyResponse.status() !== 200) {
@@ -294,8 +318,8 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         kitchenPage.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
-            response.url().includes('/pos/kds/tickets/') &&
-            response.url().endsWith('/status'),
+            response.url().includes('/pos/kds/') &&
+            response.url().includes('/status'),
         ),
         card.locator('[data-testid="kds-ticket-bump-btn"]').click(),
       ]);
@@ -322,8 +346,8 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         kitchenPage.waitForResponse(
           (response) =>
             response.request().method() === 'POST' &&
-            response.url().includes('/pos/kds/tickets/') &&
-            response.url().endsWith('/status'),
+            response.url().includes('/pos/kds/') &&
+            response.url().includes('/status'),
         ),
         historyCard.locator('[data-testid="kds-ticket-recall-btn"]').click(),
       ]);
@@ -343,9 +367,30 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         timeout: 15000,
       });
       console.log('[kds-e2e] flow complete');
+    } catch (error) {
+      try {
+        const pages = kitchenContext.pages();
+        if (pages[0]) {
+          console.log(
+            '[kds-e2e] failure error banner',
+            await pages[0].locator('[data-testid="kds-error"]').allTextContents(),
+          );
+          console.log(
+            '[kds-e2e] failure kitchen url',
+            pages[0].url(),
+          );
+          console.log(
+            '[kds-e2e] failure kitchen body',
+            (await pages[0].locator('body').innerText()).slice(0, 1200),
+          );
+        }
+      } catch {
+        // Diagnostics are best-effort.
+      }
+      throw error;
     } finally {
-      await kitchenContext.close();
-      await cashierContext.close();
+      await kitchenContext.close().catch(() => undefined);
+      await cashierContext.close().catch(() => undefined);
     }
   });
 
