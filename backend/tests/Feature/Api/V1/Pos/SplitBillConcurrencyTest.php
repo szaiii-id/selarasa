@@ -578,16 +578,21 @@ describe('split bill under concurrency', function () {
                     ->where('outlet_id', $fixtures['outlet']->id)
                     ->where('movement_type', 'SALE_OUT')
                     ->get();
-                $saleOut = $saleOutMovements->first();
                 $balance = OutletIngredient::query()
                     ->where('outlet_id', $fixtures['outlet']->id)
                     ->where('raw_material_id', $fixtures['material']->id)
                     ->firstOrFail();
 
-                expect($saleOutMovements)->toHaveCount(1)
-                    ->and($saleOut?->raw_material_id)->toBe($fixtures['material']->id)
-                    ->and(bccomp((string) $saleOut?->qty_delta, '-20.0000', 4))->toBe(0)
-                    ->and(bccomp((string) $saleOut?->quantity, '-20.0000', 4))->toBe(0)
+                // Per-order-item SALE_OUT rows preserve the historical cost
+                // snapshot for selective refund restock (2 fired items x 10).
+                expect($saleOutMovements)->toHaveCount(2)
+                    ->and($saleOutMovements->every(
+                        fn (StockMovement $movement): bool => (int) $movement->raw_material_id === (int) $fixtures['material']->id
+                            && $movement->order_item_id !== null
+                            && bccomp((string) $movement->qty_delta, '-10.0000', 4) === 0
+                            && bccomp((string) $movement->quantity, '-10.0000', 4) === 0
+                    ))->toBeTrue()
+                    ->and($saleOutMovements->pluck('order_item_id')->unique()->count())->toBe(2)
                     ->and(bccomp((string) $balance->stock_qty, '80.0000', 4))->toBe(0)
                     ->and($settleResult['status'])->toBe(201)
                     ->and($splitResult['code'] ?? null)->toBe('open_bill_not_open')
