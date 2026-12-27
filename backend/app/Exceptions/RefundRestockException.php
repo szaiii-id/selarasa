@@ -23,6 +23,8 @@ final class RefundRestockException extends \RuntimeException implements DomainEx
 
     public const CODE_INVALID_STATE = 'invalid_refund_restock_state';
 
+    public const CODE_REFUND_ITEMS_REQUIRED = 'restock_requires_refund_items_for_partial_refund';
+
     public function __construct(
         private readonly string $errorCode,
         string $message,
@@ -73,6 +75,15 @@ final class RefundRestockException extends \RuntimeException implements DomainEx
             self::CODE_INVALID_STATE,
             "Refund restock item is not in a state that allows this action (current: {$status}).",
             Response::HTTP_CONFLICT,
+        );
+    }
+
+    public static function refundItemsRequiredForPartialRefund(): self
+    {
+        return new self(
+            self::CODE_REFUND_ITEMS_REQUIRED,
+            'Restock for a partial refund requires explicit refund items covering the order item.',
+            Response::HTTP_UNPROCESSABLE_ENTITY,
         );
     }
 

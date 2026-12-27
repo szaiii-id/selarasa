@@ -173,6 +173,8 @@ final class RefundRestockService
         array $requests,
         array $refundItems,
         ?string $refundType,
+        ?string $refundAmount = null,
+        int $priorActiveRefundCount = 0,
     ): array {
         if ($requests === []) {
             return [];
@@ -181,6 +183,15 @@ final class RefundRestockService
         if ($order->inventory_deduction_status === 'deferred') {
             throw RefundRestockException::blockedOfflineDeferred();
         }
+
+        $verifiedFullRefund = $refundType === PaymentRefund::TYPE_FULL
+            && $refundAmount !== null
+            && $priorActiveRefundCount === 0
+            && bccomp(
+                BcMath::round($refundAmount, BcMath::MONEY_SCALE),
+                BcMath::round((string) $order->grand_total, BcMath::MONEY_SCALE),
+                BcMath::MONEY_SCALE,
+            ) === 0;
 
         $plans = [];
         $orderItemCount = OrderItem::query()->where('order_id', $order->id)->count();
@@ -217,10 +228,14 @@ final class RefundRestockService
                 }
             }
 
-            $refundedQty = $existingRefundedQty + $currentRefundQty;
-
-            if ($refundedQty === 0 && $refundType === PaymentRefund::TYPE_FULL) {
-                $refundedQty = (int) $orderItem->quantity;
+            if ($currentRefundQty === 0) {
+                if ($verifiedFullRefund && $existingRefundedQty === 0 && $refundItems === []) {
+                    $refundedQty = (int) $orderItem->quantity;
+                } else {
+                    throw RefundRestockException::refundItemsRequiredForPartialRefund();
+                }
+            } else {
+                $refundedQty = $existingRefundedQty + $currentRefundQty;
             }
 
             $existingRestocks = RefundRestockItem::query()

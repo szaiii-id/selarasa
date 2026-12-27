@@ -10,6 +10,7 @@ use App\DTOs\Payment\WebhookVerificationResult;
 use App\DTOs\StockMovementData;
 use App\Exceptions\ReversalNotAllowedException;
 use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\OutletIngredient;
 use App\Models\OutletPaymentSetting;
 use App\Models\PaymentIntent;
@@ -126,6 +127,35 @@ function restockCreateCashOrder($test, array $payload): array
     $order = Order::query()->with(['items', 'payments'])->findOrFail($response->json('data.id'));
 
     return [$order, $order->items->first(), $order->payments->first()];
+}
+
+function restockRefundFixture(Order $order, OrderPayment $payment, string $status, string $actorId): PaymentRefund
+{
+    $isSucceeded = $status === PaymentRefund::STATUS_SUCCEEDED;
+    $isManual = $status === PaymentRefund::STATUS_SUCCEEDED;
+
+    return PaymentRefund::query()->create([
+        'uuid' => (string) Str::uuid(),
+        'outlet_id' => $order->outlet_id,
+        'payment_intent_id' => null,
+        'order_payment_id' => $payment->id,
+        'order_id' => $order->id,
+        'provider' => 'manual',
+        'refund_type' => 'partial',
+        'amount' => '1000.00',
+        'reason' => 'Fixture refund '.$status,
+        'status' => $status,
+        'resolution_mode' => $isManual ? 'manual' : null,
+        'refund_key' => 'RF-TEST-'.Str::upper(Str::random(12)),
+        'idempotency_key' => (string) Str::uuid(),
+        'request_fingerprint' => hash('sha256', 'fixture-'.$status.'-'.Str::random(6)),
+        'requested_by_user_id' => $actorId,
+        'manual_reference' => $isSucceeded ? 'MAN-FIX-'.Str::upper(Str::random(6)) : null,
+        'manual_settled_at' => $isSucceeded ? now() : null,
+        'manual_settled_by_user_id' => $isSucceeded ? $actorId : null,
+        'succeeded_at' => $isSucceeded ? now() : null,
+        'last_synced_at' => $isSucceeded ? now() : null,
+    ]);
 }
 
 function restockChangeWac($material, $admin): void
@@ -559,5 +589,213 @@ describe('selective auto restock on refund', function () {
         $this->postJson("/api/v1/backoffice/inventory/refund-restocks/{$deferred->id}/dismiss", [
             'resolution_note' => 'Barang sudah rusak, tidak dikembalikan ke stok',
         ])->assertOk()->assertJsonPath('data.status', 'cancelled');
+    });
+
+    it('blocks void after a refund with posted restock and keeps stock unchanged', function () {
+        [$order, $item, $payment] = restockCreateCashOrder($this, $this->checkoutPayload());
+
+        Sanctum::actingAs($this->manager);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/backoffice/orders/{$order->id}/refunds", restockRefundPayload(
+                $order,
+                (int) $payment->id,
+                (int) $item->id,
+                ['restock_items' => [['order_item_id' => $item->id, 'quantity' => 1]]],
+            ))->assertCreated();
+
+        expect((string) OutletIngredient::query()
+            ->where('outlet_id', $this->outlet->id)
+            ->where('raw_material_id', $this->material->id)
+            ->value('stock_qty'))->toBe('100.0000');
+
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("{$this->backOfficeOrdersUrl}/{$order->id}/void", [
+                'expected_version' => 0,
+                'reason' => 'Coba void setelah restock',
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'order_has_refund_restock');
+
+        expect(Order::query()->findOrFail($order->id)->status)->toBe(Order::STATUS_COMPLETED)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_REVERSAL')->count())->toBe(0)
+            ->and(StockMovement::query()->where('movement_type', 'REFUND_RESTOCK')->count())->toBe(1)
+            ->and((string) OutletIngredient::query()
+                ->where('outlet_id', $this->outlet->id)
+                ->where('raw_material_id', $this->material->id)
+                ->value('stock_qty'))->toBe('100.0000');
+    });
+
+    it('blocks void while a non-cancelled restock row is pending or deferred', function (string $status) {
+        [$order, $item, $payment] = restockCreateCashOrder($this, $this->checkoutPayload());
+        $refund = restockRefundFixture($order, $payment, PaymentRefund::STATUS_FAILED, $this->manager->id);
+
+        RefundRestockItem::query()->create([
+            'outlet_id' => $this->outlet->id,
+            'order_id' => $order->id,
+            'order_item_id' => $item->id,
+            'refund_id' => $refund->id,
+            'restock_qty' => '1.0000',
+            'status' => $status,
+            'deferred_reason' => $status === RefundRestockItem::STATUS_DEFERRED ? 'baseline_blocked' : null,
+            'material_snapshots' => [],
+            'requested_by' => $this->manager->id,
+        ]);
+
+        Sanctum::actingAs($this->manager);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("{$this->backOfficeOrdersUrl}/{$order->id}/void", [
+                'expected_version' => 0,
+                'reason' => 'Coba void saat restock aktif',
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'order_has_refund_restock');
+
+        expect(Order::query()->findOrFail($order->id)->status)->toBe(Order::STATUS_COMPLETED)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_REVERSAL')->count())->toBe(0)
+            ->and((string) OutletIngredient::query()
+                ->where('outlet_id', $this->outlet->id)
+                ->where('raw_material_id', $this->material->id)
+                ->value('stock_qty'))->toBe('90.0000');
+    })->with([RefundRestockItem::STATUS_PENDING_GATEWAY, RefundRestockItem::STATUS_DEFERRED]);
+
+    it('blocks void after an active or succeeded refund even without restock', function (string $status) {
+        [$order, $item, $payment] = restockCreateCashOrder($this, $this->checkoutPayload());
+        restockRefundFixture($order, $payment, $status, $this->manager->id);
+
+        Sanctum::actingAs($this->manager);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("{$this->backOfficeOrdersUrl}/{$order->id}/void", [
+                'expected_version' => 0,
+                'reason' => 'Coba void saat refund aktif',
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'order_has_active_or_succeeded_refund');
+
+        expect(Order::query()->findOrFail($order->id)->status)->toBe(Order::STATUS_COMPLETED)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_REVERSAL')->count())->toBe(0)
+            ->and((string) OutletIngredient::query()
+                ->where('outlet_id', $this->outlet->id)
+                ->where('raw_material_id', $this->material->id)
+                ->value('stock_qty'))->toBe('90.0000');
+    })->with([PaymentRefund::STATUS_PROCESSING, PaymentRefund::STATUS_SUCCEEDED]);
+
+    it('still allows void after a failed refund and cancelled restock', function () {
+        [$order, $item, $payment] = restockCreateCashOrder($this, $this->checkoutPayload());
+        $refund = restockRefundFixture($order, $payment, PaymentRefund::STATUS_FAILED, $this->manager->id);
+
+        RefundRestockItem::query()->create([
+            'outlet_id' => $this->outlet->id,
+            'order_id' => $order->id,
+            'order_item_id' => $item->id,
+            'refund_id' => $refund->id,
+            'restock_qty' => '1.0000',
+            'status' => RefundRestockItem::STATUS_CANCELLED,
+            'deferred_reason' => null,
+            'material_snapshots' => [],
+            'requested_by' => $this->manager->id,
+            'resolved_by' => $this->manager->id,
+            'resolved_at' => now(),
+            'resolution_note' => 'Refund gagal',
+        ]);
+
+        Sanctum::actingAs($this->manager);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("{$this->backOfficeOrdersUrl}/{$order->id}/void", [
+                'expected_version' => 0,
+                'reason' => 'Void setelah refund gagal',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'voided');
+
+        expect(StockMovement::query()->where('movement_type', 'SALE_REVERSAL')->count())->toBe(1)
+            ->and((string) OutletIngredient::query()
+                ->where('outlet_id', $this->outlet->id)
+                ->where('raw_material_id', $this->material->id)
+                ->value('stock_qty'))->toBe('100.0000');
+    });
+
+    it('rejects a full refund label whose amount is partial before creating refund or restock', function () {
+        [$order, $item, $payment] = restockCreateCashOrder($this, $this->checkoutPayload());
+
+        Sanctum::actingAs($this->manager);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/backoffice/orders/{$order->id}/refunds", [
+                'refund_type' => 'full',
+                'amount' => '1.00',
+                'reason' => 'Klaim full nominal parsial',
+                'allocations' => [['payment_id' => $payment->id, 'amount' => '1.00']],
+                'restock_items' => [['order_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'full_refund_amount_mismatch');
+
+        expect(PaymentRefund::query()->where('order_id', $order->id)->count())->toBe(0)
+            ->and(RefundRestockItem::query()->count())->toBe(0)
+            ->and(StockMovement::query()->where('movement_type', 'REFUND_RESTOCK')->count())->toBe(0)
+            ->and((string) OutletIngredient::query()
+                ->where('outlet_id', $this->outlet->id)
+                ->where('raw_material_id', $this->material->id)
+                ->value('stock_qty'))->toBe('90.0000');
+    });
+
+    it('rejects a partial refund restock request without explicit refund items', function () {
+        [$order, $item, $payment] = restockCreateCashOrder($this, $this->checkoutPayload());
+
+        Sanctum::actingAs($this->manager);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/backoffice/orders/{$order->id}/refunds", [
+                'refund_type' => 'partial',
+                'amount' => '10000.00',
+                'reason' => 'Refund parsial tanpa item',
+                'allocations' => [['payment_id' => $payment->id, 'amount' => '10000.00']],
+                'restock_items' => [['order_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'restock_requires_refund_items_for_partial_refund');
+
+        expect(PaymentRefund::query()->where('order_id', $order->id)->count())->toBe(0)
+            ->and(RefundRestockItem::query()->count())->toBe(0)
+            ->and(StockMovement::query()->where('movement_type', 'REFUND_RESTOCK')->count())->toBe(0)
+            ->and((string) OutletIngredient::query()
+                ->where('outlet_id', $this->outlet->id)
+                ->where('raw_material_id', $this->material->id)
+                ->value('stock_qty'))->toBe('90.0000');
+    });
+
+    it('keeps partial refund with explicit items working and rejects restock above refunded quantity', function () {
+        [$order, $item, $payment] = restockCreateCashOrder($this, $this->checkoutPayload());
+
+        Sanctum::actingAs($this->manager);
+        $payload = [
+            'refund_type' => 'partial',
+            'amount' => '10000.00',
+            'reason' => 'Refund parsial item',
+            'allocations' => [['payment_id' => $payment->id, 'amount' => '10000.00']],
+            'items' => [['order_item_id' => $item->id, 'quantity' => 1, 'amount' => '10000.00']],
+            'restock_items' => [['order_item_id' => $item->id, 'quantity' => 2]],
+        ];
+
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/backoffice/orders/{$order->id}/refunds", $payload)
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'restock_exceeds_refunded');
+
+        expect(PaymentRefund::query()->where('order_id', $order->id)->count())->toBe(0)
+            ->and(RefundRestockItem::query()->count())->toBe(0);
+
+        $payload['restock_items'][0]['quantity'] = 1;
+
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/backoffice/orders/{$order->id}/refunds", $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'succeeded')
+            ->assertJsonPath('data.refund_type', 'partial');
+
+        expect(RefundRestockItem::query()->sole()->status)->toBe(RefundRestockItem::STATUS_POSTED)
+            ->and(StockMovement::query()->where('movement_type', 'REFUND_RESTOCK')->sole()->qty_delta)->toBe('10.0000')
+            ->and((string) OutletIngredient::query()
+                ->where('outlet_id', $this->outlet->id)
+                ->where('raw_material_id', $this->material->id)
+                ->value('stock_qty'))->toBe('100.0000');
     });
 });

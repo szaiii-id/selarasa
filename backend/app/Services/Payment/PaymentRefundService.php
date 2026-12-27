@@ -157,6 +157,16 @@ final class PaymentRefundService
                     throw PaymentRefundConflictException::exceedsAmount();
                 }
 
+                if (! $isUnsettled
+                    && $refundType === PaymentRefund::TYPE_FULL
+                    && bccomp(
+                        $amount,
+                        BcMath::round(bcsub($capturedAmount, $existingTotal, BcMath::SCALE), BcMath::MONEY_SCALE),
+                        BcMath::MONEY_SCALE,
+                    ) !== 0) {
+                    throw PaymentGatewayValidationException::fullRefundAmountMismatch();
+                }
+
                 $orderId = $isUnsettled
                     ? null
                     : ($intent->settled_order_id !== null
@@ -188,6 +198,27 @@ final class PaymentRefundService
 
                 $items = $this->normalizeItems($data['items'] ?? [], $amount, $orderId, $intent);
 
+                $orderForRefund = null;
+                $effectiveRefundType = $refundType;
+                $priorActiveRefundCount = 0;
+
+                if ($restockRequests !== [] && $orderId !== null) {
+                    $orderForRefund = Order::query()->whereKey($orderId)->lockForUpdate()->first();
+
+                    if ($orderForRefund instanceof Order) {
+                        $activeSummary = $this->activeRefundSummaryForOrder($orderForRefund);
+                        $priorActiveRefundCount = $activeSummary['count'];
+                        $effectiveRefundType = $priorActiveRefundCount === 0
+                            && bccomp(
+                                $amount,
+                                BcMath::round((string) $orderForRefund->grand_total, BcMath::MONEY_SCALE),
+                                BcMath::MONEY_SCALE,
+                            ) === 0
+                            ? PaymentRefund::TYPE_FULL
+                            : PaymentRefund::TYPE_PARTIAL;
+                    }
+                }
+
                 $uuid = (string) Str::uuid();
                 $refundKey = 'RF-'.strtoupper(substr(str_replace('-', '', $uuid), 0, 28));
 
@@ -218,13 +249,16 @@ final class PaymentRefundService
                     ]);
                 }
 
-                if ($restockRequests !== [] && $orderId !== null) {
-                    $orderModel = Order::query()->find($orderId);
-
-                    if ($orderModel instanceof Order) {
-                        $plans = $this->restocks->preparePlans($orderModel, $restockRequests, $items, $refundType);
-                        $this->restocks->createItems($orderModel, $plans, (int) $refund->id, $actor);
-                    }
+                if ($restockRequests !== [] && $orderForRefund instanceof Order) {
+                    $plans = $this->restocks->preparePlans(
+                        $orderForRefund,
+                        $restockRequests,
+                        $items,
+                        $effectiveRefundType,
+                        $amount,
+                        $priorActiveRefundCount,
+                    );
+                    $this->restocks->createItems($orderForRefund, $plans, (int) $refund->id, $actor);
                 }
 
                 return new PaymentRefundCreationResult($refund->load('items'), replayed: false);
@@ -338,6 +372,26 @@ final class PaymentRefundService
                     throw PaymentRefundConflictException::invalidState();
                 }
 
+                $orderActiveRefunds = $this->activeRefundSummaryForOrder($order);
+                $existingActiveRefundTotal = $orderActiveRefunds['total'];
+                $existingActiveRefundCount = $orderActiveRefunds['count'];
+                $inputRefundType = (string) ($data['refund_type'] ?? PaymentRefund::TYPE_PARTIAL);
+                $orderGrandTotal = BcMath::round((string) $order->grand_total, BcMath::MONEY_SCALE);
+                $remainingRefundable = BcMath::round(
+                    bcsub($orderGrandTotal, $existingActiveRefundTotal, BcMath::SCALE),
+                    BcMath::MONEY_SCALE,
+                );
+
+                if ($inputRefundType === PaymentRefund::TYPE_FULL
+                    && bccomp($amount, $remainingRefundable, BcMath::MONEY_SCALE) !== 0) {
+                    throw PaymentGatewayValidationException::fullRefundAmountMismatch();
+                }
+
+                $effectiveRefundType = $existingActiveRefundCount === 0
+                    && bccomp($amount, $orderGrandTotal, BcMath::MONEY_SCALE) === 0
+                    ? PaymentRefund::TYPE_FULL
+                    : PaymentRefund::TYPE_PARTIAL;
+
                 $rawAllocations = is_array($data['allocations'] ?? null) ? $data['allocations'] : [];
 
                 if ($rawAllocations === []) {
@@ -405,8 +459,14 @@ final class PaymentRefundService
                 }
 
                 $items = $this->normalizeOrderItems($data['items'] ?? [], $amount, $order);
-                $refundType = (string) ($data['refund_type'] ?? PaymentRefund::TYPE_PARTIAL);
-                $plans = $this->restocks->preparePlans($order, $restockRequests, $items, $refundType);
+                $plans = $this->restocks->preparePlans(
+                    $order,
+                    $restockRequests,
+                    $items,
+                    $effectiveRefundType,
+                    $amount,
+                    $existingActiveRefundCount,
+                );
 
                 $createdIds = [];
                 $gatewayRefundIds = [];
@@ -1211,6 +1271,48 @@ final class PaymentRefundService
             ->get();
 
         User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * Active or succeeded refunds already recorded for an order across all
+     * of its payment legs/intents. Amounts are immutable and order-level
+     * writers hold the order lock; read the rows without locking them so the
+     * gateway's payment_intents -> payment_refunds lock order is preserved.
+     *
+     * @return array{total: string, count: int}
+     */
+    private function activeRefundSummaryForOrder(Order $order): array
+    {
+        $paymentIds = OrderPayment::query()
+            ->where('order_id', $order->id)
+            ->pluck('id')
+            ->all();
+
+        $intentIds = PaymentIntent::query()
+            ->where(function ($query) use ($order): void {
+                $query->where('order_id', $order->id)
+                    ->orWhere('settled_order_id', $order->id);
+            })
+            ->pluck('id')
+            ->all();
+
+        $refunds = PaymentRefund::query()
+            ->whereIn('status', self::ACTIVE_REFUND_STATUSES)
+            ->where(function ($query) use ($order, $paymentIds, $intentIds): void {
+                $query->where('order_id', $order->id)
+                    ->orWhereIn('order_payment_id', $paymentIds)
+                    ->orWhereIn('payment_intent_id', $intentIds);
+            })
+            ->orderBy('id')
+            ->get(['id', 'amount']);
+
+        $total = '0.00';
+
+        foreach ($refunds as $refund) {
+            $total = BcMath::round(bcadd($total, (string) $refund->amount, BcMath::SCALE), BcMath::MONEY_SCALE);
+        }
+
+        return ['total' => $total, 'count' => $refunds->count()];
     }
 
     /**

@@ -23,6 +23,8 @@ final class PaymentGatewayValidationException extends UnprocessableEntityHttpExc
 
     public const CODE_UNSETTLED_MUST_BE_FULL = 'unsettled_refund_must_be_full';
 
+    public const CODE_FULL_REFUND_AMOUNT_MISMATCH = 'full_refund_amount_mismatch';
+
     public const CODE_MDR_RATE_OVERLAP = 'mdr_rate_overlap';
 
     private function __construct(
@@ -66,6 +68,15 @@ final class PaymentGatewayValidationException extends UnprocessableEntityHttpExc
             self::CODE_UNSETTLED_MUST_BE_FULL,
             'A captured-unsettled payment can only be refunded for its full captured amount.',
             ['amount' => ['A captured-unsettled payment can only be refunded for its full captured amount.']],
+        );
+    }
+
+    public static function fullRefundAmountMismatch(): self
+    {
+        return new self(
+            self::CODE_FULL_REFUND_AMOUNT_MISMATCH,
+            'A full refund must equal the remaining refundable amount.',
+            ['amount' => ['A full refund must equal the remaining refundable amount.']],
         );
     }
 
