@@ -1,6 +1,6 @@
 # Deployment Guide & Runbook
 
-Dokumen ini adalah acuan operasional SelaRasa: build/release image, konfigurasi runtime, scheduler, backup/restore, observability, SOP insiden pembayaran, rotasi secret, checklist go-live Midtrans, dan rollback.
+Dokumen ini adalah acuan operasional SelaRasa: build/release image, konfigurasi runtime, scheduler, backup/restore, observability, SOP insiden pembayaran, rotasi secret, checklist go-live Midtrans, rollback, serta aktivasi channel remote & PCI SAQ-A (lihat [`payment-channels-runbook.md`](payment-channels-runbook.md)).
 
 ## 1. Status Repository Saat Ini
 
@@ -72,6 +72,14 @@ Konfigurasi berasal dari environment, bukan dari image. Lihat `backend/.env.exam
   - `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK` (produksi: `false`)
   - `PAYMENT_MIDTRANS_ACQUIRER` (`gopay` default atau `airpay shopee`)
   - `PAYMENT_REFUND_PROCESSING_SLA_HOURS`
+- Multi-channel remote (default **nonaktif**, aktifkan bertahap per channel setelah smoke test):
+  - `PAYMENT_VA_ENABLED=false`, `PAYMENT_VA_BANKS=bca,bni,bri,permata,mandiri`, `PAYMENT_VA_EXPIRY_MINUTES=1440`
+  - `PAYMENT_EWALLET_ENABLED=false`, `PAYMENT_EWALLET_PROVIDERS=gopay,shopeepay`, `PAYMENT_EWALLET_EXPIRY_MINUTES=15`
+  - `PAYMENT_CARD_3DS_ENABLED=false`, `PAYMENT_CARD_EXPIRY_MINUTES=60`
+  - `PAYMENT_MIDTRANS_SNAP_BASE_URL=https://app.sandbox.midtrans.com` (produksi `https://app.midtrans.com`)
+  - `PAYMENT_LINK_PUBLIC_BASE_URL=https://pos.example.com` (origin halaman publik `/pay/:token`; fallback `FRONTEND_POS_URL`)
+  - `PAYMENT_LINK_DEFAULT_TTL_MINUTES=1440`
+  - `PAYMENT_ALLOWED_REDIRECT_HOSTS` dan `PAYMENT_ALLOWED_DEEPLINK_SCHEMES` wajib ketat (hanya host/skema resmi Midtrans + simulator staging; jangan wildcard)
 - Sejak perubahan Access Keys Midtrans 28 Oktober 2026, verifikasi signature webhook memakai **Signature Secret Key** (`PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY`) yang dapat berbeda dari Server Key API. Dual-secret menerima `current` lalu `previous` selama `now(UTC) < previous_expires_at`; `previous` dengan timestamp rusak/tanpa timezone atau sudah kedaluwarsa ditolak `401` generik (fail-closed). Di steady state `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=false`; flag hanya boleh `true` sementara saat darurat dan fallback server-key dicatat `Log::warning` tanpa secret.
 - Antrean/scheduler: `REDIS_QUEUE_RETRY_AFTER=90` (> `QUEUE_WORKER_TIMEOUT=60`), `QUEUE_WORKER_QUEUES=webhooks,payments,default`, `QUEUE_WORKER_MAX_TIME=3600`, `QUEUE_WORKER_MEMORY=128`, `OPS_SCHEDULER_HEARTBEAT_MAX_AGE_SECONDS=180`, `OPS_SCHEDULER_HEARTBEAT_TIMEOUT_SECONDS=5`, `OPS_SCHEDULER_HEARTBEAT_URL` (opsional). `HORIZON_*` hanya placeholder Plan A; **Plan B `queue:work` aktif** karena `laravel/horizon` v5 belum mendukung Laravel 13 (`HORIZON_DASHBOARD_ENABLED=false`; tidak ada route `/horizon`).
 - Bila `PAYMENT_MIDTRANS_DEFAULT_WEBHOOK_PROFILE` kosong (default), daftarkan **Payment Notification URL dengan profil eksplisit**:
@@ -105,9 +113,9 @@ Jalankan scheduler sebagai service Compose `scheduler` (`php artisan schedule:wo
 * * * * * php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Tiga command pemulihan (`payment:intents:expire`, `payment:intents:retry-settlement`, `payment:refunds:sync`) dan task heartbeat (`ops:scheduler-heartbeat`, `everyMinute()->withoutOverlapping(2)->onOneServer()`) dijadwalkan dengan:
+Empat command pemulihan (`payment:intents:expire`, `payment:intents:retry-settlement`, `payment:refunds:sync`, `payment:reconcile-remote`) dan task heartbeat (`ops:scheduler-heartbeat`, `everyMinute()->withoutOverlapping(2)->onOneServer()`) dijadwalkan dengan:
 
-- `withoutOverlapping(2–5)` — overlap lock pendek agar lock tidak mengunci lama bila container mati mendadak;
+- `withoutOverlapping(2–5)` — overlap lock pendek agar lock tidak mengunci lama bila container mati mendadak; `payment:reconcile-remote` memakai `withoutOverlapping(2)->onOneServer()` untuk expire link remote, polling status VA/e-wallet/kartu, dan late capture; `payment:intents:expire` hanya memindai intent QRIS in-shift (`is_shift_bound=true`, `payment_method=qris`);
 - `onOneServer()` — hanya satu replica yang menjalankan tiap task; **mensyaratkan `CACHE_STORE=redis`** yang dipakai bersama seluruh replica (bukan `file`/`array`);
 - heartbeat menulis `ops:scheduler:last_heartbeat_at` (ISO-8601 UTC, TTL 1 jam) ke cache store Redis dan opsional `GET OPS_SCHEDULER_HEARTBEAT_URL` (timeout 5 detik; error hanya `Log::warning` fail-safe tanpa URL/secret);
 - `onFailure(...)` — kegagalan command dicatat `Log::error` terstruktur (`command`, `context`, `failed_at`) tanpa secret/PII.
@@ -123,7 +131,7 @@ php artisan ops:health --json --allow-stale-heartbeat   # bootstrap sebelum hear
 curl -fsS -b cookies.txt https://<api-host>/api/v1/backoffice/ops/health
 ```
 
-`ops:health` memeriksa database, ping `redis_cache`/`redis_queue` + isolasi DB (produksi: cache != queue), heartbeat scheduler (`age > OPS_SCHEDULER_HEARTBEAT_MAX_AGE_SECONDS` default 180s → fail), ukuran antrean + `failed_jobs`, konfigurasi dual-secret Midtrans (produksi: current ≥32 char, fallback `false`, timestamp `previous` valid), dan driver produksi (`redis`/`redis`). Output JSON tidak pernah memuat secret, DSN, path, atau stack trace. Semua HTTP call Midtrans memakai `connectTimeout=5` detik dan `timeout=15` detik, dan pemrosesan per-intent/per-refund memakai transaksi/lock baris; jaga monitoring durasi command bila antrean besar. Verifikasi jadwal dengan `php artisan schedule:list`.
+`ops:health` memeriksa database, ping `redis_cache`/`redis_queue` + isolasi DB (produksi: cache != queue), heartbeat scheduler (`age > OPS_SCHEDULER_HEARTBEAT_MAX_AGE_SECONDS` default 180s → fail), ukuran antrean + `failed_jobs`, konfigurasi dual-secret Midtrans (produksi: current ≥32 char, fallback `false`, timestamp `previous` valid), flag/counter `payment_channels` (link aktif, intent pending/pending_review/unsettled, dispute terbuka), dan driver produksi (`redis`/`redis`). Output JSON tidak pernah memuat secret, DSN, path, atau stack trace. Semua HTTP call Midtrans memakai `connectTimeout=5` detik dan `timeout=15` detik, dan pemrosesan per-intent/per-refund memakai transaksi/lock baris; jaga monitoring durasi command bila antrean besar. Verifikasi jadwal dengan `php artisan schedule:list`.
 
 ## 4. Backup & Restore PostgreSQL
 
@@ -183,6 +191,18 @@ WHERE status = 'processing'
 -- 4) sisa intent pending lama yang tidak punya qr_string (indikasi recovery crash)
 SELECT COUNT(*) FROM payment_intents
 WHERE status = 'pending' AND qr_string IS NULL AND created_at <= NOW() - INTERVAL '5 minutes';
+
+-- 5) remote: kartu menunggu FDS review / jumlah dispute terbuka
+SELECT COUNT(*) FROM payment_intents WHERE status = 'pending_review';
+SELECT COUNT(*) FROM payment_intents WHERE dispute_status = 'open';
+
+-- 6) remote: link aktif sudah lewat expiry (scheduler reconcile tertinggal)
+SELECT COUNT(*) FROM payment_links WHERE status = 'active' AND expires_at <= NOW();
+
+-- 7) remote: order selesai dengan SALE_OUT deferred
+SELECT COUNT(*) FROM orders
+WHERE is_remote_order = true AND status = 'completed'
+  AND inventory_deduction_status = 'deferred';
 ```
 
 Ambang waktu di atas adalah baseline awal; sesuaikan dengan traffic. Alert juga untuk error log scheduler (`Scheduled payment recovery command failed.`), lonjakan `401` webhook, dan command yang tiba-tiba tidak berjalan.
@@ -246,8 +266,11 @@ Jangan set `gateway_enabled=true` di produksi sebelum seluruh checklist ini sele
 - [ ] Konfirmasi tertulis Midtrans terkait **MDR BI 0% untuk transaksi ≤ Rp100.000** (jika diklaim) dan tarif MDR final; masukkan tarif di menu Tarif MDR.
 - [ ] Konfirmasi **acquirer QRIS produksi** (`gopay` atau `airpay shopee`) dan dukungan partial refund; flag refund tetap `false` sampai disetujui.
 - [ ] Uji terkontrol (sandbox/staging) termasuk settlement, cancel, expire, refund, replay webhook, dan `captured_unsettled` selesai.
-- [ ] **Canary rollout**: aktifkan `gateway_enabled=true` hanya di **1 outlet kecil** dengan nominal riil kecil; pantau transaksi, webhook, order, `SALE_OUT`, MDR, dan alert minimal beberapa hari kerja sebelum rollout outlet lain.
-- [ ] Siapkan rollback: bisa mematikan `gateway_enabled` per outlet tanpa menghapus data intent/order/ledger.
+- [ ] **Remote channels** (`PRD-SR-PAY-003 v1.1`): `PAYMENT_VA_ENABLED`, `PAYMENT_EWALLET_ENABLED`, `PAYMENT_CARD_3DS_ENABLED` default `false`; aktifkan bertahap **VA → E-Wallet → Kartu 3DS** dan ikuti smoke test §4 [`payment-channels-runbook.md`](payment-channels-runbook.md) dengan kredensial Sandbox asli sebelum canary.
+- [ ] Snap card: `PAYMENT_MIDTRANS_SNAP_BASE_URL` produksi, Snap + 3DS/FDS aktif di dashboard Midtrans, `PAYMENT_CARD_3DS_ENABLED=true` hanya setelah uji challenge/accept/deny + verify tidak ada PAN/CVV di SelaRasa (SAQ-A).
+- [ ] `PAYMENT_ALLOWED_REDIRECT_HOSTS`/`PAYMENT_ALLOWED_DEEPLINK_SCHEMES`/`PAYMENT_LINK_PUBLIC_BASE_URL` sudah final; halaman `/pay/:token` memakai HTTPS dan tidak di-cache service worker.
+- [ ] **Canary rollout**: aktifkan `gateway_enabled=true` hanya di **1 outlet kecil** dengan nominal riil kecil (mulai QRIS); setelah stabil, aktifkan satu channel remote per canary window; pantau transaksi, webhook, order, `SALE_OUT`, MDR, `payment_channels` health, dan alert minimal beberapa hari kerja sebelum rollout outlet lain.
+- [ ] Siapkan rollback: bisa mematikan `gateway_enabled` per outlet atau mematikan flag channel di env tanpa menghapus data intent/order/ledger; webhook & scheduler tetap hidup untuk menyelesaikan transaksi berjalan.
 
 ## 9. Rollback Runbook
 
@@ -282,7 +305,16 @@ docker compose up -d
 
 Compose lokal tetap memakai target `dev` dan bind mount source untuk hot reload; `backend` menyalakan `RUN_SEEDERS=true` berisi akun demo, sedangkan `worker` (`queue:work redis`) dan `scheduler` (`schedule:work`) memakai image backend yang sama tanpa menjalankan seed/migrasi. Jangan pakai konfigurasi seed/password demo di produksi.
 
-## 11. Follow-up di Luar Dokumen Ini
+## 11. Multi-Channel Payment Gateway & PCI SAQ-A Runbook
+
+Channel remote VA/E-Wallet/Kartu 3DS, aktivasi flag, smoke test provider, alert query, lockdown channel, serta batas/kontrol **PCI DSS SAQ-A** (tidak ada PAN/CVV di SelaRasa; kartu hanya via Snap hosted redirect) dioperasikan sesuai [`payment-channels-runbook.md`](payment-channels-runbook.md).
+
+- Link publik `/pay/:token` adalah halaman publik tanpa login; token plaintext tidak disimpan (hanya `token_hash` SHA-256) dan tidak boleh masuk log/analytics. Workbox POS mengecualikan `/pay/` dan `/api/v1/public/pay/` dari cache/fallback (NetworkOnly/denylist).
+- Kill-switch per channel cukup dengan flag env → `config:cache` → reload app/worker/scheduler; jangan drop tabel. Webhook, scheduler `payment:reconcile-remote`, refund, dan retry stok/KDS BO tetap bekerja untuk transaksi yang sudah terlanjur dibuat.
+- Refund VA dirutekan manual (bank transfer) dengan event `manual_refund_routed`; e-wallet/kartu memakai API refund Midtrans; chargeback membuka `dispute_status=open` + audit event.
+- Detail kontrak, checklist SAQ-A tahunan, insiden token/secret/chargeback, dan smoke test wajib ada di runbook tersebut; jangan aktifkan `PAYMENT_CARD_3DS_ENABLED` sebelum review SAQ-A dan verifikasi Snap 3DS selesai.
+
+## 12. Follow-up di Luar Dokumen Ini
 
 - Registry image + workflow release/tagging + deployment otomatis.
 - Manifests produksi/orchestrator dan secret manager.
