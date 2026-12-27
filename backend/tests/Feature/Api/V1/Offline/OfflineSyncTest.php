@@ -15,6 +15,7 @@ use App\Models\PosDevice;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\OfflineCatalogService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -176,6 +177,35 @@ describe('offline order sync', function () {
             ->assertJsonPath('data.results.0.code', 'idempotency_conflict');
 
         expect(Order::query()->count())->toBe(3);
+    });
+
+    it('replays an online order created under the same UUID after a timeout fallback', function () {
+        $device = $this->registerDeviceRecord($this->outlet, $this->cashier);
+
+        // Simulate the online checkout succeeding before the response timed out.
+        $onlinePayload = $this->checkoutPayload();
+        $onlineKey = (string) Str::uuid();
+        Sanctum::actingAs($this->cashier);
+        $this->withHeader('Idempotency-Key', $onlineKey)
+            ->postJson($this->posOrdersUrl, $onlinePayload)
+            ->assertCreated();
+        $this->flushHeaders();
+
+        $existing = Order::query()->where('idempotency_key', $onlineKey)->firstOrFail();
+
+        $offlinePayload = $this->offlineOrderPayload($device, [
+            'client_order_uuid' => $onlineKey,
+            'offline_ref_number' => 'OFF-POS1-20261226-0099',
+        ]);
+
+        $response = $this->syncOfflineBatch($device, [$offlinePayload])
+            ->assertOk()
+            ->assertJsonPath('data.results.0.status', 'already_synced')
+            ->assertJsonPath('data.results.0.order_id', $existing->id);
+
+        expect(Order::query()->count())->toBe(1)
+            ->and($response->json('data.results.0.client_order_uuid'))->toBe($onlineKey)
+            ->and(OfflineSyncEvent::query()->where('event_type', 'order_sync_replayed')->count())->toBe(1);
     });
 
     it('computes BcMath tax/service totals from the snapshot and rejects tampered amounts without poisoning the batch', function () {
@@ -499,7 +529,7 @@ describe('backoffice offline sync review queue', function () {
             DB::transaction(function () use ($eventId): void {
                 DB::table('offline_sync_events')->where('id', $eventId)->update(['event_type' => 'order_synced']);
             });
-        } catch (\Illuminate\Database\QueryException) {
+        } catch (QueryException) {
             $updateRejected = true;
         }
 
@@ -508,7 +538,7 @@ describe('backoffice offline sync review queue', function () {
             DB::transaction(function () use ($eventId): void {
                 DB::table('offline_sync_events')->where('id', $eventId)->delete();
             });
-        } catch (\Illuminate\Database\QueryException) {
+        } catch (QueryException) {
             $deleteRejected = true;
         }
 

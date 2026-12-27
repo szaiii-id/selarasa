@@ -522,12 +522,21 @@ final class OfflineOrderSyncService
 
                 $idempotencyKey = 'offline:'.$uuid;
                 $existing = Order::query()
-                    ->where('idempotency_key', $idempotencyKey)
+                    ->where(function ($query) use ($idempotencyKey, $uuid): void {
+                        $query->where('idempotency_key', $idempotencyKey)
+                            ->orWhere('idempotency_key', $uuid);
+                    })
                     ->lockForUpdate()
                     ->first();
 
                 if ($existing !== null) {
-                    if (! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
+                    // A timed-out online checkout may already have persisted the
+                    // order under the raw UUID idempotency key. Reusing the same
+                    // client_order_uuid on offline fallback must not duplicate it.
+                    $onlineOriginal = (string) $existing->idempotency_key === $uuid
+                        && $existing->client_order_uuid === null;
+
+                    if (! $onlineOriginal && ! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
                         throw IdempotencyConflictException::keyReused();
                     }
 
@@ -548,7 +557,7 @@ final class OfflineOrderSyncService
                         ->orderBy('id')
                         ->get();
 
-                    return $this->resultFromExistingOrder($existing, $issues->all());
+                    return $this->resultFromExistingOrder($existing, $issues->all(), $uuid);
                 }
 
                 $channel = SalesChannel::withTrashed()->whereKey((int) $validated['channel_id'])->first();
@@ -1221,10 +1230,13 @@ final class OfflineOrderSyncService
     /**
      * @return array<string, mixed>
      */
-    private function resultFromExistingOrder(Order $order, array $issues): array
+    /**
+     * @return array<string, mixed>
+     */
+    private function resultFromExistingOrder(Order $order, array $issues, ?string $fallbackUuid = null): array
     {
         return [
-            'client_order_uuid' => (string) $order->client_order_uuid,
+            'client_order_uuid' => (string) ($order->client_order_uuid ?? $fallbackUuid ?? ''),
             'status' => 'already_synced',
             'order_id' => (int) $order->id,
             'order_number' => (string) $order->order_number,
