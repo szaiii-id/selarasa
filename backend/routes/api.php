@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Kds\StationController as BackOfficeKdsStationController;
 use App\Http\Controllers\Api\V1\BackOffice\Kds\StationRouteController as BackOfficeKdsRouteController;
 use App\Http\Controllers\Api\V1\BackOffice\OfflineSync\OfflineSyncController as BackOfficeOfflineSyncController;
+use App\Http\Controllers\Api\V1\BackOffice\Ops\OpsHealthController as BackOfficeOpsHealthController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
@@ -768,6 +769,20 @@ Route::prefix('v1')->group(function () {
                     ->middleware('throttle:report-export')
                     ->name('inventory.export');
             });
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | 3c. INTERNAL OPERATIONAL HEALTH (PRD-SR-OPS-001)
+    |--------------------------------------------------------------------------
+    | Platform-level, admin-only, and deliberately outside `outlet.context`:
+    | monitoring must work without an outlet header or an active outlet.
+    */
+    Route::middleware(['auth:sanctum', 'active', 'role:admin', 'throttle:30,1'])
+        ->prefix('backoffice/ops')
+        ->name('api.v1.backoffice.ops.')
+        ->group(function () {
+            Route::get('/health', BackOfficeOpsHealthController::class)->name('health');
         });
 
     /*

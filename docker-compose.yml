@@ -1,8 +1,28 @@
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: dockerfile
+
+x-backend-environment: &backend-environment
+  DB_CONNECTION: pgsql
+  DB_HOST: pgbouncer
+  DB_PORT: "6432"
+  DB_DATABASE: "${DB_NAME}"
+  DB_USERNAME: "${DB_USER}"
+  DB_PASSWORD: "${DB_PASSWORD}"
+  REDIS_HOST: redis
+  REDIS_PASSWORD: "${REDIS_PASSWORD}"
+  CACHE_STORE: redis
+  QUEUE_CONNECTION: redis
+  SESSION_CONNECTION: session
+  QUEUE_WORKER_QUEUES: "${QUEUE_WORKER_QUEUES:-webhooks,payments,default}"
+  QUEUE_WORKER_TIMEOUT: "${QUEUE_WORKER_TIMEOUT:-60}"
+  QUEUE_WORKER_MAX_TIME: "${QUEUE_WORKER_MAX_TIME:-3600}"
+  QUEUE_WORKER_MEMORY: "${QUEUE_WORKER_MEMORY:-128}"
+
 services:
   backend:
-    build:
-      context: ./backend
-      dockerfile: dockerfile
+    build: *backend-build
+    image: selarasa-backend:${BACKEND_IMAGE_TAG:-local}
     container_name: ${PROJECT_NAME}_backend
     restart: 'no'
     ports:
@@ -11,15 +31,9 @@ services:
       - ./backend:/app
       - backend_vendor:/app/vendor 
     environment:
-      - DB_CONNECTION=pgsql
-      - DB_HOST=pgbouncer
-      - DB_PORT=6432
-      - DB_DATABASE=${DB_NAME}
-      - DB_USERNAME=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - REDIS_HOST=redis
+      <<: *backend-environment
       # Dev only: seed the demo users with well-known passwords.
-      - RUN_SEEDERS=true
+      RUN_SEEDERS: "true"
     depends_on:
       pgbouncer:
         condition: service_started
@@ -27,6 +41,70 @@ services:
         condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - selarasa_net
+
+  worker:
+    build: *backend-build
+    image: selarasa-backend:${BACKEND_IMAGE_TAG:-local}
+    container_name: ${PROJECT_NAME}_worker
+    restart: 'no'
+    stop_grace_period: 105s
+    command:
+      - php
+      - artisan
+      - queue:work
+      - redis
+      - --queue=${QUEUE_WORKER_QUEUES:-webhooks,payments,default}
+      - --sleep=1
+      - --tries=3
+      - --timeout=${QUEUE_WORKER_TIMEOUT:-60}
+      - --max-time=${QUEUE_WORKER_MAX_TIME:-3600}
+      - --memory=${QUEUE_WORKER_MEMORY:-128}
+    volumes:
+      - ./backend:/app
+      - backend_vendor:/app/vendor
+    environment:
+      <<: *backend-environment
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q 'queue:work' /proc/1/cmdline"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - selarasa_net
+
+  scheduler:
+    build: *backend-build
+    image: selarasa-backend:${BACKEND_IMAGE_TAG:-local}
+    container_name: ${PROJECT_NAME}_scheduler
+    restart: 'no'
+    stop_grace_period: 30s
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - ./backend:/app
+      - backend_vendor:/app/vendor
+    environment:
+      <<: *backend-environment
+    depends_on:
+      pgbouncer:
+        condition: service_started
+      redis:
+        condition: service_started
+    deploy:
+      replicas: 1
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q 'schedule:work' /proc/1/cmdline"]
       interval: 30s
       timeout: 5s
       retries: 3
