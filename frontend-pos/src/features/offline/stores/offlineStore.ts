@@ -49,6 +49,7 @@ import type {
 const SYNC_BATCH_LIMIT = 25;
 const FALLBACK_LEASE_TTL_MS = 30_000;
 const HEARTBEAT_INTERVAL_MS = 30_000;
+const RETRY_DELAY_MS = 3_000;
 const ACTIVE_CHANNEL_STORAGE_KEY = 'selarasa-pos-active-channel';
 
 let fallbackLockHeld = false;
@@ -110,6 +111,33 @@ const toSyncPayload = (order: OfflineOutboxOrder): OfflineOrderPayload => ({
 });
 
 export const useOfflineStore = defineStore('offline', () => {
+  let retryTimer: number | null = null;
+
+  const clearRetryTimer = (): void => {
+    if (retryTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  };
+
+  const scheduleRetry = (): void => {
+    if (retryTimer !== null || typeof window === 'undefined') return;
+    if (outbox.value.filter((order) => order.status === 'pending' || order.status === 'failed_retryable').length === 0) {
+      return;
+    }
+
+    retryTimer = window.setTimeout(() => {
+      retryTimer = null;
+
+      if (outbox.value.some((order) => order.status === 'pending' || order.status === 'failed_retryable')) {
+        // Probe optimistically: the browser may keep navigator.onLine true
+        // even while Playwright/OS network is offline, or false after reload.
+        isOnline.value = true;
+        void syncOutbox();
+      }
+    }, RETRY_DELAY_MS);
+  };
+
   const device = ref<OfflineDeviceMeta | null>(null);
   const bootstrap = ref<OfflineBootstrap | null>(null);
   const catalogCache = ref<OfflineCatalogCache | null>(null);
@@ -606,6 +634,7 @@ export const useOfflineStore = defineStore('offline', () => {
       // browser reports navigator.onLine optimistically after a reload.
       if (status === null) {
         isOnline.value = false;
+        scheduleRetry();
       }
 
       if (status === 409 && code === 'outlet_inactive') {
@@ -722,12 +751,16 @@ export const useOfflineStore = defineStore('offline', () => {
   };
 
   const handleOnlineEvent = (): void => {
+    clearRetryTimer();
     isOnline.value = true;
     void syncOutbox();
   };
 
   const handleOfflineEvent = (): void => {
     isOnline.value = false;
+    if (syncableOrders.value.length > 0) {
+      scheduleRetry();
+    }
   };
 
   const initialize = async (): Promise<void> => {
@@ -750,8 +783,12 @@ export const useOfflineStore = defineStore('offline', () => {
 
     isInitialized.value = true;
 
-    if (isOnline.value && syncableOrders.value.length > 0) {
-      void syncOutbox();
+    if (syncableOrders.value.length > 0) {
+      if (isOnline.value) {
+        void syncOutbox();
+      } else {
+        scheduleRetry();
+      }
     }
   };
 
