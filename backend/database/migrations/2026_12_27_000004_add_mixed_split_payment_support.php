@@ -139,7 +139,7 @@ return new class extends Migration
                 END IF;
 
                 IF OLD.status = 'completed' THEN
-                    IF NEW.status <> 'voided' THEN
+                    IF NEW.status NOT IN ('completed', 'voided') THEN
                         RAISE EXCEPTION 'orders only allow the completed -> voided transition'
                             USING ERRCODE = 'integrity_constraint_violation';
                     END IF;

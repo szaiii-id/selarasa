@@ -66,6 +66,21 @@ describe('POS Shift API Service (shiftApi.ts)', () => {
       expect(api.post).toHaveBeenCalledWith(`/pos/shifts/${shiftId}/close`, payload);
     });
 
+    it('[Happy Path] closePosShift() mengirim Idempotency-Key header saat payload menyertakan kunci', async () => {
+      const payload: CloseShiftPayload = {
+        expected_version: 0,
+        closing_balance: '1250000.00',
+        pin_code: '123456',
+        idempotency_key: '11111111-1111-4111-8111-111111111111',
+      };
+
+      await shiftApi.closePosShift(1, payload);
+
+      expect(api.post).toHaveBeenCalledWith('/pos/shifts/1/close', payload, {
+        headers: { 'Idempotency-Key': '11111111-1111-4111-8111-111111111111' },
+      });
+    });
+
     it('[Happy Path] handoverPosShift() menembak endpoint dengan ID dan payload lengkap', async () => {
       const shiftId = 456;
       const payload: HandoverShiftPayload = {

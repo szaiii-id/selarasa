@@ -22,11 +22,15 @@ export const shiftApi = {
   },
 
   closePosShift(id: number, payload: CloseShiftPayload) {
-    return api.post<{ data: CashierShift }>(
-      `/pos/shifts/${id}/close`,
-      payload,
-      payload.idempotency_key ? { headers: { 'Idempotency-Key': payload.idempotency_key } } : undefined,
-    );
+    const url = `/pos/shifts/${id}/close`;
+
+    if (payload.idempotency_key) {
+      return api.post<{ data: CashierShift }>(url, payload, {
+        headers: { 'Idempotency-Key': payload.idempotency_key },
+      });
+    }
+
+    return api.post<{ data: CashierShift }>(url, payload);
   },
 
   handoverPosShift(id: number, payload: HandoverShiftPayload) {
