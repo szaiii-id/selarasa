@@ -127,6 +127,7 @@ class AppServiceProvider extends ServiceProvider
                 'api.v1.backoffice.catalog.variants.recipe.preview',
                 'api.v1.backoffice.catalog.modifier-simulations.store',
                 'api.v1.backoffice.catalog.sales-channels.bulk-pricing.simulate',
+                'api.v1.backoffice.offline-sync.issues.index',
                 'api.v1.pos.catalog.channels',
                 'api.v1.pos.catalog.categories',
                 'api.v1.pos.catalog.index',
@@ -160,6 +161,14 @@ class AppServiceProvider extends ServiceProvider
         // POS catalog reads are frequent (refresh, channel switch, filters),
         // so they get their own larger bucket instead of the generic api one.
         RateLimiter::for('pos-catalog', function (Request $request): Limit {
+            return Limit::perMinute(120)->by(
+                $request->user()?->id ?: $request->ip()
+            );
+        });
+
+        // The sidebar badge polls every minute on every Back Office page, so
+        // it must not consume the shared 60/min api budget.
+        RateLimiter::for('offline-review-badge', function (Request $request): Limit {
             return Limit::perMinute(120)->by(
                 $request->user()?->id ?: $request->ip()
             );

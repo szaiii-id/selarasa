@@ -3,14 +3,82 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
-import tailwindcss from '@tailwindcss/vite' 
+import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     vue(),
     vueDevTools(),
-    tailwindcss(), 
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      includeAssets: ['favicon.ico'],
+      manifest: {
+        name: 'SelaRasa POS',
+        short_name: 'SelaRasa POS',
+        description: 'SelaRasa point of sale with bounded offline outbox',
+        theme_color: '#8a4b2a',
+        background_color: '#f7f1ea',
+        display: 'standalone',
+        start_url: '/home',
+        icons: [
+          {
+            src: '/favicon.ico',
+            sizes: 'any',
+            type: 'image/x-icon',
+          },
+        ],
+      },
+      workbox: {
+        // App shell only: API/auth/payment calls must never be served from cache.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        navigateFallback: '/index.html',
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.startsWith('/api/') ||
+              url.pathname.startsWith('/sanctum/') ||
+              url.pathname.startsWith('/api-test/'),
+            handler: 'NetworkOnly',
+            options: {
+              cacheName: 'selarasa-network-only',
+            },
+          },
+          {
+            // Dev E2E runs against the Vite dev server (unbundled modules);
+            // cache same-origin app-shell modules/styles only. API/auth paths
+            // are excluded here too and matched by NetworkOnly above.
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' &&
+              url.origin === self.location.origin &&
+              !url.pathname.startsWith('/api/') &&
+              !url.pathname.startsWith('/sanctum/') &&
+              !url.pathname.startsWith('/api-test/') &&
+              !url.pathname.startsWith('/__devtools__'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'selarasa-app-shell',
+              expiration: {
+                maxEntries: 250,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
+              },
+            },
+          },
+        ],
+      },
+      devOptions: {
+        enabled: true,
+        type: 'module',
+        navigateFallback: '/index.html',
+        navigateFallbackAllowlist: [/^(?!\/(api|sanctum|api-test)\/).*/],
+      },
+    }),
   ],
   resolve: {
     alias: {

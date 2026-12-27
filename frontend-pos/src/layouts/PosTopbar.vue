@@ -13,12 +13,40 @@ import PrintCenterModal from '@/features/printing/components/PrintCenterModal.vu
 import PrintFailureToast from '@/features/printing/components/PrintFailureToast.vue';
 import { usePrintingStore } from '@/features/printing/stores/printingStore';
 import { usePrintService } from '@/features/printing/services/printService';
+import OfflineStatusWidget from '@/features/offline/components/OfflineStatusWidget.vue';
+import { useOfflineStore } from '@/features/offline/stores/offlineStore';
 
 const authStore = useAuthStore();
 const shiftStore = useShiftStore();
 const sessionStore = useSessionStore();
 const printingStore = usePrintingStore();
 const printService = usePrintService();
+const offlineStore = (() => {
+  try {
+    return useOfflineStore();
+  } catch {
+    return null;
+  }
+})();
+
+const guardOutbox = (action: string): boolean => {
+  if (offlineStore !== null && offlineStore.hasUnsyncedOutbox) {
+    offlineStore.openGuard(action);
+    return false;
+  }
+
+  return true;
+};
+
+const openCloseShift = (): void => {
+  if (!guardOutbox('Tutup Shift')) return;
+  isCloseShiftModalOpen.value = true;
+};
+
+const openHandover = (): void => {
+  if (!guardOutbox('Handover / Ganti Outlet')) return;
+  isHandoverModalOpen.value = true;
+};
 
 const branchLabel = computed(() => {
   const shift = shiftStore.currentShift;
@@ -48,6 +76,20 @@ onMounted(async () => {
   await shiftStore.fetchCurrentShift();
   void printingStore.loadConfig();
   void printService.checkBridge();
+
+  if (
+    offlineStore !== null &&
+    offlineStore.isOnline &&
+    authStore.user !== null &&
+    shiftStore.currentShift !== null
+  ) {
+    void offlineStore.registerAndBootstrap({
+      user: authStore.user,
+      accessibleOutlets: authStore.accessibleOutlets,
+      defaultOutletId: authStore.defaultOutletId,
+      shift: shiftStore.currentShift,
+    });
+  }
 });
 
 // ==========================================
@@ -59,6 +101,10 @@ watch(
   ([status, usedGrace, isFinishing]) => {
     // If overtime, grace period is used, and not currently finishing the last transaction
     if (status === 'overtime' && usedGrace && !isFinishing && shiftStore.currentShift) {
+      if (offlineStore !== null && offlineStore.hasUnsyncedOutbox) {
+        offlineStore.openGuard('Tutup Shift');
+        return;
+      }
       isCloseShiftModalOpen.value = true; // FORCE OPEN MODAL!
     }
   },
@@ -77,7 +123,8 @@ const handleHandoverSuccessfully = async () => {
   await authStore.logout();
 };
 
-const handleHandoverFromLockScreen = () => {
+const handleHandoverFromLockScreen = (): void => {
+  if (!guardOutbox('Handover / Ganti Outlet')) return;
   isHandoverModalOpen.value = true;
 };
 </script>
@@ -85,39 +132,39 @@ const handleHandoverFromLockScreen = () => {
 <template>
   <!-- Topbar wrapper with Glassmorphism effect -->
   <header class="w-full h-full min-h-[80px] bg-surface/40 backdrop-blur-xl border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-3xl flex items-center justify-between px-4 lg:px-6 gap-3">
-    
+
     <!-- ============================================ -->
     <!-- LEFT: BrandLogo + Shift Info                 -->
     <!-- ============================================ -->
     <div class="flex min-w-0 flex-1 items-center gap-3 overflow-hidden lg:gap-5">
-      
+
       <!-- BrandLogo - Implementation like in StartShift -->
       <div class="flex items-center shrink-0">
         <BrandLogo class="h-12 w-auto lg:h-14" />
       </div>
-      
+
       <!-- Branch badge (read-only during active shift) -->
       <div v-if="branchLabel" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-full border bg-primary/5 backdrop-blur-sm shadow-sm">
         <span class="text-xs font-bold text-primary">{{ branchLabel }}</span>
       </div>
-      
+
       <!-- Shift Info (Like in Dashboard) -->
       <div class="hidden md:flex items-center gap-2 lg:gap-3 shrink-0">
-        
+
         <!-- Shift Status -->
         <div class="flex items-center gap-2 px-3 lg:px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
-          <span 
-            class="w-2.5 h-2.5 rounded-full pulse-dot" 
+          <span
+            class="w-2.5 h-2.5 rounded-full pulse-dot"
             :class="shiftStore.shiftStatus === 'overtime' ? 'bg-error' : 'bg-success'"
           ></span>
-          <span 
-            class="text-xs lg:text-sm font-bold tracking-wider uppercase" 
+          <span
+            class="text-xs lg:text-sm font-bold tracking-wider uppercase"
             :class="shiftStore.shiftStatus === 'overtime' ? 'text-error' : 'text-success'"
           >
             {{ shiftStore.currentShift?.status || 'Active' }}
           </span>
         </div>
-        
+
         <!-- Shift Schedule (Shift Name + Start - End Time) -->
         <div class="hidden xl:flex items-center gap-2 px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
           <svg class="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -130,13 +177,13 @@ const handleHandoverFromLockScreen = () => {
             {{ shiftStore.activeMasterShift?.start_time?.substring(0, 5) }} - {{ shiftStore.activeMasterShift?.end_time?.substring(0, 5) }}
           </span>
         </div>
-        
+
         <!-- Time Remaining (Remaining Shift Time) -->
         <div class="hidden 2xl:flex items-center gap-2 px-4 py-2 rounded-full border bg-white/50 backdrop-blur-sm shadow-sm">
           <svg class="w-4 h-4 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <span 
+          <span
             class="text-sm font-bold"
             :class="{
               'text-success': shiftStore.shiftStatus === 'safe',
@@ -157,6 +204,9 @@ const handleHandoverFromLockScreen = () => {
     <!-- RIGHT: Action Buttons                        -->
     <!-- ============================================ -->
     <div class="relative z-10 flex shrink-0 items-center gap-2 lg:gap-3">
+
+      <!-- Offline outbox connection status -->
+      <OfflineStatusWidget />
 
       <!-- Local Print Bridge status -->
       <div class="flex items-center gap-1 rounded-2xl border border-custom-border bg-white/60 p-1 shadow-sm">
@@ -194,10 +244,10 @@ const handleHandoverFromLockScreen = () => {
       </div>
 
       <!-- Lock Screen Button -->
-      <button 
-        @click="sessionStore.lockScreen()" 
+      <button
+        @click="sessionStore.lockScreen()"
         aria-label="Lock screen"
-        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-white/60 backdrop-blur-md border border-white/80 hover:bg-white text-text-secondary hover:text-primary transition-colors cursor-pointer shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" 
+        class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-white/60 backdrop-blur-md border border-white/80 hover:bg-white text-text-secondary hover:text-primary transition-colors cursor-pointer shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
         title="Lock Screen"
       >
         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -207,9 +257,9 @@ const handleHandoverFromLockScreen = () => {
       </button>
 
       <!-- Handover Button -->
-      <button 
-        @click="isHandoverModalOpen = true" 
-        :disabled="shiftStore.shiftStatus === 'overtime'" 
+      <button
+        @click="openHandover"
+        :disabled="shiftStore.shiftStatus === 'overtime'"
         aria-label="Handover shift"
         class="flex items-center gap-2 px-3 lg:px-4 py-3 rounded-2xl bg-info/10 border border-info/20 text-info hover:bg-info hover:text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
         title="Handover Shift"
@@ -220,9 +270,24 @@ const handleHandoverFromLockScreen = () => {
         <span class="hidden sm:inline text-sm font-bold">Handover</span>
       </button>
 
+      <!-- Logout Button -->
+      <button
+        type="button"
+        data-testid="pos-logout-btn"
+        aria-label="Logout"
+        class="flex items-center gap-2 rounded-2xl border border-error/30 bg-error/10 px-3 py-3 text-error shadow-sm transition-colors hover:bg-error hover:text-white"
+        title="Logout"
+        @click="authStore.logout()"
+      >
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+        </svg>
+        <span class="hidden xl:inline text-sm font-bold">Logout</span>
+      </button>
+
       <!-- End Shift Button -->
-      <button 
-        @click="isCloseShiftModalOpen = true" 
+      <button
+        @click="openCloseShift"
         aria-label="End shift"
         class="px-4 lg:px-5 py-3 bg-warning/80 border border-warning backdrop-blur-md text-surface font-semibold shadow-sm hover:bg-warning transition-colors flex items-center gap-2 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
@@ -237,18 +302,18 @@ const handleHandoverFromLockScreen = () => {
     <!-- ============================================ -->
     <!-- GLOBAL MODALS                               -->
     <!-- ============================================ -->
-    <CloseShiftModal 
-      :is-open="isCloseShiftModalOpen" 
+    <CloseShiftModal
+      :is-open="isCloseShiftModalOpen"
       @close="isCloseShiftModalOpen = false"
       @success="handleShiftClosedSuccessfully"
     />
-    
-    <HandoverShiftModal 
-      :is-open="isHandoverModalOpen" 
+
+    <HandoverShiftModal
+      :is-open="isHandoverModalOpen"
       @close="isHandoverModalOpen = false"
       @success="handleHandoverSuccessfully"
     />
-    
+
     <LockScreen @trigger-handover="handleHandoverFromLockScreen" />
     <PrintBridgeSettingsModal :is-open="isPrintSettingsOpen" @close="isPrintSettingsOpen = false" />
     <PrintCenterModal :is-open="isPrintCenterOpen" @close="isPrintCenterOpen = false" />

@@ -17,6 +17,8 @@ import type {
 } from '@/features/shift/types/shift';
 import type { ReconciliationPolicy } from '@shared/types/shiftReconciliation';
 import type { PendingShiftPaymentIntent } from '@shared/types/payment';
+import { useOfflineStore } from '@/features/offline/stores/offlineStore';
+import { readValidOfflineSession } from '@/features/offline/db/offlineDb';
 
 export const useShiftStore = defineStore('shift', () => {
   const currentShift = ref<CashierShift | null>(null);
@@ -144,12 +146,26 @@ export const useShiftStore = defineStore('shift', () => {
       systemMessage.value = null;
       return true;
     } catch (error: unknown) {
-      currentShift.value = null;
-
       const status =
         typeof error === 'object' && error !== null && 'response' in error
           ? (error as { response?: { status?: number } }).response?.status
           : undefined;
+
+      // App-shell offline reload: restore the validated cached shift session.
+      if (status === undefined || status >= 500) {
+        try {
+          const offlineSession = await readValidOfflineSession();
+          if (offlineSession?.cashier_shift != null) {
+            currentShift.value = offlineSession.cashier_shift;
+            systemMessage.value = null;
+            return true;
+          }
+        } catch {
+          // fall through
+        }
+      }
+
+      currentShift.value = null;
 
       if (status === 404) {
         if (hasActiveShiftPreviously) {
@@ -189,6 +205,12 @@ export const useShiftStore = defineStore('shift', () => {
   };
 
   const startShift = async (payload: StartShiftPayload): Promise<boolean> => {
+    const offlineStore = useOfflineStore();
+    if (offlineStore.hasUnsyncedOutbox) {
+      offlineStore.openGuard('Mulai Shift / Ganti Outlet');
+      return false;
+    }
+
     isLoading.value = true;
     clearErrors();
     try {
@@ -208,6 +230,13 @@ export const useShiftStore = defineStore('shift', () => {
 
   const closeShift = async (payload: CloseShiftPayload): Promise<boolean> => {
     if (!currentShift.value) return false;
+
+    const offlineStore = useOfflineStore();
+    if (offlineStore.hasUnsyncedOutbox) {
+      offlineStore.openGuard('Tutup Shift');
+      return false;
+    }
+
     const shiftId = currentShift.value.id;
     isLoading.value = true;
     clearErrors();
@@ -314,6 +343,13 @@ export const useShiftStore = defineStore('shift', () => {
 
   const handoverShift = async (payload: HandoverShiftPayload): Promise<boolean> => {
     if (!currentShift.value) return false;
+
+    const offlineStore = useOfflineStore();
+    if (offlineStore.hasUnsyncedOutbox) {
+      offlineStore.openGuard('Handover Shift');
+      return false;
+    }
+
     isLoading.value = true;
     clearErrors();
     try {

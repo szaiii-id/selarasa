@@ -4,8 +4,16 @@ import { toMinorUnits, fromMinorUnits } from '@shared/utils/money';
 import type {
   PosCatalogProduct,
   PosCatalogVariant,
+  PosModifierGroup,
   PosModifierOption,
 } from '@shared/types/posCatalog';
+
+export interface CartLineModifierSnapshot {
+  modifier_option_id: number;
+  group_name: string;
+  option_name: string;
+  price_delta: string;
+}
 
 export interface CartLine {
   /** variant id + sorted selected option ids */
@@ -19,6 +27,13 @@ export interface CartLine {
   optionIds: number[];
   optionNames: string[];
   qty: number;
+  /** Offline snapshot metadata (optional for legacy tests). */
+  sku?: string;
+  isTaxable?: boolean;
+  isServiceChargeable?: boolean;
+  unitBasePrice?: string;
+  unitModifiersTotal?: string;
+  modifiers?: CartLineModifierSnapshot[];
 }
 
 /**
@@ -46,6 +61,7 @@ export const useCartStore = defineStore('cart', () => {
     product: PosCatalogProduct,
     variant: PosCatalogVariant,
     options: PosModifierOption[] = [],
+    groups: PosModifierGroup[] = [],
   ): boolean => {
     if (!variant.is_orderable || variant.status !== 'available') {
       return false;
@@ -60,10 +76,23 @@ export const useCartStore = defineStore('cart', () => {
       return true;
     }
 
-    const unitMinor = options.reduce(
+    const unitModifiersMinor = options.reduce(
       (sum: bigint, option: PosModifierOption) => sum + toMinorUnits(option.price_delta),
-      toMinorUnits(variant.price),
+      0n,
     );
+    const unitMinor = toMinorUnits(variant.price) + unitModifiersMinor;
+    const modifierSnapshots = options.map((option) => {
+      const group = groups.find((candidate) =>
+        candidate.options.some((candidateOption) => candidateOption.id === option.id),
+      );
+
+      return {
+        modifier_option_id: option.id,
+        group_name: group?.name ?? '',
+        option_name: option.name,
+        price_delta: option.price_delta,
+      };
+    });
 
     lines.value.push({
       lineKey: key,
@@ -75,6 +104,12 @@ export const useCartStore = defineStore('cart', () => {
       optionIds: [...optionIds].sort((a, b) => a - b),
       optionNames: options.map((option) => option.name),
       qty: 1,
+      sku: variant.sku,
+      isTaxable: Boolean(product.is_taxable),
+      isServiceChargeable: Boolean(product.is_service_chargeable),
+      unitBasePrice: variant.price,
+      unitModifiersTotal: fromMinorUnits(unitModifiersMinor),
+      modifiers: modifierSnapshots,
     });
 
     return true;

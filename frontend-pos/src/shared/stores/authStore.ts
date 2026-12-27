@@ -3,6 +3,8 @@ import { ref, computed } from 'vue';
 import { authApi } from '@/shared/api/authApi';
 import { getErrorMessage, isApiError } from '@shared/utils/getErrorMessage';
 import type { User, OutletSummary, LoginCredentials } from '@shared/types/auth';
+import { useOfflineStore } from '@/features/offline/stores/offlineStore';
+import { readValidOfflineSession } from '@/features/offline/db/offlineDb';
 import router from '@/router';
 
 export const useAuthStore = defineStore('auth', () => {
@@ -40,7 +42,25 @@ export const useAuthStore = defineStore('auth', () => {
       if (defaultId !== undefined && defaultId !== null) defaultOutletId.value = Number(defaultId);
 
       return true;
-    } catch {
+    } catch (error: unknown) {
+      const status = isApiError(error) ? error.response?.status : undefined;
+
+      // Network loss / app-shell offline reload: restore the bounded offline
+      // session snapshot (<= 24h) instead of kicking the cashier to login.
+      if (status === undefined || status >= 500) {
+        try {
+          const session = await readValidOfflineSession();
+          if (session !== null) {
+            user.value = session.user;
+            accessibleOutlets.value = session.accessible_outlets;
+            defaultOutletId.value = session.default_outlet_id;
+            return true;
+          }
+        } catch {
+          // fall through to unauthenticated state
+        }
+      }
+
       user.value = null;
       return false;
     } finally {
@@ -141,6 +161,12 @@ export const useAuthStore = defineStore('auth', () => {
    * Clears the user session on the server and local state.
    */
   const logout = async (): Promise<void> => {
+    const offlineStore = useOfflineStore();
+    if (offlineStore.hasUnsyncedOutbox) {
+      offlineStore.openGuard('Logout / Ganti Outlet');
+      return;
+    }
+
     isLoading.value = true;
     errorMessage.value = null;
 

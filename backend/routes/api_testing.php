@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Kds\StationController as BackOfficeKdsStationController;
 use App\Http\Controllers\Api\V1\BackOffice\Kds\StationRouteController as BackOfficeKdsRouteController;
+use App\Http\Controllers\Api\V1\BackOffice\OfflineSync\OfflineSyncController as BackOfficeOfflineSyncController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
@@ -63,6 +64,7 @@ use App\Http\Controllers\Api\V1\Pos\Auth\VerifyPinController;
 use App\Http\Controllers\Api\V1\Pos\Catalog\PosCatalogController;
 use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
 use App\Http\Controllers\Api\V1\Pos\Kds\KdsController as PosKdsController;
+use App\Http\Controllers\Api\V1\Pos\Offline\OfflineController as PosOfflineController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
 use App\Http\Controllers\Api\V1\Pos\Payment\PaymentIntentController;
 use App\Http\Controllers\Api\V1\Pos\Printing\PrintingController as PosPrintingController;
@@ -464,6 +466,33 @@ Route::prefix('v1')->group(function () {
 
             /*
             |----------------------------------------------------------------------
+            | OFFLINE SYNC REVIEW QUEUE & DEVICES (Load Testing)
+            |----------------------------------------------------------------------
+            */
+            Route::prefix('offline-sync')
+                ->name('test.v1.backoffice.offline-sync.')
+                ->middleware('role:admin,manager')
+                ->group(function () {
+                    Route::prefix('devices')->name('devices.')->group(function () {
+                        Route::get('/', [BackOfficeOfflineSyncController::class, 'devices'])->name('index');
+                        Route::post('/{id}/deactivate', [BackOfficeOfflineSyncController::class, 'deactivateDevice'])
+                            ->whereNumber('id')
+                            ->name('deactivate');
+                    });
+
+                    Route::prefix('issues')->name('issues.')->group(function () {
+                        Route::get('/', [BackOfficeOfflineSyncController::class, 'issues'])->name('index');
+                        Route::post('/{id}/retry-stock-deduction', [BackOfficeOfflineSyncController::class, 'retryStockDeduction'])
+                            ->whereNumber('id')
+                            ->name('retry-stock-deduction');
+                        Route::post('/{id}/resolve', [BackOfficeOfflineSyncController::class, 'resolveIssue'])
+                            ->whereNumber('id')
+                            ->name('resolve');
+                    });
+                });
+
+            /*
+            |----------------------------------------------------------------------
             | CATALOG MANAGEMENT AREA (Load Testing)
             |----------------------------------------------------------------------
             | Mirrors api.php: Inventory may read, only Admin/Manager may write.
@@ -727,6 +756,18 @@ Route::prefix('v1')->group(function () {
                     ->middleware('pos.shift')
                     ->name('show');
             });
+
+            // ==========================================
+            // OFFLINE-FIRST OUTBOX (Load Testing)
+            // ==========================================
+            Route::post('/offline/devices/register', [PosOfflineController::class, 'registerDevice'])
+                ->middleware('pos.shift')
+                ->name('test.v1.pos.offline.devices.register');
+            Route::get('/offline-bootstrap', [PosOfflineController::class, 'bootstrap'])
+                ->middleware('pos.shift')
+                ->name('test.v1.pos.offline.bootstrap');
+            Route::post('/sync/orders', [PosOfflineController::class, 'syncOrders'])
+                ->name('test.v1.pos.sync.orders');
 
             Route::prefix('dining-areas')->name('test.v1.pos.dining-areas.')->middleware('pos.shift')->group(function () {
                 Route::get('/', [DiningController::class, 'areas'])->name('index');

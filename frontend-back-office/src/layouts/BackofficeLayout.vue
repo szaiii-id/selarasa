@@ -6,6 +6,7 @@ import BackofficeSidebar from '@/shared/components/layout/BackofficeSidebar.vue'
 import BackofficeTopbar from '@/shared/components/layout/BackofficeTopbar.vue';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { usePendingCostApprovals } from '@/features/inventory/approvals/composables/usePendingCostApprovals';
+import { useOfflineReviewCount } from '@/features/offline-sync/composables/useOfflineReviewCount';
 
 const authStore = useAuthStore();
 
@@ -14,8 +15,16 @@ const canReviewCostApprovals = computed(() =>
   ['admin', 'manager'].includes(authStore.user?.role || ''),
 );
 
+const canReviewOfflineSync = computed(() =>
+  ['admin', 'manager'].includes(authStore.user?.role || ''),
+);
+
 const { pendingCount } = usePendingCostApprovals({
   immediate: canReviewCostApprovals.value,
+});
+
+const { count: openOfflineReviewCount } = useOfflineReviewCount({
+  immediate: canReviewOfflineSync.value,
 });
 </script>
 
@@ -30,6 +39,7 @@ const { pendingCount } = usePendingCostApprovals({
         <BackofficeSidebar
           :pending-approval-count="pendingCount"
           :can-review-cost-approvals="canReviewCostApprovals"
+          :open-offline-review-count="openOfflineReviewCount"
         />
       </div>
     </div>

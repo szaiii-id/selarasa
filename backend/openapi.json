@@ -14336,6 +14336,1040 @@
                 }
             }
         },
+        "/v1/pos/offline/devices/register": {
+            "post": {
+                "operationId": "v1.pos.offline.devices.register",
+                "tags": [
+                    "Offline"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegisterPosDeviceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "POS device registered."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/PosDeviceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/offline-bootstrap": {
+            "get": {
+                "operationId": "v1.pos.offline.bootstrap",
+                "tags": [
+                    "Offline"
+                ],
+                "parameters": [
+                    {
+                        "name": "device_uuid",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "catalog_version": {
+                                                    "type": "string"
+                                                },
+                                                "server_time": {
+                                                    "type": "string"
+                                                },
+                                                "offline_session_max_hours": {
+                                                    "type": "integer",
+                                                    "const": 24
+                                                },
+                                                "outlet": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "code": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "timezone": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "code",
+                                                        "name",
+                                                        "timezone"
+                                                    ]
+                                                },
+                                                "channels": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "channel_type": {
+                                                                "type": "string"
+                                                            },
+                                                            "tax_config": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "tax_rate_percent": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "service_charge_rate_percent": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "tax_inclusive": {
+                                                                        "type": "boolean"
+                                                                    },
+                                                                    "service_charge_taxable": {
+                                                                        "type": "boolean"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "tax_rate_percent",
+                                                                    "service_charge_rate_percent",
+                                                                    "tax_inclusive",
+                                                                    "service_charge_taxable"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "code",
+                                                            "name",
+                                                            "channel_type",
+                                                            "tax_config"
+                                                        ]
+                                                    }
+                                                },
+                                                "tax_config": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "tax_rate_percent": {
+                                                            "type": "string",
+                                                            "const": "0.00"
+                                                        },
+                                                        "service_charge_rate_percent": {
+                                                            "type": "string",
+                                                            "const": "0.00"
+                                                        },
+                                                        "tax_inclusive": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "service_charge_taxable": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "tax_rate_percent",
+                                                        "service_charge_rate_percent",
+                                                        "tax_inclusive",
+                                                        "service_charge_taxable"
+                                                    ]
+                                                },
+                                                "payment_methods": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                },
+                                                "payment_config": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "cash_rounding_mode": {
+                                                            "type": "string"
+                                                        },
+                                                        "require_reference_for_edc": {
+                                                            "type": "boolean"
+                                                        },
+                                                        "max_split_payments": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "cash_rounding_mode",
+                                                        "require_reference_for_edc",
+                                                        "max_split_payments"
+                                                    ]
+                                                },
+                                                "categories": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "minItems": 0,
+                                                            "maxItems": 0
+                                                        }
+                                                    ]
+                                                },
+                                                "products": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "minItems": 0,
+                                                            "maxItems": 0
+                                                        }
+                                                    ]
+                                                },
+                                                "catalogs": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "catalog_version",
+                                                "server_time",
+                                                "offline_session_max_hours",
+                                                "outlet",
+                                                "channels",
+                                                "tax_config",
+                                                "payment_methods",
+                                                "payment_config",
+                                                "categories",
+                                                "products",
+                                                "catalogs"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/pos/sync/orders": {
+            "post": {
+                "operationId": "v1.pos.sync.orders",
+                "tags": [
+                    "Offline"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SyncOfflineOrdersRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "server_time": {
+                                                    "type": "string"
+                                                },
+                                                "results": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "anyOf": [
+                                                            {
+                                                                "type": "array"
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "client_order_uuid": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "status": {
+                                                                        "type": "string",
+                                                                        "const": "idempotency_conflict"
+                                                                    },
+                                                                    "error_code": {
+                                                                        "type": "string",
+                                                                        "const": "idempotency_conflict"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string",
+                                                                        "const": "The client order UUID was already used by an incompatible order."
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "client_order_uuid",
+                                                                    "status",
+                                                                    "error_code",
+                                                                    "message"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "client_order_uuid": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "status": {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "synced_with_review",
+                                                                            "synced"
+                                                                        ]
+                                                                    },
+                                                                    "order_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "order_number": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "offline_ref_number": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "inventory_deduction_status": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "sync_review_status": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "issues": {
+                                                                        "type": "array",
+                                                                        "items": {}
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "client_order_uuid",
+                                                                    "status",
+                                                                    "order_id",
+                                                                    "order_number",
+                                                                    "offline_ref_number",
+                                                                    "inventory_deduction_status",
+                                                                    "sync_review_status",
+                                                                    "issues"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "client_order_uuid": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "status": {
+                                                                        "type": "string",
+                                                                        "const": "already_synced"
+                                                                    },
+                                                                    "order_id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "order_number": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "offline_ref_number": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "inventory_deduction_status": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "sync_review_status": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "issues": {
+                                                                        "type": "array",
+                                                                        "items": {}
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "client_order_uuid",
+                                                                    "status",
+                                                                    "order_id",
+                                                                    "order_number",
+                                                                    "offline_ref_number",
+                                                                    "inventory_deduction_status",
+                                                                    "sync_review_status",
+                                                                    "issues"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "server_time",
+                                                "results"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/offline-sync/devices": {
+            "get": {
+                "operationId": "v1.backoffice.offline-sync.devices.index",
+                "tags": [
+                    "OfflineSync"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/offline-sync/devices/{id}/deactivate": {
+            "post": {
+                "operationId": "v1.backoffice.offline-sync.devices.deactivate",
+                "tags": [
+                    "OfflineSync"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeactivatePosDeviceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "POS device deactivated."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/PosDeviceResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/offline-sync/issues": {
+            "get": {
+                "operationId": "v1.backoffice.offline-sync.issues.index",
+                "tags": [
+                    "OfflineSync"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "open",
+                                "resolved",
+                                "ignored_info",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "severity",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "info",
+                                "needs_review",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "issue_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "stock_shortage_deferred",
+                                "baseline_blocked_deferred",
+                                "price_mismatch",
+                                "late_after_shift_close",
+                                "catalog_item_missing",
+                                "clock_skew_detected",
+                                "kds_suppressed",
+                                "inactive_outlet_override",
+                                "deactivated_device_override",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "date_to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {}
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                },
+                                                "open_needs_review": {
+                                                    "type": "integer",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "last_page",
+                                                "per_page",
+                                                "total",
+                                                "open_needs_review"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/offline-sync/issues/{id}/retry-stock-deduction": {
+            "post": {
+                "operationId": "v1.backoffice.offline-sync.issues.retry-stock-deduction",
+                "tags": [
+                    "OfflineSync"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "enum": [
+                                                "Stock deduction was already posted.",
+                                                "Stock deduction retried successfully."
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "issue": {
+                                                    "$ref": "#/components/schemas/OfflineSyncIssueResource"
+                                                },
+                                                "order": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "order_number": {
+                                                            "type": "string"
+                                                        },
+                                                        "inventory_deduction_status": {
+                                                            "type": "string"
+                                                        },
+                                                        "sync_review_status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "order_number",
+                                                        "inventory_deduction_status",
+                                                        "sync_review_status"
+                                                    ]
+                                                },
+                                                "issues": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "issue",
+                                                "order",
+                                                "issues"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/v1/backoffice/offline-sync/issues/{id}/resolve": {
+            "post": {
+                "operationId": "v1.backoffice.offline-sync.issues.resolve",
+                "tags": [
+                    "OfflineSync"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResolveOfflineSyncIssueRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Offline sync issue resolved."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "issue": {
+                                                    "$ref": "#/components/schemas/OfflineSyncIssueResource"
+                                                },
+                                                "order": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "order_number": {
+                                                            "type": "string"
+                                                        },
+                                                        "inventory_deduction_status": {
+                                                            "type": "string"
+                                                        },
+                                                        "sync_review_status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "order_number",
+                                                        "inventory_deduction_status",
+                                                        "sync_review_status"
+                                                    ]
+                                                },
+                                                "issues": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "issue",
+                                                "order",
+                                                "issues"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/v1/backoffice/open-bill-events": {
             "get": {
                 "operationId": "v1.backoffice.open-bill-events.index",
@@ -35046,6 +36080,19 @@
                 ],
                 "title": "CopyVariantRecipeRequest"
             },
+            "DeactivatePosDeviceRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    }
+                },
+                "title": "DeactivatePosDeviceRequest"
+            },
             "DiningArea": {
                 "type": "object",
                 "properties": {
@@ -36829,6 +37876,193 @@
                     "expected_bill_version"
                 ],
                 "title": "MoveGroupOpenBillRequest"
+            },
+            "OfflineSyncIssueResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "order_id": {
+                        "type": "integer"
+                    },
+                    "pos_device_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "severity": {
+                        "type": "string"
+                    },
+                    "issue_type": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "details": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    },
+                    "resolved_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "resolved_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "resolution_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    },
+                    "is_retryable": {
+                        "type": "boolean"
+                    },
+                    "order": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "order_number": {
+                                "type": "string"
+                            },
+                            "client_order_uuid": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "offline_ref_number": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "cashier_shift_id": {
+                                "type": "integer"
+                            },
+                            "completed_at": {
+                                "type": "string"
+                            },
+                            "offline_occurred_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "device_occurred_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "grand_total": {
+                                "type": "string"
+                            },
+                            "rounding_amount": {
+                                "type": "string"
+                            },
+                            "status": {
+                                "type": "string"
+                            },
+                            "inventory_deduction_status": {
+                                "type": "string"
+                            },
+                            "sync_review_status": {
+                                "type": "string"
+                            },
+                            "catalog_version_snapshot": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "order_number",
+                            "client_order_uuid",
+                            "offline_ref_number",
+                            "cashier_shift_id",
+                            "completed_at",
+                            "offline_occurred_at",
+                            "device_occurred_at",
+                            "grand_total",
+                            "rounding_amount",
+                            "status",
+                            "inventory_deduction_status",
+                            "sync_review_status",
+                            "catalog_version_snapshot"
+                        ]
+                    },
+                    "device": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "device_code": {
+                                "type": "string"
+                            },
+                            "label": {
+                                "type": "string"
+                            },
+                            "is_active": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "device_code",
+                            "label",
+                            "is_active"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "outlet_id",
+                    "order_id",
+                    "pos_device_id",
+                    "severity",
+                    "issue_type",
+                    "status",
+                    "details",
+                    "resolved_by",
+                    "resolved_at",
+                    "resolution_note",
+                    "created_at",
+                    "updated_at",
+                    "is_retryable"
+                ],
+                "title": "OfflineSyncIssueResource"
             },
             "OpenBill": {
                 "type": "object",
@@ -40132,6 +41366,80 @@
                 ],
                 "title": "PosBlindShiftResource"
             },
+            "PosDeviceResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "outlet_id": {
+                        "type": "integer"
+                    },
+                    "device_uuid": {
+                        "type": "string"
+                    },
+                    "device_code": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "last_catalog_version": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "last_seen_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "last_synced_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "deactivated_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "deactivated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "outlet_id",
+                    "device_uuid",
+                    "device_code",
+                    "label",
+                    "is_active",
+                    "last_catalog_version",
+                    "last_seen_at",
+                    "last_synced_at",
+                    "deactivated_by",
+                    "deactivated_at",
+                    "created_at"
+                ],
+                "title": "PosDeviceResource"
+            },
             "PostGoodsReceiptRequest": {
                 "type": "object",
                 "properties": {
@@ -42560,6 +43868,26 @@
                 ],
                 "title": "RecordPrintJobResultRequest"
             },
+            "RegisterPosDeviceRequest": {
+                "type": "object",
+                "properties": {
+                    "device_uuid": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    }
+                },
+                "required": [
+                    "device_uuid"
+                ],
+                "title": "RegisterPosDeviceRequest"
+            },
             "RejectStockOpnameRequest": {
                 "type": "object",
                 "properties": {
@@ -42696,6 +44024,19 @@
                     "manual_settled_at"
                 ],
                 "title": "ResolveManualRefundRequest"
+            },
+            "ResolveOfflineSyncIssueRequest": {
+                "type": "object",
+                "properties": {
+                    "resolution_note": {
+                        "type": "string",
+                        "maxLength": 1000
+                    }
+                },
+                "required": [
+                    "resolution_note"
+                ],
+                "title": "ResolveOfflineSyncIssueRequest"
             },
             "ResolveUnsettledIntentRequest": {
                 "type": "object",
@@ -46954,6 +48295,39 @@
                     "notes"
                 ],
                 "title": "SupplierResource"
+            },
+            "SyncOfflineOrdersRequest": {
+                "type": "object",
+                "properties": {
+                    "device_uuid": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "admin_override": {
+                        "type": "boolean"
+                    },
+                    "override_reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 5,
+                        "maxLength": 255
+                    },
+                    "orders": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "minItems": 1,
+                        "maxItems": 25
+                    }
+                },
+                "required": [
+                    "device_uuid",
+                    "orders"
+                ],
+                "title": "SyncOfflineOrdersRequest"
             },
             "UnitConversionResource": {
                 "type": "object",

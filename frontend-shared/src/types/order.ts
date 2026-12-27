@@ -51,6 +51,8 @@ export interface OrderQuote {
   rounding_amount: string;
   grand_total: string;
   items: OrderQuoteItem[];
+  /** True when the bill was computed locally from the offline bootstrap snapshot. */
+  offline?: boolean;
   payment_policy?: {
     cash_rounding_mode: string;
     enabled_payment_methods: string[];

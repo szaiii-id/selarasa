@@ -48,6 +48,32 @@ final class PosCatalogService
         return $this->activeChannels();
     }
 
+    /**
+     * Full visible catalog of one channel for the offline bootstrap snapshot.
+     * Same cashier-safe shape as the catalog endpoint, ordered by id so the
+     * derived catalog_version is deterministic.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function snapshotProducts(SalesChannel $channel): array
+    {
+        $products = Product::query()
+            ->where('is_active', true)
+            ->whereHas('variants', fn (Builder $query) => $this->constrainVisibleVariants($query, $channel))
+            ->with(['category'])
+            ->orderBy('id')
+            ->get();
+
+        $paginator = new LengthAwarePaginator(
+            $products,
+            $products->count(),
+            max(1, $products->count()),
+            1,
+        );
+
+        return $this->hydrate($paginator, $channel);
+    }
+
     public function resolveChannel(?int $channelId): SalesChannel
     {
         if ($channelId !== null) {
@@ -284,6 +310,8 @@ final class PosCatalogService
                 'image_url' => $product->image_path !== null
                     ? Storage::disk((string) config('catalog.media_disk', 'public'))->url($product->image_path)
                     : null,
+                'is_taxable' => (bool) $product->is_taxable,
+                'is_service_chargeable' => (bool) $product->is_service_chargeable,
                 'variants' => $variants,
             ];
         })->filter(fn (array $product) => $product['variants'] !== [])->values()->all();

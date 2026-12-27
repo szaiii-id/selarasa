@@ -14,6 +14,9 @@ import OrderReceipt from '@/features/order/components/OrderReceipt.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { useNoticeQueue } from '@/features/cashier/composables/useNoticeQueue';
 import { usePrintService } from '@/features/printing/services/printService';
+import { useOfflineStore } from '@/features/offline/stores/offlineStore';
+import OfflineReceipt from '@/features/offline/components/OfflineReceipt.vue';
+import type { OfflineOutboxOrder } from '@/features/offline/types';
 import { formatRupiah, toMinorUnits } from '@shared/utils/money';
 import type { PosOrder } from '@shared/types/order';
 import type {
@@ -28,6 +31,7 @@ const shiftStore = useShiftStore();
 const catalogStore = useCatalogStore();
 const cartStore = useCartStore();
 const orderStore = useOrderStore();
+const offlineStore = useOfflineStore();
 const { activeNotice, showNotice, dismissNotice } = useNoticeQueue();
 const printService = usePrintService();
 
@@ -73,6 +77,7 @@ onMounted(async () => {
 
 const applyChannel = async (channelId: number): Promise<void> => {
   catalogStore.activeChannelId = channelId;
+  offlineStore.rememberActiveChannel(channelId);
   pendingChannelId.value = null;
   await catalogStore.loadCategories();
   await reload();
@@ -164,7 +169,7 @@ const confirmVariant = (): void => {
     group.options.filter((option) => selectedOptions.value[group.id]?.includes(option.id)),
   );
 
-  cartStore.add(product, variant, options);
+  cartStore.add(product, variant, options, variant.modifier_groups);
   selected.value = null;
 };
 
@@ -177,10 +182,20 @@ const isXReportOpen = ref(false);
 const isHistoryOpen = ref(false);
 const isReceiptOpen = ref(false);
 const receiptOrder = ref<PosOrder | null>(null);
+const isOfflineReceiptOpen = ref(false);
+const offlineReceiptOrder = ref<OfflineOutboxOrder | null>(null);
 
 const openCheckout = (): void => {
   if (cartStore.lines.length === 0 || isLocked.value) return;
   isCheckoutOpen.value = true;
+};
+
+const handleOfflinePaid = (order: OfflineOutboxOrder): void => {
+  isCheckoutOpen.value = false;
+  cartStore.clear();
+  offlineReceiptOrder.value = order;
+  isOfflineReceiptOpen.value = true;
+  showNotice(`Transaksi offline ${order.offline_ref_number} tersimpan dan menunggu sinkronisasi.`, 'success');
 };
 
 const handlePaid = (order: PosOrder): void => {
@@ -320,7 +335,10 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
         <button
           v-if="shiftStore.currentShift"
           type="button"
-          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          data-testid="open-tables-btn"
+          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
+          :disabled="offlineStore.isOffline"
+          :title="offlineStore.isOffline ? 'Open Bill membutuhkan koneksi internet' : undefined"
           @click="router.push({ name: 'Tables' })"
         >
           Meja / Open Bill
@@ -329,7 +347,9 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
         <button
           type="button"
           data-testid="open-kds-btn"
-          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
+          :disabled="offlineStore.isOffline"
+          :title="offlineStore.isOffline ? 'KDS membutuhkan koneksi internet' : undefined"
           @click="router.push({ name: 'Kds' })"
         >
           Layar Dapur
@@ -595,6 +615,7 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
       :lines="cartStore.lines"
       @close="isCheckoutOpen = false"
       @paid="handlePaid"
+      @offline-paid="handleOfflinePaid"
       @catalog-changed="handleCatalogChanged"
       @shift-ended="handleShiftEnded"
       @grace-exhausted="handleGraceExhausted"
@@ -608,6 +629,12 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
     />
 
     <OrderReceipt :is-open="isReceiptOpen" :order="receiptOrder" @close="isReceiptOpen = false" />
+
+    <OfflineReceipt
+      :is-open="isOfflineReceiptOpen"
+      :order="offlineReceiptOrder"
+      @close="isOfflineReceiptOpen = false"
+    />
 
     <CashDrawerDrawer
       :is-open="isCashDrawerOpen"
