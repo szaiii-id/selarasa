@@ -36,6 +36,7 @@ export default defineConfig({
         // App shell only: API/auth/payment calls must never be served from cache.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/pay\//, /^\/api\//, /^\/sanctum\//, /^\/api-test\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
@@ -43,8 +44,10 @@ export default defineConfig({
           {
             urlPattern: ({ url }) =>
               url.pathname.startsWith('/api/') ||
+              url.pathname.startsWith('/api/v1/public/pay/') ||
               url.pathname.startsWith('/sanctum/') ||
-              url.pathname.startsWith('/api-test/'),
+              url.pathname.startsWith('/api-test/') ||
+              url.pathname.startsWith('/pay/'),
             handler: 'NetworkOnly',
             options: {
               cacheName: 'selarasa-network-only',
@@ -58,8 +61,10 @@ export default defineConfig({
               request.method === 'GET' &&
               url.origin === self.location.origin &&
               !url.pathname.startsWith('/api/') &&
+              !url.pathname.startsWith('/api/v1/public/pay/') &&
               !url.pathname.startsWith('/sanctum/') &&
               !url.pathname.startsWith('/api-test/') &&
+              !url.pathname.startsWith('/pay/') &&
               !url.pathname.startsWith('/__devtools__'),
             handler: 'StaleWhileRevalidate',
             options: {
@@ -76,7 +81,7 @@ export default defineConfig({
         enabled: true,
         type: 'module',
         navigateFallback: '/index.html',
-        navigateFallbackAllowlist: [/^(?!\/(api|sanctum|api-test)\/).*/],
+        navigateFallbackAllowlist: [/^(?!\/(pay|api|sanctum|api-test)\/).*/],
       },
     }),
   ],

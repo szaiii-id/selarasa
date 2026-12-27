@@ -13,11 +13,20 @@ declare module 'vue-router' {
     layout?: Component;
     requiresAuth?: boolean;
     requiresShift?: boolean;
+    public?: boolean;
     allowedRoles?: ('admin' | 'manager' | 'inventory' | 'cashier' | 'kitchen')[];
   }
 }
 
 const routes: RouteRecordRaw[] = [
+  {
+    path: '/pay/:token',
+    name: 'PublicPayLink',
+    component: () => import('@/pages/public/PayLinkPage.vue'),
+    meta: {
+      public: true,
+    },
+  },
   {
     path: '/login',
     name: 'Login',
@@ -105,6 +114,11 @@ const router = createRouter({
  * and ensure active cashier shifts.
  */
 router.beforeEach(async (to) => {
+  // Public payment-link page is completely outside staff auth/shift state.
+  if (to.meta.public) {
+    return true;
+  }
+
   const authStore = useAuthStore();
   const shiftStore = useShiftStore();
   

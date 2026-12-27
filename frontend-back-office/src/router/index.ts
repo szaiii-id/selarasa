@@ -81,6 +81,12 @@ const routes: RouteRecordRaw[] = [
         meta: { allowedRoles: ['admin', 'manager'] }
       },
       {
+        path: 'finance/payment-links',
+        name: 'PaymentLinks',
+        component: () => import('../pages/finance/PaymentLinksPage.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
         path: 'operations/offline-sync',
         name: 'OfflineSyncReview',
         component: () => import('../pages/operations/OfflineSyncIndex.vue'),

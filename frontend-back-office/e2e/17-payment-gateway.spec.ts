@@ -168,7 +168,7 @@ test.describe('Payment Gateway Back Office', () => {
     const seed = seedPaymentGateway();
 
     await loginAs(page, 'admin');
-    await expect(page.getByRole('link', { name: 'Pembayaran' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Pembayaran', exact: true })).toBeVisible();
 
     await page.goto('/payments', { waitUntil: 'networkidle' });
     const row = page.locator(`[data-testid="intent-row-${seed.intent_uuid}"]`);

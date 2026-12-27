@@ -221,6 +221,24 @@ const { count: lowStockCount } = useLowStockAlert();
       </template>
     </SidebarNavLink>
 
+    <SidebarNavLink v-if="canManageOrders" to="/finance/payment-links" label="Link Pembayaran">
+      <template #icon="{ isActive }">
+        <svg
+          class="w-5 h-5 shrink-0 transition-colors"
+          :class="isActive ? 'text-surface' : 'text-text-secondary'"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M10 13a5 5 0 007.07 0l2.12-2.12a5 5 0 00-7.07-7.07L11 4.93" />
+          <path d="M14 11a5 5 0 00-7.07 0L4.81 13.12a5 5 0 007.07 7.07L13 19.07" />
+        </svg>
+      </template>
+    </SidebarNavLink>
+
     <!-- ========================================== -->
     <!-- REPORTS                                    -->
     <!-- ========================================== -->
