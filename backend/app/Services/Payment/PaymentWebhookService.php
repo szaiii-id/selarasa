@@ -9,6 +9,7 @@ use App\Contracts\Repositories\PaymentIntentRepositoryInterface;
 use App\Contracts\Repositories\PaymentRefundRepositoryInterface;
 use App\DTOs\Payment\WebhookVerificationResult;
 use App\Exceptions\PaymentWebhookException;
+use App\Models\PaymentChannelEvent;
 use App\Models\PaymentEvent;
 use App\Models\PaymentEventDispatch;
 use App\Models\PaymentIntent;
@@ -143,6 +144,12 @@ final class PaymentWebhookService
                 $dispatchCode = null;
                 $dispatchMessage = null;
                 $needsSettlement = false;
+                $fraudStatus = $this->metadataString($result->sanitizedPayload, 'fraud_status');
+                $maskedCard = $this->metadataString($result->sanitizedPayload, 'masked_card');
+                $cardType = $this->metadataString($result->sanitizedPayload, 'card_type');
+                $cardBank = $this->metadataString($result->sanitizedPayload, 'card_bank')
+                    ?? $this->metadataString($result->sanitizedPayload, 'bank');
+                $approvalCode = $this->metadataString($result->sanitizedPayload, 'approval_code');
 
                 switch ($result->eventType) {
                     case PaymentEvent::TYPE_PAYMENT_CAPTURED:
@@ -154,7 +161,19 @@ final class PaymentWebhookService
                                 $intent,
                                 (string) $result->grossAmount,
                                 $result->externalPaymentId,
+                                $fraudStatus,
+                                $maskedCard,
+                                $cardType,
+                                $cardBank,
+                                $approvalCode,
                             );
+
+                            if ($fraudStatus === 'accept') {
+                                $this->recordChannelEvent($intent, PaymentChannelEvent::TYPE_FDS_ACCEPTED, [
+                                    'recovery' => 'capture_accept',
+                                    'payment_method' => $intent->payment_method,
+                                ]);
+                            }
 
                             if ($capture['action'] === PaymentIntentCaptureService::ACTION_CAPTURE) {
                                 $dispatchStatus = PaymentEventDispatch::STATUS_PENDING;
@@ -174,10 +193,38 @@ final class PaymentWebhookService
                         break;
 
                     case PaymentEvent::TYPE_PAYMENT_PENDING:
+                        if (! $intent instanceof PaymentIntent) {
+                            $dispatchStatus = PaymentEventDispatch::STATUS_NEEDS_ATTENTION;
+                            $dispatchCode = 'intent_not_found';
+                        }
+                        break;
+
                     case PaymentEvent::TYPE_PAYMENT_CAPTURE_REVIEW:
                         if (! $intent instanceof PaymentIntent) {
                             $dispatchStatus = PaymentEventDispatch::STATUS_NEEDS_ATTENTION;
                             $dispatchCode = 'intent_not_found';
+                        } else {
+                            $review = $this->captures->applyCaptureReview(
+                                $intent,
+                                $result->externalPaymentId,
+                                $maskedCard,
+                                $cardType,
+                                $cardBank,
+                                $approvalCode,
+                            );
+
+                            if ($review['action'] === PaymentIntentCaptureService::ACTION_REVIEW) {
+                                $this->recordChannelEvent($intent, PaymentChannelEvent::TYPE_FDS_CHALLENGE, [
+                                    'payment_method' => $intent->payment_method,
+                                    'fraud_status' => 'challenge',
+                                ]);
+                                $dispatchStatus = PaymentEventDispatch::STATUS_NEEDS_ATTENTION;
+                                $dispatchCode = 'fds_challenge';
+                                $dispatchMessage = 'Card payment is under FDS review; fulfillment is held until accept or deny.';
+                            } else {
+                                $dispatchStatus = PaymentEventDispatch::STATUS_IGNORED;
+                                $dispatchCode = $review['reason'] ?? 'review_ignored';
+                            }
                         }
                         break;
 
@@ -198,7 +245,21 @@ final class PaymentWebhookService
                                 PaymentEvent::TYPE_PAYMENT_FAILED => 'provider_failed',
                                 default => null,
                             };
-                            $changed = $this->captures->applyProviderTerminal($intent, $target, $failureReason);
+                            $wasPendingReview = $intent->status === PaymentIntent::STATUS_PENDING_REVIEW;
+                            $changed = $this->captures->applyProviderTerminal(
+                                $intent,
+                                $target,
+                                $failureReason,
+                                null,
+                                $fraudStatus,
+                            );
+
+                            if ($wasPendingReview && $fraudStatus === 'deny') {
+                                $this->recordChannelEvent($intent, PaymentChannelEvent::TYPE_FDS_DENIED, [
+                                    'payment_method' => $intent->payment_method,
+                                    'fraud_status' => 'deny',
+                                ]);
+                            }
 
                             if ($changed) {
                                 $dispatchStatus = PaymentEventDispatch::STATUS_PROCESSED;
@@ -234,6 +295,24 @@ final class PaymentWebhookService
                         break;
 
                     case PaymentEvent::TYPE_PAYMENT_CHARGEBACK:
+                        if ($intent instanceof PaymentIntent) {
+                            if (in_array($intent->status, [
+                                PaymentIntent::STATUS_CAPTURED,
+                                PaymentIntent::STATUS_SETTLED,
+                                PaymentIntent::STATUS_CAPTURED_UNSETTLED,
+                            ], true) && $intent->dispute_status === 'none') {
+                                $intent->dispute_status = 'open';
+                                $intent->version = (int) $intent->version + 1;
+                                $intent->save();
+                            }
+
+                            $this->recordChannelEvent($intent, PaymentChannelEvent::TYPE_CHARGEBACK_RECEIVED, [
+                                'transaction_status' => is_string($result->sanitizedPayload['transaction_status'] ?? null)
+                                    ? $result->sanitizedPayload['transaction_status']
+                                    : 'chargeback',
+                                'gross_amount' => $result->grossAmount,
+                            ]);
+                        }
                         $dispatchStatus = PaymentEventDispatch::STATUS_NEEDS_ATTENTION;
                         $dispatchCode = 'chargeback';
                         $dispatchMessage = 'A chargeback notification requires manual review.';
@@ -320,6 +399,38 @@ final class PaymentWebhookService
         $this->restocks->cancelForFailedRefund((int) $refund->id);
 
         return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function metadataString(array $payload, string $key): ?string
+    {
+        $value = $payload[$key] ?? null;
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function recordChannelEvent(PaymentIntent $intent, string $eventType, array $payload): void
+    {
+        PaymentChannelEvent::query()->create([
+            'outlet_id' => $intent->outlet_id,
+            'payment_intent_id' => $intent->id,
+            'payment_link_id' => $intent->payment_link_id,
+            'order_id' => $intent->order_id,
+            'event_type' => $eventType,
+            'actor_id' => null,
+            'payload' => $payload,
+        ]);
     }
 
     private function scheduleDispatchRetry(int $dispatchId, Throwable $exception): void

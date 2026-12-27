@@ -118,6 +118,10 @@ final class OrderVoidService
                     throw OrderVoidConflictException::alreadyVoided();
                 }
 
+                if ($locked->status !== Order::STATUS_COMPLETED) {
+                    throw OrderVoidConflictException::orderNotVoidable();
+                }
+
                 if ((int) $locked->version !== $expectedVersion) {
                     throw OrderVoidConflictException::versionConflict($expectedVersion, (int) $locked->version);
                 }

@@ -75,6 +75,7 @@ final class PaymentIntentBlockerService
     {
         $intents = PaymentIntent::query()
             ->where('cashier_shift_id', $shiftId)
+            ->where('is_shift_bound', true)
             ->where('source_type', PaymentIntent::SOURCE_DIRECT_CHECKOUT)
             ->whereIn('status', [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_CAPTURED])
             ->orderBy('id')
@@ -115,6 +116,7 @@ final class PaymentIntentBlockerService
 
         $intents = PaymentIntent::query()
             ->where('cashier_shift_id', $shiftId)
+            ->where('is_shift_bound', true)
             ->where('status', PaymentIntent::STATUS_PENDING)
             ->orderBy('id')
             ->lockForUpdate()
@@ -147,6 +149,7 @@ final class PaymentIntentBlockerService
     {
         $intents = PaymentIntent::query()
             ->where('cashier_shift_id', $shiftId)
+            ->where('is_shift_bound', true)
             ->where('status', PaymentIntent::STATUS_PENDING)
             ->orderBy('id')
             ->lockForUpdate()

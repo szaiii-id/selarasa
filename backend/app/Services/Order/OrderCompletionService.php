@@ -6,13 +6,16 @@ namespace App\Services\Order;
 
 use App\DTOs\StockMovementData;
 use App\Exceptions\InsufficientStockException;
+use App\Exceptions\InventoryBaselineConflictException;
 use App\Exceptions\OrderInsufficientStockException;
+use App\Exceptions\PaymentChannelException;
 use App\Models\OpenBill;
 use App\Models\OpenBillEvent;
 use App\Models\OpenBillItemMaterial;
 use App\Models\Order;
 use App\Models\OrderPaymentEvent;
 use App\Models\Outlet;
+use App\Models\PaymentChannelEvent;
 use App\Models\RawMaterial;
 use App\Models\User;
 use App\Services\Dining\DiningReservationService;
@@ -22,6 +25,7 @@ use App\Services\InventoryService;
 use App\Services\Kds\KdsTicketService;
 use App\Support\BcMath;
 use App\Support\OrderStockReference;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Finalizes a partially_paid order exactly once when the remaining balance
@@ -48,7 +52,55 @@ final class OrderCompletionService
         ?string $paymentIntentUuid = null,
     ): void {
         $wasPartial = $order->status === Order::STATUS_PARTIALLY_PAID;
+        $wasRemote = $order->status === Order::STATUS_AWAITING_REMOTE_PAYMENT;
         $completedAt = now();
+
+        if ($wasRemote) {
+            $stockDeferred = false;
+            $deferredReason = null;
+
+            if ($order->open_bill_id !== null) {
+                $this->completeOpenBill($order, $outlet, $actor, $paymentIntentUuid);
+            } else {
+                try {
+                    DB::transaction(function () use ($order, $outlet, $actor): void {
+                        $this->issueDirectSaleOut($order, $outlet, $actor);
+                    });
+                } catch (OrderInsufficientStockException|InventoryBaselineConflictException $exception) {
+                    $stockDeferred = true;
+                    $deferredReason = $exception instanceof InventoryBaselineConflictException
+                        ? 'baseline_blocked'
+                        : 'insufficient_stock';
+                }
+            }
+
+            $order->update([
+                'status' => Order::STATUS_COMPLETED,
+                'paid_amount' => BcMath::round((string) $order->grand_total, BcMath::MONEY_SCALE),
+                'remaining_amount' => '0.00',
+                'completed_at' => $completedAt,
+                'inventory_deduction_status' => $stockDeferred ? 'deferred' : 'posted',
+                'sync_review_status' => $stockDeferred ? 'needs_review' : 'none',
+                'version' => (int) $order->version + 1,
+            ]);
+            $order->refresh();
+
+            if (! $order->suppress_kds) {
+                $this->kds->createTicketsForDirectOrder($order, $actor);
+            }
+
+            if ($stockDeferred) {
+                PaymentChannelEvent::query()->create([
+                    'outlet_id' => $order->outlet_id,
+                    'order_id' => $order->id,
+                    'event_type' => PaymentChannelEvent::TYPE_STOCK_DEFERRED,
+                    'actor_id' => (string) $actor->getAuthIdentifier(),
+                    'payload' => ['reason' => $deferredReason],
+                ]);
+            }
+
+            return;
+        }
 
         $order->update([
             'status' => Order::STATUS_COMPLETED,
@@ -80,6 +132,63 @@ final class OrderCompletionService
                 ],
             ]);
         }
+    }
+
+    public function retryRemoteStockDeduction(Order $order, Outlet $outlet, User $actor): void
+    {
+        if (! $order->is_remote_order
+            || $order->status !== Order::STATUS_COMPLETED
+            || $order->inventory_deduction_status !== 'deferred') {
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($order, $outlet, $actor): void {
+                $this->issueDirectSaleOut($order, $outlet, $actor);
+            });
+        } catch (OrderInsufficientStockException|InventoryBaselineConflictException $exception) {
+            throw PaymentChannelException::stockStillBlocked($exception->getMessage());
+        }
+
+        $order->update([
+            'inventory_deduction_status' => 'posted',
+            'sync_review_status' => 'none',
+            'version' => (int) $order->version + 1,
+        ]);
+
+        PaymentChannelEvent::query()->create([
+            'outlet_id' => $order->outlet_id,
+            'order_id' => $order->id,
+            'event_type' => PaymentChannelEvent::TYPE_STOCK_DEDUCTION_POSTED,
+            'actor_id' => (string) $actor->getAuthIdentifier(),
+            'payload' => [],
+        ]);
+    }
+
+    public function releaseRemoteKds(Order $order, User $actor): void
+    {
+        if (! $order->is_remote_order
+            || $order->status !== Order::STATUS_COMPLETED
+            || ! $order->suppress_kds
+            || $order->kds_released_at !== null) {
+            return;
+        }
+
+        $order->update([
+            'kds_released_at' => now(),
+            'version' => (int) $order->version + 1,
+        ]);
+        $order->refresh();
+
+        $this->kds->createTicketsForDirectOrder($order, $actor);
+
+        PaymentChannelEvent::query()->create([
+            'outlet_id' => $order->outlet_id,
+            'order_id' => $order->id,
+            'event_type' => PaymentChannelEvent::TYPE_KDS_RELEASED,
+            'actor_id' => (string) $actor->getAuthIdentifier(),
+            'payload' => [],
+        ]);
     }
 
     private function completeOpenBill(

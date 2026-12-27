@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Contracts\Payments\GatewayClientInterface;
 use App\Contracts\Payments\PaymentProcessorInterface;
+use App\Contracts\Payments\RemoteChannelGatewayInterface;
 use App\Models\RawMaterialCategory;
 use App\Models\Shift;
 use App\Models\User;
@@ -15,7 +16,10 @@ use App\Observers\UserObserver;
 use App\Services\Payment\GatewayClientRouter;
 use App\Services\Payment\ManualPaymentProcessor;
 use App\Services\Payment\MidtransCoreApiClient;
+use App\Services\Payment\MidtransRemoteChannelClient;
+use App\Services\Payment\RemoteChannelGatewayRouter;
 use App\Services\Payment\SandboxGatewayClient;
+use App\Services\Payment\SandboxRemoteChannelClient;
 use App\Support\OutletContext;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -52,6 +56,18 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return new GatewayClientRouter($clients);
+        });
+
+        $this->app->singleton(RemoteChannelGatewayInterface::class, function ($app): RemoteChannelGatewayInterface {
+            $clients = [
+                'midtrans' => $app->make(MidtransRemoteChannelClient::class),
+            ];
+
+            if ($app->environment(['local', 'testing', 'staging'])) {
+                $clients['sandbox'] = $app->make(SandboxRemoteChannelClient::class);
+            }
+
+            return new RemoteChannelGatewayRouter($clients);
         });
 
         /**
@@ -191,6 +207,14 @@ class AppServiceProvider extends ServiceProvider
             $profile = (string) ($request->route('profile') ?? 'default');
 
             return Limit::perMinute(300)->by('webhook:'.$provider.'|'.$profile.'|'.$request->ip());
+        });
+
+        RateLimiter::for('public-pay-read', function (Request $request): Limit {
+            return Limit::perMinute(30)->by('public-pay-read|'.$request->ip());
+        });
+
+        RateLimiter::for('public-pay-initiate', function (Request $request): Limit {
+            return Limit::perMinute(10)->by('public-pay-initiate|'.$request->ip());
         });
 
         RateLimiter::for('pin-verification', function (Request $request): array {

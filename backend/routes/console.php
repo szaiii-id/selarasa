@@ -32,6 +32,18 @@ foreach ([
         });
 }
 
+Schedule::command('payment:reconcile-remote')
+    ->everyMinute()
+    ->withoutOverlapping(2)
+    ->onOneServer()
+    ->onFailure(static function (): void {
+        Log::error('Scheduled remote payment reconciliation failed.', [
+            'command' => 'payment:reconcile-remote',
+            'context' => 'payment_remote_reconciliation',
+            'failed_at' => now()->toIso8601String(),
+        ]);
+    });
+
 // Scheduler liveness heartbeat (PRD-SR-OPS-001): writes
 // ops:scheduler:last_heartbeat_at to the shared cache store and optionally
 // pings an external dead-man monitor without failing other scheduled tasks.

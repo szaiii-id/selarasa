@@ -247,10 +247,26 @@ final class ReportQueryService
             $postCloseTotal = bcadd($postCloseTotal, (string) $entry['total'], BcMath::SCALE);
         }
 
+        $remoteOrders = DB::table('orders')
+            ->where('outlet_id', $outletId)
+            ->where('is_remote_order', true)
+            ->where('status', Order::STATUS_COMPLETED)
+            ->where('completed_at', '>=', $range->startUtc)
+            ->where('completed_at', '<', $range->endUtc)
+            ->selectRaw('COUNT(*) as order_count, COALESCE(SUM(grand_total), 0) as grand_total, COALESCE(SUM(net_proceeds), 0) as net_proceeds')
+            ->first();
+        $remoteGroup = [
+            'order_count' => ReportMath::count($remoteOrders->order_count ?? 0),
+            'grand_total' => ReportMath::money($remoteOrders->grand_total ?? '0'),
+            'net_proceeds' => ReportMath::money($remoteOrders->net_proceeds ?? '0'),
+        ];
+
         return [
             'period' => $range->toArray(),
             'summary' => [
                 'reconciled_count' => ReportMath::count($aggregate->reconciled_count),
+                'remote_order_count' => $remoteGroup['order_count'],
+                'remote_grand_total' => $remoteGroup['grand_total'],
                 'balanced_count' => ReportMath::count($aggregate->balanced_count),
                 'short_count' => ReportMath::count($aggregate->short_count),
                 'over_count' => ReportMath::count($aggregate->over_count),
@@ -264,6 +280,7 @@ final class ReportQueryService
                 'post_close_void_total' => ReportMath::money($postCloseTotal),
                 'excluded_shift_counts' => $cashSummary['excluded_shift_counts'],
             ],
+            'remote' => $remoteGroup,
             'shifts' => $list,
         ];
     }
@@ -684,10 +701,10 @@ final class ReportQueryService
                 fn (Builder $query) => $query->where('p.payment_method', (string) $filters['payment_method']),
             )
             ->groupBy('p.payment_method')
-            ->groupByRaw("CASE WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END")
+            ->groupByRaw("CASE WHEN p.payment_method IN ('va', 'ewallet', 'card_3ds') THEN 'remote' WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END")
             ->selectRaw(
                 "p.payment_method,
-                 CASE WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END as provider_group,
+                 CASE WHEN p.payment_method IN ('va', 'ewallet', 'card_3ds') THEN 'remote' WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END as provider_group,
                  COUNT(p.id) as tender_count,
                  COALESCE(SUM(p.amount), 0) as amount_total,
                  COALESCE(SUM(p.cash_received), 0) as cash_received,
@@ -710,10 +727,10 @@ final class ReportQueryService
                 fn (Builder $query) => $query->where('p.payment_method', (string) $filters['payment_method']),
             )
             ->groupBy('p.payment_method')
-            ->groupByRaw("CASE WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END")
+            ->groupByRaw("CASE WHEN p.payment_method IN ('va', 'ewallet', 'card_3ds') THEN 'remote' WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END")
             ->selectRaw(
                 "p.payment_method,
-                 CASE WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END as provider_group,
+                 CASE WHEN p.payment_method IN ('va', 'ewallet', 'card_3ds') THEN 'remote' WHEN p.provider IN ('sandbox', 'midtrans') THEN 'gateway' ELSE 'manual' END as provider_group,
                  COUNT(p.id) as voided_tender_count"
             )
             ->get();
@@ -1085,7 +1102,7 @@ final class ReportQueryService
     private function postCloseVoidBetween(int $outletId, CarbonImmutable $start, CarbonImmutable $end): array
     {
         $orderIds = DB::table('orders')
-            ->join('cashier_shifts', 'cashier_shifts.id', '=', 'orders.cashier_shift_id')
+            ->leftJoin('cashier_shifts', 'cashier_shifts.id', '=', 'orders.cashier_shift_id')
             ->where('orders.outlet_id', $outletId)
             ->where('orders.status', Order::STATUS_VOIDED)
             ->where('orders.voided_at', '>=', $start)
@@ -1126,7 +1143,7 @@ final class ReportQueryService
         }
 
         return DB::table('orders as o')
-            ->join('cashier_shifts as cs', 'cs.id', '=', 'o.cashier_shift_id')
+            ->leftJoin('cashier_shifts as cs', 'cs.id', '=', 'o.cashier_shift_id')
             ->whereIn('o.cashier_shift_id', $shiftIds)
             ->whereNotNull('o.voided_at')
             ->whereColumn('o.voided_at', '>', 'cs.ended_at')

@@ -23,6 +23,8 @@ final class OrderVoidConflictException extends ConflictHttpException implements 
 
     public const CODE_HAS_ACTIVE_OR_SUCCEEDED_REFUND = 'order_has_active_or_succeeded_refund';
 
+    public const CODE_ORDER_NOT_VOIDABLE = 'order_not_voidable';
+
     private function __construct(private readonly string $errorCode, string $message)
     {
         parent::__construct($message);
@@ -39,6 +41,11 @@ final class OrderVoidConflictException extends ConflictHttpException implements 
             self::CODE_VERSION_CONFLICT,
             "The order version is {$actual}, but the request expected {$expected}. Reload the order and try again."
         );
+    }
+
+    public static function orderNotVoidable(): self
+    {
+        return new self(self::CODE_ORDER_NOT_VOIDABLE, 'Only completed orders can be voided.');
     }
 
     public static function hasRefundRestock(): self

@@ -17,6 +17,7 @@ return [
         'midtrans' => [
             'default_webhook_profile' => env('PAYMENT_MIDTRANS_DEFAULT_WEBHOOK_PROFILE'),
             'base_url' => env('PAYMENT_MIDTRANS_BASE_URL', 'https://api.sandbox.midtrans.com'),
+            'snap_base_url' => env('PAYMENT_MIDTRANS_SNAP_BASE_URL', 'https://app.sandbox.midtrans.com'),
             'is_production' => (bool) env('PAYMENT_MIDTRANS_IS_PRODUCTION', false),
         ],
     ],
@@ -64,6 +65,33 @@ return [
     'refunds' => [
         'stale_requested_seconds' => 60,
         'processing_sla_hours' => (int) env('PAYMENT_REFUND_PROCESSING_SLA_HOURS', 24),
+    ],
+
+    'channels' => [
+        'va_enabled' => (bool) env('PAYMENT_VA_ENABLED', false),
+        'va_banks' => array_values(array_filter(array_map(
+            static fn (string $value): string => strtolower(trim($value)),
+            explode(',', (string) env('PAYMENT_VA_BANKS', 'bca,bni,bri,permata,mandiri')),
+        ))),
+        'va_expiry_minutes' => max(1, (int) env('PAYMENT_VA_EXPIRY_MINUTES', 1440)),
+        'ewallet_enabled' => (bool) env('PAYMENT_EWALLET_ENABLED', false),
+        'ewallet_providers' => array_values(array_filter(array_map(
+            static fn (string $value): string => strtolower(trim($value)),
+            explode(',', (string) env('PAYMENT_EWALLET_PROVIDERS', 'gopay,shopeepay')),
+        ))),
+        'ewallet_expiry_minutes' => max(1, (int) env('PAYMENT_EWALLET_EXPIRY_MINUTES', 15)),
+        'card_3ds_enabled' => (bool) env('PAYMENT_CARD_3DS_ENABLED', false),
+        'card_expiry_minutes' => max(1, (int) env('PAYMENT_CARD_EXPIRY_MINUTES', 60)),
+        'link_public_base_url' => env('PAYMENT_LINK_PUBLIC_BASE_URL') ?: env('FRONTEND_POS_URL', env('APP_URL', 'http://localhost')),
+        'link_default_ttl_minutes' => max(1, (int) env('PAYMENT_LINK_DEFAULT_TTL_MINUTES', 1440)),
+        'allowed_redirect_hosts' => array_values(array_filter(array_map(
+            static fn (string $value): string => strtolower(trim($value)),
+            explode(',', (string) env('PAYMENT_ALLOWED_REDIRECT_HOSTS', 'app.sandbox.midtrans.com,app.midtrans.com,api.sandbox.midtrans.com,api.midtrans.com,simulator.sandbox.midtrans.com')),
+        ))),
+        'allowed_deeplink_schemes' => array_values(array_filter(array_map(
+            static fn (string $value): string => strtolower(trim($value)),
+            explode(',', (string) env('PAYMENT_ALLOWED_DEEPLINK_SCHEMES', 'https,gojek,shopeeid')),
+        ))),
     ],
 
 ];

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * Immutable sales order: every price, name, channel rate and HPP is
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  *
  * @property int $id
  * @property int $outlet_id
- * @property int $cashier_shift_id
+ * @property int|null $cashier_shift_id
  * @property string $cashier_user_id
  * @property int $sales_channel_id
  * @property string $order_number
@@ -39,6 +40,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $hpp_status
  * @property bool $settled_after_shift_close
  * @property int $version
+ * @property Carbon|null $completed_at
+ * @property Carbon|null $cancelled_at
+ * @property Carbon|null $kds_released_at
  */
 class Order extends Model
 {
@@ -52,10 +56,15 @@ class Order extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const STATUS_AWAITING_REMOTE_PAYMENT = 'awaiting_remote_payment';
+
     protected $fillable = [
         'outlet_id',
         'cashier_shift_id',
         'cashier_user_id',
+        'is_remote_order',
+        'suppress_kds',
+        'kds_released_at',
         'sales_channel_id',
         'equal_split_parent_bill_id',
         'open_bill_id',
@@ -117,6 +126,9 @@ class Order extends Model
         'open_bill_id' => 'integer',
         'pos_device_id' => 'integer',
         'is_offline_order' => 'boolean',
+        'is_remote_order' => 'boolean',
+        'suppress_kds' => 'boolean',
+        'kds_released_at' => 'datetime',
         'device_occurred_at' => 'datetime',
         'offline_occurred_at' => 'datetime',
         'synced_at' => 'datetime',
@@ -216,6 +228,16 @@ class Order extends Model
     public function paymentIntents(): HasMany
     {
         return $this->hasMany(PaymentIntent::class, 'order_id');
+    }
+
+    public function paymentLinks(): HasMany
+    {
+        return $this->hasMany(PaymentLink::class, 'order_id');
+    }
+
+    public function latestPaymentLink(): HasOne
+    {
+        return $this->hasOne(PaymentLink::class, 'order_id')->latestOfMany();
     }
 
     /**
