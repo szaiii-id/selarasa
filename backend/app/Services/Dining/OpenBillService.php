@@ -7,6 +7,7 @@ namespace App\Services\Dining;
 use App\DTOs\Order\OrderPricingResult;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\OrderCatalogChangedException;
+use App\Exceptions\PaymentIntentConflictException;
 use App\Exceptions\ShiftNotOpenException;
 use App\Exceptions\ShiftVersionConflictException;
 use App\Models\CashierShift;
@@ -20,6 +21,7 @@ use App\Models\OpenBillGroup;
 use App\Models\OpenBillItem;
 use App\Models\OpenBillItemMaterial;
 use App\Models\OpenBillItemModifier;
+use App\Models\Order;
 use App\Models\Outlet;
 use App\Models\OutletDiningSetting;
 use App\Models\OutletModifierChannelPrice;
@@ -1585,6 +1587,13 @@ final class OpenBillService
 
         if (! $bill->isOpen()) {
             throw OpenBillConflictException::notOpen();
+        }
+
+        if (Order::query()
+            ->where('open_bill_id', $bill->id)
+            ->where('status', Order::STATUS_PARTIALLY_PAID)
+            ->exists()) {
+            throw PaymentIntentConflictException::orderPartiallyPaid();
         }
 
         return $bill;

@@ -36,6 +36,7 @@ class ProductResource extends JsonResource
             'is_taxable' => $this->is_taxable,
             'is_service_chargeable' => $this->is_service_chargeable,
             'is_active' => $this->is_active,
+            'allow_restock_on_refund' => (bool) $this->allow_restock_on_refund,
             'effectively_available' => $this->effectivelyAvailable(),
             'sort_order' => $this->sort_order,
             'description' => $this->description,

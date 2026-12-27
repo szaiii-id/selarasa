@@ -91,7 +91,10 @@ final class KdsTicketService
         }
 
         ksort($groups, SORT_NUMERIC);
-        $tableLabel = $bill->diningTable->name ?? $bill->diningTable->code;
+        $diningTable = $bill->diningTable;
+        $tableLabel = $diningTable instanceof DiningTable
+            ? ($diningTable->name ?? $diningTable->code)
+            : null;
         $sourceGroupKey = "open_bill:{$bill->id}:r:{$roundNo}";
         $ticketNumber = mb_substr((string) $bill->bill_number, 0, 40);
         $created = [];
@@ -117,7 +120,7 @@ final class KdsTicketService
                 'order_id' => null,
                 'round_no' => $roundNo,
                 'ticket_number' => $ticketNumber,
-                'table_label' => mb_substr($tableLabel, 0, 80),
+                'table_label' => $tableLabel !== null ? mb_substr((string) $tableLabel, 0, 80) : null,
                 'guest_label' => $bill->guest_label !== null ? mb_substr((string) $bill->guest_label, 0, 80) : null,
                 'channel_name' => mb_substr((string) $bill->channel_name_snapshot, 0, 60),
                 'status' => KdsTicket::STATUS_NEW,

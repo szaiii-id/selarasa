@@ -63,7 +63,11 @@ class OrderController extends Controller
         );
 
         $response = response()->json(
-            ['data' => new OrderPosResource($result->order)],
+            [
+                'data' => new OrderPosResource($result->order),
+                'open_drawer' => $result->openDrawer,
+                'partially_paid' => $result->partiallyPaid,
+            ],
             Response::HTTP_CREATED,
         );
 

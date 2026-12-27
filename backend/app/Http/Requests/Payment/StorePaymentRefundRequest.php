@@ -41,6 +41,18 @@ class StorePaymentRefundRequest extends FormRequest
             'items.*.order_item_id' => ['required', 'integer', 'min:1', 'distinct'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.amount' => ['required', 'string', 'regex:'.self::MONEY_PATTERN],
+            'allocations' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'allocations.*.payment_id' => ['required_without:allocations.*.order_payment_id', 'integer', 'min:1'],
+            'allocations.*.order_payment_id' => ['required_without:allocations.*.payment_id', 'integer', 'min:1'],
+            'allocations.*.amount' => ['required', 'string', 'regex:'.self::MONEY_PATTERN],
+            'restock' => ['sometimes', 'boolean'],
+            'restock_items' => ['sometimes', 'nullable', 'array', 'max:100'],
+            'restock_items.*.order_item_id' => ['required', 'integer', 'min:1', 'distinct'],
+            'restock_items.*.quantity' => ['nullable', 'integer', 'min:1'],
+            'restock_items.*.restock_qty' => ['nullable', 'integer', 'min:1'],
+            'manual_reference' => ['sometimes', 'nullable', 'string', 'max:128'],
+            'reference' => ['sometimes', 'nullable', 'string', 'max:128'],
+            'manual_note' => ['sometimes', 'nullable', 'string', 'max:255'],
             'idempotency_key' => ['required', 'uuid'],
         ];
     }

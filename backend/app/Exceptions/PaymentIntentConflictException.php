@@ -25,6 +25,12 @@ final class PaymentIntentConflictException extends ConflictHttpException impleme
 
     public const CODE_INVALID_STATE = 'invalid_intent_state';
 
+    public const CODE_SHIFT_PARTIALLY_PAID = 'shift_has_partially_paid_orders';
+
+    public const CODE_ACTIVE_QRIS = 'active_qris_intent_exists';
+
+    public const CODE_ORDER_PARTIALLY_PAID = 'order_partially_paid';
+
     /**
      * @param  array<string, mixed>  $context
      */
@@ -77,6 +83,42 @@ final class PaymentIntentConflictException extends ConflictHttpException impleme
         return new self(
             self::CODE_INVALID_STATE,
             'The payment intent is not in a state that allows this action.',
+        );
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $orders
+     */
+    public static function partiallyPaidForShift(array $orders = []): self
+    {
+        return new self(
+            self::CODE_SHIFT_PARTIALLY_PAID,
+            'The shift still has partially paid orders. Complete or cancel them before closing the shift.',
+            ['partially_paid_orders' => $orders],
+        );
+    }
+
+    public static function activeQrisExists(): self
+    {
+        return new self(
+            self::CODE_ACTIVE_QRIS,
+            'This order already has an active QRIS payment intent. Retry after it expires or cancel it first.',
+        );
+    }
+
+    public static function orderPartiallyPaid(): self
+    {
+        return new self(
+            self::CODE_ORDER_PARTIALLY_PAID,
+            'The order is partially paid and locked until the payment session is completed or cancelled.',
+        );
+    }
+
+    public static function orderNotPayable(): self
+    {
+        return new self(
+            self::CODE_INVALID_STATE,
+            'The order is not awaiting payment.',
         );
     }
 

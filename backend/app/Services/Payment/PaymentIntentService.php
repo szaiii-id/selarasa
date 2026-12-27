@@ -14,6 +14,7 @@ use App\DTOs\Payment\PaymentIntentCreationResult;
 use App\Exceptions\IdempotencyConflictException;
 use App\Exceptions\PaymentGatewayValidationException;
 use App\Exceptions\PaymentIntentConflictException;
+use App\Exceptions\PaymentValidationException;
 use App\Exceptions\ShiftNotOpenException;
 use App\Exceptions\ShiftVersionConflictException;
 use App\Models\CashierShift;
@@ -21,6 +22,7 @@ use App\Models\DiningTable;
 use App\Models\OpenBill;
 use App\Models\OpenBillGroup;
 use App\Models\OpenBillItem;
+use App\Models\Order;
 use App\Models\Outlet;
 use App\Models\OutletPaymentSetting;
 use App\Models\OutletSalesChannel;
@@ -159,6 +161,170 @@ final class PaymentIntentService
                 $existing = PaymentIntent::query()->where('idempotency_key', $key)->first();
 
                 if ($existing !== null) {
+                    return $this->replay($existing, $fingerprint);
+                }
+            }
+
+            throw $exception;
+        }
+
+        if ($result->replayed) {
+            return $result;
+        }
+
+        return new PaymentIntentCreationResult(
+            $this->createProviderCharge($result->intent),
+            replayed: false,
+        );
+    }
+
+    /**
+     * Create a QRIS intent for the remaining balance of a partially_paid
+     * order (PRD-SR-PAY-002 §4.2, max one active intent per order).
+     */
+    public function createOrderPaymentIntent(
+        CashierShift $shift,
+        int $orderId,
+        ?string $amountInput,
+        string $idempotencyKey,
+        User $actor,
+    ): PaymentIntentCreationResult {
+        $key = IdempotencyKey::normalize($idempotencyKey);
+        $actorId = (string) $actor->getAuthIdentifier();
+        $outletId = (int) $shift->outlet_id;
+        $normalizedAmount = $amountInput !== null && trim($amountInput) !== ''
+            ? BcMath::round($amountInput, BcMath::MONEY_SCALE)
+            : null;
+        $fingerprint = RequestFingerprint::make([
+            'outlet_id' => $outletId,
+            'cashier_shift_id' => (int) $shift->id,
+            'actor_user_id' => $actorId,
+            'order_id' => $orderId,
+            'requested_amount' => $normalizedAmount,
+            'source_type' => PaymentIntent::SOURCE_ORDER_PAYMENT,
+        ]);
+
+        $existing = PaymentIntent::query()->where('idempotency_key', $key)->first();
+
+        if ($existing instanceof PaymentIntent) {
+            return $this->replay($existing, $fingerprint);
+        }
+
+        try {
+            $result = DB::transaction(function () use ($shift, $orderId, $normalizedAmount, $key, $fingerprint, $actorId, $outletId): PaymentIntentCreationResult {
+                $outlet = Outlet::query()->whereKey($outletId)->lockForUpdate()->first();
+
+                if (! $outlet instanceof Outlet) {
+                    throw (new ModelNotFoundException)->setModel(Outlet::class, [$outletId]);
+                }
+
+                $lockedShift = CashierShift::query()->whereKey($shift->id)->lockForUpdate()->first();
+
+                if (! $lockedShift instanceof CashierShift
+                    || $lockedShift->status !== CashierShift::STATUS_OPEN
+                    || (string) $lockedShift->user_id !== $actorId) {
+                    throw new ShiftNotOpenException;
+                }
+
+                if (! $outlet->is_active) {
+                    throw new ConflictHttpException('outlet_inactive');
+                }
+
+                $order = Order::query()
+                    ->where('outlet_id', $outlet->id)
+                    ->where('cashier_shift_id', $lockedShift->id)
+                    ->whereKey($orderId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $order instanceof Order) {
+                    throw (new ModelNotFoundException)->setModel(Order::class, [$orderId]);
+                }
+
+                $existing = PaymentIntent::query()->where('idempotency_key', $key)->first();
+
+                if ($existing instanceof PaymentIntent) {
+                    return $this->replay($existing, $fingerprint);
+                }
+
+                if ($order->status !== Order::STATUS_PARTIALLY_PAID) {
+                    throw PaymentIntentConflictException::orderNotPayable();
+                }
+
+                $active = PaymentIntent::query()
+                    ->where('order_id', $order->id)
+                    ->where(function ($query): void {
+                        $query->whereIn('status', [
+                            PaymentIntent::STATUS_PENDING,
+                            PaymentIntent::STATUS_CAPTURED,
+                        ])->orWhere(function ($unsettled): void {
+                            $unsettled->where('status', PaymentIntent::STATUS_CAPTURED_UNSETTLED)
+                                ->whereNull('unsettled_resolved_at');
+                        });
+                    })
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($active instanceof PaymentIntent) {
+                    throw PaymentIntentConflictException::activeQrisExists();
+                }
+
+                $remaining = BcMath::round((string) $order->remaining_amount, BcMath::MONEY_SCALE);
+                $amount = $normalizedAmount ?? $remaining;
+
+                if (bccomp($amount, '0', BcMath::MONEY_SCALE) <= 0) {
+                    throw PaymentValidationException::remainingRequired();
+                }
+
+                if (bccomp($amount, $remaining, BcMath::MONEY_SCALE) > 0) {
+                    throw PaymentValidationException::exceedsRemaining($remaining, $amount);
+                }
+
+                $settings = OutletPaymentSetting::query()->where('outlet_id', $outlet->id)->firstOrFail();
+                [$provider, $profileKey, $expirySeconds] = $this->gatewayConfig($settings, $outlet);
+
+                $uuid = (string) Str::uuid();
+                $intent = PaymentIntent::query()->create([
+                    'uuid' => $uuid,
+                    'outlet_id' => $outlet->id,
+                    'cashier_shift_id' => $lockedShift->id,
+                    'created_by_user_id' => $actorId,
+                    'source_type' => PaymentIntent::SOURCE_ORDER_PAYMENT,
+                    'order_id' => $order->id,
+                    'open_bill_id' => null,
+                    'open_bill_version' => null,
+                    'settled_order_id' => null,
+                    'provider' => $provider,
+                    'credential_profile_key' => $profileKey,
+                    'payment_method' => PaymentIntent::METHOD_QRIS,
+                    'merchant_order_id' => $this->merchantOrderId($outlet, $uuid),
+                    'amount' => $amount,
+                    'captured_amount' => null,
+                    'snapshot_version' => 1,
+                    'pricing_snapshot' => [
+                        'snapshot_version' => 1,
+                        'order_id' => (int) $order->id,
+                        'amount' => $amount,
+                    ],
+                    'cart_snapshot' => null,
+                    'open_bill_fingerprint' => null,
+                    'idempotency_key' => $key,
+                    'request_fingerprint' => $fingerprint,
+                    'status' => PaymentIntent::STATUS_PENDING,
+                    'settled_after_shift_close' => false,
+                    'version' => 0,
+                    'expires_at' => now()->addSeconds($expirySeconds),
+                ]);
+
+                return new PaymentIntentCreationResult($intent, replayed: false);
+            });
+        } catch (QueryException $exception) {
+            $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+
+            if ($sqlState === '23505') {
+                $existing = PaymentIntent::query()->where('idempotency_key', $key)->first();
+
+                if ($existing instanceof PaymentIntent) {
                     return $this->replay($existing, $fingerprint);
                 }
             }

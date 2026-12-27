@@ -22,6 +22,7 @@ final readonly class StockMovementData
         public ?string $discountAmount = null,
         public ?string $allocatedExtraCost = null,
         public bool $anomalyAcknowledged = false,
+        public ?int $orderItemId = null,
     ) {}
 
     /**
@@ -53,6 +54,7 @@ final readonly class StockMovementData
             discountAmount: isset($data['discount_amount']) ? (string) $data['discount_amount'] : null,
             allocatedExtraCost: isset($data['allocated_extra_cost']) ? (string) $data['allocated_extra_cost'] : null,
             anomalyAcknowledged: filter_var($data['anomaly_acknowledged'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            orderItemId: isset($data['order_item_id']) ? (int) $data['order_item_id'] : null,
         );
     }
 
@@ -77,6 +79,7 @@ final readonly class StockMovementData
             'allocated_extra_cost' => $this->allocatedExtraCost,
             'reason' => $this->reason,
             'reference_id' => $this->referenceId,
+            'order_item_id' => $this->orderItemId,
         ];
     }
 }

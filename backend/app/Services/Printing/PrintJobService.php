@@ -599,12 +599,15 @@ final class PrintJobService
             'cash_received' => $payment->cash_received === null ? null : (string) $payment->cash_received,
             'change_amount' => (string) $payment->change_amount,
             'reference_number' => $payment->reference_number,
+            'external_payment_id' => $payment->external_payment_id,
             'issuer_label' => $payment->issuer_label,
             'card_last4' => $payment->card_last4,
         ])->all();
 
         $hasCash = $order->payments->contains(
-            fn ($payment): bool => $payment->payment_method === 'cash' && bccomp((string) $payment->amount, '0', 2) > 0
+            fn ($payment): bool => $payment->payment_method === 'cash'
+                && $payment->status !== 'voided'
+                && bccomp((string) $payment->amount, '0', 2) > 0
         );
 
         $items = $order->items->map(fn ($item): array => [
@@ -619,6 +622,9 @@ final class PrintJobService
         $totalPaid = '0';
 
         foreach ($order->payments as $payment) {
+            if ($payment->status === 'voided') {
+                continue;
+            }
             $totalPaid = bcadd($totalPaid, (string) $payment->amount, 2);
         }
 

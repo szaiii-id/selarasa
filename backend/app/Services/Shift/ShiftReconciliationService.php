@@ -53,7 +53,7 @@ final class ShiftReconciliationService
             $isActive = $order->voided_at === null || $order->voided_at->greaterThan($t);
             $isVoidedInShift = $order->voided_at !== null && $order->voided_at->lessThanOrEqualTo($t);
 
-            if ($isActive) {
+            if ($isActive && $order->status === Order::STATUS_COMPLETED) {
                 $orderCountCompleted++;
                 $roundingTotal = bcadd($roundingTotal, (string) $order->rounding_amount, BcMath::SCALE);
             }
@@ -63,6 +63,10 @@ final class ShiftReconciliationService
             }
 
             foreach ($order->payments as $payment) {
+                if ($payment->status === OrderPayment::STATUS_VOIDED) {
+                    continue;
+                }
+
                 $amount = BcMath::normalize((string) $payment->amount);
                 $method = (string) $payment->payment_method;
                 $isCash = $method === OrderPayment::METHOD_CASH;
@@ -430,6 +434,11 @@ final class ShiftReconciliationService
         $orders = Order::query()
             ->where('cashier_shift_id', $shift->id)
             ->where('settled_after_shift_close', false)
+            ->whereIn('status', [
+                Order::STATUS_COMPLETED,
+                Order::STATUS_PARTIALLY_PAID,
+                Order::STATUS_VOIDED,
+            ])
             ->where(function ($query) use ($from, $to): void {
                 $query->where(function ($inner) use ($from, $to): void {
                     $inner->where('completed_at', '>', $from)->where('completed_at', '<=', $to);
@@ -452,7 +461,8 @@ final class ShiftReconciliationService
                 && $order->voided_at->lessThanOrEqualTo($to);
 
             foreach ($order->payments as $payment) {
-                if ($payment->payment_method !== OrderPayment::METHOD_CASH) {
+                if ($payment->payment_method !== OrderPayment::METHOD_CASH
+                    || $payment->status === OrderPayment::STATUS_VOIDED) {
                     continue;
                 }
 
@@ -502,6 +512,11 @@ final class ShiftReconciliationService
         return Order::query()
             ->where('cashier_shift_id', $shift->id)
             ->where('settled_after_shift_close', false)
+            ->whereIn('status', [
+                Order::STATUS_COMPLETED,
+                Order::STATUS_PARTIALLY_PAID,
+                Order::STATUS_VOIDED,
+            ])
             ->where('completed_at', '<=', $t)
             ->with(['payments' => fn ($query) => $query->orderBy('id')])
             ->orderBy('id')

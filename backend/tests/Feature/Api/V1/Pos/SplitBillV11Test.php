@@ -248,8 +248,13 @@ describe('split bill v1.1', function () {
             }
         }
 
+        $saleOut = StockMovement::query()->where('movement_type', 'SALE_OUT')->sole();
+
         expect(Order::query()->count())->toBe(20)
             ->and(StockMovement::query()->where('movement_type', 'SALE_OUT')->count())->toBe(1)
+            // Bonus PR #72: the canonical SALE_OUT quantity must equal 2 x the
+            // recipe net quantity (10 base units per item, quantity 2).
+            ->and((string) $saleOut->qty_delta)->toBe('-20.0000')
             ->and((float) Order::query()->sum('grand_total'))->toBeFloat()->toEqualWithDelta((float) $parentTotal2, 0.01)
             ->and(OpenBillGroup::query()->findOrFail($parent->split_group_id)->closed_at)->not->toBeNull();
     });

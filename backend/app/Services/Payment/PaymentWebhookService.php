@@ -38,6 +38,7 @@ final class PaymentWebhookService
         private readonly PaymentRefundRepositoryInterface $refunds,
         private readonly PaymentIntentCaptureService $captures,
         private readonly PaymentIntentSettlementService $settlement,
+        private readonly RefundRestockService $restocks,
     ) {}
 
     public function process(Request $request, string $provider, ?string $urlProfile): void
@@ -305,6 +306,7 @@ final class PaymentWebhookService
             }
             $refund->last_synced_at = now();
             $refund->save();
+            $this->restocks->postPendingForRefund((int) $refund->id);
 
             return true;
         }
@@ -315,6 +317,7 @@ final class PaymentWebhookService
         $refund->failure_message = 'The provider reported that the refund failed.';
         $refund->last_synced_at = now();
         $refund->save();
+        $this->restocks->cancelForFailedRefund((int) $refund->id);
 
         return true;
     }

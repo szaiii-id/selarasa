@@ -68,12 +68,25 @@ class OrderPayment extends Model
 
     public const STATUS_CAPTURED = 'captured';
 
+    public const STATUS_POSTED = 'posted';
+
+    public const STATUS_VOIDED = 'voided';
+
     public const UPDATED_AT = null;
 
     protected $fillable = [
         'order_id',
         'payment_method',
         'amount',
+        'applied_amount',
+        'tendered_amount',
+        'status',
+        'voided_by',
+        'voided_at',
+        'void_reason',
+        'void_reference',
+        'idempotency_key',
+        'request_fingerprint',
         'cash_received',
         'change_amount',
         'external_reference',
@@ -97,6 +110,9 @@ class OrderPayment extends Model
     protected $casts = [
         'order_id' => 'integer',
         'amount' => 'decimal:2',
+        'applied_amount' => 'decimal:2',
+        'tendered_amount' => 'decimal:2',
+        'voided_at' => 'datetime',
         'cash_received' => 'decimal:2',
         'change_amount' => 'decimal:2',
         'recorded_by_user_id' => 'string',
@@ -115,5 +131,10 @@ class OrderPayment extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function paymentIntent(): BelongsTo
+    {
+        return $this->belongsTo(PaymentIntent::class);
     }
 }

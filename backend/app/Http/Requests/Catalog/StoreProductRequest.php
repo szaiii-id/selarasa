@@ -68,6 +68,7 @@ class StoreProductRequest extends FormRequest
             'is_taxable' => ['sometimes', 'boolean'],
             'is_service_chargeable' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
+            'allow_restock_on_refund' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'description' => ['sometimes', 'nullable', 'string'],
             'default_price' => ['required', 'regex:/^\d{1,16}(\.\d{1,2})?$/'],

@@ -26,6 +26,9 @@ class OrderPosResource extends JsonResource
             'order_number' => $this->order_number,
             'status' => $this->status,
             'version' => $this->version,
+            'paid_amount' => $this->paid_amount,
+            'remaining_amount' => $this->remaining_amount,
+            'open_bill_id' => $this->open_bill_id,
             'channel' => [
                 'id' => $this->sales_channel_id,
                 'code' => $this->channel_code_snapshot,
@@ -47,13 +50,20 @@ class OrderPosResource extends JsonResource
                     'payment_method' => $payment->payment_method,
                     'provider' => $payment->provider,
                     'payment_status' => $payment->payment_status,
+                    'status' => $payment->status,
                     'amount' => $payment->amount,
+                    'applied_amount' => $payment->applied_amount,
+                    'tendered_amount' => $payment->tendered_amount,
                     'cash_received' => $payment->cash_received,
                     'change_amount' => $payment->change_amount,
                     'external_reference' => $payment->external_reference,
                     'reference_number' => $payment->reference_number,
                     'issuer_label' => $payment->issuer_label,
                     'card_last4' => $payment->card_last4,
+                    'payment_intent_id' => $payment->payment_intent_id,
+                    'voided_at' => $payment->voided_at?->toIso8601String(),
+                    'void_reason' => $payment->void_reason,
+                    'void_reference' => $payment->void_reference,
                 ])
                 ->all()),
             'items' => $this->whenLoaded('items', fn (): array => $this->items
@@ -75,6 +85,12 @@ class OrderPosResource extends JsonResource
                         ->all(),
                 ])
                 ->all()),
+            'active_payment_intent' => $this->whenLoaded(
+                'activePaymentIntent',
+                fn (): ?array => $this->activePaymentIntent === null
+                    ? null
+                    : (new PaymentIntentPosResource($this->activePaymentIntent))->toArray($request),
+            ),
             'customer_note' => $this->customer_note,
             'completed_at' => $this->completed_at->toIso8601String(),
         ];

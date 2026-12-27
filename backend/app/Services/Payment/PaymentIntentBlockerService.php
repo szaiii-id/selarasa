@@ -6,6 +6,7 @@ namespace App\Services\Payment;
 
 use App\Exceptions\PaymentIntentConflictException;
 use App\Models\OpenBill;
+use App\Models\Order;
 use App\Models\PaymentIntent;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -93,6 +94,25 @@ final class PaymentIntentBlockerService
 
     public function assertShiftCanClose(int $shiftId): void
     {
+        $partialOrders = Order::query()
+            ->where('cashier_shift_id', $shiftId)
+            ->where('status', Order::STATUS_PARTIALLY_PAID)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        if ($partialOrders->isNotEmpty()) {
+            throw PaymentIntentConflictException::partiallyPaidForShift(
+                $partialOrders->map(static fn (Order $order): array => [
+                    'id' => (int) $order->id,
+                    'order_number' => (string) $order->order_number,
+                    'paid_amount' => (string) $order->paid_amount,
+                    'remaining_amount' => (string) $order->remaining_amount,
+                    'grand_total' => (string) $order->grand_total,
+                ])->all(),
+            );
+        }
+
         $intents = PaymentIntent::query()
             ->where('cashier_shift_id', $shiftId)
             ->where('status', PaymentIntent::STATUS_PENDING)

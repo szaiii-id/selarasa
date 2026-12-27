@@ -88,7 +88,7 @@ final class InventoryReportQueryService
             ->selectRaw(
                 "sm.raw_material_id,
                  COUNT(*) AS movement_count,
-                 COALESCE(SUM(CASE WHEN sm.movement_type IN ('IN','PURCHASE_IN','BONUS_IN') THEN sm.qty_delta ELSE 0 END), 0) AS inbound_qty,
+                 COALESCE(SUM(CASE WHEN sm.movement_type IN ('IN','PURCHASE_IN','BONUS_IN','REFUND_RESTOCK') THEN sm.qty_delta ELSE 0 END), 0) AS inbound_qty,
                  COALESCE(SUM(CASE WHEN sm.movement_type = 'SALE_OUT' THEN sm.qty_delta ELSE 0 END), 0) AS sale_out_qty,
                  COALESCE(SUM(CASE WHEN sm.movement_type = 'WASTE_OUT' THEN sm.qty_delta ELSE 0 END), 0) AS waste_out_qty,
                  COALESCE(SUM(CASE WHEN sm.movement_type IN ('OUT','MANUAL_OUT') THEN sm.qty_delta ELSE 0 END), 0) AS manual_out_qty,

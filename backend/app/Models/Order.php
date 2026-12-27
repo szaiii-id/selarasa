@@ -48,12 +48,18 @@ class Order extends Model
 
     public const STATUS_VOIDED = 'voided';
 
+    public const STATUS_PARTIALLY_PAID = 'partially_paid';
+
+    public const STATUS_CANCELLED = 'cancelled';
+
     protected $fillable = [
         'outlet_id',
         'cashier_shift_id',
         'cashier_user_id',
         'sales_channel_id',
         'equal_split_parent_bill_id',
+        'open_bill_id',
+        'stock_plan',
         'order_number',
         'status',
         'idempotency_key',
@@ -75,6 +81,8 @@ class Order extends Model
         'tax_amount',
         'rounding_amount',
         'grand_total',
+        'paid_amount',
+        'remaining_amount',
         'commission_amount',
         'net_proceeds',
         'merchant_payout_estimate',
@@ -85,6 +93,8 @@ class Order extends Model
         'voided_at',
         'voided_by',
         'void_reason',
+        'cancelled_at',
+        'cancel_reason',
         'version',
         'completed_at',
         'client_order_uuid',
@@ -104,6 +114,7 @@ class Order extends Model
         'cashier_shift_id' => 'integer',
         'sales_channel_id' => 'integer',
         'equal_split_parent_bill_id' => 'integer',
+        'open_bill_id' => 'integer',
         'pos_device_id' => 'integer',
         'is_offline_order' => 'boolean',
         'device_occurred_at' => 'datetime',
@@ -123,6 +134,9 @@ class Order extends Model
         'tax_amount' => 'decimal:2',
         'rounding_amount' => 'decimal:2',
         'grand_total' => 'decimal:2',
+        'paid_amount' => 'decimal:2',
+        'remaining_amount' => 'decimal:2',
+        'stock_plan' => 'array',
         'commission_amount' => 'decimal:2',
         'net_proceeds' => 'decimal:2',
         'merchant_payout_estimate' => 'decimal:2',
@@ -130,6 +144,7 @@ class Order extends Model
         'settled_after_shift_close' => 'boolean',
         'version' => 'integer',
         'voided_at' => 'datetime',
+        'cancelled_at' => 'datetime',
         'completed_at' => 'datetime',
     ];
 
@@ -177,6 +192,42 @@ class Order extends Model
     public function openBill(): HasOne
     {
         return $this->hasOne(OpenBill::class, 'settled_order_id');
+    }
+
+    /**
+     * @return BelongsTo<OpenBill, $this>
+     */
+    public function linkedOpenBill(): BelongsTo
+    {
+        return $this->belongsTo(OpenBill::class, 'open_bill_id');
+    }
+
+    /**
+     * @return HasMany<OrderPaymentEvent, $this>
+     */
+    public function paymentEvents(): HasMany
+    {
+        return $this->hasMany(OrderPaymentEvent::class);
+    }
+
+    /**
+     * @return HasMany<PaymentIntent, $this>
+     */
+    public function paymentIntents(): HasMany
+    {
+        return $this->hasMany(PaymentIntent::class, 'order_id');
+    }
+
+    /**
+     * Latest pending QRIS intent of a partially paid order.
+     *
+     * @return HasOne<PaymentIntent, $this>
+     */
+    public function activePaymentIntent(): HasOne
+    {
+        return $this->hasOne(PaymentIntent::class, 'order_id')
+            ->where('status', PaymentIntent::STATUS_PENDING)
+            ->latestOfMany();
     }
 
     /**
