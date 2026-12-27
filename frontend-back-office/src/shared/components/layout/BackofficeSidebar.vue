@@ -13,8 +13,10 @@ withDefaults(
     pendingApprovalCount?: number;
     /** Hanya admin/manager yang melihat tautan Persetujuan Biaya. */
     canReviewCostApprovals?: boolean;
+    /** Jumlah issue offline open needs_review untuk badge. */
+    openOfflineReviewCount?: number;
   }>(),
-  { pendingApprovalCount: 0, canReviewCostApprovals: false },
+  { pendingApprovalCount: 0, canReviewCostApprovals: false, openOfflineReviewCount: 0 },
 );
 
 const authStore = useAuthStore();
@@ -65,6 +67,11 @@ const canManageChannels = computed(
 
 // Outlet operational settings are admin/manager; inventory has no tab access.
 const canManageOutletSettings = computed(
+  () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
+);
+
+// Offline sync review queue is admin/manager only.
+const canManageOfflineSync = computed(
   () => authStore.user?.role === 'admin' || authStore.user?.role === 'manager'
 );
 
@@ -300,6 +307,38 @@ const { count: lowStockCount } = useLowStockAlert();
         </svg>
       </template>
     </SidebarNavLink>
+
+    <!-- ========================================== -->
+    <!-- OPERASIONAL (admin/manager)                -->
+    <!-- ========================================== -->
+    <template v-if="canManageOfflineSync">
+      <p class="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-text-secondary">
+        Operasional
+      </p>
+      <SidebarNavLink
+        to="/operations/offline-sync"
+        label="Antrean Review Sync"
+        :badge="openOfflineReviewCount"
+      >
+        <template #icon="{ isActive }">
+          <svg
+            class="w-5 h-5 shrink-0 transition-colors"
+            :class="isActive ? 'text-surface' : 'text-text-secondary'"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12a9 9 0 01-15.5 6.36L3 16" />
+            <path d="M3 21v-5h5" />
+            <path d="M3 12a9 9 0 0115.5-6.36L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+        </template>
+      </SidebarNavLink>
+    </template>
 
     <!-- ========================================== -->
     <!-- PURCHASING GROUP (collapsible)             -->
