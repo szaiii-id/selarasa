@@ -39,6 +39,19 @@ class PaymentMdrRate extends Model
 
     public const METHOD_QRIS = 'qris';
 
+    public const METHOD_VA = 'va';
+
+    public const METHOD_EWALLET = 'ewallet';
+
+    public const METHOD_CARD_3DS = 'card_3ds';
+
+    public const METHODS = [
+        self::METHOD_QRIS,
+        self::METHOD_VA,
+        self::METHOD_EWALLET,
+        self::METHOD_CARD_3DS,
+    ];
+
     public const FEE_BEARER_MERCHANT = 'merchant';
 
     protected $fillable = [

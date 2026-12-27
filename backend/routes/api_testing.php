@@ -44,8 +44,10 @@ use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\OrderRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentIntentBackOfficeController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentLinkController as BackOfficePaymentLinkController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\RemoteOrderRecoveryController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\SettlementController;
 use App\Http\Controllers\Api\V1\BackOffice\Printing\PrinterController as BackOfficePrinterController;
 use App\Http\Controllers\Api\V1\BackOffice\Printing\PrintJobController as BackOfficePrintJobController;
@@ -71,10 +73,14 @@ use App\Http\Controllers\Api\V1\Pos\Offline\OfflineController as PosOfflineContr
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderPaymentController as PosOrderPaymentController;
 use App\Http\Controllers\Api\V1\Pos\Payment\PaymentIntentController;
+use App\Http\Controllers\Api\V1\Pos\Payment\PaymentLinkController as PosPaymentLinkController;
 use App\Http\Controllers\Api\V1\Pos\Printing\PrintingController as PosPrintingController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
+use App\Http\Controllers\Api\V1\PublicPay\PublicPaymentLinkController;
 use App\Http\Controllers\Api\V1\Webhook\WebhookController;
+use App\Http\Middleware\PublicPaySecurityHeaders;
+use App\Http\Middleware\RejectCardDataFields;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -98,6 +104,39 @@ Route::prefix('v1')->group(function () {
         Route::post('/{provider}/{profile}', [WebhookController::class, 'receiveWithProfile'])->name('receive.profile');
 
     });
+
+    /*
+    |--------------------------------------------------------------------------
+    | 0b. PUBLIC PAYMENT LINK PAGE (PRD-SR-PAY-003 v1.1)
+    |--------------------------------------------------------------------------
+    | Token possession authorizes only the matching payment link. No Sanctum
+    | session/CSRF; dedicated rate limits guard reads and channel initiation.
+    */
+    Route::prefix('public/pay')
+        ->name('test.v1.public.pay.')
+        ->middleware([PublicPaySecurityHeaders::class, RejectCardDataFields::class])
+        ->group(function () {
+            Route::get('/{token}', [PublicPaymentLinkController::class, 'show'])
+                ->name('show');
+            Route::post('/{token}/intents', [PublicPaymentLinkController::class, 'initiate'])
+                ->name('intents.store');
+            Route::post('/{token}/select-channel', [PublicPaymentLinkController::class, 'initiate'])
+                ->name('select-channel');
+            Route::get('/{token}/intents/{uuid}', [PublicPaymentLinkController::class, 'intent'])
+                ->whereUuid('uuid')->name('intents.show');
+            Route::post('/{token}/intents/{uuid}/refresh', [PublicPaymentLinkController::class, 'refresh'])
+                ->whereUuid('uuid')->name('intents.refresh');
+            Route::post('/{token}/intents/{uuid}/cancel', [PublicPaymentLinkController::class, 'cancel'])
+                ->whereUuid('uuid')->name('intents.cancel');
+            Route::delete('/{token}/intents/{uuid}', [PublicPaymentLinkController::class, 'cancel'])
+                ->whereUuid('uuid')->name('intents.destroy');
+            Route::post('/{token}/payment-intents', [PublicPaymentLinkController::class, 'initiate'])
+                ->name('payment-intents.store');
+            Route::get('/{token}/intents/{uuid}/status', [PublicPaymentLinkController::class, 'intent'])
+                ->whereUuid('uuid')->name('intents.status');
+            Route::post('/{token}/channel', [PublicPaymentLinkController::class, 'initiate'])
+                ->name('channel.select');
+        });
 
     /*
     |--------------------------------------------------------------------------
@@ -293,6 +332,40 @@ Route::prefix('v1')->group(function () {
                         ->middleware('role:admin')
                         ->name('refunds.resolve-manual');
                 });
+
+                // ==========================================
+                // REMOTE PAYMENT LINKS & CHANNELS (PRD-SR-PAY-003 v1.1)
+                // ==========================================
+                Route::get('payments/remote-channels', [BackOfficePaymentLinkController::class, 'channels'])
+                    ->name('test.v1.backoffice.payments.remote-channels.index');
+
+                Route::prefix('payment-links')->name('test.v1.backoffice.payment-links.')->group(function () {
+                    Route::get('/channels', [BackOfficePaymentLinkController::class, 'channels'])->name('channels');
+                    Route::get('/', [BackOfficePaymentLinkController::class, 'index'])->name('index');
+                    Route::post('/', [BackOfficePaymentLinkController::class, 'store'])->name('store');
+                    Route::get('/{id}', [BackOfficePaymentLinkController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::get('/{id}/events', [BackOfficePaymentLinkController::class, 'events'])->whereNumber('id')->name('events');
+                    Route::post('/{id}/cancel', [BackOfficePaymentLinkController::class, 'cancel'])->whereNumber('id')->name('cancel');
+                    Route::post('/{id}/reissue', [BackOfficePaymentLinkController::class, 'reissue'])->whereNumber('id')->name('reissue');
+                    Route::delete('/{id}', [BackOfficePaymentLinkController::class, 'cancel'])->whereNumber('id')->name('destroy');
+                });
+                Route::prefix('finance/payment-links')->name('test.v1.backoffice.finance.payment-links.')->group(function () {
+                    Route::get('/', [BackOfficePaymentLinkController::class, 'index'])->name('index');
+                    Route::post('/', [BackOfficePaymentLinkController::class, 'store'])->name('store');
+                    Route::get('/channels', [BackOfficePaymentLinkController::class, 'channels'])->name('channels');
+                    Route::get('/{id}', [BackOfficePaymentLinkController::class, 'show'])->whereNumber('id')->name('show');
+                    Route::get('/{id}/events', [BackOfficePaymentLinkController::class, 'events'])->whereNumber('id')->name('events');
+                    Route::post('/{id}/cancel', [BackOfficePaymentLinkController::class, 'cancel'])->whereNumber('id')->name('cancel');
+                    Route::post('/{id}/reissue', [BackOfficePaymentLinkController::class, 'reissue'])->whereNumber('id')->name('reissue');
+                    Route::delete('/{id}', [BackOfficePaymentLinkController::class, 'cancel'])->whereNumber('id')->name('destroy');
+                });
+
+                Route::post('orders/{order}/retry-stock-deduction', [RemoteOrderRecoveryController::class, 'retryStock'])
+                    ->whereNumber('order')->name('test.v1.backoffice.orders.retry-stock-deduction');
+                Route::post('orders/{order}/retry-stock', [RemoteOrderRecoveryController::class, 'retryStock'])
+                    ->whereNumber('order')->name('test.v1.backoffice.orders.retry-stock');
+                Route::post('orders/{order}/release-kds', [RemoteOrderRecoveryController::class, 'releaseKds'])
+                    ->whereNumber('order')->name('test.v1.backoffice.orders.release-kds');
 
                 // ==========================================
                 // THERMAL PRINTING (PRD-SR-PRT-001)
@@ -765,6 +838,19 @@ Route::prefix('v1')->group(function () {
                     ->whereNumber('shift')
                     ->name('closing-note');
 
+            });
+
+            // ==========================================
+            // REMOTE PAYMENT LINKS (off-shift, PRD-SR-PAY-003 v1.1)
+            // ==========================================
+            Route::middleware(['outlet.context'])->prefix('payment-links')->name('test.v1.pos.payment-links.')->group(function () {
+                Route::get('/channels', [PosPaymentLinkController::class, 'channels'])->name('channels');
+                Route::get('/', [PosPaymentLinkController::class, 'index'])->name('index');
+                Route::post('/', [PosPaymentLinkController::class, 'store'])->name('store');
+                Route::get('/{id}', [PosPaymentLinkController::class, 'show'])->whereNumber('id')->name('show');
+                Route::get('/{id}/events', [PosPaymentLinkController::class, 'events'])->whereNumber('id')->name('events');
+                Route::post('/{id}/cancel', [PosPaymentLinkController::class, 'cancel'])->whereNumber('id')->name('cancel');
+                Route::post('/{id}/reissue', [PosPaymentLinkController::class, 'reissue'])->whereNumber('id')->name('reissue');
             });
 
             Route::prefix('orders')->name('test.v1.pos.orders.')->group(function () {

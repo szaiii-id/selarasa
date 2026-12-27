@@ -104,6 +104,10 @@ class OrderRepository implements OrderRepositoryInterface
                 fn (Builder $query) => $query->where('cashier_user_id', $filters['cashier_user_id'])
             )
             ->when(
+                array_key_exists('is_remote_order', $filters) && $filters['is_remote_order'] !== null,
+                fn (Builder $query) => $query->where('is_remote_order', filter_var($filters['is_remote_order'], FILTER_VALIDATE_BOOLEAN))
+            )
+            ->when(
                 isset($filters['date_from']) && $filters['date_from'] !== '',
                 fn (Builder $query) => $query->whereDate('completed_at', '>=', $filters['date_from'])
             )

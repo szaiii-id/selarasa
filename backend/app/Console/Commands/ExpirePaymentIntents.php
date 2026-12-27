@@ -34,6 +34,8 @@ class ExpirePaymentIntents extends Command
 
         $dueIds = PaymentIntent::query()
             ->where('status', PaymentIntent::STATUS_PENDING)
+            ->where('is_shift_bound', true)
+            ->where('payment_method', PaymentIntent::METHOD_QRIS)
             ->whereRaw('LEAST(expires_at, COALESCE(provider_expires_at, expires_at)) <= ?', [$localCutoff])
             ->orderBy('id')
             ->pluck('id')
@@ -72,6 +74,8 @@ class ExpirePaymentIntents extends Command
 
         $staleIds = PaymentIntent::query()
             ->where('status', PaymentIntent::STATUS_PENDING)
+            ->where('is_shift_bound', true)
+            ->where('payment_method', PaymentIntent::METHOD_QRIS)
             ->whereNull('qr_string')
             ->where('created_at', '<=', $staleCutoff)
             ->orderBy('id')

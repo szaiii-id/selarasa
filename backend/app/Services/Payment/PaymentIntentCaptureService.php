@@ -21,23 +21,42 @@ final class PaymentIntentCaptureService
 
     public const ACTION_ANOMALY = 'anomaly';
 
+    public const ACTION_REVIEW = 'review';
+
     /**
      * @return array{action: string, reason: ?string}
      */
-    public function applyCapture(PaymentIntent $intent, string $grossAmount, ?string $externalPaymentId): array
-    {
+    public function applyCapture(
+        PaymentIntent $intent,
+        string $grossAmount,
+        ?string $externalPaymentId,
+        ?string $fraudStatus = null,
+        ?string $maskedCard = null,
+        ?string $cardType = null,
+        ?string $cardBank = null,
+        ?string $approvalCode = null,
+    ): array {
         $capturedAmount = BcMath::round($grossAmount, BcMath::MONEY_SCALE);
-        $externalTouched = false;
+        $touched = false;
 
         if ($intent->external_payment_id === null
             && $externalPaymentId !== null
             && trim($externalPaymentId) !== '') {
             $intent->external_payment_id = trim($externalPaymentId);
-            $externalTouched = true;
+            $touched = true;
         }
 
+        $touched = $this->applyCardMetadata(
+            $intent,
+            $fraudStatus,
+            $maskedCard,
+            $cardType,
+            $cardBank,
+            $approvalCode,
+        ) || $touched;
+
         if (in_array($intent->status, PaymentIntent::CAPTURED_STATUSES, true)) {
-            if ($externalTouched) {
+            if ($touched) {
                 $intent->version = (int) $intent->version + 1;
                 $intent->save();
             }
@@ -56,7 +75,7 @@ final class PaymentIntentCaptureService
         $intent->captured_amount = $capturedAmount;
         $intent->captured_at = now();
 
-        if ($previousStatus === PaymentIntent::STATUS_PENDING) {
+        if (in_array($previousStatus, [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW], true)) {
             if (bccomp($capturedAmount, (string) $intent->amount, BcMath::MONEY_SCALE) !== 0) {
                 $intent->status = PaymentIntent::STATUS_CAPTURED_UNSETTLED;
                 $intent->unsettled_reason = 'amount_mismatch';
@@ -84,13 +103,71 @@ final class PaymentIntentCaptureService
         return ['action' => $action, 'reason' => $reason];
     }
 
+    /**
+     * Record a 3DS/FDS challenge without writing captured_amount/captured_at.
+     *
+     * @return array{action: string, reason: ?string}
+     */
+    public function applyCaptureReview(
+        PaymentIntent $intent,
+        ?string $externalPaymentId,
+        ?string $maskedCard = null,
+        ?string $cardType = null,
+        ?string $cardBank = null,
+        ?string $approvalCode = null,
+    ): array {
+        $touched = false;
+
+        if ($intent->external_payment_id === null
+            && $externalPaymentId !== null
+            && trim($externalPaymentId) !== '') {
+            $intent->external_payment_id = trim($externalPaymentId);
+            $touched = true;
+        }
+
+        $touched = $this->applyCardMetadata(
+            $intent,
+            'challenge',
+            $maskedCard,
+            $cardType,
+            $cardBank,
+            $approvalCode,
+        ) || $touched;
+
+        if ($intent->status === PaymentIntent::STATUS_PENDING_REVIEW) {
+            if ($touched) {
+                $intent->version = (int) $intent->version + 1;
+                $intent->save();
+            }
+
+            return ['action' => self::ACTION_IGNORED, 'reason' => 'already_pending_review'];
+        }
+
+        if ($intent->status !== PaymentIntent::STATUS_PENDING) {
+            if ($touched) {
+                $intent->version = (int) $intent->version + 1;
+                $intent->save();
+            }
+
+            return ['action' => self::ACTION_IGNORED, 'reason' => 'not_reviewable'];
+        }
+
+        $intent->status = PaymentIntent::STATUS_PENDING_REVIEW;
+        $intent->fraud_status = 'challenge';
+        $intent->version = (int) $intent->version + 1;
+        $intent->save();
+
+        return ['action' => self::ACTION_REVIEW, 'reason' => null];
+    }
+
     public function applyProviderTerminal(
         PaymentIntent $intent,
         string $targetStatus,
         ?string $failureReason = null,
         ?string $cancelledByUserId = null,
+        ?string $fraudStatus = null,
     ): bool {
-        if ($intent->status !== PaymentIntent::STATUS_PENDING) {
+        if (! in_array($intent->status, [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW], true)) {
             return false;
         }
 
@@ -98,6 +175,13 @@ final class PaymentIntentCaptureService
 
         if ($failureReason !== null) {
             $intent->failure_reason = $failureReason;
+        }
+
+        if ($fraudStatus !== null
+            && in_array($fraudStatus, ['accept', 'challenge', 'deny'], true)
+            && ($intent->fraud_status === null
+                || ($intent->fraud_status === 'challenge' && in_array($fraudStatus, ['accept', 'deny'], true)))) {
+            $intent->fraud_status = $fraudStatus;
         }
 
         if ($targetStatus === PaymentIntent::STATUS_CANCELLED) {
@@ -112,5 +196,40 @@ final class PaymentIntentCaptureService
         $intent->save();
 
         return true;
+    }
+
+    private function applyCardMetadata(
+        PaymentIntent $intent,
+        ?string $fraudStatus,
+        ?string $maskedCard,
+        ?string $cardType,
+        ?string $cardBank,
+        ?string $approvalCode,
+    ): bool {
+        $touched = false;
+
+        if ($fraudStatus !== null
+            && in_array($fraudStatus, ['accept', 'challenge', 'deny'], true)
+            && ($intent->fraud_status === null
+                || ($intent->fraud_status === 'challenge' && in_array($fraudStatus, ['accept', 'deny'], true)))) {
+            if ($intent->fraud_status !== $fraudStatus) {
+                $intent->fraud_status = $fraudStatus;
+                $touched = true;
+            }
+        }
+
+        foreach ([
+            'masked_card' => $maskedCard,
+            'card_type' => $cardType,
+            'card_bank' => $cardBank,
+            'approval_code' => $approvalCode,
+        ] as $field => $value) {
+            if ($value !== null && trim($value) !== '' && $intent->{$field} === null) {
+                $intent->{$field} = mb_substr(trim($value), 0, 40);
+                $touched = true;
+            }
+        }
+
+        return $touched;
     }
 }

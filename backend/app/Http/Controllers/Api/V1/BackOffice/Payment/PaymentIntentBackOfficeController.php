@@ -27,6 +27,7 @@ class PaymentIntentBackOfficeController extends Controller
 {
     private const FILTER_STATUSES = [
         PaymentIntent::STATUS_PENDING,
+        PaymentIntent::STATUS_PENDING_REVIEW,
         PaymentIntent::STATUS_CAPTURED,
         PaymentIntent::STATUS_SETTLED,
         PaymentIntent::STATUS_CAPTURED_UNSETTLED,
@@ -45,8 +46,14 @@ class PaymentIntentBackOfficeController extends Controller
     {
         $request->validate([
             'status' => ['sometimes', 'nullable', 'string', 'in:'.implode(',', self::FILTER_STATUSES)],
-            'source_type' => ['sometimes', 'nullable', 'string', 'in:direct_checkout,open_bill,order_payment'],
+            'source_type' => ['sometimes', 'nullable', 'string', 'in:direct_checkout,open_bill,order_payment,payment_link'],
             'provider' => ['sometimes', 'nullable', 'string', 'in:sandbox,midtrans'],
+            'payment_method' => ['sometimes', 'nullable', 'string', 'in:qris,va,ewallet,card_3ds'],
+            'channel_provider' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'fraud_status' => ['sometimes', 'nullable', 'string', 'in:accept,challenge,deny'],
+            'dispute_status' => ['sometimes', 'nullable', 'string', 'in:none,open,won,lost'],
+            'payment_link_id' => ['sometimes', 'integer', 'min:1'],
+            'is_shift_bound' => ['sometimes', 'boolean'],
             'unsettled' => ['sometimes', 'boolean'],
             'unresolved' => ['sometimes', 'boolean'],
             'settled_after_shift_close' => ['sometimes', 'boolean'],
@@ -63,7 +70,10 @@ class PaymentIntentBackOfficeController extends Controller
 
         $query = PaymentIntent::query()
             ->where('outlet_id', $outletId)
-            ->with(['refunds' => fn ($refunds) => $refunds->orderBy('id')])
+            ->with([
+                'paymentLink',
+                'refunds' => fn ($refunds) => $refunds->with(['paymentIntent', 'orderPayment'])->orderBy('id'),
+            ])
             ->orderByDesc('id');
 
         if ($request->filled('status')) {
@@ -76,6 +86,30 @@ class PaymentIntentBackOfficeController extends Controller
 
         if ($request->filled('provider')) {
             $query->where('provider', (string) $request->query('provider'));
+        }
+
+        if ($request->filled('payment_method')) {
+            $query->where('payment_method', (string) $request->query('payment_method'));
+        }
+
+        if ($request->filled('channel_provider')) {
+            $query->where('channel_provider', (string) $request->query('channel_provider'));
+        }
+
+        if ($request->filled('fraud_status')) {
+            $query->where('fraud_status', (string) $request->query('fraud_status'));
+        }
+
+        if ($request->filled('dispute_status')) {
+            $query->where('dispute_status', (string) $request->query('dispute_status'));
+        }
+
+        if ($request->filled('payment_link_id')) {
+            $query->where('payment_link_id', (int) $request->query('payment_link_id'));
+        }
+
+        if ($request->has('is_shift_bound')) {
+            $query->where('is_shift_bound', $request->boolean('is_shift_bound'));
         }
 
         if ($request->boolean('unsettled')) {
@@ -138,7 +172,7 @@ class PaymentIntentBackOfficeController extends Controller
         $intent = $this->findIntent($uuid);
 
         return response()->json([
-            'data' => new PaymentIntentBackOfficeResource($intent->load(['refunds' => fn ($q) => $q->orderBy('id')])),
+            'data' => new PaymentIntentBackOfficeResource($intent->load(['paymentLink', 'refunds' => fn ($q) => $q->with(['paymentIntent', 'orderPayment'])->orderBy('id')])),
         ]);
     }
 
@@ -152,7 +186,7 @@ class PaymentIntentBackOfficeController extends Controller
 
         $this->settlement->settleCapturedIntent((int) $intent->id);
 
-        $fresh = $this->findIntent($uuid)->load(['refunds' => fn ($q) => $q->orderBy('id')]);
+        $fresh = $this->findIntent($uuid)->load(['refunds' => fn ($q) => $q->with(['paymentIntent', 'orderPayment'])->orderBy('id')]);
 
         return response()->json([
             'message' => 'Settlement retried.',
@@ -223,7 +257,7 @@ class PaymentIntentBackOfficeController extends Controller
         );
 
         $response = response()->json([
-            'data' => new PaymentRefundResource($result->refund->load(['items', 'paymentIntent'])),
+            'data' => new PaymentRefundResource($result->refund->load(['items', 'paymentIntent', 'orderPayment'])),
         ], Response::HTTP_CREATED);
 
         if ($result->replayed) {

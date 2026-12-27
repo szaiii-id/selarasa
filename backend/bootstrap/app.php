@@ -38,6 +38,14 @@ return Application::configure(basePath: dirname(__DIR__))
          */
         $middleware->statefulApi();
 
+        // Public payment-link page is token-authorized and intentionally has no
+        // staff session/CSRF bootstrap. Exclude its API paths from Sanctum's
+        // stateful CSRF check even when the browser sends the POS Origin.
+        $middleware->validateCsrfTokens(except: [
+            'api/v1/public/pay/*',
+            'api-test/v1/public/pay/*',
+        ]);
+
         /**
          * RequestId is prepended so it is the outermost global middleware:
          * the id is in the log context before any other middleware can log,

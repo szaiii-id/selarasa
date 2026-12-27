@@ -63,7 +63,11 @@ class OrderBackOfficeIndexResource extends JsonResource
             'hpp_status' => $this->hpp_status,
             'is_grace_period_order' => (bool) $this->is_grace_period_order,
             'has_stock_warning' => (bool) $this->has_stock_warning,
-            'completed_at' => $this->completed_at->toIso8601String(),
+            'is_remote_order' => (bool) $this->is_remote_order,
+            'suppress_kds' => (bool) $this->suppress_kds,
+            'kds_released_at' => $this->kds_released_at?->toIso8601String(),
+            'inventory_deduction_status' => $this->inventory_deduction_status,
+            'completed_at' => $this->completed_at?->toIso8601String(),
             'voided_at' => $this->voided_at?->toIso8601String(),
         ];
     }

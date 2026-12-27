@@ -51,6 +51,11 @@ class OrderBackOfficeResource extends JsonResource
                 'username' => $this->cashier->username,
             ]),
             'cashier_shift_id' => $this->cashier_shift_id,
+            'is_remote_order' => (bool) $this->is_remote_order,
+            'suppress_kds' => (bool) $this->suppress_kds,
+            'kds_released_at' => $this->kds_released_at?->toIso8601String(),
+            'inventory_deduction_status' => $this->inventory_deduction_status,
+            'sync_review_status' => $this->sync_review_status,
             // The void dialog warns when a cash order still sits on an open
             // shift: the cashier must hand the physical money back.
             'shift_is_open' => $this->cashierShift?->status === CashierShift::STATUS_OPEN,
@@ -99,7 +104,11 @@ class OrderBackOfficeResource extends JsonResource
             'cash_paid_total' => $this->whenLoaded('payments', fn (): string => $this->sumPayments(['cash'])),
             'non_cash_direct_paid_total' => $this->whenLoaded(
                 'payments',
-                fn (): string => $this->sumPayments(['qris', 'edc_debit', 'edc_credit', 'bank_transfer']),
+                fn (): string => $this->sumPayments(['qris', 'edc_debit', 'edc_credit', 'bank_transfer', 'va', 'ewallet', 'card_3ds']),
+            ),
+            'remote_paid_total' => $this->whenLoaded(
+                'payments',
+                fn (): string => $this->sumPayments(['va', 'ewallet', 'card_3ds']),
             ),
             'aggregator_paid_total' => $this->whenLoaded('payments', fn (): string => $this->sumPayments(['external_aggregator'])),
             'items' => $this->whenLoaded('items', fn (): array => $this->items
@@ -182,9 +191,11 @@ class OrderBackOfficeResource extends JsonResource
                 'voided_by' => $this->voided_by,
                 'void_reason' => $this->void_reason,
             ],
-            'completed_at' => $this->completed_at->toIso8601String(),
-            'created_at' => $this->created_at->toIso8601String(),
-            'updated_at' => $this->updated_at->toIso8601String(),
+            'completed_at' => $this->completed_at?->toIso8601String(),
+            'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'cancel_reason' => $this->cancel_reason,
+            'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }
 

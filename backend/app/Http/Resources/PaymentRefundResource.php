@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\OrderPayment;
+use App\Models\PaymentIntent;
 use App\Models\PaymentRefund;
 use App\Models\PaymentRefundItem;
 use Illuminate\Http\Request;
@@ -16,6 +18,19 @@ class PaymentRefundResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $intent = $this->relationLoaded('paymentIntent') ? $this->paymentIntent : null;
+        $orderPayment = $this->relationLoaded('orderPayment') ? $this->orderPayment : null;
+        $paymentMethod = $orderPayment instanceof OrderPayment
+            ? $orderPayment->payment_method
+            : ($intent instanceof PaymentIntent ? $intent->payment_method : null);
+        $routing = $this->resolution_mode === PaymentRefund::RESOLUTION_MANUAL
+            || $this->provider === PaymentRefund::PROVIDER_MANUAL
+            || $this->status === PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED
+            || $this->failure_code === 'va_refund_manual'
+            || ($paymentMethod === 'va' && $this->resolution_mode !== PaymentRefund::RESOLUTION_API)
+            ? 'manual'
+            : 'gateway';
+
         return [
             'uuid' => $this->uuid,
             'outlet_id' => $this->outlet_id,
@@ -23,7 +38,9 @@ class PaymentRefundResource extends JsonResource
             'order_payment_id' => $this->order_payment_id,
             'payment_intent_uuid' => $this->whenLoaded('paymentIntent', fn () => $this->paymentIntent?->uuid),
             'order_id' => $this->order_id,
-            'payment_method' => $this->whenLoaded('orderPayment', fn () => $this->orderPayment?->payment_method),
+            'payment_method' => $paymentMethod,
+            'channel_provider' => $intent?->channel_provider,
+            'refund_routing' => $routing,
             'provider' => $this->provider,
             'refund_type' => $this->refund_type,
             'amount' => $this->amount,

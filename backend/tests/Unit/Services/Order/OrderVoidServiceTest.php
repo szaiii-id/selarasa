@@ -13,6 +13,7 @@ use App\Models\OutletIngredient;
 use App\Models\OutletProductVariant;
 use App\Models\OutletSalesChannel;
 use App\Models\OutletVariantChannelPrice;
+use App\Models\PaymentIntent;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\RawMaterial;
@@ -379,4 +380,63 @@ describe('OrderVoidService', function () {
 
         $this->checkout->checkout($data, (string) Str::uuid(), $this->cashier);
     })->throws(GracePeriodExhaustedException::class);
+
+    it('rejects void when the order has a pending_review intent or open dispute', function () {
+        [$variant] = ($this->recipeProduct)();
+        $pendingReviewOrder = ($this->checkoutOrder)($variant);
+        $disputedOrder = ($this->checkoutOrder)($variant);
+
+        $makeIntent = function (Order $order, array $overrides): PaymentIntent {
+            $uuid = (string) Str::uuid();
+
+            return PaymentIntent::query()->create(array_merge([
+                'uuid' => $uuid,
+                'outlet_id' => $order->outlet_id,
+                'cashier_shift_id' => $order->cashier_shift_id,
+                'created_by_user_id' => $this->cashier->id,
+                'source_type' => PaymentIntent::SOURCE_DIRECT_CHECKOUT,
+                'order_id' => $order->id,
+                'is_shift_bound' => true,
+                'provider' => 'sandbox',
+                'credential_profile_key' => 'sandbox_default',
+                'payment_method' => PaymentIntent::METHOD_QRIS,
+                'merchant_order_id' => 'SR-VOID-'.strtoupper(Str::random(12)),
+                'amount' => '25000.00',
+                'snapshot_version' => 1,
+                'pricing_snapshot' => ['snapshot_version' => 1],
+                'cart_snapshot' => ['items' => []],
+                'idempotency_key' => $uuid,
+                'request_fingerprint' => hash('sha256', $uuid),
+                'status' => PaymentIntent::STATUS_PENDING_REVIEW,
+                'expires_at' => now()->addMinutes(5),
+            ], $overrides));
+        };
+
+        $makeIntent($pendingReviewOrder, [
+            'status' => PaymentIntent::STATUS_PENDING_REVIEW,
+            'fraud_status' => 'challenge',
+        ]);
+        $makeIntent($disputedOrder, [
+            'status' => PaymentIntent::STATUS_SETTLED,
+            'settled_order_id' => $disputedOrder->id,
+            'captured_amount' => '25000.00',
+            'captured_at' => now(),
+            'settled_at' => now(),
+            'dispute_status' => 'open',
+        ]);
+
+        foreach ([$pendingReviewOrder, $disputedOrder] as $order) {
+            try {
+                ($this->voidOrder)($order, 0, 'Tidak boleh void');
+                $this->fail('Expected OrderVoidConflictException.');
+            } catch (OrderVoidConflictException $exception) {
+                expect($exception->code())->toBe(OrderVoidConflictException::CODE_HAS_PENDING_REVIEW_OR_DISPUTE);
+            }
+        }
+
+        expect($pendingReviewOrder->fresh()->status)->toBe(Order::STATUS_COMPLETED)
+            ->and($disputedOrder->fresh()->status)->toBe(Order::STATUS_COMPLETED)
+            ->and(StockMovement::query()->where('movement_type', 'SALE_REVERSAL')->count())->toBe(0)
+            ->and(OrderVoid::query()->count())->toBe(0);
+    });
 });

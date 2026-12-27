@@ -72,11 +72,19 @@ class PaymentIntent extends Model
 
     public const SOURCE_ORDER_PAYMENT = 'order_payment';
 
+    public const SOURCE_PAYMENT_LINK = 'payment_link';
+
     public const PROVIDER_SANDBOX = 'sandbox';
 
     public const PROVIDER_MIDTRANS = 'midtrans';
 
     public const METHOD_QRIS = 'qris';
+
+    public const METHOD_VA = 'va';
+
+    public const METHOD_EWALLET = 'ewallet';
+
+    public const METHOD_CARD_3DS = 'card_3ds';
 
     public const STATUS_PENDING = 'pending';
 
@@ -85,6 +93,8 @@ class PaymentIntent extends Model
     public const STATUS_SETTLED = 'settled';
 
     public const STATUS_CAPTURED_UNSETTLED = 'captured_unsettled';
+
+    public const STATUS_PENDING_REVIEW = 'pending_review';
 
     public const STATUS_FAILED = 'failed';
 
@@ -105,6 +115,16 @@ class PaymentIntent extends Model
         'created_by_user_id',
         'source_type',
         'order_id',
+        'payment_link_id',
+        'is_shift_bound',
+        'channel_provider',
+        'fraud_status',
+        'dispute_status',
+        'instruction_payload',
+        'masked_card',
+        'card_type',
+        'card_bank',
+        'approval_code',
         'open_bill_id',
         'open_bill_version',
         'settled_order_id',
@@ -148,6 +168,9 @@ class PaymentIntent extends Model
         'outlet_id' => 'integer',
         'cashier_shift_id' => 'integer',
         'order_id' => 'integer',
+        'payment_link_id' => 'integer',
+        'is_shift_bound' => 'boolean',
+        'instruction_payload' => 'array',
         'open_bill_id' => 'integer',
         'open_bill_version' => 'integer',
         'settled_order_id' => 'integer',
@@ -208,6 +231,11 @@ class PaymentIntent extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class, 'order_id');
+    }
+
+    public function paymentLink(): BelongsTo
+    {
+        return $this->belongsTo(PaymentLink::class);
     }
 
     /**

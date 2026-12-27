@@ -29,8 +29,10 @@ use App\Models\OrderPayment;
 use App\Models\Outlet;
 use App\Models\OutletCatalogSetting;
 use App\Models\OutletSalesChannel;
+use App\Models\PaymentChannelEvent;
 use App\Models\PaymentEventDispatch;
 use App\Models\PaymentIntent;
+use App\Models\PaymentLink;
 use App\Models\PaymentMdrRate;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -132,6 +134,10 @@ final class PaymentIntentSettlementService
 
         if (! $outlet instanceof Outlet) {
             throw (new ModelNotFoundException)->setModel(Outlet::class, [$preview->outlet_id]);
+        }
+
+        if ($preview->source_type === PaymentIntent::SOURCE_PAYMENT_LINK || $preview->is_shift_bound === false) {
+            return $this->settleRemoteInTransaction($intentId, $dispatchId, $outlet, $preview);
         }
 
         $shift = CashierShift::query()->whereKey($preview->cashier_shift_id)->lockForUpdate()->first();
@@ -513,6 +519,262 @@ final class PaymentIntentSettlementService
             PaymentSettlementOutcome::OUTCOME_SETTLED,
             (int) $order->id,
         );
+    }
+
+    /**
+     * Settle an off-shift remote payment link intent (PRD-SR-PAY-003 v1.1):
+     * the awaiting order already exists with its immutable stock plan, so
+     * settlement only attaches the payment, completes the order (SAVEPOINT
+     * deferred stock + KDS suppression) and marks the link/intent terminal.
+     */
+    private function settleRemoteInTransaction(
+        int $intentId,
+        ?int $dispatchId,
+        Outlet $outlet,
+        PaymentIntent $preview,
+    ): PaymentSettlementOutcome {
+        if ($preview->order_id === null) {
+            throw new PaymentSettlementConflictException('order_not_found', 'The remote payment intent has no order link.');
+        }
+
+        // Canonical lock order: outlets (already locked) -> orders -> payment_links -> payment_intents.
+        $order = Order::query()
+            ->where('outlet_id', $outlet->id)
+            ->whereKey((int) $preview->order_id)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $order instanceof Order) {
+            throw new PaymentSettlementConflictException('order_not_found', 'The remote order for this payment no longer exists.');
+        }
+
+        $links = PaymentLink::query()
+            ->where('order_id', $order->id)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $link = $preview->payment_link_id !== null
+            ? $links->firstWhere('id', (int) $preview->payment_link_id)
+            : null;
+
+        if ($link instanceof PaymentLink && (int) $link->outlet_id !== (int) $outlet->id) {
+            $link = null;
+        }
+
+        $superseding = $preview->source_type === PaymentIntent::SOURCE_PAYMENT_LINK
+            ? $links->first(static fn (PaymentLink $candidate): bool => $candidate->id !== $link?->id
+                && in_array($candidate->status, [PaymentLink::STATUS_ACTIVE, PaymentLink::STATUS_PAID], true))
+            : null;
+
+        $intent = PaymentIntent::query()->whereKey($intentId)->lockForUpdate()->first();
+
+        if (! $intent instanceof PaymentIntent) {
+            return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SKIPPED);
+        }
+
+        if ($intent->status === PaymentIntent::STATUS_SETTLED && $intent->settled_order_id !== null) {
+            $this->markDispatchProcessed($dispatchId, $intent);
+
+            return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SETTLED, (int) $intent->settled_order_id);
+        }
+
+        if ($intent->status === PaymentIntent::STATUS_CAPTURED_UNSETTLED) {
+            $this->markDispatchNeedsAttention($dispatchId, $intent, (string) ($intent->unsettled_reason ?? 'captured_unsettled'));
+
+            return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_UNSETTLED, null, $intent->unsettled_reason);
+        }
+
+        if ($intent->status !== PaymentIntent::STATUS_CAPTURED || $intent->settled_order_id !== null) {
+            return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SKIPPED);
+        }
+
+        if ($intent->captured_amount === null || $intent->captured_at === null) {
+            throw new PaymentSettlementConflictException('invalid_intent_state', 'The captured intent has no captured amount.');
+        }
+
+        if (bccomp((string) $intent->captured_amount, (string) $intent->amount, BcMath::MONEY_SCALE) !== 0) {
+            throw new PaymentSettlementConflictException('amount_mismatch', 'Captured amount differs from the intent amount.');
+        }
+
+        if (bccomp((string) $intent->captured_amount, (string) $order->grand_total, BcMath::MONEY_SCALE) !== 0) {
+            throw new PaymentSettlementConflictException('amount_mismatch', 'Captured amount differs from the remote order total.');
+        }
+
+        if ($preview->source_type === PaymentIntent::SOURCE_PAYMENT_LINK) {
+            $lateReason = $this->lateRemoteSettlementReason($link, $superseding, $order);
+
+            if ($lateReason !== null) {
+                return $this->markRemoteCapturedUnsettled(
+                    $intent,
+                    $order,
+                    $link,
+                    $lateReason,
+                    $superseding instanceof PaymentLink ? (int) $superseding->id : null,
+                    $dispatchId,
+                );
+            }
+        } elseif ($order->status !== Order::STATUS_AWAITING_REMOTE_PAYMENT) {
+            throw new PaymentSettlementConflictException(
+                $order->status === Order::STATUS_COMPLETED ? 'order_already_paid' : 'order_not_payable',
+                'The remote order is no longer awaiting payment.',
+            );
+        }
+
+        $actor = User::query()->find($intent->created_by_user_id);
+
+        if (! $actor instanceof User) {
+            throw new PaymentSettlementConflictException('intent_actor_missing', 'The staff user who created the remote payment no longer exists.');
+        }
+
+        $captured = BcMath::round((string) $intent->captured_amount, BcMath::MONEY_SCALE);
+        $mdr = $this->resolveMdr($intent);
+        $mdrRate = $mdr['rate'];
+        $mdrAmount = $mdr['amount'];
+        $netSettlement = $mdrRate instanceof PaymentMdrRate && $mdrAmount !== null
+            ? BcMath::round(bcsub($captured, $mdrAmount, BcMath::SCALE), BcMath::MONEY_SCALE)
+            : null;
+        $instruction = is_array($intent->instruction_payload) ? $intent->instruction_payload : [];
+        $reference = $instruction['va_number'] ?? $instruction['bill_key'] ?? null;
+        $cardLast4 = null;
+
+        if (is_string($intent->masked_card) && preg_match('/(\d{4})\D*$/', $intent->masked_card, $match) === 1) {
+            $cardLast4 = $match[1];
+        }
+
+        $issuerLabel = $intent->channel_provider ?? $intent->card_bank ?? $intent->card_type;
+
+        OrderPayment::query()->create([
+            'order_id' => $order->id,
+            'payment_method' => $intent->payment_method,
+            'provider' => $intent->provider,
+            'payment_status' => OrderPayment::STATUS_CAPTURED,
+            'amount' => $captured,
+            'applied_amount' => $captured,
+            'tendered_amount' => $captured,
+            'status' => OrderPayment::STATUS_POSTED,
+            'cash_received' => null,
+            'change_amount' => '0.00',
+            'external_reference' => null,
+            'reference_number' => is_string($reference) && $reference !== '' ? mb_substr($reference, 0, 64) : null,
+            'issuer_label' => is_string($issuerLabel) && $issuerLabel !== '' ? mb_substr($issuerLabel, 0, 32) : null,
+            'card_last4' => $cardLast4,
+            'recorded_by_user_id' => $actor->id,
+            'paid_at' => now(),
+            'payment_intent_id' => $intent->id,
+            'mdr_rate_id' => $mdrRate instanceof PaymentMdrRate ? (int) $mdrRate->id : null,
+            'mdr_percent_rate_snapshot' => $mdrRate instanceof PaymentMdrRate ? (string) $mdrRate->percent_rate : null,
+            'mdr_fixed_fee_snapshot' => $mdrRate instanceof PaymentMdrRate ? (string) $mdrRate->fixed_fee : null,
+            'mdr_amount' => $mdrAmount,
+            'fee_bearer' => $mdrRate instanceof PaymentMdrRate ? PaymentMdrRate::FEE_BEARER_MERCHANT : null,
+            'net_settlement_amount' => $netSettlement,
+            'external_payment_id' => $intent->external_payment_id,
+            'idempotency_key' => null,
+        ]);
+
+        $this->orderCompletion->complete($order->fresh(), $outlet, $actor, $intent->uuid);
+
+        if ($link instanceof PaymentLink) {
+            $link->status = PaymentLink::STATUS_PAID;
+            $link->paid_at = now();
+            $link->save();
+
+            PaymentChannelEvent::query()->create([
+                'outlet_id' => $outlet->id,
+                'payment_intent_id' => $intent->id,
+                'payment_link_id' => $link->id,
+                'order_id' => $order->id,
+                'event_type' => 'link_paid',
+                'actor_id' => null,
+                'payload' => [
+                    'payment_intent_uuid' => $intent->uuid,
+                    'payment_method' => $intent->payment_method,
+                ],
+            ]);
+        }
+
+        $intent->status = PaymentIntent::STATUS_SETTLED;
+        $intent->settled_order_id = $order->id;
+        $intent->settled_at = now();
+        $intent->settled_after_shift_close = false;
+        $intent->mdr_rate_id = $mdrRate instanceof PaymentMdrRate ? (int) $mdrRate->id : null;
+        $intent->estimated_mdr_amount = $mdrAmount;
+        $intent->version = (int) $intent->version + 1;
+        $intent->save();
+
+        $this->markDispatchProcessed($dispatchId, $intent);
+
+        return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SETTLED, (int) $order->id);
+    }
+
+    private function lateRemoteSettlementReason(
+        ?PaymentLink $link,
+        ?PaymentLink $superseding,
+        Order $order,
+    ): ?string {
+        if (! $link instanceof PaymentLink) {
+            return 'payment_link_not_found';
+        }
+
+        if ($link->status !== PaymentLink::STATUS_ACTIVE) {
+            return 'payment_link_'.$link->status;
+        }
+
+        if ($superseding instanceof PaymentLink) {
+            return 'payment_link_superseded';
+        }
+
+        if ($order->status !== Order::STATUS_AWAITING_REMOTE_PAYMENT) {
+            return $order->status === Order::STATUS_COMPLETED ? 'order_already_paid' : 'order_not_payable';
+        }
+
+        return null;
+    }
+
+    private function markRemoteCapturedUnsettled(
+        PaymentIntent $intent,
+        Order $order,
+        ?PaymentLink $link,
+        string $reason,
+        ?int $supersedingLinkId,
+        ?int $dispatchId,
+    ): PaymentSettlementOutcome {
+        $linkStatus = $link instanceof PaymentLink ? $link->status : 'missing';
+        $detail = sprintf(
+            'Late settlement captured for payment link #%s (status %s; superseding link #%s), order status %s.',
+            $link instanceof PaymentLink ? (string) $link->id : 'none',
+            $linkStatus,
+            $supersedingLinkId !== null ? (string) $supersedingLinkId : 'none',
+            $order->status,
+        );
+
+        $intent->status = PaymentIntent::STATUS_CAPTURED_UNSETTLED;
+        $intent->unsettled_reason = $reason;
+        $intent->unsettled_detail = mb_substr($detail, 0, 4000);
+        $intent->version = (int) $intent->version + 1;
+        $intent->save();
+
+        PaymentChannelEvent::query()->create([
+            'outlet_id' => $intent->outlet_id,
+            'payment_intent_id' => $intent->id,
+            'payment_link_id' => $link instanceof PaymentLink ? (int) $link->id : $intent->payment_link_id,
+            'order_id' => $order->id,
+            'event_type' => PaymentChannelEvent::TYPE_LATE_SETTLEMENT_CAPTURED,
+            'actor_id' => null,
+            'payload' => [
+                'payment_intent_uuid' => $intent->uuid,
+                'payment_method' => $intent->payment_method,
+                'captured_amount' => $intent->captured_amount !== null ? (string) $intent->captured_amount : null,
+                'reason' => $reason,
+                'payment_link_status' => $linkStatus,
+                'superseding_payment_link_id' => $supersedingLinkId,
+                'order_status' => $order->status,
+            ],
+        ]);
+
+        $this->markDispatchNeedsAttention($dispatchId, $intent, $reason, $detail);
+
+        return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_UNSETTLED, null, $reason);
     }
 
     /**
@@ -1039,7 +1301,7 @@ final class PaymentIntentSettlementService
 
         $rate = PaymentMdrRate::query()
             ->where('provider', $intent->provider)
-            ->where('payment_method', PaymentIntent::METHOD_QRIS)
+            ->where('payment_method', $intent->payment_method)
             ->where(function ($query) use ($intent): void {
                 $query->where('outlet_id', $intent->outlet_id)->orWhereNull('outlet_id');
             })

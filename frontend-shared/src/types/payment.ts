@@ -5,6 +5,7 @@
 
 export type PaymentIntentStatus =
   | 'pending'
+  | 'pending_review'
   | 'captured'
   | 'settled'
   | 'captured_unsettled'
@@ -12,7 +13,17 @@ export type PaymentIntentStatus =
   | 'expired'
   | 'cancelled';
 
-export type PaymentIntentSourceType = 'direct_checkout' | 'open_bill' | 'order_payment';
+export type PaymentIntentSourceType =
+  | 'direct_checkout'
+  | 'open_bill'
+  | 'order_payment'
+  | 'payment_link';
+
+export type RemotePaymentMethod = 'va' | 'ewallet' | 'card_3ds';
+
+export type PaymentLinkStatus = 'active' | 'paid' | 'expired' | 'cancelled';
+
+export type PaymentFulfillmentMode = 'immediate' | 'preorder';
 
 export type QrisMode = 'manual_static' | 'dynamic_gateway' | 'both';
 
@@ -22,6 +33,11 @@ export interface PaymentIntent {
   status: PaymentIntentStatus;
   provider: string;
   payment_method: string;
+  channel_provider?: string | null;
+  is_shift_bound?: boolean;
+  payment_link_id?: number | null;
+  instruction_payload?: Record<string, unknown> | null;
+  fraud_status?: 'accept' | 'challenge' | 'deny' | null;
   amount: string;
   captured_amount: string | null;
   merchant_order_id: string;
@@ -84,7 +100,7 @@ export interface PaymentMdrRate {
   id: number;
   outlet_id: number | null;
   provider: 'sandbox' | 'midtrans';
-  payment_method: 'qris';
+  payment_method: 'qris' | 'va' | 'ewallet' | 'card_3ds';
   min_amount: string;
   max_amount: string | null;
   percent_rate: string;
@@ -101,7 +117,7 @@ export interface PaymentMdrRate {
 export interface PaymentMdrRatePayload {
   outlet_id?: number | null;
   provider: 'sandbox' | 'midtrans';
-  payment_method?: 'qris';
+  payment_method?: 'qris' | 'va' | 'ewallet' | 'card_3ds';
   min_amount: string;
   max_amount?: string | null;
   percent_rate: string;
@@ -197,6 +213,9 @@ export interface PaymentRefund {
   payment_intent_id: number;
   payment_intent_uuid?: string;
   order_id: number | null;
+  payment_method?: string | null;
+  channel_provider?: string | null;
+  refund_routing?: 'manual' | 'gateway';
   provider: string;
   refund_type: 'full' | 'partial';
   amount: string;
@@ -228,6 +247,17 @@ export interface PaymentIntentBackOffice {
   status: PaymentIntentStatus;
   provider: string;
   payment_method: string;
+  channel_provider?: string | null;
+  is_shift_bound?: boolean;
+  payment_link_id?: number | null;
+  cashier_shift_id?: number | null;
+  fraud_status?: 'accept' | 'challenge' | 'deny' | null;
+  dispute_status?: 'none' | 'open' | 'won' | 'lost';
+  instruction_payload?: Record<string, unknown> | null;
+  masked_card?: string | null;
+  card_type?: string | null;
+  card_bank?: string | null;
+  approval_code?: string | null;
   merchant_order_id: string;
   external_payment_id: string | null;
   amount: string;
@@ -265,4 +295,174 @@ export interface PaymentIntentBackOfficeListResponse {
     per_page: number;
     total: number;
   };
+}
+
+
+// ==========================================
+// REMOTE PAYMENT LINKS (PRD-SR-PAY-003 v1.1)
+// ==========================================
+
+export interface PaymentChannelProviderOption {
+  code: string;
+  label: string;
+}
+
+export interface PaymentChannelCatalogEntry {
+  enabled: boolean;
+  providers?: PaymentChannelProviderOption[];
+}
+
+export interface PaymentChannelCatalog {
+  va: PaymentChannelCatalogEntry;
+  ewallet: PaymentChannelCatalogEntry;
+  card_3ds: PaymentChannelCatalogEntry;
+}
+
+export interface PaymentChannelCatalogResponse {
+  data: PaymentChannelCatalog;
+  meta: {
+    enabled_channels: RemotePaymentMethod[];
+  };
+}
+
+export interface PaymentLinkOrderItem {
+  id: number;
+  product_name: string;
+  variant_name: string;
+  sku: string;
+  quantity: number;
+  unit_price: string;
+  line_subtotal: string;
+}
+
+export interface PaymentLinkOrderSummary {
+  id: number;
+  order_number: string;
+  status: string;
+  grand_total: string;
+  paid_amount: string;
+  remaining_amount: string;
+  is_remote_order: boolean;
+  suppress_kds: boolean;
+  kds_released_at: string | null;
+  inventory_deduction_status: string;
+  sync_review_status: string;
+  completed_at: string | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
+  items?: PaymentLinkOrderItem[];
+}
+
+export interface PaymentChannelEvent {
+  id: number;
+  event_type: string;
+  payment_intent_id: number | null;
+  order_id: number | null;
+  actor_id: string | null;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PaymentLink {
+  id: number;
+  outlet_id: number;
+  order_id: number;
+  status: PaymentLinkStatus;
+  amount: string;
+  allowed_channels: RemotePaymentMethod[];
+  customer_label: string | null;
+  fulfillment_mode: PaymentFulfillmentMode;
+  expires_at: string;
+  paid_at: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  created_by: string;
+  cancelled_by: string | null;
+  can_reissue: boolean;
+  can_cancel: boolean;
+  created_at: string;
+  updated_at: string;
+  token?: string;
+  public_url?: string;
+  url?: string;
+  order?: PaymentLinkOrderSummary;
+  intents?: PaymentIntentBackOffice[];
+  events?: PaymentChannelEvent[];
+}
+
+export interface PaymentLinkListResponse {
+  data: PaymentLink[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+}
+
+export interface CreatePaymentLinkPayload {
+  sales_channel_id: number;
+  expected_grand_total?: string | null;
+  customer_note?: string | null;
+  customer_label?: string | null;
+  fulfillment_mode?: PaymentFulfillmentMode;
+  suppress_kds?: boolean;
+  allowed_channels: RemotePaymentMethod[];
+  ttl_minutes?: number;
+  items: Array<{
+    variant_id: number;
+    quantity: number;
+    selected_option_ids?: number[];
+    notes?: string | null;
+  }>;
+}
+
+// Public /pay/:token page contracts.
+export interface PublicPayChannelOption {
+  method: RemotePaymentMethod;
+  providers: PaymentChannelProviderOption[];
+}
+
+export interface PublicPaymentIntent {
+  uuid: string;
+  status: PaymentIntentStatus;
+  payment_method: RemotePaymentMethod;
+  channel_provider: string | null;
+  provider: string;
+  amount: string;
+  captured_amount: string | null;
+  expires_at: string | null;
+  provider_expires_at: string | null;
+  fraud_status: 'accept' | 'challenge' | 'deny' | null;
+  failure_reason: string | null;
+  instruction_payload: Record<string, unknown> | null;
+  masked_card: string | null;
+  card_type: string | null;
+  card_bank: string | null;
+  approval_code: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface PublicPaymentLink {
+  status: PaymentLinkStatus;
+  amount: string;
+  customer_label: string | null;
+  fulfillment_mode: PaymentFulfillmentMode;
+  expires_at: string;
+  paid_at: string | null;
+  cancel_reason?: string | null;
+  allowed_channels: RemotePaymentMethod[];
+  channels: PublicPayChannelOption[];
+  outlet: { name: string | null };
+  order: { order_number: string | null; status: string | null };
+  active_intent: PublicPaymentIntent | null;
+}
+
+export interface PublicPaymentLinkResponse {
+  data: PublicPaymentLink;
+}
+
+export interface PublicPaymentIntentResponse {
+  data: PublicPaymentIntent;
 }

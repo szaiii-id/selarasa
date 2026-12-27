@@ -39,6 +39,7 @@ const intent = computed(() => paymentStore.intent);
 
 const statusLabels: Record<PaymentIntentStatus, string> = {
   pending: 'Menunggu pembayaran',
+  pending_review: 'Pembayaran ditinjau',
   captured: 'Pembayaran diterima',
   settled: 'Lunas',
   captured_unsettled: 'Perlu tindak lanjut',

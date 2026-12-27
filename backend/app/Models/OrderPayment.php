@@ -48,6 +48,12 @@ class OrderPayment extends Model
 
     public const METHOD_BANK_TRANSFER = 'bank_transfer';
 
+    public const METHOD_VA = 'va';
+
+    public const METHOD_EWALLET = 'ewallet';
+
+    public const METHOD_CARD_3DS = 'card_3ds';
+
     public const METHOD_EXTERNAL_AGGREGATOR = 'external_aggregator';
 
     public const DIRECT_METHODS = [

@@ -38,6 +38,7 @@ final class OpsHealthService
             'scheduler_heartbeat' => $this->checkHeartbeat($allowStaleHeartbeat),
             'queue_worker' => $this->checkQueueWorker(),
             'payments_config' => $this->checkPaymentsConfig(),
+            'payment_channels' => $this->checkPaymentChannels(),
             'runtime_drivers' => $this->checkRuntimeDrivers(),
         ];
 
@@ -251,6 +252,58 @@ final class OpsHealthService
             'previous_expired' => $inspection['previous_expired'],
             'previous_matches_current' => $inspection['previous_matches_current'],
             'server_key_fallback_enabled' => $inspection['server_key_fallback_enabled'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function checkPaymentChannels(): array
+    {
+        $channels = (array) config('payments.channels', []);
+        $flags = [
+            'va' => (bool) ($channels['va_enabled'] ?? false),
+            'ewallet' => (bool) ($channels['ewallet_enabled'] ?? false),
+            'card_3ds' => (bool) ($channels['card_3ds_enabled'] ?? false),
+        ];
+        $status = 'ok';
+        $counters = [
+            'links_active' => 0,
+            'intents_pending' => 0,
+            'intents_pending_review' => 0,
+            'intents_unsettled' => 0,
+            'disputes_open' => 0,
+        ];
+
+        try {
+            $counters = [
+                'links_active' => (int) DB::table('payment_links')->where('status', 'active')->count(),
+                'intents_pending' => (int) DB::table('payment_intents')->where('is_shift_bound', false)->where('status', 'pending')->count(),
+                'intents_pending_review' => (int) DB::table('payment_intents')->where('status', 'pending_review')->count(),
+                'intents_unsettled' => (int) DB::table('payment_intents')->where('status', 'captured_unsettled')->count(),
+                'disputes_open' => (int) DB::table('payment_intents')->where('dispute_status', 'open')->count(),
+            ];
+        } catch (Throwable) {
+            $status = 'fail';
+        }
+
+        if (array_filter($flags)) {
+            $profileKey = (string) (
+                config('payments.providers.midtrans.default_webhook_profile')
+                ?: config('ops.payments.default_profile', 'midtrans_default')
+            );
+            $profile = config('payments.profiles.'.$profileKey, []);
+            $serverKey = is_array($profile) ? trim((string) ($profile['server_key'] ?? '')) : '';
+
+            if ($serverKey === '') {
+                $status = app()->isProduction() ? 'fail' : 'warning';
+            }
+        }
+
+        return [
+            'status' => $status,
+            'flags' => $flags,
+            'counters' => $counters,
         ];
     }
 

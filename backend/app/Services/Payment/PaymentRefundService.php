@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Payment;
 
 use App\Contracts\Payments\GatewayClientInterface;
+use App\Contracts\Payments\RemoteChannelGatewayInterface;
 use App\DTOs\Payment\PaymentRefundCreationResult;
 use App\DTOs\Payment\RefundRequest;
 use App\DTOs\Payment\RefundResult;
@@ -16,6 +17,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderPayment;
 use App\Models\Outlet;
+use App\Models\PaymentChannelEvent;
 use App\Models\PaymentIntent;
 use App\Models\PaymentRefund;
 use App\Models\PaymentRefundItem;
@@ -53,6 +55,7 @@ final class PaymentRefundService
 
     public function __construct(
         private readonly GatewayClientInterface $gateway,
+        private readonly RemoteChannelGatewayInterface $remoteGateway,
         private readonly RefundRestockService $restocks,
     ) {}
 
@@ -484,7 +487,12 @@ final class PaymentRefundService
                     $uuid = (string) Str::uuid();
                     $refundKey = 'RF-'.strtoupper(substr(str_replace('-', '', $uuid), 0, 28));
 
-                    if ($leg->payment_intent_id !== null && $leg->payment_method === OrderPayment::METHOD_QRIS) {
+                    if ($leg->payment_intent_id !== null && in_array($leg->payment_method, [
+                        OrderPayment::METHOD_QRIS,
+                        OrderPayment::METHOD_VA,
+                        OrderPayment::METHOD_EWALLET,
+                        OrderPayment::METHOD_CARD_3DS,
+                    ], true)) {
                         $intent = PaymentIntent::query()->whereKey($leg->payment_intent_id)->lockForUpdate()->first();
 
                         if (! $intent instanceof PaymentIntent) {
@@ -600,7 +608,7 @@ final class PaymentRefundService
                 $refund = $this->dispatchNewRefund((int) $refund->id);
             }
 
-            $result[] = $refund->load(['items', 'paymentIntent']);
+            $result[] = $refund->load(['items', 'paymentIntent', 'orderPayment']);
         }
 
         return ['refunds' => $result, 'replayed' => false];
@@ -719,7 +727,7 @@ final class PaymentRefundService
 
         return [
             'refunds' => array_map(
-                static fn (PaymentRefund $refund): PaymentRefund => $refund->load(['items', 'paymentIntent']),
+                static fn (PaymentRefund $refund): PaymentRefund => $refund->load(['items', 'paymentIntent', 'orderPayment']),
                 $all,
             ),
             'replayed' => true,
@@ -844,7 +852,7 @@ final class PaymentRefundService
 
             $this->restocks->postPendingForRefund((int) $refund->id, $actor);
 
-            return $refund->fresh()->load(['items', 'paymentIntent']);
+            return $refund->fresh()->load(['items', 'paymentIntent', 'orderPayment']);
         });
     }
 
@@ -981,7 +989,7 @@ final class PaymentRefundService
         }
 
         if ($status->status === RefundResult::STATUS_NOT_FOUND) {
-            if ($this->gateway->supportsIdempotentRefundRetry($intent->credential_profile_key)) {
+            if ($this->supportsIdempotentRefundRetry($intent)) {
                 $retry = $this->safeRefundRequest($intent, $claimed);
                 $this->applyProviderResult($claimed->id, $retry, incrementSync: true);
 
@@ -1016,7 +1024,20 @@ final class PaymentRefundService
             return $refund;
         }
 
-        if ($refund->refund_type === PaymentRefund::TYPE_PARTIAL
+        if ($intent->payment_method === PaymentIntent::METHOD_VA) {
+            $manual = $this->markManualRequiredWithoutCall(
+                $refundId,
+                'va_refund_manual',
+                'Virtual Account refunds are routed to manual bank transfer by the finance team.',
+            );
+
+            $this->recordManualRefundRouted($intent, $manual);
+
+            return $manual;
+        }
+
+        if ($intent->payment_method === PaymentIntent::METHOD_QRIS
+            && $refund->refund_type === PaymentRefund::TYPE_PARTIAL
             && ! $this->gateway->supportsPartialRefundApi($intent->credential_profile_key, $this->acquirerFor($intent->credential_profile_key))) {
             return $this->markManualRequiredWithoutCall($refundId, 'partial_refund_unsupported', 'The acquirer does not support partial refunds through the API.');
         }
@@ -1028,6 +1049,10 @@ final class PaymentRefundService
         }
 
         $result = $this->safeRefundRequest($intent, $processing);
+
+        if ($intent->payment_method === PaymentIntent::METHOD_EWALLET) {
+            $result = $this->normalizeEwalletRefundResult($result);
+        }
 
         return $this->applyProviderResult($refundId, $result, incrementSync: false);
     }
@@ -1154,6 +1179,14 @@ final class PaymentRefundService
 
             $refund->save();
 
+            $manualIntent = PaymentIntent::query()->find($refund->payment_intent_id);
+
+            if ($refund->status === PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED
+                && $manualIntent instanceof PaymentIntent
+                && $manualIntent->payment_method === PaymentIntent::METHOD_EWALLET) {
+                $this->recordManualRefundRouted($manualIntent, $refund, 'ewallet_refund_manual');
+            }
+
             if ($refund->status === PaymentRefund::STATUS_SUCCEEDED) {
                 $this->restocks->postPendingForRefund((int) $refund->id);
             } elseif ($refund->status === PaymentRefund::STATUS_FAILED) {
@@ -1162,6 +1195,28 @@ final class PaymentRefundService
 
             return $refund->fresh();
         });
+    }
+
+    private function normalizeEwalletRefundResult(RefundResult $result): RefundResult
+    {
+        if ($result->status === RefundResult::STATUS_MANUAL_REFUND_REQUIRED) {
+            return $result;
+        }
+
+        // Network errors and 5xx/timeout outcomes stay processing so we never
+        // trigger a double refund. Only explicit non-retryable rejections map
+        // to manual_refund_required for e-wallet refunds.
+        if ($result->status !== RefundResult::STATUS_FAILED) {
+            return $result;
+        }
+
+        return new RefundResult(
+            status: RefundResult::STATUS_MANUAL_REFUND_REQUIRED,
+            providerRefundId: $result->providerRefundId,
+            failureCode: $result->failureCode ?? 'ewallet_refund_manual_required',
+            failureMessage: $result->failureMessage ?? 'The e-wallet refund requires manual processing.',
+            sanitizedRawResponse: $result->sanitizedRawResponse,
+        );
     }
 
     private function applySyncObservation(int $refundId, RefundResult $result): PaymentRefund
@@ -1215,7 +1270,7 @@ final class PaymentRefundService
         $acquirer = $this->acquirerFor($intent->credential_profile_key);
 
         try {
-            return $this->gateway->refund(new RefundRequest(
+            $request = new RefundRequest(
                 merchantOrderId: $intent->merchant_order_id,
                 refundKey: $refund->refund_key,
                 amount: (string) $refund->amount,
@@ -1223,7 +1278,11 @@ final class PaymentRefundService
                 credentialProfileKey: $intent->credential_profile_key,
                 refundType: (string) $refund->refund_type,
                 acquirer: $acquirer,
-            ));
+            );
+
+            return $intent->payment_method === PaymentIntent::METHOD_QRIS
+                ? $this->gateway->refund($request)
+                : $this->remoteGateway->refund($request);
         } catch (Throwable $exception) {
             return new RefundResult(
                 status: RefundResult::STATUS_PROCESSING,
@@ -1236,6 +1295,15 @@ final class PaymentRefundService
     private function safeFetchRefundStatus(PaymentIntent $intent, PaymentRefund $refund): RefundResult
     {
         try {
+            if ($intent->payment_method !== PaymentIntent::METHOD_QRIS) {
+                return $this->remoteGateway->fetchRefundStatus(
+                    $intent->merchant_order_id,
+                    $refund->refund_key,
+                    $refund->provider_refund_id,
+                    $intent->credential_profile_key,
+                );
+            }
+
             return $this->gateway->fetchRefundStatus(
                 $intent->merchant_order_id,
                 $refund->refund_key,
@@ -1249,6 +1317,33 @@ final class PaymentRefundService
                 failureMessage: mb_substr($exception->getMessage(), 0, 1000),
             );
         }
+    }
+
+    private function supportsIdempotentRefundRetry(PaymentIntent $intent): bool
+    {
+        if ($intent->payment_method !== PaymentIntent::METHOD_QRIS) {
+            return false;
+        }
+
+        return $this->gateway->supportsIdempotentRefundRetry($intent->credential_profile_key);
+    }
+
+    private function recordManualRefundRouted(PaymentIntent $intent, PaymentRefund $refund, string $reason = 'va_refund_manual'): void
+    {
+        PaymentChannelEvent::query()->create([
+            'outlet_id' => $intent->outlet_id,
+            'payment_intent_id' => $intent->id,
+            'payment_link_id' => $intent->payment_link_id,
+            'order_id' => $intent->order_id,
+            'event_type' => PaymentChannelEvent::TYPE_MANUAL_REFUND_ROUTED,
+            'actor_id' => null,
+            'payload' => [
+                'payment_refund_uuid' => $refund->uuid,
+                'payment_method' => $intent->payment_method,
+                'channel_provider' => $intent->channel_provider,
+                'reason' => $reason,
+            ],
+        ]);
     }
 
     private function acquirerFor(string $credentialProfileKey): ?string

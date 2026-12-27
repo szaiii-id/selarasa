@@ -23,7 +23,7 @@ class StorePaymentMdrRateRequest extends FormRequest
         return [
             'outlet_id' => ['sometimes', 'nullable', 'integer', 'exists:outlets,id'],
             'provider' => ['required', 'string', 'in:sandbox,midtrans'],
-            'payment_method' => ['sometimes', 'string', 'in:qris'],
+            'payment_method' => ['sometimes', 'string', 'in:qris,va,ewallet,card_3ds'],
             'min_amount' => ['required', 'string', 'regex:'.self::MONEY_PATTERN],
             'max_amount' => ['nullable', 'string', 'regex:'.self::MONEY_PATTERN],
             'percent_rate' => ['required', 'numeric', 'min:0', 'max:100'],

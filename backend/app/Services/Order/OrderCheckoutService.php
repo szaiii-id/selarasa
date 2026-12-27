@@ -454,6 +454,84 @@ final class OrderCheckoutService
     }
 
     /**
+     * Persist an off-shift remote order awaiting payment (PRD-SR-PAY-003 v1.1).
+     *
+     * @param  list<CheckoutOrderItemData>  $items
+     * @return array{order: Order, pricing: OrderPricingResult}
+     */
+    public function createRemoteAwaitingOrder(
+        Outlet $outlet,
+        int $channelId,
+        array $items,
+        ?string $expectedGrandTotal,
+        ?string $customerNote,
+        string $idempotencyKey,
+        string $fingerprint,
+        User $actor,
+        bool $suppressKds,
+    ): array {
+        $changes = [];
+        [$channel, $channelConfig] = $this->lockChannel($channelId, $outlet);
+        $prepared = $this->prepareItems($items, $outlet, $channel, $changes, lock: true, withCosting: true);
+
+        if ($prepared['unresolved']) {
+            throw OrderCatalogChangedException::withChanges($changes);
+        }
+
+        $pricing = $this->orderPricing->price($prepared['pricing_lines'], $channelConfig);
+
+        if ($expectedGrandTotal !== null && trim($expectedGrandTotal) !== '') {
+            $expected = $this->canonicalMoney($expectedGrandTotal);
+
+            if (bccomp($expected, $pricing->grandTotal, BcMath::MONEY_SCALE) !== 0) {
+                throw OrderCatalogChangedException::withChanges([[
+                    'type' => 'grand_total_changed',
+                    'expected_grand_total' => $expected,
+                    'current_grand_total' => $pricing->grandTotal,
+                ]]);
+            }
+        }
+
+        $data = new CheckoutOrderData(
+            channelId: $channelId,
+            expectedChannelConfigHash: OrderChannelConfigHash::make($channelConfig, $channel),
+            expectedGrandTotal: $pricing->grandTotal,
+            items: $items,
+            payments: [],
+            expectedRoundingMode: null,
+            customerNote: $customerNote,
+        );
+
+        $order = $this->persistOrder(
+            $data,
+            $idempotencyKey,
+            $fingerprint,
+            $actor,
+            $outlet,
+            null,
+            $channel,
+            $channelConfig,
+            $prepared['items'],
+            $pricing,
+            new ProcessedPayments([], '0.00', '0.00'),
+            false,
+            false,
+            null,
+            Order::STATUS_AWAITING_REMOTE_PAYMENT,
+            '0.00',
+            (string) $pricing->grandTotal,
+            null,
+            true,
+            $suppressKds,
+        );
+
+        return [
+            'order' => $order->load(['items.modifiers', 'payments', 'salesChannel']),
+            'pricing' => $pricing,
+        ];
+    }
+
+    /**
      * Price a direct-checkout gateway cart under the caller's transaction
      * locks. No costing/recipe resolution is done here: HPP is computed at
      * settlement per ADR 0004 (PRD-SR-PAY-003 §7.3).
@@ -1380,7 +1458,7 @@ final class OrderCheckoutService
         string $fingerprint,
         User $actor,
         Outlet $outlet,
-        CashierShift $shift,
+        ?CashierShift $shift,
         SalesChannel $channel,
         OutletSalesChannel $channelConfig,
         array $preparedItems,
@@ -1393,9 +1471,11 @@ final class OrderCheckoutService
         ?string $paidAmount = null,
         ?string $remainingAmount = null,
         ?int $openBillId = null,
+        bool $isRemoteOrder = false,
+        bool $suppressKds = false,
     ): Order {
         $orderNumber = $this->orderNumbers->next($outlet);
-        $completedAt = now();
+        $completedAt = $status === Order::STATUS_AWAITING_REMOTE_PAYMENT ? null : now();
         $stockPlan = $this->buildStockPlan($preparedItems);
 
         $hasStockWarning = in_array(
@@ -1406,8 +1486,10 @@ final class OrderCheckoutService
 
         $order = Order::query()->create([
             'outlet_id' => $outlet->id,
-            'cashier_shift_id' => $shift->id,
+            'cashier_shift_id' => $shift?->id,
             'cashier_user_id' => $actor->getAuthIdentifier(),
+            'is_remote_order' => $isRemoteOrder,
+            'suppress_kds' => $suppressKds,
             'sales_channel_id' => $channel->id,
             'equal_split_parent_bill_id' => $equalSplitParentBillId,
             'open_bill_id' => $openBillId,

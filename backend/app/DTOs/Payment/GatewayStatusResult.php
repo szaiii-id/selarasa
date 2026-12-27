@@ -21,6 +21,8 @@ final readonly class GatewayStatusResult
 
     public const STATUS_UNKNOWN = 'unknown';
 
+    public const STATUS_PENDING_REVIEW = 'pending_review';
+
     /**
      * @param  array<string, mixed>  $sanitizedRawResponse
      */
@@ -30,5 +32,10 @@ final readonly class GatewayStatusResult
         public ?string $externalPaymentId = null,
         public array $sanitizedRawResponse = [],
         public ?string $failureReason = null,
+        public ?string $fraudStatus = null,
+        public ?string $maskedCard = null,
+        public ?string $cardType = null,
+        public ?string $cardBank = null,
+        public ?string $approvalCode = null,
     ) {}
 }

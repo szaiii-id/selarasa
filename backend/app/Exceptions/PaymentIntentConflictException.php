@@ -31,6 +31,8 @@ final class PaymentIntentConflictException extends ConflictHttpException impleme
 
     public const CODE_ORDER_PARTIALLY_PAID = 'order_partially_paid';
 
+    public const CODE_PENDING_REVIEW = 'payment_intent_pending_review';
+
     /**
      * @param  array<string, mixed>  $context
      */
@@ -119,6 +121,14 @@ final class PaymentIntentConflictException extends ConflictHttpException impleme
         return new self(
             self::CODE_INVALID_STATE,
             'The order is not awaiting payment.',
+        );
+    }
+
+    public static function pendingReviewLocked(): self
+    {
+        return new self(
+            self::CODE_PENDING_REVIEW,
+            'The card payment is pending FDS review and cannot be changed until the provider resolves it.',
         );
     }
 

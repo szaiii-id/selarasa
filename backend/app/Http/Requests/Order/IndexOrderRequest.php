@@ -24,7 +24,8 @@ class IndexOrderRequest extends FormRequest
         return [
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'channel_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'status' => ['sometimes', 'nullable', 'string', 'in:completed,voided'],
+            'status' => ['sometimes', 'nullable', 'string', 'in:completed,voided,partially_paid,cancelled,awaiting_remote_payment'],
+            'is_remote_order' => ['sometimes', 'boolean'],
             'cashier_user_id' => ['sometimes', 'nullable', 'uuid'],
             'date_from' => ['sometimes', 'nullable', 'date'],
             'date_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:date_from'],
