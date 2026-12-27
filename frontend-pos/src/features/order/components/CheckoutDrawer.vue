@@ -27,6 +27,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'close'): void;
   (e: 'paid', order: PosOrder): void;
+  (e: 'partial-opened', order: PosOrder): void;
+  (e: 'open-drawer'): void;
   (e: 'offline-paid', order: OfflineOutboxOrder): void;
   (e: 'catalog-changed'): void;
   (e: 'shift-ended', code: 'no_open_shift' | 'shift_not_open'): void;
@@ -57,6 +59,7 @@ const activeError = computed(() => (isSettle.value ? diningStore.error : orderSt
 const panel = ref<HTMLElement | null>(null);
 const idempotencyKey = ref(newIdempotencyKey());
 const isSplit = ref(false);
+const multiTender = ref(false);
 const paymentMode = ref<'manual' | 'dynamic'>('manual');
 
 const drafts = ref<PaymentDraft[]>([]);
@@ -81,7 +84,7 @@ const supportsDynamicQris = computed(
   () => qrisMode.value === 'dynamic_gateway' || qrisMode.value === 'both',
 );
 const isDynamicPayment = computed(
-  () => supportsDynamicQris.value && paymentMode.value === 'dynamic',
+  () => !multiTender.value && supportsDynamicQris.value && paymentMode.value === 'dynamic',
 );
 const billVersion = computed(
   () => props.billVersion ?? diningStore.quote?.bill_version ?? diningStore.activeBill?.version ?? 0,
@@ -92,6 +95,23 @@ const roundingMode = computed<CashRoundingMode>(
   () => (policy.value?.cash_rounding_mode ?? 'none') as CashRoundingMode,
 );
 const maxLines = computed(() => policy.value?.max_split_payments ?? 4);
+
+const multiAppliedMinor = computed(() =>
+  drafts.value.reduce((sum: bigint, line) => sum + safeMinor(line.amount), 0n),
+);
+
+const multiRemainingMinor = computed(() => {
+  const remaining = grandTotalMinor.value - multiAppliedMinor.value;
+  return remaining > 0n ? remaining : 0n;
+});
+
+const multiCashChangeMinor = computed(() => {
+  const cash = cashDraft.value;
+  if (!cash) return 0n;
+  const received = safeMinor(cash.cashReceived);
+  const applied = safeMinor(cash.amount);
+  return received > applied ? received - applied : 0n;
+});
 
 const cashDraft = computed(() => drafts.value.find((line) => line.method === 'cash') ?? null);
 
@@ -132,6 +152,15 @@ const canPay = computed(() => {
   if (quote.value === null || isSubmitting.value || isQuoting.value) return false;
   if (drafts.value.length === 0 || drafts.value.length > maxLines.value) return false;
   if (isAggregator.value) return (drafts.value[0]?.reference.trim().length ?? 0) > 0;
+
+  if (multiTender.value) {
+    if (isOfflineMode.value) return false;
+    if (multiAppliedMinor.value <= 0n || multiAppliedMinor.value > grandTotalMinor.value) return false;
+    if (drafts.value.some((line) => safeMinor(line.amount) <= 0n)) return false;
+    const cashLine = cashDraft.value;
+    if (cashLine !== null && safeMinor(cashLine.cashReceived) < safeMinor(cashLine.amount)) return false;
+    return drafts.value.every((line) => !referenceRequired(line.method) || line.reference.trim() !== '');
+  }
 
   const cash = cashDraft.value;
   const nonCash = nonCashMinor.value;
@@ -195,6 +224,13 @@ const removeLine = (index: number): void => {
   drafts.value.splice(index, 1);
 };
 
+const toggleMultiTender = (checked: boolean): void => {
+  if (isSubmitting.value || isOfflineMode.value) return;
+  multiTender.value = checked;
+  isSplit.value = false;
+  resetDrafts();
+};
+
 const fillRemainingCash = (): void => {
   if (cashDraft.value === null) {
     drafts.value.push(newDraft('cash'));
@@ -206,13 +242,17 @@ const fillRemainingCash = (): void => {
 
 const formatMoney = (value: bigint): string => formatRupiah(value);
 
-const submit = async (): Promise<void> => {
+const submit = async (createQrisAfter = false): Promise<void> => {
   if (!canPay.value || quote.value === null) return;
 
   const payments: CheckoutPaymentLine[] = drafts.value.map((line) => ({
     payment_method: line.method,
-    amount: line.method === 'cash' ? cashRounding.value.roundedAmount : fromMinorUnits(safeMinor(line.amount)),
-    cash_received: line.method === 'cash' ? fromMinorUnits(safeMinor(line.cashReceived)) : null,
+    amount: line.method === 'cash'
+      ? (multiTender.value ? fromMinorUnits(safeMinor(line.amount)) : cashRounding.value.roundedAmount)
+      : fromMinorUnits(safeMinor(line.amount)),
+    cash_received: line.method === 'cash'
+      ? fromMinorUnits(safeMinor(multiTender.value && line.cashReceived.trim() === '' ? line.amount : line.cashReceived))
+      : null,
     reference_number: line.method === 'cash' ? null : line.reference.trim() || null,
     issuer_label: line.method === 'cash' ? null : line.issuer.trim() || null,
     card_last4:
@@ -248,6 +288,28 @@ const submit = async (): Promise<void> => {
     : await orderStore.checkout(payments, idempotencyKey.value, roundingMode.value);
 
   if (order !== null) {
+    if (multiTender.value && order.status === 'partially_paid') {
+      let finalOrder = order;
+
+      if (createQrisAfter && safeMinor(order.remaining_amount ?? '0') > 0n) {
+        const leg = await orderStore.addPayment(
+          order.id,
+          { payment_method: 'qris_dynamic', amount: order.remaining_amount },
+          newIdempotencyKey(),
+        );
+
+        if (leg !== null) {
+          finalOrder = leg.order;
+          if (leg.openDrawer) emit('open-drawer');
+        } else {
+          reactToError();
+        }
+      }
+
+      emit('partial-opened', finalOrder);
+      return;
+    }
+
     emit('paid', order);
     return;
   }
@@ -327,6 +389,7 @@ watch(
 
     if (loaded) {
       isSplit.value = false;
+      multiTender.value = false;
       resetDrafts();
       applyDefaultPaymentMode();
       const cashDraft = drafts.value.find((line) => line.method === 'cash');
@@ -429,11 +492,30 @@ watch(
             <section class="space-y-3 rounded-xl border border-custom-border p-4 text-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-sm font-bold">Pembayaran</h3>
-                <label v-if="!isAggregator && !isDynamicPayment" class="flex items-center gap-1 text-[11px] font-semibold">
-                  <input v-model="isSplit" type="checkbox" data-testid="split-toggle" @change="resetDrafts" />
-                  Bayar Campuran
-                </label>
+                <div class="flex flex-wrap items-center gap-3">
+                  <label v-if="!isAggregator && !isDynamicPayment && !multiTender" class="flex items-center gap-1 text-[11px] font-semibold">
+                    <input v-model="isSplit" type="checkbox" data-testid="split-toggle" @change="resetDrafts" />
+                    Bayar Campuran
+                  </label>
+                  <label
+                    v-if="!isAggregator"
+                    class="flex items-center gap-1 text-[11px] font-semibold"
+                    :class="isOfflineMode ? 'opacity-50' : ''"
+                  >
+                    <input
+                      type="checkbox"
+                      data-testid="multi-tender-toggle"
+                      :checked="multiTender"
+                      :disabled="isOfflineMode || isSubmitting"
+                      @change="toggleMultiTender(($event.target as HTMLInputElement).checked)"
+                    />
+                    Bayar Campuran (Multi-Tender)
+                  </label>
+                </div>
               </div>
+              <p v-if="isOfflineMode" data-testid="multi-tender-offline-hint" class="text-[10px] font-semibold text-text-secondary">
+                Bayar Campuran (Multi-Tender) hanya tersedia saat online.
+              </p>
 
               <div v-if="qrisMode === 'both'" class="grid grid-cols-2 gap-2" data-testid="payment-mode-tabs">
                 <button
@@ -488,6 +570,70 @@ watch(
 
               <!-- Direct: one or many lines -->
               <template v-else>
+                <template v-if="multiTender">
+                  <div class="rounded-xl bg-background/60 p-3 text-[11px]" data-testid="multi-tender-summary">
+                    <div class="flex justify-between"><span class="text-text-secondary">Sisa Tagihan</span><span class="font-bold tabular-nums" data-testid="multi-tender-remaining">{{ formatMoney(multiRemainingMinor) }}</span></div>
+                    <div class="flex justify-between"><span class="text-text-secondary">Total leg dicatat</span><span class="tabular-nums">{{ formatMoney(multiAppliedMinor) }}</span></div>
+                    <div v-if="cashDraft" class="flex justify-between font-bold text-success"><span>Kembalian Tunai</span><span class="tabular-nums" data-testid="multi-tender-change">{{ formatMoney(multiCashChangeMinor) }}</span></div>
+                  </div>
+
+                  <div v-for="(line, index) in drafts" :key="`multi-${index}`" :data-testid="`multi-payment-line-${index}`" class="space-y-2 rounded-xl border border-custom-border p-3">
+                    <div class="flex items-center justify-between">
+                      <select v-model="line.method" :data-testid="`multi-payment-method-${index}`" class="rounded-lg border border-custom-border bg-surface px-2 py-1 text-xs">
+                        <option v-for="method in allowedMethods.filter((item) => item !== 'qris')" :key="method" :value="method" :disabled="method === 'cash' && drafts.some((row, rowIndex) => rowIndex !== index && row.method === 'cash')">
+                          {{ method }}
+                        </option>
+                      </select>
+                      <button v-if="drafts.length > 1" type="button" class="text-[10px] font-semibold text-error" @click="removeLine(index)">
+                        Hapus
+                      </button>
+                    </div>
+
+                    <label class="block text-[11px]">
+                      <span class="font-semibold">{{ line.method === 'cash' ? 'Nominal diterapkan' : 'Nominal' }}</span>
+                      <input v-model="line.amount" :data-testid="`multi-payment-amount-${index}`" inputmode="decimal" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1 tabular-nums" />
+                    </label>
+
+                    <label v-if="line.method === 'cash'" class="block text-[11px]">
+                      <span class="font-semibold">Uang diterima</span>
+                      <input v-model="line.cashReceived" data-testid="multi-cash-received" inputmode="decimal" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1 tabular-nums" />
+                    </label>
+
+                    <template v-if="line.method !== 'cash'">
+                      <label class="block text-[11px]">
+                        <span class="font-semibold">Referensi {{ referenceRequired(line.method) ? '(wajib)' : '(opsional)' }}</span>
+                        <input v-model="line.reference" maxlength="64" :data-testid="`multi-payment-reference-${index}`" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1" />
+                      </label>
+                      <label v-if="line.method === 'edc_debit' || line.method === 'edc_credit'" class="block text-[11px]">
+                        <span class="font-semibold">4 digit terakhir kartu</span>
+                        <input v-model="line.last4" maxlength="4" inputmode="numeric" class="mt-1 w-full rounded-lg border border-custom-border bg-surface px-2 py-1" />
+                      </label>
+                    </template>
+                  </div>
+
+                  <button
+                    v-if="drafts.length < maxLines"
+                    type="button"
+                    class="w-full rounded-xl border border-dashed border-custom-border px-3 py-2 text-[11px] font-semibold hover:bg-white/60"
+                    data-testid="multi-add-payment-line"
+                    @click="addLine"
+                  >
+                    + Tambah Metode
+                  </button>
+
+                  <button
+                    v-if="multiRemainingMinor > 0n && multiAppliedMinor > 0n"
+                    type="button"
+                    class="w-full rounded-xl border border-primary bg-primary/10 px-3 py-2 text-[11px] font-bold text-primary disabled:opacity-40"
+                    data-testid="pay-qris-remaining"
+                    :disabled="isSubmitting"
+                    @click="submit(true)"
+                  >
+                    Buat QRIS Sisa {{ formatMoney(multiRemainingMinor) }}
+                  </button>
+                </template>
+
+                <template v-else>
                 <div class="rounded-xl bg-background/60 p-3 text-[11px]">
                   <div class="flex justify-between"><span class="text-text-secondary">Sisa tunai</span><span class="tabular-nums">{{ formatMoney(cashRemainderMinor) }}</span></div>
                   <div class="flex justify-between"><span class="text-text-secondary">Pembulatan tunai ({{ roundingMode }})</span><span class="tabular-nums">{{ formatRupiah(toMinorUnits(cashRounding.roundingAmount)) }}</span></div>
@@ -548,6 +694,7 @@ watch(
                 >
                   + Tambah Baris Pembayaran
                 </button>
+                </template>
               </template>
             </section>
           </template>
@@ -559,9 +706,15 @@ watch(
             class="w-full rounded-xl bg-primary px-4 py-3 text-xs font-bold text-surface disabled:opacity-40"
             data-testid="submit-payment"
             :disabled="!canPay"
-            @click="submit"
+            @click="submit(false)"
           >
-            {{ isSubmitting ? 'Processing...' : 'Selesaikan Pembayaran' }}
+            {{
+              isSubmitting
+                ? 'Processing...'
+                : multiTender && multiRemainingMinor > 0n
+                  ? 'Simpan Sesi Pembayaran'
+                  : 'Selesaikan Pembayaran'
+            }}
           </button>
         </footer>
       </div>

@@ -164,6 +164,7 @@ export type MovementType =
   | 'REVERSAL'
   | 'SALE_OUT'
   | 'SALE_REVERSAL'
+  | 'REFUND_RESTOCK'
   | 'TRANSFER_OUT'
   | 'TRANSFER_IN'
   | 'TRANSFER_RETURN';
@@ -178,6 +179,7 @@ export type CostSource =
   | 'manual'
   | 'wac'
   | 'reversal'
+  | 'refund_restock'
   | 'legacy_unvalued';
 
 /** Kategori tampilan untuk memilih tipe movement. */

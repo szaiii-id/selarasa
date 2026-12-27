@@ -8,10 +8,12 @@ import type { CashRoundingMode } from '@shared/utils/paymentRounding';
 import type { CartLine } from '@/features/cashier/stores/cartStore';
 import type { OfflineOutboxOrder } from '@/features/offline/types';
 import type {
+  CancelPaymentSessionPayload,
   CheckoutPaymentLine,
   OrderCheckoutRequest,
   OrderError,
   OrderHistoryFilters,
+  OrderPaymentLegPayload,
   OrderQuote,
   PosOrder,
   PosOrderSummary,
@@ -58,10 +60,15 @@ export const useOrderStore = defineStore('order', () => {
   const lastOrder = ref<PosOrder | null>(null);
   const lastOfflineOrder = ref<OfflineOutboxOrder | null>(null);
   const lastNetworkFailure = ref(false);
+  const lastOpenDrawer = ref(false);
 
   const history = ref<PosOrderSummary[]>([]);
   const historyMeta = ref<HistoryMeta | null>(null);
   const isHistoryLoading = ref(false);
+
+  const partiallyPaidOrders = ref<PosOrder[]>([]);
+  const isPartialLoading = ref(false);
+  const isPaymentLegSubmitting = ref(false);
 
   const hasQuote = computed(() => quote.value !== null);
   const isOfflineQuote = computed(() => quote.value?.offline === true);
@@ -172,6 +179,7 @@ export const useOrderStore = defineStore('order', () => {
     try {
       const response = await orderApi.checkout(payload, idempotencyKey);
       lastOrder.value = response.data.data as PosOrder;
+      lastOpenDrawer.value = Boolean((response.data as { open_drawer?: boolean }).open_drawer);
 
       return lastOrder.value;
     } catch (caught: unknown) {
@@ -258,6 +266,62 @@ export const useOrderStore = defineStore('order', () => {
     historyMeta.value = null;
   };
 
+  const loadPartiallyPaid = async (): Promise<boolean> => {
+    isPartialLoading.value = true;
+    error.value = null;
+
+    try {
+      const response = await orderApi.partiallyPaid();
+      partiallyPaidOrders.value = response.data.data;
+      return true;
+    } catch (caught: unknown) {
+      error.value = toOrderError(caught);
+      return false;
+    } finally {
+      isPartialLoading.value = false;
+    }
+  };
+
+  const addPayment = async (
+    orderId: number,
+    payload: OrderPaymentLegPayload,
+    idempotencyKey: string,
+  ): Promise<{ order: PosOrder; openDrawer: boolean } | null> => {
+    isPaymentLegSubmitting.value = true;
+    error.value = null;
+
+    try {
+      const response = await orderApi.addPayment(orderId, payload, idempotencyKey);
+      const updated = response.data.data.order;
+      await loadPartiallyPaid();
+      return { order: updated, openDrawer: Boolean(response.data.data.open_drawer) };
+    } catch (caught: unknown) {
+      error.value = toOrderError(caught);
+      return null;
+    } finally {
+      isPaymentLegSubmitting.value = false;
+    }
+  };
+
+  const cancelPaymentSession = async (
+    orderId: number,
+    payload: CancelPaymentSessionPayload,
+  ): Promise<PosOrder | null> => {
+    isPaymentLegSubmitting.value = true;
+    error.value = null;
+
+    try {
+      const response = await orderApi.cancelPaymentSession(orderId, payload);
+      await loadPartiallyPaid();
+      return response.data.data;
+    } catch (caught: unknown) {
+      error.value = toOrderError(caught);
+      return null;
+    } finally {
+      isPaymentLegSubmitting.value = false;
+    }
+  };
+
   return {
     quote,
     quotedItems,
@@ -267,9 +331,13 @@ export const useOrderStore = defineStore('order', () => {
     lastOrder,
     lastOfflineOrder,
     lastNetworkFailure,
+    lastOpenDrawer,
     history,
     historyMeta,
     isHistoryLoading,
+    partiallyPaidOrders,
+    isPartialLoading,
+    isPaymentLegSubmitting,
     hasQuote,
     isOfflineQuote,
     clearError,
@@ -280,5 +348,8 @@ export const useOrderStore = defineStore('order', () => {
     loadHistory,
     loadOrder,
     clearHistory,
+    loadPartiallyPaid,
+    addPayment,
+    cancelPaymentSession,
   };
 });

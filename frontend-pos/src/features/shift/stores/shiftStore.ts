@@ -31,6 +31,7 @@ export const useShiftStore = defineStore('shift', () => {
   const errorCode = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
   const pendingPaymentIntents = ref<PendingShiftPaymentIntent[]>([]);
+  const partiallyPaidOrders = ref<Array<{ id: number; order_number: string; paid_amount: string; remaining_amount: string; grand_total: string }>>([]);
   const systemMessage = ref<string | null>(null);
 
   const reconciliationPolicy = ref<ReconciliationPolicy | null>(null);
@@ -105,12 +106,15 @@ export const useShiftStore = defineStore('shift', () => {
    */
   const handleApiError = (error: unknown, defaultMessage: string) => {
     if (typeof error === 'object' && error !== null && 'response' in error) {
-      const axiosError = error as { response?: { status?: number, data?: { errors?: Record<string, string[]>, message?: string, code?: string, payment_intents?: PendingShiftPaymentIntent[] } } };
+      const axiosError = error as { response?: { status?: number, data?: { errors?: Record<string, string[]>, message?: string, code?: string, payment_intents?: PendingShiftPaymentIntent[], partially_paid_orders?: Array<{ id: number; order_number: string; paid_amount: string; remaining_amount: string; grand_total: string }> } } };
       const status = axiosError.response?.status;
       const code = axiosError.response?.data?.code ?? null;
       errorCode.value = code;
       if (status === 409 && code === 'pending_payment_intents') {
         pendingPaymentIntents.value = axiosError.response?.data?.payment_intents ?? [];
+      }
+      if (status === 409 && code === 'shift_has_partially_paid_orders') {
+        partiallyPaidOrders.value = axiosError.response?.data?.partially_paid_orders ?? [];
       }
       if (status === 422) {
         validationErrors.value = axiosError.response?.data?.errors || {};
@@ -127,6 +131,7 @@ export const useShiftStore = defineStore('shift', () => {
     errorCode.value = null;
     validationErrors.value = {};
     pendingPaymentIntents.value = [];
+    partiallyPaidOrders.value = [];
   };
 
   const dismissSystemMessage = () => {
@@ -246,6 +251,7 @@ export const useShiftStore = defineStore('shift', () => {
       currentShift.value = null;
       systemMessage.value = null;
       pendingPaymentIntents.value = [];
+      partiallyPaidOrders.value = [];
       await fetchZReport(shiftId);
       return true;
     } catch (error) {
@@ -390,6 +396,7 @@ export const useShiftStore = defineStore('shift', () => {
     errorCode,
     validationErrors,
     pendingPaymentIntents,
+    partiallyPaidOrders,
     reconciliationPolicy,
     cashMovements,
     xReport,

@@ -51,6 +51,18 @@ const KNOWN_ERROR_CODES: OrderErrorCode[] = [
   'partial_refund_requires_order',
   'unsettled_refund_must_be_full',
   'mdr_rate_overlap',
+  'shift_has_partially_paid_orders',
+  'active_qris_intent_exists',
+  'order_partially_paid',
+  'payment_exceeds_remaining',
+  'edc_void_reference_required',
+  'product_not_restockable',
+  'restock_blocked_offline_deferred',
+  'restock_missing_sale_out_snapshot',
+  'restock_exceeds_refunded',
+  'invalid_refund_restock_state',
+  'inventory_target_needs_cost_baseline',
+  'inventory_unvalued_into_valued_stock',
   'validation',
 ];
 

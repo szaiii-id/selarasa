@@ -16705,6 +16705,9 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "inventory_deduction_status": {
+                                                        "type": "string"
+                                                    },
                                                     "channel": {
                                                         "type": "object",
                                                         "properties": {
@@ -16810,6 +16813,12 @@
                                                                                 "null"
                                                                             ]
                                                                         },
+                                                                        "external_payment_id": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
                                                                         "issuer_label": {
                                                                             "type": [
                                                                                 "string",
@@ -16860,6 +16869,7 @@
                                                                         "change_amount",
                                                                         "external_reference",
                                                                         "reference_number",
+                                                                        "external_payment_id",
                                                                         "issuer_label",
                                                                         "card_last4",
                                                                         "payment_intent_id",
@@ -16908,6 +16918,9 @@
                                                                                 "null"
                                                                             ]
                                                                         },
+                                                                        "allow_restock_on_refund": {
+                                                                            "type": "boolean"
+                                                                        },
                                                                         "modifiers": {
                                                                             "type": "array",
                                                                             "items": {
@@ -16940,6 +16953,7 @@
                                                                         "unit_price",
                                                                         "line_subtotal",
                                                                         "notes",
+                                                                        "allow_restock_on_refund",
                                                                         "modifiers"
                                                                     ]
                                                                 }
@@ -17100,6 +17114,7 @@
                                                     "paid_amount",
                                                     "remaining_amount",
                                                     "open_bill_id",
+                                                    "inventory_deduction_status",
                                                     "channel",
                                                     "subtotal_amount",
                                                     "service_charge_amount",
@@ -17228,6 +17243,9 @@
                                                                 "null"
                                                             ]
                                                         },
+                                                        "inventory_deduction_status": {
+                                                            "type": "string"
+                                                        },
                                                         "channel": {
                                                             "type": "object",
                                                             "properties": {
@@ -17333,6 +17351,12 @@
                                                                                     "null"
                                                                                 ]
                                                                             },
+                                                                            "external_payment_id": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
                                                                             "issuer_label": {
                                                                                 "type": [
                                                                                     "string",
@@ -17383,6 +17407,7 @@
                                                                             "change_amount",
                                                                             "external_reference",
                                                                             "reference_number",
+                                                                            "external_payment_id",
                                                                             "issuer_label",
                                                                             "card_last4",
                                                                             "payment_intent_id",
@@ -17431,6 +17456,9 @@
                                                                                     "null"
                                                                                 ]
                                                                             },
+                                                                            "allow_restock_on_refund": {
+                                                                                "type": "boolean"
+                                                                            },
                                                                             "modifiers": {
                                                                                 "type": "array",
                                                                                 "items": {
@@ -17463,6 +17491,7 @@
                                                                             "unit_price",
                                                                             "line_subtotal",
                                                                             "notes",
+                                                                            "allow_restock_on_refund",
                                                                             "modifiers"
                                                                         ]
                                                                     }
@@ -17623,6 +17652,7 @@
                                                         "paid_amount",
                                                         "remaining_amount",
                                                         "open_bill_id",
+                                                        "inventory_deduction_status",
                                                         "channel",
                                                         "subtotal_amount",
                                                         "service_charge_amount",
@@ -18001,6 +18031,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "inventory_deduction_status": {
+                                                    "type": "string"
+                                                },
                                                 "channel": {
                                                     "type": "object",
                                                     "properties": {
@@ -18106,6 +18139,12 @@
                                                                             "null"
                                                                         ]
                                                                     },
+                                                                    "external_payment_id": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
                                                                     "issuer_label": {
                                                                         "type": [
                                                                             "string",
@@ -18156,6 +18195,7 @@
                                                                     "change_amount",
                                                                     "external_reference",
                                                                     "reference_number",
+                                                                    "external_payment_id",
                                                                     "issuer_label",
                                                                     "card_last4",
                                                                     "payment_intent_id",
@@ -18204,6 +18244,9 @@
                                                                             "null"
                                                                         ]
                                                                     },
+                                                                    "allow_restock_on_refund": {
+                                                                        "type": "boolean"
+                                                                    },
                                                                     "modifiers": {
                                                                         "type": "array",
                                                                         "items": {
@@ -18236,6 +18279,7 @@
                                                                     "unit_price",
                                                                     "line_subtotal",
                                                                     "notes",
+                                                                    "allow_restock_on_refund",
                                                                     "modifiers"
                                                                 ]
                                                             }
@@ -18396,6 +18440,7 @@
                                                 "paid_amount",
                                                 "remaining_amount",
                                                 "open_bill_id",
+                                                "inventory_deduction_status",
                                                 "channel",
                                                 "subtotal_amount",
                                                 "service_charge_amount",
@@ -42136,6 +42181,9 @@
                             "null"
                         ]
                     },
+                    "inventory_deduction_status": {
+                        "type": "string"
+                    },
                     "channel": {
                         "type": "object",
                         "properties": {
@@ -42239,6 +42287,12 @@
                                         "null"
                                     ]
                                 },
+                                "external_payment_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
                                 "issuer_label": {
                                     "type": [
                                         "string",
@@ -42289,6 +42343,7 @@
                                 "change_amount",
                                 "external_reference",
                                 "reference_number",
+                                "external_payment_id",
                                 "issuer_label",
                                 "card_last4",
                                 "payment_intent_id",
@@ -42330,6 +42385,9 @@
                                         "null"
                                     ]
                                 },
+                                "allow_restock_on_refund": {
+                                    "type": "boolean"
+                                },
                                 "modifiers": {
                                     "type": "array",
                                     "items": {
@@ -42362,6 +42420,7 @@
                                 "unit_price",
                                 "line_subtotal",
                                 "notes",
+                                "allow_restock_on_refund",
                                 "modifiers"
                             ]
                         }
@@ -42510,6 +42569,7 @@
                     "paid_amount",
                     "remaining_amount",
                     "open_bill_id",
+                    "inventory_deduction_status",
                     "channel",
                     "subtotal_amount",
                     "service_charge_amount",

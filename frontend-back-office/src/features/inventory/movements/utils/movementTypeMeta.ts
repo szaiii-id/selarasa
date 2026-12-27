@@ -149,6 +149,17 @@ export const MOVEMENT_TYPE_META: Record<MovementType, MovementTypeMeta> = {
     border: 'border-success/20',
     arrow: ARROW_IN,
   },
+  REFUND_RESTOCK: {
+    type: 'REFUND_RESTOCK',
+    label: 'REFUND+',
+    title: 'Restock Refund',
+    description: 'Pengembalian stok dari refund dengan biaya historis SALE_OUT',
+    category: 'in',
+    bg: 'bg-success/10',
+    text: 'text-success',
+    border: 'border-success/20',
+    arrow: ARROW_IN,
+  },
   TRANSFER_OUT: {
     type: 'TRANSFER_OUT',
     label: 'TRF-KELUAR',
@@ -210,7 +221,7 @@ export const MOVEMENT_TYPE_FILTER_GROUPS: ReadonlyArray<{
   label: string;
   types: MovementType[];
 }> = [
-  { label: 'Masuk', types: ['IN', 'PURCHASE_IN', 'BONUS_IN'] },
+  { label: 'Masuk', types: ['IN', 'PURCHASE_IN', 'BONUS_IN', 'REFUND_RESTOCK'] },
   { label: 'Keluar', types: ['OUT', 'MANUAL_OUT', 'WASTE_OUT', 'SALE_OUT'] },
   { label: 'Penyesuaian', types: ['ADJUSTMENT', 'MANUAL_ADJUST'] },
   { label: 'Koreksi', types: ['REVERSAL', 'SALE_REVERSAL'] },

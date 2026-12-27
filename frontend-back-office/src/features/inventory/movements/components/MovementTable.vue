@@ -33,6 +33,7 @@ const emit = defineEmits<{
 /** Movement bisa dikoreksi bila bukan REVERSAL dan belum pernah dibalik. */
 const NON_REVERSIBLE_TYPES: MovementType[] = [
   'REVERSAL',
+  'REFUND_RESTOCK',
   'TRANSFER_OUT',
   'TRANSFER_IN',
   'TRANSFER_RETURN',
