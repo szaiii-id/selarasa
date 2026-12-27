@@ -132,13 +132,23 @@ final class OrderVoidService
                     ->lockForUpdate()
                     ->get();
 
-                $intentIds = PaymentIntent::query()
+                $intentRows = PaymentIntent::query()
                     ->where(function ($query) use ($locked): void {
                         $query->where('order_id', $locked->id)
                             ->orWhere('settled_order_id', $locked->id);
                     })
-                    ->pluck('id')
-                    ->all();
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($intentRows->contains(
+                    static fn (PaymentIntent $intent): bool => $intent->status === PaymentIntent::STATUS_PENDING_REVIEW
+                        || $intent->dispute_status === 'open',
+                )) {
+                    throw OrderVoidConflictException::hasPendingReviewOrOpenDispute();
+                }
+
+                $intentIds = $intentRows->pluck('id')->all();
 
                 $activeRefunds = PaymentRefund::query()
                     ->whereIn('status', [

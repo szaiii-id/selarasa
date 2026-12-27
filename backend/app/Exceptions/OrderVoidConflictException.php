@@ -25,6 +25,8 @@ final class OrderVoidConflictException extends ConflictHttpException implements 
 
     public const CODE_ORDER_NOT_VOIDABLE = 'order_not_voidable';
 
+    public const CODE_HAS_PENDING_REVIEW_OR_DISPUTE = 'order_has_pending_review_or_open_dispute';
+
     private function __construct(private readonly string $errorCode, string $message)
     {
         parent::__construct($message);
@@ -61,6 +63,14 @@ final class OrderVoidConflictException extends ConflictHttpException implements 
         return new self(
             self::CODE_HAS_ACTIVE_OR_SUCCEEDED_REFUND,
             'This order has an active or succeeded refund and cannot be voided.',
+        );
+    }
+
+    public static function hasPendingReviewOrOpenDispute(): self
+    {
+        return new self(
+            self::CODE_HAS_PENDING_REVIEW_OR_DISPUTE,
+            'This order has a payment under FDS review or an open dispute and cannot be voided.',
         );
     }
 

@@ -7,6 +7,7 @@ use App\Exceptions\PaymentChannelException;
 use App\Models\PaymentEvent;
 use App\Models\PaymentLink;
 use App\Models\User;
+use App\Services\Payment\PaymentIntentSettlementService;
 use App\Services\Payment\PaymentLinkService;
 use App\Services\Payment\PaymentWebhookService;
 use App\Services\Payment\RemotePaymentIntentService;
@@ -108,6 +109,43 @@ try {
             } catch (PaymentChannelException $exception) {
                 return ['status' => $exception->statusCode(), 'code' => $exception->code()];
             }
+        })(),
+
+        'remote_reissue_link' => (static function () use ($payload): array {
+            try {
+                $link = PaymentLink::query()->findOrFail((int) $payload['link_id']);
+                $actor = User::query()->findOrFail((string) $payload['actor_id']);
+                $reissued = app(PaymentLinkService::class)->reissue(
+                    (int) $link->outlet_id,
+                    (int) $link->id,
+                    ['ttl_minutes' => 60],
+                    $actor,
+                );
+
+                return [
+                    'status' => 201,
+                    'link_id' => (int) $reissued['link']->id,
+                    'link_status' => $reissued['link']->status,
+                ];
+            } catch (PaymentChannelException $exception) {
+                return ['status' => $exception->statusCode(), 'code' => $exception->code()];
+            }
+        })(),
+
+        'remote_expire_links' => (static function (): array {
+            $expired = app(PaymentLinkService::class)->expireDueLinks();
+
+            return ['status' => 200, 'expired' => $expired];
+        })(),
+
+        'remote_settle_captured' => (static function () use ($payload): array {
+            $outcome = app(PaymentIntentSettlementService::class)->settleCapturedIntent((int) $payload['intent_id']);
+
+            return [
+                'status' => 200,
+                'outcome' => $outcome->outcome,
+                'reason' => $outcome->reason,
+            ];
         })(),
 
         default => ['status' => 400, 'code' => 'unknown_action'],

@@ -78,6 +78,30 @@ final class PaymentChannelException extends \RuntimeException implements DomainE
         return new self('order_not_remote', 'The order is not an awaiting remote payment order.');
     }
 
+    public static function linkHasPendingReviewIntent(): self
+    {
+        return new self(
+            'payment_link_has_pending_review_intent',
+            'The payment link still has an e-wallet/card payment under FDS review and cannot be changed.',
+        );
+    }
+
+    public static function linkHasCapturedIntent(): self
+    {
+        return new self(
+            'payment_link_has_captured_intent',
+            'The payment link order still has a captured or unsettled payment that must be reconciled first.',
+        );
+    }
+
+    public static function pendingReviewLocked(): self
+    {
+        return new self(
+            'payment_intent_pending_review',
+            'The payment is pending FDS review and cannot be changed until the provider resolves it.',
+        );
+    }
+
     public static function providerUnavailable(): self
     {
         return new self('payment_provider_unavailable', 'The payment provider could not create the transaction. Please try again.', Response::HTTP_BAD_GATEWAY);

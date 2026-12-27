@@ -5,6 +5,7 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { navigateFallbackAllowlist, navigateFallbackDenylist } from './src/features/public-pay/constants/workboxPatterns'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -36,7 +37,7 @@ export default defineConfig({
         // App shell only: API/auth/payment calls must never be served from cache.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/pay\//, /^\/api\//, /^\/sanctum\//, /^\/api-test\//],
+        navigateFallbackDenylist,
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
@@ -47,6 +48,7 @@ export default defineConfig({
               url.pathname.startsWith('/api/v1/public/pay/') ||
               url.pathname.startsWith('/sanctum/') ||
               url.pathname.startsWith('/api-test/') ||
+              url.pathname === '/pay' ||
               url.pathname.startsWith('/pay/'),
             handler: 'NetworkOnly',
             options: {
@@ -64,6 +66,7 @@ export default defineConfig({
               !url.pathname.startsWith('/api/v1/public/pay/') &&
               !url.pathname.startsWith('/sanctum/') &&
               !url.pathname.startsWith('/api-test/') &&
+              url.pathname !== '/pay' &&
               !url.pathname.startsWith('/pay/') &&
               !url.pathname.startsWith('/__devtools__'),
             handler: 'StaleWhileRevalidate',
@@ -81,7 +84,7 @@ export default defineConfig({
         enabled: true,
         type: 'module',
         navigateFallback: '/index.html',
-        navigateFallbackAllowlist: [/^(?!\/(pay|api|sanctum|api-test)\/).*/],
+        navigateFallbackAllowlist,
       },
     }),
   ],

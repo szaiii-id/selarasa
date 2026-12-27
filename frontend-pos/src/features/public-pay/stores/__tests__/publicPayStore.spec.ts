@@ -48,7 +48,6 @@ const pendingIntent: PublicPaymentIntent = {
   card_type: null,
   card_bank: null,
   approval_code: null,
-  settled_order_id: null,
   created_at: null,
   updated_at: null,
 };

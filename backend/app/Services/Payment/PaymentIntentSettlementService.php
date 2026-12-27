@@ -533,23 +533,11 @@ final class PaymentIntentSettlementService
         Outlet $outlet,
         PaymentIntent $preview,
     ): PaymentSettlementOutcome {
-        $link = null;
-
-        if ($preview->payment_link_id !== null) {
-            $link = PaymentLink::query()
-                ->whereKey($preview->payment_link_id)
-                ->lockForUpdate()
-                ->first();
-
-            if (! $link instanceof PaymentLink || (int) $link->outlet_id !== (int) $outlet->id) {
-                throw new PaymentSettlementConflictException('payment_link_not_found', 'The payment link for this intent no longer exists.');
-            }
-        }
-
         if ($preview->order_id === null) {
             throw new PaymentSettlementConflictException('order_not_found', 'The remote payment intent has no order link.');
         }
 
+        // Canonical lock order: outlets (already locked) -> orders -> payment_links -> payment_intents.
         $order = Order::query()
             ->where('outlet_id', $outlet->id)
             ->whereKey((int) $preview->order_id)
@@ -559,6 +547,25 @@ final class PaymentIntentSettlementService
         if (! $order instanceof Order) {
             throw new PaymentSettlementConflictException('order_not_found', 'The remote order for this payment no longer exists.');
         }
+
+        $links = PaymentLink::query()
+            ->where('order_id', $order->id)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $link = $preview->payment_link_id !== null
+            ? $links->firstWhere('id', (int) $preview->payment_link_id)
+            : null;
+
+        if ($link instanceof PaymentLink && (int) $link->outlet_id !== (int) $outlet->id) {
+            $link = null;
+        }
+
+        $superseding = $preview->source_type === PaymentIntent::SOURCE_PAYMENT_LINK
+            ? $links->first(static fn (PaymentLink $candidate): bool => $candidate->id !== $link?->id
+                && in_array($candidate->status, [PaymentLink::STATUS_ACTIVE, PaymentLink::STATUS_PAID], true))
+            : null;
 
         $intent = PaymentIntent::query()->whereKey($intentId)->lockForUpdate()->first();
 
@@ -594,7 +601,20 @@ final class PaymentIntentSettlementService
             throw new PaymentSettlementConflictException('amount_mismatch', 'Captured amount differs from the remote order total.');
         }
 
-        if ($order->status !== Order::STATUS_AWAITING_REMOTE_PAYMENT) {
+        if ($preview->source_type === PaymentIntent::SOURCE_PAYMENT_LINK) {
+            $lateReason = $this->lateRemoteSettlementReason($link, $superseding, $order);
+
+            if ($lateReason !== null) {
+                return $this->markRemoteCapturedUnsettled(
+                    $intent,
+                    $order,
+                    $link,
+                    $lateReason,
+                    $superseding instanceof PaymentLink ? (int) $superseding->id : null,
+                    $dispatchId,
+                );
+            }
+        } elseif ($order->status !== Order::STATUS_AWAITING_REMOTE_PAYMENT) {
             throw new PaymentSettlementConflictException(
                 $order->status === Order::STATUS_COMPLETED ? 'order_already_paid' : 'order_not_payable',
                 'The remote order is no longer awaiting payment.',
@@ -655,38 +675,22 @@ final class PaymentIntentSettlementService
         $this->orderCompletion->complete($order->fresh(), $outlet, $actor, $intent->uuid);
 
         if ($link instanceof PaymentLink) {
-            if ($link->status === PaymentLink::STATUS_ACTIVE) {
-                $link->status = PaymentLink::STATUS_PAID;
-                $link->paid_at = now();
-                $link->save();
+            $link->status = PaymentLink::STATUS_PAID;
+            $link->paid_at = now();
+            $link->save();
 
-                PaymentChannelEvent::query()->create([
-                    'outlet_id' => $outlet->id,
-                    'payment_intent_id' => $intent->id,
-                    'payment_link_id' => $link->id,
-                    'order_id' => $order->id,
-                    'event_type' => 'link_paid',
-                    'actor_id' => null,
-                    'payload' => [
-                        'payment_intent_uuid' => $intent->uuid,
-                        'payment_method' => $intent->payment_method,
-                    ],
-                ]);
-            } elseif ($link->status === PaymentLink::STATUS_EXPIRED) {
-                PaymentChannelEvent::query()->create([
-                    'outlet_id' => $outlet->id,
-                    'payment_intent_id' => $intent->id,
-                    'payment_link_id' => $link->id,
-                    'order_id' => $order->id,
-                    'event_type' => PaymentChannelEvent::TYPE_LATE_SETTLEMENT_CAPTURED,
-                    'actor_id' => null,
-                    'payload' => [
-                        'payment_intent_uuid' => $intent->uuid,
-                        'payment_method' => $intent->payment_method,
-                        'captured_amount' => $captured,
-                    ],
-                ]);
-            }
+            PaymentChannelEvent::query()->create([
+                'outlet_id' => $outlet->id,
+                'payment_intent_id' => $intent->id,
+                'payment_link_id' => $link->id,
+                'order_id' => $order->id,
+                'event_type' => 'link_paid',
+                'actor_id' => null,
+                'payload' => [
+                    'payment_intent_uuid' => $intent->uuid,
+                    'payment_method' => $intent->payment_method,
+                ],
+            ]);
         }
 
         $intent->status = PaymentIntent::STATUS_SETTLED;
@@ -701,6 +705,76 @@ final class PaymentIntentSettlementService
         $this->markDispatchProcessed($dispatchId, $intent);
 
         return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SETTLED, (int) $order->id);
+    }
+
+    private function lateRemoteSettlementReason(
+        ?PaymentLink $link,
+        ?PaymentLink $superseding,
+        Order $order,
+    ): ?string {
+        if (! $link instanceof PaymentLink) {
+            return 'payment_link_not_found';
+        }
+
+        if ($link->status !== PaymentLink::STATUS_ACTIVE) {
+            return 'payment_link_'.$link->status;
+        }
+
+        if ($superseding instanceof PaymentLink) {
+            return 'payment_link_superseded';
+        }
+
+        if ($order->status !== Order::STATUS_AWAITING_REMOTE_PAYMENT) {
+            return $order->status === Order::STATUS_COMPLETED ? 'order_already_paid' : 'order_not_payable';
+        }
+
+        return null;
+    }
+
+    private function markRemoteCapturedUnsettled(
+        PaymentIntent $intent,
+        Order $order,
+        ?PaymentLink $link,
+        string $reason,
+        ?int $supersedingLinkId,
+        ?int $dispatchId,
+    ): PaymentSettlementOutcome {
+        $linkStatus = $link instanceof PaymentLink ? $link->status : 'missing';
+        $detail = sprintf(
+            'Late settlement captured for payment link #%s (status %s; superseding link #%s), order status %s.',
+            $link instanceof PaymentLink ? (string) $link->id : 'none',
+            $linkStatus,
+            $supersedingLinkId !== null ? (string) $supersedingLinkId : 'none',
+            $order->status,
+        );
+
+        $intent->status = PaymentIntent::STATUS_CAPTURED_UNSETTLED;
+        $intent->unsettled_reason = $reason;
+        $intent->unsettled_detail = mb_substr($detail, 0, 4000);
+        $intent->version = (int) $intent->version + 1;
+        $intent->save();
+
+        PaymentChannelEvent::query()->create([
+            'outlet_id' => $intent->outlet_id,
+            'payment_intent_id' => $intent->id,
+            'payment_link_id' => $link instanceof PaymentLink ? (int) $link->id : $intent->payment_link_id,
+            'order_id' => $order->id,
+            'event_type' => PaymentChannelEvent::TYPE_LATE_SETTLEMENT_CAPTURED,
+            'actor_id' => null,
+            'payload' => [
+                'payment_intent_uuid' => $intent->uuid,
+                'payment_method' => $intent->payment_method,
+                'captured_amount' => $intent->captured_amount !== null ? (string) $intent->captured_amount : null,
+                'reason' => $reason,
+                'payment_link_status' => $linkStatus,
+                'superseding_payment_link_id' => $supersedingLinkId,
+                'order_status' => $order->status,
+            ],
+        ]);
+
+        $this->markDispatchNeedsAttention($dispatchId, $intent, $reason, $detail);
+
+        return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_UNSETTLED, null, $reason);
     }
 
     /**

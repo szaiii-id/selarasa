@@ -1050,6 +1050,10 @@ final class PaymentRefundService
 
         $result = $this->safeRefundRequest($intent, $processing);
 
+        if ($intent->payment_method === PaymentIntent::METHOD_EWALLET) {
+            $result = $this->normalizeEwalletRefundResult($result);
+        }
+
         return $this->applyProviderResult($refundId, $result, incrementSync: false);
     }
 
@@ -1175,6 +1179,14 @@ final class PaymentRefundService
 
             $refund->save();
 
+            $manualIntent = PaymentIntent::query()->find($refund->payment_intent_id);
+
+            if ($refund->status === PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED
+                && $manualIntent instanceof PaymentIntent
+                && $manualIntent->payment_method === PaymentIntent::METHOD_EWALLET) {
+                $this->recordManualRefundRouted($manualIntent, $refund, 'ewallet_refund_manual');
+            }
+
             if ($refund->status === PaymentRefund::STATUS_SUCCEEDED) {
                 $this->restocks->postPendingForRefund((int) $refund->id);
             } elseif ($refund->status === PaymentRefund::STATUS_FAILED) {
@@ -1183,6 +1195,28 @@ final class PaymentRefundService
 
             return $refund->fresh();
         });
+    }
+
+    private function normalizeEwalletRefundResult(RefundResult $result): RefundResult
+    {
+        if ($result->status === RefundResult::STATUS_MANUAL_REFUND_REQUIRED) {
+            return $result;
+        }
+
+        // Network errors and 5xx/timeout outcomes stay processing so we never
+        // trigger a double refund. Only explicit non-retryable rejections map
+        // to manual_refund_required for e-wallet refunds.
+        if ($result->status !== RefundResult::STATUS_FAILED) {
+            return $result;
+        }
+
+        return new RefundResult(
+            status: RefundResult::STATUS_MANUAL_REFUND_REQUIRED,
+            providerRefundId: $result->providerRefundId,
+            failureCode: $result->failureCode ?? 'ewallet_refund_manual_required',
+            failureMessage: $result->failureMessage ?? 'The e-wallet refund requires manual processing.',
+            sanitizedRawResponse: $result->sanitizedRawResponse,
+        );
     }
 
     private function applySyncObservation(int $refundId, RefundResult $result): PaymentRefund
@@ -1294,7 +1328,7 @@ final class PaymentRefundService
         return $this->gateway->supportsIdempotentRefundRetry($intent->credential_profile_key);
     }
 
-    private function recordManualRefundRouted(PaymentIntent $intent, PaymentRefund $refund): void
+    private function recordManualRefundRouted(PaymentIntent $intent, PaymentRefund $refund, string $reason = 'va_refund_manual'): void
     {
         PaymentChannelEvent::query()->create([
             'outlet_id' => $intent->outlet_id,
@@ -1307,7 +1341,7 @@ final class PaymentRefundService
                 'payment_refund_uuid' => $refund->uuid,
                 'payment_method' => $intent->payment_method,
                 'channel_provider' => $intent->channel_provider,
-                'reason' => 'va_refund_manual',
+                'reason' => $reason,
             ],
         ]);
     }

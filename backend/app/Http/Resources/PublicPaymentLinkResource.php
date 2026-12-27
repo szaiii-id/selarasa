@@ -21,10 +21,12 @@ class PublicPaymentLinkResource extends JsonResource
 {
     /**
      * @param  list<array<string, mixed>>  $channels
+     * @param  list<string>  $allowedChannels
      */
     public function __construct(
         PaymentLink $resource,
         private readonly array $channels,
+        private readonly array $allowedChannels = [],
         private readonly ?PaymentIntent $activeIntent = null,
     ) {
         parent::__construct($resource);
@@ -39,7 +41,7 @@ class PublicPaymentLinkResource extends JsonResource
             'fulfillment_mode' => $this->fulfillment_mode,
             'expires_at' => $this->expires_at->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),
-            'allowed_channels' => $this->allowed_channels ?? [],
+            'allowed_channels' => $this->allowedChannels,
             'channels' => $this->channels,
             'outlet' => [
                 'name' => $this->whenLoaded('outlet', fn () => $this->outlet instanceof Outlet ? $this->outlet->name : null),

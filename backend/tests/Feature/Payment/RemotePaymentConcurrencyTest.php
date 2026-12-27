@@ -521,4 +521,130 @@ describe('remote payment concurrency', function () {
             remoteRaceCleanup($fixtures);
         }
     });
+
+    it('d) delayed captured settlement racing link reissue ends captured_unsettled without double settlement', function () {
+        $fixtures = remoteRaceFixtures();
+
+        try {
+            $pending = remoteRaceCreatePendingIntent($fixtures);
+            $link = $pending['link'];
+            $intent = $pending['intent'];
+            $now = $fixtures['now']->copy()->addDays(2);
+
+            DB::table('payment_intents')->where('id', $intent->id)->update([
+                'status' => PaymentIntent::STATUS_CAPTURED,
+                'captured_amount' => '25000.00',
+                'captured_at' => $now,
+                'version' => DB::raw('version + 1'),
+                'updated_at' => $now,
+            ]);
+
+            Carbon::setTestNow($now);
+            $expiredLink = app(PaymentLinkService::class)->lazyExpire($link->fresh());
+            expect($expiredLink->status)->toBe(PaymentLink::STATUS_EXPIRED);
+
+            $superseding = PaymentLink::query()->create([
+                'outlet_id' => $link->outlet_id,
+                'order_id' => $link->order_id,
+                'token_hash' => hash('sha256', Str::random(64)),
+                'status' => PaymentLink::STATUS_ACTIVE,
+                'amount' => $link->amount,
+                'allowed_channels' => $link->allowed_channels,
+                'fulfillment_mode' => $link->fulfillment_mode,
+                'expires_at' => $now->copy()->addHour(),
+                'created_by' => $fixtures['admin']->id,
+            ]);
+            $fixtures['now'] = $now;
+
+            $results = remoteRaceRunTogether(
+                $fixtures,
+                'payment_links',
+                ['id' => $link->id],
+                [
+                    [
+                        'action' => 'remote_settle_captured',
+                        'intent_id' => $intent->id,
+                    ],
+                    [
+                        'action' => 'remote_reissue_link',
+                        'link_id' => $link->id,
+                        'actor_id' => $fixtures['admin']->id,
+                    ],
+                ],
+            );
+
+            [$settlement, $reissue] = $results;
+            $freshIntent = $intent->fresh();
+            $freshOrder = Order::query()->findOrFail($link->order_id);
+
+            expect($settlement['status'])->toBe(200)
+                ->and($settlement['outcome'])->toBe('captured_unsettled')
+                ->and($reissue['status'])->toBe(409)
+                ->and($reissue['code'])->toBe('payment_link_has_captured_intent')
+                ->and($freshIntent->status)->toBe(PaymentIntent::STATUS_CAPTURED_UNSETTLED)
+                ->and($freshOrder->status)->toBe(Order::STATUS_AWAITING_REMOTE_PAYMENT)
+                ->and($superseding->fresh()->status)->toBe(PaymentLink::STATUS_ACTIVE)
+                ->and(OrderPayment::query()->where('order_id', $link->order_id)->count())->toBe(0)
+                ->and(StockMovement::query()->where('raw_material_id', $fixtures['material']->id)->where('movement_type', 'SALE_OUT')->count())->toBe(0)
+                ->and(PaymentChannelEvent::query()
+                    ->where('payment_intent_id', $intent->id)
+                    ->where('event_type', 'late_settlement_captured')
+                    ->count())->toBe(1);
+        } finally {
+            remoteRaceCleanup($fixtures);
+        }
+    });
+
+    it('e) pending_review racing link cancel, reissue and expire sweep stays intact and active', function () {
+        $fixtures = remoteRaceFixtures();
+
+        try {
+            $pending = remoteRaceCreatePendingIntent($fixtures);
+            $link = $pending['link'];
+            $intent = $pending['intent'];
+            $now = $fixtures['now']->copy()->addDays(2);
+
+            DB::table('payment_intents')->where('id', $intent->id)->update([
+                'status' => PaymentIntent::STATUS_PENDING_REVIEW,
+                'fraud_status' => 'challenge',
+                'version' => DB::raw('version + 1'),
+                'updated_at' => $fixtures['now'],
+            ]);
+            $fixtures['now'] = $now;
+
+            $results = remoteRaceRunTogether(
+                $fixtures,
+                'payment_links',
+                ['id' => $link->id],
+                [
+                    [
+                        'action' => 'remote_cancel_link',
+                        'link_id' => $link->id,
+                        'actor_id' => $fixtures['admin']->id,
+                    ],
+                    [
+                        'action' => 'remote_reissue_link',
+                        'link_id' => $link->id,
+                        'actor_id' => $fixtures['admin']->id,
+                    ],
+                    [
+                        'action' => 'remote_expire_links',
+                    ],
+                ],
+            );
+
+            [$cancel, $reissue, $sweep] = $results;
+
+            expect($cancel['status'])->toBe(409)
+                ->and($cancel['code'])->toBe('payment_link_has_pending_review_intent')
+                ->and($reissue['status'])->toBe(409)
+                ->and($reissue['code'])->toBe('payment_link_has_pending_review_intent')
+                ->and($sweep['status'])->toBe(200)
+                ->and($sweep['expired'])->toBe(0)
+                ->and($link->fresh()->status)->toBe(PaymentLink::STATUS_ACTIVE)
+                ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_PENDING_REVIEW);
+        } finally {
+            remoteRaceCleanup($fixtures);
+        }
+    });
 });

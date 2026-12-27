@@ -1,5 +1,6 @@
 <?php
 
+use App\DTOs\Payment\PaymentSettlementOutcome;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\OutletIngredient;
@@ -8,6 +9,7 @@ use App\Models\PaymentChannelEvent;
 use App\Models\PaymentIntent;
 use App\Models\PaymentLink;
 use App\Models\StockMovement;
+use App\Services\Payment\PaymentIntentSettlementService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -363,3 +365,286 @@ it('routes VA refunds to manual bank transfer and e-wallet/card refunds through 
         ->assertJsonPath('data.channel_provider', 'gopay');
     $this->flushHeaders();
 });
+
+it('protects pending_review card challenges from link expiry, cancel, reissue and public cancel', function () {
+    $created = ($this->createRemoteLink)();
+    $this->flushHeaders();
+    $created->assertCreated();
+    $token = (string) $created->json('data.token');
+    $linkId = (int) $created->json('data.id');
+
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson('/api/v1/public/pay/'.$token.'/intents', ['channel' => 'card_3ds'])
+        ->assertCreated();
+    $this->flushHeaders();
+    $intent = PaymentIntent::query()->where('payment_link_id', $linkId)->firstOrFail();
+    $link = PaymentLink::query()->findOrFail($linkId);
+
+    remoteLinkWebhook($this, [
+        'event_id' => 'evt-pending-review-guard-1',
+        'event_type' => 'payment.capture_review',
+        'order_id' => $intent->merchant_order_id,
+        'transaction_id' => $intent->external_payment_id ?? 'SBX-CARD-GUARD',
+        'gross_amount' => '25000.00',
+        'fraud_status' => 'challenge',
+        'masked_card' => '481111-1114',
+    ])->assertOk();
+
+    expect($intent->fresh()->status)->toBe(PaymentIntent::STATUS_PENDING_REVIEW);
+
+    Carbon::setTestNow(now()->addDays(2));
+
+    // Public read and scheduler sweep must leave link active + pending_review intact.
+    $this->getJson('/api/v1/public/pay/'.$token)
+        ->assertOk()
+        ->assertJsonPath('data.status', PaymentLink::STATUS_ACTIVE)
+        ->assertJsonPath('data.active_intent.status', PaymentIntent::STATUS_PENDING_REVIEW);
+    Artisan::call('payment:reconcile-remote');
+
+    expect($link->fresh()->status)->toBe(PaymentLink::STATUS_ACTIVE)
+        ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_PENDING_REVIEW);
+
+    Sanctum::actingAs($this->admin);
+    $this->postJson('/api/v1/backoffice/payment-links/'.$linkId.'/cancel', ['reason' => 'Guard test'])
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'payment_link_has_pending_review_intent');
+    $this->postJson('/api/v1/backoffice/payment-links/'.$linkId.'/reissue', ['ttl_minutes' => 60])
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'payment_link_has_pending_review_intent');
+    $this->flushHeaders();
+
+    $this->postJson('/api/v1/public/pay/'.$token.'/intents/'.$intent->uuid.'/cancel')
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'payment_intent_pending_review');
+
+    expect($link->fresh()->status)->toBe(PaymentLink::STATUS_ACTIVE)
+        ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_PENDING_REVIEW);
+
+    // Provider accept still completes the unchanged active link.
+    remoteLinkWebhook($this, [
+        'event_id' => 'evt-pending-review-guard-accept',
+        'event_type' => 'payment.captured',
+        'order_id' => $intent->merchant_order_id,
+        'transaction_id' => $intent->external_payment_id ?? 'SBX-CARD-GUARD',
+        'gross_amount' => '25000.00',
+        'fraud_status' => 'accept',
+        'masked_card' => '481111-1114',
+    ])->assertOk();
+
+    expect($intent->fresh()->status)->toBe(PaymentIntent::STATUS_SETTLED)
+        ->and($link->fresh()->status)->toBe(PaymentLink::STATUS_PAID)
+        ->and(Order::query()->findOrFail($link->order_id)->status)->toBe(Order::STATUS_COMPLETED);
+});
+
+it('adds no-store, noindex and no-referrer headers to public pay successes, errors and PCI rejections', function () {
+    $invalid = $this->getJson('/api/v1/public/pay/invalid-token')->assertNotFound();
+    assertPublicPayHeaders($invalid);
+    expect((string) $invalid->headers->get('Cache-Control'))->toContain('no-store');
+
+    $rejected = $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson('/api/v1/public/pay/invalid-token/intents', [
+            'channel' => 'card_3ds',
+            'items' => [['CARD_NUMBER' => '4111111111111111']],
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'raw_card_data_forbidden');
+    assertPublicPayHeaders($rejected);
+
+    $created = ($this->createRemoteLink)();
+    $this->flushHeaders();
+    $created->assertCreated();
+    $token = (string) $created->json('data.token');
+
+    $ok = $this->getJson('/api/v1/public/pay/'.$token)->assertOk();
+    assertPublicPayHeaders($ok);
+});
+
+it('rejects raw card fields recursively and case-insensitively before token lookup without echoing values', function () {
+    $pan = '4111111111111111';
+
+    $direct = $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson('/api/v1/public/pay/invalid-token/intents', [
+            'channel' => 'card_3ds',
+            'pan' => $pan,
+            'cvv' => '123',
+            'expiry' => '12/30',
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'raw_card_data_forbidden')
+        ->assertJsonPath('message', 'Data kartu tidak boleh dikirim ke server.');
+    expect((string) $direct->getContent())->not->toContain($pan)->not->toContain('123');
+
+    $nested = $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson('/api/v1/public/pay/invalid-token/intents', [
+            'channel' => 'card_3ds',
+            'items' => [['CARD_NUMBER' => $pan]],
+        ])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'raw_card_data_forbidden');
+    expect((string) $nested->getContent())->not->toContain($pan);
+
+    $query = $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson('/api/v1/public/pay/invalid-token/intents?cvv=123', ['channel' => 'card_3ds'])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'raw_card_data_forbidden');
+    expect((string) $query->getContent())->not->toContain('123');
+});
+
+it('never exposes internal ids in public link and intent responses after settlement', function () {
+    $created = ($this->createRemoteLink)();
+    $this->flushHeaders();
+    $created->assertCreated();
+    $token = (string) $created->json('data.token');
+    $linkId = (int) $created->json('data.id');
+
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson('/api/v1/public/pay/'.$token.'/intents', ['channel' => 'ewallet', 'provider' => 'gopay'])
+        ->assertCreated();
+    $this->flushHeaders();
+    $intent = PaymentIntent::query()->where('payment_link_id', $linkId)->firstOrFail();
+
+    remoteLinkWebhook($this, [
+        'event_id' => 'evt-no-internal-id-1',
+        'event_type' => 'payment.captured',
+        'order_id' => $intent->merchant_order_id,
+        'transaction_id' => $intent->external_payment_id,
+        'gross_amount' => '25000.00',
+    ])->assertOk();
+
+    $responses = [
+        $this->getJson('/api/v1/public/pay/'.$token)->assertOk(),
+        $this->getJson('/api/v1/public/pay/'.$token.'/intents/'.$intent->uuid)->assertOk()->assertJsonMissingPath('data.settled_order_id'),
+        $this->getJson('/api/v1/public/pay/'.$token.'/intents/'.$intent->uuid.'/status')->assertOk()->assertJsonMissingPath('data.settled_order_id'),
+    ];
+
+    foreach ($responses as $response) {
+        $keys = recursiveResponseKeys($response->json('data'));
+        foreach (['order_id', 'settled_order_id', 'outlet_id', 'payment_link_id', 'created_by', 'token_hash', 'created_by_user_id', 'cashier_shift_id'] as $forbidden) {
+            expect($keys)->not->toContain($forbidden);
+        }
+    }
+});
+
+it('filters disabled channel flags from public allowed_channels without mutating stored link channels', function () {
+    $created = ($this->createRemoteLink)(['allowed_channels' => ['va', 'ewallet']]);
+    $this->flushHeaders();
+    $created->assertCreated();
+    $token = (string) $created->json('data.token');
+    $linkId = (int) $created->json('data.id');
+
+    config()->set('payments.channels.ewallet_enabled', false);
+
+    $this->getJson('/api/v1/public/pay/'.$token)
+        ->assertOk()
+        ->assertJsonPath('data.allowed_channels', ['va'])
+        ->assertJsonPath('data.channels.0.method', 'va');
+
+    expect(PaymentLink::query()->findOrFail($linkId)->allowed_channels)->toContain('ewallet');
+
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson('/api/v1/public/pay/'.$token.'/intents', ['channel' => 'ewallet', 'provider' => 'gopay'])
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'channel_disabled');
+
+    config()->set('payments.channels.ewallet_enabled', true);
+
+    $this->getJson('/api/v1/public/pay/'.$token)
+        ->assertOk()
+        ->assertJsonPath('data.allowed_channels', ['va', 'ewallet']);
+});
+
+it('rejects reissue for captured or unsettled intents and converts delayed superseded settlement to captured_unsettled', function () {
+    $created = ($this->createRemoteLink)();
+    $this->flushHeaders();
+    $created->assertCreated();
+    $token = (string) $created->json('data.token');
+    $linkId = (int) $created->json('data.id');
+
+    $this->withHeader('Idempotency-Key', (string) Str::uuid())
+        ->postJson('/api/v1/public/pay/'.$token.'/intents', ['channel' => 'va', 'provider' => 'bca'])
+        ->assertCreated();
+    $this->flushHeaders();
+
+    $intent = PaymentIntent::query()->where('payment_link_id', $linkId)->firstOrFail();
+    $link = PaymentLink::query()->findOrFail($linkId);
+
+    DB::table('payment_intents')->where('id', $intent->id)->update([
+        'status' => PaymentIntent::STATUS_CAPTURED,
+        'captured_amount' => '25000.00',
+        'captured_at' => now(),
+        'version' => DB::raw('version + 1'),
+        'updated_at' => now(),
+    ]);
+
+    Carbon::setTestNow(now()->addDays(2));
+
+    Sanctum::actingAs($this->admin);
+    $this->postJson('/api/v1/backoffice/payment-links/'.$linkId.'/reissue', ['ttl_minutes' => 60])
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'payment_link_has_captured_intent');
+
+    $this->getJson('/api/v1/public/pay/'.$token)
+        ->assertOk()
+        ->assertJsonPath('data.status', PaymentLink::STATUS_EXPIRED);
+
+    $superseding = PaymentLink::query()->create([
+        'outlet_id' => $link->outlet_id,
+        'order_id' => $link->order_id,
+        'token_hash' => hash('sha256', Str::random(64)),
+        'status' => PaymentLink::STATUS_ACTIVE,
+        'amount' => $link->amount,
+        'allowed_channels' => $link->allowed_channels,
+        'fulfillment_mode' => $link->fulfillment_mode,
+        'expires_at' => now()->addHour(),
+        'created_by' => $this->admin->id,
+    ]);
+
+    $outcome = app(PaymentIntentSettlementService::class)->settleCapturedIntent((int) $intent->id);
+
+    expect($outcome->outcome)->toBe(PaymentSettlementOutcome::OUTCOME_UNSETTLED)
+        ->and($intent->fresh()->status)->toBe(PaymentIntent::STATUS_CAPTURED_UNSETTLED)
+        ->and($intent->fresh()->unsettled_reason)->toBe('payment_link_expired')
+        ->and(Order::query()->findOrFail($link->order_id)->status)->toBe(Order::STATUS_AWAITING_REMOTE_PAYMENT)
+        ->and(OrderPayment::query()->where('order_id', $link->order_id)->count())->toBe(0)
+        ->and(StockMovement::query()->where('reference_id', 'order:'.$link->order_id)->count())->toBe(0)
+        ->and(PaymentChannelEvent::query()
+            ->where('payment_intent_id', $intent->id)
+            ->where('event_type', 'late_settlement_captured')
+            ->count())->toBe(1)
+        ->and($superseding->fresh()->status)->toBe(PaymentLink::STATUS_ACTIVE);
+
+    $this->postJson('/api/v1/backoffice/payment-links/'.$linkId.'/reissue', ['ttl_minutes' => 60])
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'payment_link_has_captured_intent');
+});
+
+function assertPublicPayHeaders(TestResponse $response): void
+{
+    expect((string) $response->headers->get('Cache-Control'))->toContain('no-store');
+    $response->assertHeader('Pragma', 'no-cache');
+    $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    $response->assertHeader('Referrer-Policy', 'no-referrer');
+}
+
+/**
+ * @return list<string>
+ */
+function recursiveResponseKeys(mixed $value): array
+{
+    if (! is_array($value)) {
+        return [];
+    }
+
+    $keys = [];
+
+    foreach ($value as $key => $item) {
+        if (is_string($key)) {
+            $keys[] = $key;
+        }
+        if (is_array($item)) {
+            $keys = [...$keys, ...recursiveResponseKeys($item)];
+        }
+    }
+
+    return array_values(array_unique($keys));
+}

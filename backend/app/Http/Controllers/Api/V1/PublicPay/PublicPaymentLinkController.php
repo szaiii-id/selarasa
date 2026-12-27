@@ -37,6 +37,7 @@ class PublicPaymentLinkController extends Controller
             'data' => new PublicPaymentLinkResource(
                 $link,
                 $this->links->availableChannelsForLink($link),
+                $this->links->visibleAllowedChannels($link),
                 $activeIntent,
             ),
         ]);

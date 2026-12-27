@@ -241,7 +241,11 @@ final class RemotePaymentIntentService
             return $intent;
         }
 
-        if (! in_array($intent->status, [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW], true)) {
+        if ($intent->status === PaymentIntent::STATUS_PENDING_REVIEW) {
+            throw PaymentIntentConflictException::pendingReviewLocked();
+        }
+
+        if ($intent->status !== PaymentIntent::STATUS_PENDING) {
             throw PaymentIntentConflictException::invalidIntentState();
         }
 
@@ -532,17 +536,17 @@ final class RemotePaymentIntentService
 
     private function expireIfDue(PaymentIntent $intent): PaymentIntent
     {
-        if (! in_array($intent->status, [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW], true)) {
+        if ($intent->status === PaymentIntent::STATUS_PENDING_REVIEW) {
+            return $intent;
+        }
+
+        if ($intent->status !== PaymentIntent::STATUS_PENDING) {
             return $intent;
         }
 
         $effective = $intent->provider_expires_at !== null && $intent->provider_expires_at->lessThan($intent->expires_at)
             ? $intent->provider_expires_at
             : $intent->expires_at;
-
-        if ($intent->status === PaymentIntent::STATUS_PENDING && $intent->provider_expires_at === null) {
-            $effective = $intent->expires_at;
-        }
 
         if ($effective->isFuture()) {
             return $intent;
@@ -551,8 +555,7 @@ final class RemotePaymentIntentService
         return DB::transaction(function () use ($intent): PaymentIntent {
             $locked = PaymentIntent::query()->whereKey($intent->id)->lockForUpdate()->first();
 
-            if (! $locked instanceof PaymentIntent
-                || ! in_array($locked->status, [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW], true)) {
+            if (! $locked instanceof PaymentIntent || $locked->status !== PaymentIntent::STATUS_PENDING) {
                 return $locked ?? $intent;
             }
 

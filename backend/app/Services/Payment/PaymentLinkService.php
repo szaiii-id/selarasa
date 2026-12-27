@@ -168,6 +168,14 @@ final class PaymentLinkService
                 throw PaymentChannelException::linkNotFound();
             }
 
+            if ($this->findPendingReviewIntent($existing) !== null) {
+                throw PaymentChannelException::linkHasPendingReviewIntent();
+            }
+
+            if ($this->findCapturedSettlementIntent($existing) !== null) {
+                throw PaymentChannelException::linkHasCapturedIntent();
+            }
+
             if ($existing->status === PaymentLink::STATUS_ACTIVE) {
                 if ($existing->expires_at->isFuture()) {
                     throw PaymentChannelException::activeLinkExists();
@@ -178,7 +186,7 @@ final class PaymentLinkService
 
                 PaymentIntent::query()
                     ->where('payment_link_id', $existing->id)
-                    ->whereIn('status', [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW])
+                    ->where('status', PaymentIntent::STATUS_PENDING)
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get()
@@ -266,6 +274,10 @@ final class PaymentLinkService
                 throw PaymentChannelException::linkNotFound();
             }
 
+            if ($this->findPendingReviewIntent($link) !== null) {
+                throw PaymentChannelException::linkHasPendingReviewIntent();
+            }
+
             if ($link->status === PaymentLink::STATUS_CANCELLED) {
                 return $link;
             }
@@ -280,7 +292,7 @@ final class PaymentLinkService
 
                 PaymentIntent::query()
                     ->where('payment_link_id', $link->id)
-                    ->whereIn('status', [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW])
+                    ->where('status', PaymentIntent::STATUS_PENDING)
                     ->orderBy('id')
                     ->lockForUpdate()
                     ->get()
@@ -310,7 +322,7 @@ final class PaymentLinkService
 
             PaymentIntent::query()
                 ->where('payment_link_id', $link->id)
-                ->whereIn('status', [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW])
+                ->where('status', PaymentIntent::STATUS_PENDING)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
@@ -364,21 +376,31 @@ final class PaymentLinkService
                 return $locked ?? $link;
             }
 
-            $locked->status = PaymentLink::STATUS_EXPIRED;
-            $locked->save();
-
-            PaymentIntent::query()
-                ->where('payment_link_id', $locked->id)
+            $activeIntents = PaymentIntent::query()
+                ->where(function ($query) use ($locked): void {
+                    $query->where('payment_link_id', $locked->id)
+                        ->orWhere('order_id', $locked->order_id);
+                })
                 ->whereIn('status', [PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW])
                 ->orderBy('id')
                 ->lockForUpdate()
-                ->get()
-                ->each(function (PaymentIntent $intent): void {
-                    $intent->status = PaymentIntent::STATUS_EXPIRED;
-                    $intent->failure_reason = 'link_expired';
-                    $intent->version = (int) $intent->version + 1;
-                    $intent->save();
-                });
+                ->get();
+
+            if ($activeIntents->contains(
+                static fn (PaymentIntent $intent): bool => $intent->status === PaymentIntent::STATUS_PENDING_REVIEW,
+            )) {
+                return $locked;
+            }
+
+            $locked->status = PaymentLink::STATUS_EXPIRED;
+            $locked->save();
+
+            foreach ($activeIntents as $intent) {
+                $intent->status = PaymentIntent::STATUS_EXPIRED;
+                $intent->failure_reason = 'link_expired';
+                $intent->version = (int) $intent->version + 1;
+                $intent->save();
+            }
 
             $this->recordEvent($locked, 'link_expired', [
                 'expired_at' => $locked->expires_at->toIso8601String(),
@@ -488,6 +510,27 @@ final class PaymentLinkService
         return $available;
     }
 
+    /**
+     * Channel codes currently allowed for a link and enabled by feature flags.
+     *
+     * @return list<string>
+     */
+    public function visibleAllowedChannels(PaymentLink $link): array
+    {
+        $catalog = $this->channelCatalog();
+        $visible = [];
+
+        foreach ($this->normalizeStoredChannels($link->allowed_channels, false) as $channel) {
+            $entry = $catalog[$channel] ?? null;
+
+            if (is_array($entry) && (bool) $entry['enabled']) {
+                $visible[] = $channel;
+            }
+        }
+
+        return $visible;
+    }
+
     public function assertChannelAvailable(PaymentLink $link, string $channel, ?string $provider): ?string
     {
         $channel = strtolower(trim($channel));
@@ -553,6 +596,32 @@ final class PaymentLinkService
             'actor_id' => $actorId,
             'payload' => $payload,
         ]);
+    }
+
+    private function findPendingReviewIntent(PaymentLink $link): ?PaymentIntent
+    {
+        return PaymentIntent::query()
+            ->where(function ($query) use ($link): void {
+                $query->where('payment_link_id', $link->id)
+                    ->orWhere('order_id', $link->order_id);
+            })
+            ->where('status', PaymentIntent::STATUS_PENDING_REVIEW)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->first();
+    }
+
+    private function findCapturedSettlementIntent(PaymentLink $link): ?PaymentIntent
+    {
+        return PaymentIntent::query()
+            ->where(function ($query) use ($link): void {
+                $query->where('payment_link_id', $link->id)
+                    ->orWhere('order_id', $link->order_id);
+            })
+            ->whereIn('status', [PaymentIntent::STATUS_CAPTURED, PaymentIntent::STATUS_CAPTURED_UNSETTLED])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->first();
     }
 
     private function replay(Order $existingOrder, string $fingerprint): array

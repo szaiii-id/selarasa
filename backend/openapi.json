@@ -47208,6 +47208,55 @@
                     "idempotency_key": {
                         "type": "string",
                         "format": "uuid"
+                    },
+                    "pan": {
+                        "type": "string",
+                        "description": "PCI SAQ-A contract: raw cardholder data fields are forbidden."
+                    },
+                    "card_number": {
+                        "type": "string"
+                    },
+                    "cardnumber": {
+                        "type": "string"
+                    },
+                    "cvv": {
+                        "type": "string"
+                    },
+                    "cvv2": {
+                        "type": "string"
+                    },
+                    "cvc": {
+                        "type": "string"
+                    },
+                    "security_code": {
+                        "type": "string"
+                    },
+                    "expiry": {
+                        "type": "string"
+                    },
+                    "expiry_date": {
+                        "type": "string"
+                    },
+                    "expiry_month": {
+                        "type": "string"
+                    },
+                    "expiry_year": {
+                        "type": "string"
+                    },
+                    "exp_month": {
+                        "type": "string"
+                    },
+                    "exp_year": {
+                        "type": "string"
+                    },
+                    "card_exp": {
+                        "type": "string"
+                    },
+                    "track_data": {
+                        "type": "string"
+                    },
+                    "pin_block": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -53912,12 +53961,6 @@
                             "null"
                         ]
                     },
-                    "settled_order_id": {
-                        "type": [
-                            "integer",
-                            "null"
-                        ]
-                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -53948,7 +53991,6 @@
                     "card_type",
                     "card_bank",
                     "approval_code",
-                    "settled_order_id",
                     "created_at",
                     "updated_at"
                 ],
@@ -54154,12 +54196,6 @@
                                     "null"
                                 ]
                             },
-                            "settled_order_id": {
-                                "type": [
-                                    "integer",
-                                    "null"
-                                ]
-                            },
                             "created_at": {
                                 "type": [
                                     "string",
@@ -54190,7 +54226,6 @@
                             "card_type",
                             "card_bank",
                             "approval_code",
-                            "settled_order_id",
                             "created_at",
                             "updated_at"
                         ]

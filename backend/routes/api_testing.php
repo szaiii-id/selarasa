@@ -79,6 +79,8 @@ use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
 use App\Http\Controllers\Api\V1\PublicPay\PublicPaymentLinkController;
 use App\Http\Controllers\Api\V1\Webhook\WebhookController;
+use App\Http\Middleware\PublicPaySecurityHeaders;
+use App\Http\Middleware\RejectCardDataFields;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -112,6 +114,7 @@ Route::prefix('v1')->group(function () {
     */
     Route::prefix('public/pay')
         ->name('test.v1.public.pay.')
+        ->middleware([PublicPaySecurityHeaders::class, RejectCardDataFields::class])
         ->group(function () {
             Route::get('/{token}', [PublicPaymentLinkController::class, 'show'])
                 ->name('show');

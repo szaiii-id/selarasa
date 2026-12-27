@@ -39,6 +39,23 @@ class InitiatePublicPaymentIntentRequest extends FormRequest
             'channel' => ['required', 'string', 'in:va,ewallet,card_3ds,card,e_wallet'],
             'provider' => ['nullable', 'string', 'max:40'],
             'idempotency_key' => ['required', 'uuid'],
+            // PCI SAQ-A contract: raw cardholder data fields are forbidden.
+            'pan' => ['prohibited'],
+            'card_number' => ['prohibited'],
+            'cardnumber' => ['prohibited'],
+            'cvv' => ['prohibited'],
+            'cvv2' => ['prohibited'],
+            'cvc' => ['prohibited'],
+            'security_code' => ['prohibited'],
+            'expiry' => ['prohibited'],
+            'expiry_date' => ['prohibited'],
+            'expiry_month' => ['prohibited'],
+            'expiry_year' => ['prohibited'],
+            'exp_month' => ['prohibited'],
+            'exp_year' => ['prohibited'],
+            'card_exp' => ['prohibited'],
+            'track_data' => ['prohibited'],
+            'pin_block' => ['prohibited'],
         ];
     }
 

@@ -440,7 +440,6 @@ export interface PublicPaymentIntent {
   card_type: string | null;
   card_bank: string | null;
   approval_code: string | null;
-  settled_order_id: number | null;
   created_at: string | null;
   updated_at: string | null;
 }
