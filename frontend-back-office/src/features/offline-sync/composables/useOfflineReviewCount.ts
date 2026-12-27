@@ -7,9 +7,19 @@ interface UseOfflineReviewCountOptions {
   immediate?: boolean;
 }
 
+interface CachedReviewCount {
+  count: number;
+  cachedAt: number;
+}
+
+const CACHE_KEY_PREFIX = 'selarasa.offline-review-count.';
+
 /**
  * Small polling composable for the sidebar badge: counts open needs_review
  * issues for the active outlet without touching the review table state.
+ *
+ * The latest count is cached per tab so a page refresh does not spend the
+ * shared API rate-limit budget on duplicate badge reads.
  */
 export function useOfflineReviewCount(options: UseOfflineReviewCountOptions = {}) {
   const { pollInterval = 60_000, immediate = true } = options;
@@ -17,11 +27,61 @@ export function useOfflineReviewCount(options: UseOfflineReviewCountOptions = {}
 
   const count = ref(0);
   const isRefreshing = ref(false);
-  let intervalId: ReturnType<typeof setInterval> | null = null;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
   let started = false;
 
-  const refresh = async (): Promise<void> => {
+  const cacheKey = (): string =>
+    `${CACHE_KEY_PREFIX}${activeOutletStore.activeOutletId ?? 'all'}`;
+
+  const readCache = (): CachedReviewCount | null => {
+    if (typeof sessionStorage === 'undefined') return null;
+
+    try {
+      const raw = sessionStorage.getItem(cacheKey());
+      if (raw === null) return null;
+      const parsed = JSON.parse(raw) as Partial<CachedReviewCount>;
+      if (typeof parsed.count !== 'number' || typeof parsed.cachedAt !== 'number') return null;
+
+      return { count: parsed.count, cachedAt: parsed.cachedAt };
+    } catch {
+      return null;
+    }
+  };
+
+  const writeCache = (value: number): void => {
+    if (typeof sessionStorage === 'undefined') return;
+
+    try {
+      sessionStorage.setItem(
+        cacheKey(),
+        JSON.stringify({ count: value, cachedAt: Date.now() } satisfies CachedReviewCount),
+      );
+    } catch {
+      // Storage may be unavailable in private mode.
+    }
+  };
+
+  const clearCache = (): void => {
+    if (typeof sessionStorage === 'undefined') return;
+
+    try {
+      sessionStorage.removeItem(cacheKey());
+    } catch {
+      // Storage may be unavailable in private mode.
+    }
+  };
+
+  const refresh = async (force = false): Promise<void> => {
     if (isRefreshing.value) return;
+
+    if (!force) {
+      const cached = readCache();
+      if (cached !== null && Date.now() - cached.cachedAt < pollInterval) {
+        count.value = cached.count;
+        return;
+      }
+    }
+
     isRefreshing.value = true;
 
     try {
@@ -32,6 +92,7 @@ export function useOfflineReviewCount(options: UseOfflineReviewCountOptions = {}
         severity: 'needs_review',
       });
       count.value = Number(response.data.meta?.open_needs_review ?? 0);
+      writeCache(count.value);
     } catch {
       // Badge is best-effort and must not break navigation.
     } finally {
@@ -39,36 +100,56 @@ export function useOfflineReviewCount(options: UseOfflineReviewCountOptions = {}
     }
   };
 
+  const clearTimer = (): void => {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+
+  const schedule = (delay: number): void => {
+    clearTimer();
+    timerId = setTimeout(async () => {
+      timerId = null;
+      await refresh(true);
+      if (started) schedule(pollInterval);
+    }, Math.max(0, delay));
+  };
+
   const startPolling = (): void => {
-    if (intervalId !== null) return;
-    void refresh();
-    intervalId = setInterval(() => {
-      void refresh();
-    }, pollInterval);
+    if (started) return;
+    started = true;
+
+    const cached = readCache();
+    if (cached !== null && Date.now() - cached.cachedAt < pollInterval) {
+      count.value = cached.count;
+      schedule(pollInterval - (Date.now() - cached.cachedAt));
+      return;
+    }
+
+    void refresh(true).finally(() => {
+      if (started) schedule(pollInterval);
+    });
   };
 
   const stopPolling = (): void => {
-    if (intervalId === null) return;
-    clearInterval(intervalId);
-    intervalId = null;
+    started = false;
+    clearTimer();
   };
 
   watch(
     () => activeOutletStore.activeOutletId,
     () => {
-      if (started) void refresh();
+      clearCache();
+      if (started) void refresh(true);
     },
   );
 
   onMounted(() => {
-    if (immediate) {
-      started = true;
-      startPolling();
-    }
+    if (immediate) startPolling();
   });
 
   onUnmounted(() => {
-    started = false;
     stopPolling();
   });
 
