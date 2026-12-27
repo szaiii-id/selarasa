@@ -21,6 +21,7 @@ use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Server;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Redis\Factory as RedisFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -58,6 +59,10 @@ class AppServiceProvider extends ServiceProvider
          * never shared across requests like a singleton would be.
          */
         $this->app->scoped(OutletContext::class);
+
+        // Ops:health checks injected Redis connections directly so tests can
+        // swap the factory while production uses Laravel's RedisManager.
+        $this->app->alias('redis', RedisFactory::class);
     }
 
     /**

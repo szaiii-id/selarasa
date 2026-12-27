@@ -264,6 +264,8 @@ describe('POS payment intent creation', function () {
             'server_key' => 'SB-Mid-server-INTEGRATION',
             'client_key' => 'SB-Mid-client-INTEGRATION',
             'acquirer' => null,
+            // Non-production fixture: this scenario signs with the server key.
+            'allow_server_key_signature_fallback' => true,
         ]);
         OutletPaymentSetting::query()->where('outlet_id', $this->outlet->id)->update([
             'gateway_provider' => 'midtrans',

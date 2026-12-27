@@ -9,13 +9,13 @@ Repository sudah menyertakan target produksi dan CI build image:
 | Bagian | Kondisi aktual |
 |---|---|
 | `frontend-pos/dockerfile`, `frontend-back-office/dockerfile` | Multi-stage `node:24-alpine`: `dev` (Vite dev server untuk compose lokal), `build` (`npm ci` + `npm run build`), `prod` (default, `nginx:alpine` menyajikan `dist/` + SPA fallback). |
-| `backend/dockerfile` | Image `dunglas/frankenphp:php8.4` + ekstensi PHP; `COMPOSER_FLAGS` dapat diisi `--no-dev` untuk produksi; `HEALTHCHECK` ke `/up`. |
-| `backend/docker/entrypoint.sh` | Production: `config:cache`, `migrate --force`, lalu `frankenphp run`. Seeding hanya jika `RUN_SEEDERS=true` (jangan di produksi). |
+| `backend/dockerfile` | Image `dunglas/frankenphp:php8.4` + `pcntl`/`phpredis` (base sudah menyertakan `posix`); `COMPOSER_FLAGS` dapat diisi `--no-dev` untuk produksi; `HEALTHCHECK` ke `/up`; satu image dipakai ulang untuk app/worker/scheduler. |
+| `backend/docker/entrypoint.sh` | `config:cache` di produksi, `migrate --force` default hanya untuk peran app (worker/scheduler tidak race migrasi), seeding hanya jika `RUN_SEEDERS=true`, lalu `exec docker-php-entrypoint "$@"` sebagai PID 1 untuk graceful `SIGTERM`. |
 | `.github/workflows/docker-build.yml` | Build 3 image produksi pada PR/push `main`; **belum push ke registry**. |
-| `docker-compose.yml` | Lingkungan pengembangan lokal: backend `:8000`, backend_test `:8001`, POS `:5173`, Back Office `:5174`, Postgres `:5432`, PgBouncer `:6432`, Redis `:6379`. Bukan topologi produksi. |
+| `docker-compose.yml` | Lingkungan pengembangan lokal: `backend` app `:8000`, `worker` (`queue:work redis`), `scheduler` (`schedule:work`), `backend_test` `:8001`, POS `:5173`, Back Office `:5174`, Postgres `:5432`, PgBouncer `:6432`, Redis `:6379`. Bukan topologi produksi. |
 | Rollback | Runbook ada di dokumen ini; image belum diberi tag rilis/registry. |
 
-Health endpoint: `GET /up` (Laravel health).
+Health endpoint: `GET /up` (Laravel liveness) dan `GET /api/v1/backoffice/ops/health` (admin-only, zero-secret; `200` healthy / `503` degraded/fail).
 
 ## 2. Build Image Produksi
 
@@ -56,19 +56,24 @@ Konfigurasi berasal dari environment, bukan dari image. Lihat `backend/.env.exam
 - `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
 - `SESSION_SECURE_COOKIE=true`, `SANCTUM_STATEFUL_DOMAINS`, `FRONTEND_POS_URL`, `FRONTEND_BCK_URL`
   - `SANCTUM_STATEFUL_DOMAINS` harus memuat origin SPA POS dan Back Office (development: `localhost:5173`, `localhost:5174`; produksi: domain masing-masing).
-- `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`
-- **`CACHE_STORE=redis` wajib** untuk produksi: dipakai rate limiter, cache, dan koordinasi `onOneServer()` scheduler antar-replica/container. Jangan gunakan `file`/`array` untuk produksi.
+- `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_CLIENT=phpredis`
+  - Isolasi DB wajib: `REDIS_DB=0` (default), `REDIS_CACHE_DB=1` (cache/rate limiter/lock), `REDIS_QUEUE_DB=2` (`REDIS_QUEUE_CONNECTION=queue`, `HORIZON_PREFIX=selarasa_horizon:`), `REDIS_SESSION_DB=3` (`SESSION_CONNECTION=session`). `REDIS_PREFIX`/`REDIS_CACHE_PREFIX`/`REDIS_QUEUE_PREFIX`/`REDIS_SESSION_PREFIX` dapat di-set untuk namespace tambahan.
+  - **`CACHE_STORE=redis` dan `QUEUE_CONNECTION=redis` wajib** untuk produksi: cache/rate limiter/`onOneServer()` scheduler tidak boleh berbagi DB dengan antrean, dan `ops:health` gagal bila cache/queue bukan Redis atau DB cache == queue. Jangan gunakan `file`/`array` untuk produksi.
+  - Instance/VPS Redis wajib **`maxmemory-policy noeviction`** (atau instance terpisah untuk queue) agar job pembayaran/webhook tidak ter-evict saat RAM penuh.
 - `LOG_CHANNEL=stderr` (atau stack JSON yang dikirim ke log platform) agar log terstruktur dengan `X-Request-Id` dapat dikumpulkan terpusat. Default `.env.example` `LOG_STACK=single` harus diubah di produksi.
 - Payment gateway:
   - `PAYMENT_SANDBOX_DEFAULT_WEBHOOK_PROFILE`, `PAYMENT_SANDBOX_SERVER_KEY`, `PAYMENT_SANDBOX_CLIENT_KEY`, `PAYMENT_SANDBOX_WEBHOOK_SECRET`
   - `PAYMENT_MIDTRANS_DEFAULT_WEBHOOK_PROFILE` (boleh kosong; lihat di bawah)
   - `PAYMENT_MIDTRANS_BASE_URL`, `PAYMENT_MIDTRANS_IS_PRODUCTION`
   - `PAYMENT_MIDTRANS_SERVER_KEY`, `PAYMENT_MIDTRANS_CLIENT_KEY`
-  - `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY`
+  - `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY` (slot `current`, minimal 32 karakter acak)
+  - `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS` (slot `previous`, opsional, kosong/whitespace = nonaktif)
+  - `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT` (opsional, ISO-8601 UTC eksplisit, mis. `2026-12-31T23:59:59Z`)
   - `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK` (produksi: `false`)
   - `PAYMENT_MIDTRANS_ACQUIRER` (`gopay` default atau `airpay shopee`)
   - `PAYMENT_REFUND_PROCESSING_SLA_HOURS`
-- Sejak perubahan Access Keys Midtrans 28 Oktober 2026, verifikasi signature webhook memakai **Signature Secret Key** (`PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY`) yang dapat berbeda dari Server Key API. Di steady state `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=false`; flag hanya boleh `true` sementara saat rotasi dan pemakaian fallback server-key dicatat `Log::warning`.
+- Sejak perubahan Access Keys Midtrans 28 Oktober 2026, verifikasi signature webhook memakai **Signature Secret Key** (`PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY`) yang dapat berbeda dari Server Key API. Dual-secret menerima `current` lalu `previous` selama `now(UTC) < previous_expires_at`; `previous` dengan timestamp rusak/tanpa timezone atau sudah kedaluwarsa ditolak `401` generik (fail-closed). Di steady state `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=false`; flag hanya boleh `true` sementara saat darurat dan fallback server-key dicatat `Log::warning` tanpa secret.
+- Antrean/scheduler: `REDIS_QUEUE_RETRY_AFTER=90` (> `QUEUE_WORKER_TIMEOUT=60`), `QUEUE_WORKER_QUEUES=webhooks,payments,default`, `QUEUE_WORKER_MAX_TIME=3600`, `QUEUE_WORKER_MEMORY=128`, `OPS_SCHEDULER_HEARTBEAT_MAX_AGE_SECONDS=180`, `OPS_SCHEDULER_HEARTBEAT_TIMEOUT_SECONDS=5`, `OPS_SCHEDULER_HEARTBEAT_URL` (opsional). `HORIZON_*` hanya placeholder Plan A; **Plan B `queue:work` aktif** karena `laravel/horizon` v5 belum mendukung Laravel 13 (`HORIZON_DASHBOARD_ENABLED=false`; tidak ada route `/horizon`).
 - Bila `PAYMENT_MIDTRANS_DEFAULT_WEBHOOK_PROFILE` kosong (default), daftarkan **Payment Notification URL dengan profil eksplisit**:
   `https://<api-host>/api/v1/webhooks/payments/midtrans/{profile}` — misalnya `.../api/v1/webhooks/payments/midtrans/midtrans_default`.
   URL tanpa profil akan gagal `401` dan Midtrans akan retry gagal.
@@ -79,32 +84,46 @@ Konfigurasi berasal dari environment, bukan dari image. Lihat `backend/.env.exam
 `backend/docker/entrypoint.sh`:
 
 1. `APP_ENV=production` → `php artisan config:cache` (non-produksi: clear cache).
-2. `php artisan migrate --force` — skema terbaru sebelum server menerima trafik.
+2. `php artisan migrate --force` — default hanya peran app (HTTP); worker/scheduler memakai image yang sama dengan `RUN_MIGRATIONS=false` otomatis agar tidak balapan migrasi.
 3. Seeding demo hanya bila `RUN_SEEDERS=true` (compose lokal); **jangan aktifkan di produksi**.
-4. `frankenphp run` di `:8000`.
+4. `exec docker-php-entrypoint "$@"`: argumen Compose menjalankan `frankenphp run` (app), `php artisan queue:work redis ...` (worker), atau `php artisan schedule:work` (scheduler); `exec` menjaga PHP sebagai PID 1 sehingga `SIGTERM` memicu graceful shutdown.
 
-Catatan multi-replica:
+Catatan multi-replica & worker:
 
-- Jangan menjalankan `migrate --force` di setiap replica; jalankan sekali sebagai one-off job (`docker run --rm ... php artisan migrate --force`) dan pertahankan migrasi backward-compatible (expand/contract).
-- `QUEUE_CONNECTION=database` disiapkan tetapi belum ada job antrean; belum perlu worker. Saat nanti ada job, jalankan `php artisan queue:work --tries=3` sebagai proses terpisah.
+- Jangan menjalankan `migrate --force` di setiap replica; jalankan sekali sebagai one-off job (`docker run --rm -e RUN_MIGRATIONS=true ... php artisan migrate --force`) dan pertahankan migrasi backward-compatible (expand/contract).
+- Satu image backend dipakai ulang untuk **app**, **worker**, dan **scheduler**. Plan B worker menjalankan `php artisan queue:work redis --queue=webhooks,payments,default --sleep=1 --tries=3 --timeout=60 --max-time=3600 --memory=128` dengan `stop_grace_period: 105s` (> timeout 60s). Saat ini belum ada job aplikasi yang di-dispatch; fondasi Redis+worker siap untuk job async berikutnya.
+- Konfigurasi antrean Redis: `connection=queue` (DB 2), prefix `HORIZON_PREFIX` (`selarasa_horizon:`), `retry_after=90` > timeout 60, `after_commit=true` agar job di dalam transaksi DB tidak dibaca sebelum commit.
+- Worker/scheduler healthcheck Compose memeriksa proses PID 1 (`/proc/1/cmdline` memuat `queue:work`/`schedule:work`). Deploy graceful: `docker compose exec worker php artisan queue:restart` (atau `horizon:terminate` bila Plan A), tunggu job aktif selesai dalam grace period, lalu recreate container dengan image baru.
 - Upload file disimpan di `storage/app`; mount volume persisten.
 - Terminate TLS di reverse proxy/ingress; FrankenPHP mendengarkan HTTP `:8000`.
 
-### Scheduler Payment Gateway (Wajib)
+### Scheduler Payment Gateway, Heartbeat & `ops:health` (Wajib)
 
-Jalankan cron/scheduler sidecar setiap menit:
+Jalankan scheduler sebagai service Compose `scheduler` (`php artisan schedule:work`, `replicas: 1`), atau cron sidecar setiap menit:
 
 ```cron
 * * * * * php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Tiga command pemulihan (`payment:intents:expire`, `payment:intents:retry-settlement`, `payment:refunds:sync`) dijadwalkan `everyMinute()` dengan:
+Tiga command pemulihan (`payment:intents:expire`, `payment:intents:retry-settlement`, `payment:refunds:sync`) dan task heartbeat (`ops:scheduler-heartbeat`, `everyMinute()->withoutOverlapping(2)->onOneServer()`) dijadwalkan dengan:
 
-- `withoutOverlapping(5)` — overlap lock berlaku **5 menit**, bukan default 1440 menit, agar lock tidak mengunci 24 jam bila container mati mendadak;
-- `onOneServer()` — hanya satu replica yang menjalankan tiap command; **mensyaratkan `CACHE_STORE=redis`** yang dipakai bersama seluruh replica (bukan `file`/`array`);
+- `withoutOverlapping(2–5)` — overlap lock pendek agar lock tidak mengunci lama bila container mati mendadak;
+- `onOneServer()` — hanya satu replica yang menjalankan tiap task; **mensyaratkan `CACHE_STORE=redis`** yang dipakai bersama seluruh replica (bukan `file`/`array`);
+- heartbeat menulis `ops:scheduler:last_heartbeat_at` (ISO-8601 UTC, TTL 1 jam) ke cache store Redis dan opsional `GET OPS_SCHEDULER_HEARTBEAT_URL` (timeout 5 detik; error hanya `Log::warning` fail-safe tanpa URL/secret);
 - `onFailure(...)` — kegagalan command dicatat `Log::error` terstruktur (`command`, `context`, `failed_at`) tanpa secret/PII.
 
-Semua HTTP call Midtrans memakai `connectTimeout=5` detik dan `timeout=15` detik, dan pemrosesan per-intent/per-refund memakai transaksi/lock baris; jaga monitoring durasi command bila antrean besar. Verifikasi jadwal dengan `php artisan schedule:list`.
+Operasional zero-secret:
+
+```bash
+# monitoring / container healthcheck (exit 0 untuk ok/degraded, exit 1 untuk fail)
+php artisan ops:health --json
+php artisan ops:health --json --allow-stale-heartbeat   # bootstrap sebelum heartbeat pertama
+
+# endpoint admin-only (tanpa X-Outlet-Id): 200 healthy, 503 degraded/fail
+curl -fsS -b cookies.txt https://<api-host>/api/v1/backoffice/ops/health
+```
+
+`ops:health` memeriksa database, ping `redis_cache`/`redis_queue` + isolasi DB (produksi: cache != queue), heartbeat scheduler (`age > OPS_SCHEDULER_HEARTBEAT_MAX_AGE_SECONDS` default 180s → fail), ukuran antrean + `failed_jobs`, konfigurasi dual-secret Midtrans (produksi: current ≥32 char, fallback `false`, timestamp `previous` valid), dan driver produksi (`redis`/`redis`). Output JSON tidak pernah memuat secret, DSN, path, atau stack trace. Semua HTTP call Midtrans memakai `connectTimeout=5` detik dan `timeout=15` detik, dan pemrosesan per-intent/per-refund memakai transaksi/lock baris; jaga monitoring durasi command bila antrean besar. Verifikasi jadwal dengan `php artisan schedule:list`.
 
 ## 4. Backup & Restore PostgreSQL
 
@@ -143,8 +162,8 @@ dropdb -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USERNAME" selarasa_restore_drill
 
 - **Log terstruktur**: konfigurasi channel JSON/stderr; `X-Request-Id` sudah berada di log context. Jangan pernah mencatat secret, PAN, `qr_string`, atau signature.
 - **Error tracking**: pasang Sentry (atau setara) untuk exception backend; sambungkan alert ke kanal tim.
-- **Uptime**: monitor `GET /up` dan halaman frontend.
-- **Heartbeat cron**: aplikasi belum memiliki endpoint heartbeat internal. Gunakan monitor eksternal (mis. healthchecks.io/dead-man switch): ping dari wrapper cron setelah `php artisan schedule:run`, atau pastikan scheduler sidecar memancarkan heartbeat tiap menit; alert bila tidak ada heartbeat > 2 menit.
+- **Uptime**: monitor `GET /up`, halaman frontend, dan `GET /api/v1/backoffice/ops/health` (admin-only; `503` saat degraded/fail).
+- **Heartbeat cron & worker**: `ops:scheduler-heartbeat` menulis `ops:scheduler:last_heartbeat_at` tiap menit; `ops:health` gagal bila heartbeat hilang/basi > 180 detik (`--allow-stale-heartbeat` hanya untuk bootstrap awal). Alert eksternal dapat memakai `OPS_SCHEDULER_HEARTBEAT_URL` atau polling endpoint admin. `queue_worker` melaporkan mode `queue_work`, ukuran antrean (`webhooks`, `payments`, `default`), serta `failed_jobs_total`/`failed_jobs_24h`.
 - **Query/alert operasional pembayaran** (jalankan berkala/alert threshold):
 
 ```sql
@@ -194,30 +213,34 @@ Ambang waktu di atas adalah baseline awal; sesuaikan dengan traffic. Alert juga 
 3. Selesaikan refund manual di Back Office dengan referensi bukti yang jelas; hanya admin yang boleh `resolve-manual`.
 4. Jangan mengulang request API untuk refund yang sudah manual; catat nomor referensi.
 
-## 7. Rotasi `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY`
+## 7. Rotasi `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY` (Dual-Secret, Zero-Downtime)
 
-Batasan kode saat ini: profil kredensial hanya menyimpan **satu** `signature_secret_key` aktif. Belum ada dukungan dual-secret (menerima secret lama dan baru sekaligus). Fallback yang tersedia hanya `server_key` bila secret kosong atau flag `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=true`; ini bukan dual-secret dan default produksi harus `false`.
+`WebhookSignatureVerifier` memeriksa signature Midtrans secara constant-time berurutan: `current` → `previous` (hanya selama belum melewati expiry) → `server_key` (hanya bila flag fallback aktif/legacy). `previous` menerima nilai lama sementara transit; `previous_expires_at` wajib ISO-8601 UTC eksplisit (mis. `2026-12-31T23:59:59Z`) dan fail-closed bila format salah. `previous` yang sama dengan `current` dilaporkan `previous_matches_current` di `ops:health` (warning).
 
-Prosedur yang jujur sesuai kemampuan saat ini (menerima kemungkinan 401 sementara, jangan menjanjikan zero-401):
+### A. Rotasi Rutin (Zero-Downtime)
 
-1. Pilih jendela maintenance singkat; siapkan akses Dashboard Midtrans dan environment secret manager.
-2. Ganti **Signature Secret Key** di Dashboard Midtrans.
-3. Perbarui `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY` di semua replica backend.
-4. Terapkan konfigurasi: `php artisan config:cache` (jika config di-cache) lalu rolling restart seluruh replica; pastikan tidak ada replica yang tertinggal dengan secret lama.
-5. Pantau log `401` webhook Midtrans dan antrean `payment_events`. Notifikasi yang gagal akan di-retry Midtrans; setelah secret konsisten, verifikasi dengan transaksi kecil di outlet canary.
-6. Untuk intent yang belum masuk/terlewat, jalankan `php artisan payment:intents:expire` / `payment:intents:retry-settlement` atau refresh status dari POS (`fetchStatus`), dan pastikan tidak ada order/stock yang dobel.
-7. Jika memerlukan fallback sementara server-key, aktifkan flag hanya sementara, pantau `Log::warning`, lalu matikan kembali (`false`) setelah rotasi selesai.
+1. Generate kunci baru acak (≥ 32 byte/64 hex/base64url) dari secret manager.
+2. Aktifkan dual-secret: salin kunci lama ke `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS`, pasang kunci baru di `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY`, isi `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT` (mis. +48 jam UTC), biarkan `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=false`.
+3. Terapkan `php artisan config:cache` dan reload `app` + `worker` + `scheduler`. Pantau log `webhook_signature_previous_key_used` (`matched_key_slot=previous`, `profile`, `previous_expires_at`; **tanpa secret/signature/payload**) sampai turun ke 0 selama minimal 24 jam atau melewati expiry. `ops:health --json` harus melaporkan `previous_configured=true`, `previous_expired=false`.
+4. Cabut kunci lama: kosongkan `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS` dan `..._PREVIOUS_EXPIRES_AT`, `config:cache`, reload, lalu verifikasi `ops:health --json` (`previous_configured=false`, status sehat).
 
-Dual-secret (menerima secret lama + baru bersamaan) dapat dipertimbangkan sebagai perubahan kode terpisah bila nanti dibutuhkan rotasi tanpa 401.
+### B. Rotasi Darurat (Kunci Diduga Bocor)
+
+Langsung ganti `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY` ke kunci baru **tanpa** mengisi `PREVIOUS`, jalankan `php artisan config:cache`, dan reload `app`/`worker`/`scheduler` segera; akses kunci lama putus seketika. Pantau `401` webhook dan antrean `payment_events`; verifikasi transaksi kecil di outlet canary.
+
+### C. Fallback Server Key (Darurat Saja)
+
+Default produksi `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=false`; hanya aktifkan sementara bila terpaksa, pantau `Log::warning`, lalu matikan kembali. `ops:health` gagal di produksi bila flag `true` atau `current` < 32 karakter.
 
 ## 8. Checklist Go-Live Midtrans Produksi
 
 Jangan set `gateway_enabled=true` di produksi sebelum seluruh checklist ini selesai:
 
 - [ ] Kredensial **production** terpisah dari Sandbox: `PAYMENT_MIDTRANS_IS_PRODUCTION=true`, base URL produksi, Server/Client Key produksi, Signature Secret Key produksi.
-- [ ] `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=false`.
+- [ ] `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY` ≥32 karakter acak, `PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS`/`..._PREVIOUS_EXPIRES_AT` kosong setelah rotasi, dan `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK=false`.
 - [ ] URL webhook eksplisit `https://<api-host>/api/v1/webhooks/payments/midtrans/{profile}` terdaftar di Dashboard Midtrans.
-- [ ] `CACHE_STORE=redis` aktif dan `schedule:run` berjalan tiap menit dengan heartbeat monitor.
+- [ ] `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`, DB cache/queue terpisah (`REDIS_CACHE_DB=1`, `REDIS_QUEUE_DB=2`), `maxmemory-policy noeviction`, serta service `worker` + `scheduler` berjalan.
+- [ ] `php artisan ops:health --json` exit `0` dengan heartbeat segar (<180 detik), `redis_cache.isolated_db=true`, `queue_worker.worker_mode=queue_work`, dan endpoint admin `GET /api/v1/backoffice/ops/health` merespons `200` tanpa secret.
 - [ ] Backup harian + restore drill pernah berhasil; RPO/RTO terisi.
 - [ ] Alerting `captured_unsettled`, `needs_attention`, refund `processing`, dan `401` webhook aktif.
 - [ ] Konfirmasi tertulis Midtrans terkait **MDR BI 0% untuk transaksi ≤ Rp100.000** (jika diklaim) dan tarif MDR final; masukkan tarif di menu Tarif MDR.
@@ -257,11 +280,11 @@ Prinsip: rollback frontend aman; rollback image backend hanya aman bila migrasi 
 docker compose up -d
 ```
 
-Compose lokal tetap memakai target `dev` dan bind mount source untuk hot reload; backend menyalakan `RUN_SEEDERS=true` berisi akun demo. Jangan pakai konfigurasi seed/password demo di produksi.
+Compose lokal tetap memakai target `dev` dan bind mount source untuk hot reload; `backend` menyalakan `RUN_SEEDERS=true` berisi akun demo, sedangkan `worker` (`queue:work redis`) dan `scheduler` (`schedule:work`) memakai image backend yang sama tanpa menjalankan seed/migrasi. Jangan pakai konfigurasi seed/password demo di produksi.
 
 ## 11. Follow-up di Luar Dokumen Ini
 
 - Registry image + workflow release/tagging + deployment otomatis.
 - Manifests produksi/orchestrator dan secret manager.
 - `route:cache` belum bisa karena closure route di `routes/web.php`; saat ini memakai `config:cache`.
-- Endpoint heartbeat internal (saat ini memakai monitor eksternal).
+- Plan A Laravel Horizon + dashboard `/horizon`: aktifkan hanya setelah rilis Horizon mendukung Laravel 13; gate wajib admin aktif tanpa bypass `APP_ENV`, `HORIZON_DASHBOARD_ENABLED=false` default.

@@ -22,7 +22,6 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
@@ -57,7 +56,12 @@ final class MidtransCoreApiClient implements GatewayClientInterface
 
     private const CONNECT_TIMEOUT_SECONDS = 5;
 
-    public function __construct() {}
+    private readonly WebhookSignatureVerifier $signatureVerifier;
+
+    public function __construct(?WebhookSignatureVerifier $signatureVerifier = null)
+    {
+        $this->signatureVerifier = $signatureVerifier ?? new WebhookSignatureVerifier;
+    }
 
     public function supportsIdempotentRefundRetry(string $credentialProfileKey): bool
     {
@@ -422,7 +426,6 @@ final class MidtransCoreApiClient implements GatewayClientInterface
             throw PaymentWebhookException::invalidSignature();
         }
 
-        $verification = $this->signatureVerificationCandidates($profile);
         $rawBody = $request->getContent();
 
         try {
@@ -444,27 +447,17 @@ final class MidtransCoreApiClient implements GatewayClientInterface
         $orderId = $this->value($payload, 'order_id') ?? '';
         $statusCode = $this->value($payload, 'status_code') ?? '';
         $grossRaw = $this->value($payload, 'gross_amount') ?? '';
-        $providedSignature = strtolower($signature);
-        $matchedCandidate = null;
+        $verification = $this->signatureVerifier->verify(
+            $credentialProfileKey,
+            $profile,
+            $orderId,
+            $statusCode,
+            $grossRaw,
+            $signature,
+        );
 
-        foreach ($verification as $candidate) {
-            $expected = hash('sha512', $orderId.$statusCode.$grossRaw.$candidate['key']);
-
-            if (hash_equals($expected, $providedSignature)) {
-                $matchedCandidate = $candidate;
-                break;
-            }
-        }
-
-        if ($matchedCandidate === null) {
+        if (! $verification->matched) {
             throw PaymentWebhookException::invalidSignature();
-        }
-
-        if ($matchedCandidate['fallback']) {
-            Log::warning('Midtrans webhook verified via server_key fallback.', [
-                'credential_profile_key' => $credentialProfileKey,
-                'reason' => $matchedCandidate['reason'],
-            ]);
         }
 
         $transactionStatus = strtolower($this->value($payload, 'transaction_status') ?? '');
@@ -675,49 +668,6 @@ final class MidtransCoreApiClient implements GatewayClientInterface
         }
 
         return $profile;
-    }
-
-    /**
-     * Midtrans signs HTTP notifications with Signature Secret Key (separate
-     * from the API Server Key since 28 Oct 2026). Server Key fallback is only
-     * allowed when no Signature Secret Key is configured (legacy) or when the
-     * explicit rotation flag allow_server_key_signature_fallback is enabled.
-     *
-     * @param  array<string, mixed>  $profile
-     * @return list<array{key: string, fallback: bool, reason: ?string}>
-     */
-    private function signatureVerificationCandidates(array $profile): array
-    {
-        $signatureSecret = $profile['signature_secret_key'] ?? null;
-        $serverKey = $profile['server_key'] ?? null;
-        $signatureSecret = is_string($signatureSecret) ? trim($signatureSecret) : '';
-        $serverKey = is_string($serverKey) ? trim($serverKey) : '';
-        $allowServerFallback = (bool) ($profile['allow_server_key_signature_fallback'] ?? false);
-        $candidates = [];
-
-        if ($signatureSecret !== '') {
-            $candidates[] = ['key' => $signatureSecret, 'fallback' => false, 'reason' => null];
-
-            if ($allowServerFallback && $serverKey !== '' && $serverKey !== $signatureSecret) {
-                $candidates[] = [
-                    'key' => $serverKey,
-                    'fallback' => true,
-                    'reason' => 'rotation_fallback_enabled',
-                ];
-            }
-        } elseif ($serverKey !== '') {
-            $candidates[] = [
-                'key' => $serverKey,
-                'fallback' => true,
-                'reason' => 'signature_secret_key_missing',
-            ];
-        }
-
-        if ($candidates === []) {
-            throw new InvalidArgumentException('Midtrans server_key is not configured for this credential profile.');
-        }
-
-        return $candidates;
     }
 
     private function profileAcquirer(array $profile): ?string

@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Ops\SchedulerHeartbeat;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
@@ -30,3 +31,10 @@ foreach ([
             ]);
         });
 }
+
+// Scheduler liveness heartbeat (PRD-SR-OPS-001): writes
+// ops:scheduler:last_heartbeat_at to the shared cache store and optionally
+// pings an external dead-man monitor without failing other scheduled tasks.
+Schedule::call(static function (): void {
+    app(SchedulerHeartbeat::class)->run();
+})->name('ops:scheduler-heartbeat')->everyMinute()->withoutOverlapping(2)->onOneServer();

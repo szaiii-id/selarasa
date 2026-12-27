@@ -7,6 +7,8 @@ RUN apt-get update \
 
 # phpredis is pinned: the latest PECL release fails to configure in this
 # image (missing php_phpser_api.h), which broke every Docker-based CI job.
+# pcntl + bundled posix handle graceful worker shutdown; phpredis backs the
+# isolated cache/queue Redis connections. The same image runs app/worker/scheduler.
 RUN install-php-extensions \
     pdo_pgsql \
     mbstring \

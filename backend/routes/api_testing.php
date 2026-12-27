@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Inventory\UnitConversionController;
 use App\Http\Controllers\Api\V1\BackOffice\Kds\StationController as BackOfficeKdsStationController;
 use App\Http\Controllers\Api\V1\BackOffice\Kds\StationRouteController as BackOfficeKdsRouteController;
 use App\Http\Controllers\Api\V1\BackOffice\OfflineSync\OfflineSyncController as BackOfficeOfflineSyncController;
+use App\Http\Controllers\Api\V1\BackOffice\Ops\OpsHealthController as BackOfficeOpsHealthController;
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
@@ -679,6 +680,18 @@ Route::prefix('v1')->group(function () {
                 Route::get('/inventory/export', [ConsolidatedReportController::class, 'inventoryExport'])
                     ->name('inventory.export');
             });
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | 3c. INTERNAL OPERATIONAL HEALTH (Load Testing, No Throttle)
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware(['auth:sanctum', 'active', 'role:admin'])
+        ->prefix('backoffice/ops')
+        ->name('test.v1.backoffice.ops.')
+        ->group(function () {
+            Route::get('/health', BackOfficeOpsHealthController::class)->name('health');
         });
 
     /*
