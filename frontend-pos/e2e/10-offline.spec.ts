@@ -275,9 +275,32 @@ test.describe('POS offline-first bounded outbox', () => {
         tinker(`
           $refs = ${JSON.stringify(offlineRefs)};
           if ($refs !== []) {
-            \\Illuminate\\Support\\Facades\\DB::transaction(function () use ($refs) {
+            $orderIds = \\Illuminate\\Support\\Facades\\DB::table('orders')->whereIn('offline_ref_number', $refs)->pluck('id');
+            $actor = \\App\\Models\\User::where('username', 'admin')->first();
+            // Restore the stock consumed by these test sales so later E2E
+            // specs still have enough demo ingredients to check out.
+            foreach ($orderIds as $orderId) {
+              $movements = \\App\\Models\\StockMovement::query()
+                ->where('reference_id', 'order:'.$orderId)
+                ->where('movement_type', 'SALE_OUT')
+                ->get();
+              foreach ($movements as $movement) {
+                if ($actor === null) {
+                  continue;
+                }
+                if (\\App\\Models\\StockMovement::query()->where('reference_movement_id', $movement->id)->exists()) {
+                  continue;
+                }
+                app(\\App\\Services\\InventoryService::class)->reverseOrderSaleMovement(
+                  (int) $movement->id,
+                  $actor,
+                  'E2E offline cleanup',
+                  'e2e-offline-reversal-'.$movement->id,
+                );
+              }
+            }
+            \\Illuminate\\Support\\Facades\\DB::transaction(function () use ($orderIds) {
               \\Illuminate\\Support\\Facades\\DB::statement('SET LOCAL session_replication_role = replica');
-              $orderIds = \\Illuminate\\Support\\Facades\\DB::table('orders')->whereIn('offline_ref_number', $refs)->pluck('id');
               if ($orderIds->isNotEmpty()) {
                 \\Illuminate\\Support\\Facades\\DB::table('offline_sync_events')->whereIn('order_id', $orderIds)->delete();
                 \\Illuminate\\Support\\Facades\\DB::table('offline_sync_issues')->whereIn('order_id', $orderIds)->delete();
