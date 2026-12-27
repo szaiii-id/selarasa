@@ -6,9 +6,12 @@ Dokumen ini merangkum alur utama yang perlu dipahami sebelum mengubah kode atau 
 
 ```text
 Browser POS (5173) ─┐
-                    ├─ HTTPS + cookie sesi Sanctum ──> Laravel API (8000) ──> PostgreSQL (via PgBouncer)
+                    ├─ HTTPS + cookie sesi Sanctum ──> app (Laravel API :8000) ──> PostgreSQL (via PgBouncer)
 Browser BO  (5174) ─┘                                      │
-                    │                                      ├─ Redis (cache, rate limiter, lock scheduler)
+                    │                                      ├─ worker (queue:work redis, Plan B) ─┐
+                    │                                      ├─ scheduler (schedule:work + heartbeat) ├─> Redis
+                    │                                      │   DB0 default | DB1 cache/lock       │
+                    │                                      │   DB2 queue (selarasa_horizon:) | DB3 session
                     └─ HTTP lokal + X-Bridge-Token ──> print-bridge (127.0.0.1:9199) ──> printer TCP 9100 / USB
                                                                                   └─ Midtrans Core API / Sandbox (HTTP keluar)
 ```
@@ -65,9 +68,9 @@ Webhook payment.captured (verifikasi signature raw body)
   - Open Bill: blokir mutasi & manual settle selama ada intent `pending`, `captured`, atau `captured_unsettled` belum di-resolve.
   - Direct checkout: manual checkout & intent baru diblokir hanya oleh `pending`/`captured`; `captured_unsettled` tidak membekukan kasir.
   - Penutupan shift (`closeShift`) hanya diblokir oleh intent `pending` setelah lazy expiry; `forceClose` BO tetap boleh.
-- Webhook diverifikasi dengan `signature_secret_key` Midtrans; `provider_event_id` deterministik membuat retry webhook idempoten.
+- Webhook diverifikasi terpusat oleh `WebhookSignatureVerifier` (`WebhookSignatureResult`): slot `current` → `previous` (hanya sebelum `signature_secret_key_previous_expires_at`, format ISO-8601 UTC eksplisit; gagal-parse/kedaluwarsa fail-closed) → `server_key` hanya bila flag fallback aktif atau secret belum diisi (legacy). Semua perbandingan `hash_equals`; penggunaan slot `previous` dicatat `Log::warning` terstruktur tanpa secret/signature/payload. `provider_event_id` deterministik membuat retry webhook idempoten.
 - Refund: `payment_refunds` append-only; status `requested` → `processing` → `succeeded`/`failed`/`manual_refund_required`. `payment:refunds:sync` selalu `fetchRefundStatus()` sebelum retry; saat ini kedua flag kapabilitas Midtrans (`supportsIdempotentRefundRetry`, `supportsPartialRefundApi`) `false`.
-- Scheduler (`routes/console.php`): tiga command pemulihan berjalan tiap menit dengan `withoutOverlapping(5)`, `onOneServer()`, dan logging kegagalan; koordinasi `onOneServer` membutuhkan cache bersama (`CACHE_STORE=redis`).
+- Scheduler (`routes/console.php`): tiga command pemulihan berjalan tiap menit dengan `withoutOverlapping(5)`, `onOneServer()`, dan logging kegagalan; task `ops:scheduler-heartbeat` (`withoutOverlapping(2)`, `onOneServer()`) menulis `ops:scheduler:last_heartbeat_at` (TTL 1 jam) dan opsional ping `OPS_SCHEDULER_HEARTBEAT_URL` (timeout 5s). Koordinasi `onOneServer` membutuhkan cache bersama (`CACHE_STORE=redis`).
 - Midtrans HTTP client memakai connect timeout 5 detik dan total timeout 15 detik untuk semua panggilan keluar; tidak ada HTTP call di dalam transaksi DB.
 
 ## 5. Urutan Lock Utama (PostgreSQL)
@@ -218,3 +221,23 @@ Dispatch memakai `WacCalculationService` kind `out` dari WAC sumber dan menyimpa
 - `frontend-pos`: `vite-plugin-pwa` hanya meng-cache app shell; seluruh `/api/*`, `/sanctum/*`, `/api-test/*` wajib `NetworkOnly`. IndexedDB (`fake-indexeddb` di Vitest) menyimpan device/catalog/session/outbox; `Web Locks` mencegah double-flush (fallback lease); `OfflineReceipt.vue` (`window.print()`) menandai **`STRUK OFFLINE — MENUNGGU SINKRONISASI`** + nomor `OFF-...` tanpa encoder backend/open drawer; topbar menampilkan status koneksi, panel antrean, `storage.persist()`, dan Admin Override. Reload offline memulihkan sesi ≤ 24 jam dari IndexedDB; Logout/Ganti Outlet/Tutup Shift/Reset diblokir saat outbox > 0; QRIS dinamis, Open Bill, Split Bill, KDS, void, diskon override, dan open drawer nonaktif saat offline.
 - `frontend-back-office`: `/operations/offline-sync` (grup sidebar **Operasional**, badge `open_needs_review`) dengan tab **Antrean Review Sync** (filter, detail perbandingan snapshot vs katalog aktif, tautan order, Retry untuk `*_deferred`, Tandai Selesai + catatan wajib, catatan dampak Variansi BOM) dan **Perangkat Kasir** (status, versi katalog, waktu sync, nonaktifkan).
 - Uji multi-proses PostgreSQL: dua sync paralel `client_order_uuid` sama → 1 order + 1 set `SALE_OUT` (`synced` + `already_synced`, 0 deadlock) dan dua retry paralel issue `deferred` sama → 1 set `SALE_OUT` (0 dobel potong, 0 deadlock) di `backend/tests/Feature/Api/V1/Offline/OfflineSyncConcurrencyTest.php`.
+
+## 12. Hardening Produksi (`PRD-SR-OPS-001`)
+
+### Runtime 3 Peran & Plan B Worker
+
+- Satu image `backend` digunakan untuk tiga service Compose: `backend` (HTTP app), `worker`, dan `scheduler`. Entrypoint memakai `exec docker-php-entrypoint "$@"` agar proses PHP menjadi PID 1 dan menerima `SIGTERM` untuk graceful shutdown; migrasi default hanya dijalankan peran app (worker/scheduler `RUN_MIGRATIONS=false` otomatis).
+- **Plan B `queue:work`:** `laravel/horizon` v5 stabil belum mendukung Laravel 13 (`illuminate/* ^12`), jadi worker menjalankan `php artisan queue:work redis --queue=webhooks,payments,default --sleep=1 --tries=3 --timeout=60 --max-time=3600 --memory=128`. Belum ada job aplikasi yang di-dispatch saat ini; fondasi antrean siap untuk job async berikutnya. Worker Compose memakai `stop_grace_period: 105s` (> timeout 60s).
+- Tidak ada dashboard `/horizon` pada Plan B (paket tidak terpasang, rute 404). Bila Plan A diadopsi setelah Horizon mendukung Laravel 13, dashboard wajib default nonaktif dan hanya boleh diakses `admin` aktif tanpa bypass `APP_ENV`; sampai saat itu `HORIZON_DASHBOARD_ENABLED=false` dipertahankan.
+
+### Isolasi Redis & Invariant Antrean
+
+- Koneksi Redis terpisah: `default` DB 0, `cache` DB 1 (termasuk `lock_connection` cache), `queue` DB 2 dengan prefix `HORIZON_PREFIX` (default `selarasa_horizon:`), `session` DB 3. `CACHE_STORE=redis` dan `QUEUE_CONNECTION=redis` di produksi; `VPS` Redis wajib `maxmemory-policy noeviction` agar job pembayaran tidak ter-evict.
+- `config/queue.php`: `connections.redis.connection = queue`, `retry_after = 90` (> timeout job 60), `after_commit = true` agar job di dalam transaksi DB baru terlihat worker setelah commit.
+- `config/ops.php`: default queue prioritas `webhooks,payments,default`, `worker.mode = queue_work`, timeout 60, stop grace 105, ambang heartbeat scheduler 180 detik.
+
+### `ops:health` & Endpoint Internal
+
+- `php artisan ops:health [--json] [--allow-stale-heartbeat]` memeriksa database, ping `redis_cache`/`redis_queue` + isolasi DB, heartbeat scheduler, ukuran antrean + `failed_jobs`, konfigurasi dual-secret (`payments_config`), dan driver runtime. Exit `0` untuk `ok`/`degraded` (warning non-kritis), exit `1` untuk `fail`.
+- `GET /api/v1/backoffice/ops/health`: middleware `auth:sanctum`, `active`, `role:admin`, throttle `30,1`, **tanpa `outlet.context`** (tanpa header `X-Outlet-Id`); respons JSON identik dengan `ops:health --json` tanpa secret/PII (`200` healthy, `503` degraded/fail). Dicerminkan di `routes/api_testing.php` tanpa throttle.
+- `SchedulerHeartbeat` (dipanggil schedule tiap menit) menulis `ops:scheduler:last_heartbeat_at` ke cache store default (Redis produksi) TTL 1 jam dan opsional memanggil URL monitor eksternal dengan timeout 5 detik; kegagalan ping hanya warning tanpa URL/secret di log.
