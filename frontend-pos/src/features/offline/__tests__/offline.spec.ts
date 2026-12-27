@@ -630,6 +630,10 @@ describe('offline sync batching, locks and override', () => {
     expect(store.outbox).toHaveLength(1);
     expect(store.outbox[0]?.status).toBe('failed_retryable');
     expect(store.outbox[0]?.sync_attempts).toBeGreaterThanOrEqual(1);
+    // A network-level failure means the browser is actually offline.
+    expect(store.isOnline).toBe(false);
+    expect(store.isOffline).toBe(true);
+    expect(store.statusKey).toBe('offline');
   });
 
   it('supports persisted outbox order shape for offline receipts', async () => {

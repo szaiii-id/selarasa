@@ -150,8 +150,8 @@ export const useOfflineStore = defineStore('offline', () => {
   });
   const statusKey = computed<'online' | 'offline' | 'syncing' | 'error'>(() => {
     if (isSyncing.value) return 'syncing';
+    if (!isOnline.value) return 'offline';
     if (lastSyncError.value !== null && syncableCount.value > 0) return 'error';
-    if (!isOnline.value || lastSyncError.value !== null) return 'offline';
     if (syncableCount.value > 0) return 'offline';
     return 'online';
   });
@@ -601,6 +601,12 @@ export const useOfflineStore = defineStore('offline', () => {
       const { status, code } = axiosStatusAndCode(error);
       const message = errorMessageFrom(error, 'Sinkronisasi gagal. Data tetap aman di antrean offline.');
       lastSyncError.value = message;
+
+      // No HTTP response means the network itself is down, even if the
+      // browser reports navigator.onLine optimistically after a reload.
+      if (status === null) {
+        isOnline.value = false;
+      }
 
       if (status === 409 && code === 'outlet_inactive') {
         overrideState.value = { code: 'outlet_inactive', message };
