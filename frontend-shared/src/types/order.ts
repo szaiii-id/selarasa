@@ -3,9 +3,15 @@
  * Mirrors the cashier-safe payloads of /api/v1/pos/orders*.
  */
 
-export type OrderStatus = 'completed' | 'voided';
+export type OrderStatus = 'completed' | 'voided' | 'partially_paid' | 'cancelled';
 
-export type OrderPaymentMethod = 'cash' | 'external_aggregator';
+export type OrderPaymentMethod =
+  | 'cash'
+  | 'qris'
+  | 'edc_debit'
+  | 'edc_credit'
+  | 'bank_transfer'
+  | 'external_aggregator';
 
 export type OrderChannelType = 'direct' | 'aggregator';
 
@@ -112,6 +118,32 @@ export interface CheckoutPaymentLine {
   card_last4?: string | null;
 }
 
+export type MixedPaymentMethod =
+  | 'cash'
+  | 'edc_debit'
+  | 'edc_credit'
+  | 'bank_transfer'
+  | 'qris_dynamic';
+
+export interface OrderPaymentLegPayload {
+  payment_method: MixedPaymentMethod;
+  amount?: string;
+  requested_amount?: string;
+  applied_amount?: string;
+  tendered_amount?: string;
+  cash_received?: string;
+  reference_number?: string;
+  reference_code?: string;
+  issuer_label?: string;
+  card_last4?: string;
+}
+
+export interface CancelPaymentSessionPayload {
+  reason: string;
+  void_reference?: string;
+  edc_void_confirmed?: boolean;
+}
+
 export interface OrderCheckoutRequest {
   channel_id: number;
   expected_channel_config_hash: string;
@@ -131,13 +163,21 @@ export interface OrderPaymentSnapshot {
   payment_method: OrderPaymentMethod;
   provider: string;
   payment_status: string;
+  status?: 'posted' | 'voided';
   amount: string;
+  applied_amount?: string;
+  tendered_amount?: string | null;
   cash_received: string | null;
   change_amount: string;
   external_reference: string | null;
   reference_number: string | null;
+  external_payment_id?: string | null;
   issuer_label: string | null;
   card_last4: string | null;
+  payment_intent_id?: number | null;
+  voided_at?: string | null;
+  void_reason?: string | null;
+  void_reference?: string | null;
 }
 
 export interface OrderItemModifierSnapshot {
@@ -156,6 +196,7 @@ export interface OrderItemSnapshot {
   line_subtotal: string;
   notes: string | null;
   modifiers: OrderItemModifierSnapshot[];
+  allow_restock_on_refund?: boolean;
 }
 
 export interface PosOrder {
@@ -172,11 +213,16 @@ export interface PosOrder {
   tax_inclusive: boolean;
   rounding_amount: string;
   grand_total: string;
+  paid_amount?: string;
+  remaining_amount?: string;
+  open_bill_id?: number | null;
+  inventory_deduction_status?: 'posted' | 'deferred' | 'not_required';
   total_paid: string;
   payments: OrderPaymentSnapshot[];
   items: OrderItemSnapshot[];
   customer_note: string | null;
   completed_at: string;
+  active_payment_intent?: import('./payment').PaymentIntent | null;
 }
 
 export interface PosOrderSummary {
@@ -261,6 +307,18 @@ export type OrderErrorCode =
   | 'partial_refund_requires_order'
   | 'unsettled_refund_must_be_full'
   | 'mdr_rate_overlap'
+  | 'shift_has_partially_paid_orders'
+  | 'active_qris_intent_exists'
+  | 'order_partially_paid'
+  | 'payment_exceeds_remaining'
+  | 'edc_void_reference_required'
+  | 'product_not_restockable'
+  | 'restock_blocked_offline_deferred'
+  | 'restock_missing_sale_out_snapshot'
+  | 'restock_exceeds_refunded'
+  | 'invalid_refund_restock_state'
+  | 'inventory_target_needs_cost_baseline'
+  | 'inventory_unvalued_into_valued_stock'
   | 'validation'
   | 'unknown';
 

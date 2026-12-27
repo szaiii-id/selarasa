@@ -15,5 +15,7 @@ final readonly class CheckoutOrderResult
     public function __construct(
         public Order $order,
         public bool $replayed = false,
+        public bool $openDrawer = false,
+        public bool $partiallyPaid = false,
     ) {}
 }

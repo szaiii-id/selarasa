@@ -45,6 +45,12 @@ export const COST_SOURCE_META: Record<CostSource, CostSourceMeta> = {
     description: 'Baris koreksi dari endpoint reversal',
     badgeClass: 'bg-info/10 text-info',
   },
+  refund_restock: {
+    value: 'refund_restock',
+    label: 'Refund Restock',
+    description: 'Biaya historis dari SALE_OUT asli saat refund',
+    badgeClass: 'bg-success/10 text-success',
+  },
   legacy_unvalued: {
     value: 'legacy_unvalued',
     label: 'Legacy',

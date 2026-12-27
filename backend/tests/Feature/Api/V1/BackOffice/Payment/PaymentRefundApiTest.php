@@ -5,6 +5,7 @@ use App\Models\Outlet;
 use App\Models\OutletPaymentSetting;
 use App\Models\PaymentEvent;
 use App\Models\PaymentIntent;
+use App\Models\PaymentRefund;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -256,6 +257,16 @@ describe('Back Office refunds', function () {
 
         Sanctum::actingAs($this->admin);
         $key = (string) Str::uuid();
+
+        refundFlowPost($this, $intent->uuid, [
+            'refund_type' => 'full',
+            'amount' => '24000.00',
+            'reason' => 'Full label with partial amount',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'full_refund_amount_mismatch');
+
+        expect(PaymentRefund::query()->where('payment_intent_id', $intent->id)->count())->toBe(0);
 
         $response = refundFlowPost($this, $intent->uuid, [
             'refund_type' => 'full',

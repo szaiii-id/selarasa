@@ -71,6 +71,7 @@ class PaymentIntentBackOfficeResource extends JsonResource
             'estimated_mdr_amount' => $this->estimated_mdr_amount,
             'actual_mdr_amount' => $this->actual_mdr_amount,
             'open_bill_id' => $this->open_bill_id,
+            'order_id' => $this->order_id,
             'settled_order_id' => $this->settled_order_id,
             'settled_after_shift_close' => (bool) $this->settled_after_shift_close,
             'unsettled_reason' => $this->unsettled_reason,

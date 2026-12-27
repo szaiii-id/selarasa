@@ -74,6 +74,7 @@ export interface Product {
   is_taxable: boolean;
   is_service_chargeable: boolean;
   is_active: boolean;
+  allow_restock_on_refund?: boolean;
   /** Product active AND a variant active AND available at the current outlet. */
   effectively_available: boolean;
   sort_order: number;
@@ -128,6 +129,7 @@ export interface ProductPayload {
   is_taxable: boolean;
   is_service_chargeable: boolean;
   is_active: boolean;
+  allow_restock_on_refund?: boolean;
   sort_order: number;
   description: string | null;
   /** Create only: template price of the default variant. */

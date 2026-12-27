@@ -702,7 +702,7 @@ final class ConsolidatedReportService
             ->selectRaw(
                 "COUNT(*) AS movement_count,
                  COALESCE(SUM(sm.qty_delta), 0) AS net_qty_change,
-                 COALESCE(SUM(CASE WHEN sm.movement_type IN ('IN','PURCHASE_IN','BONUS_IN') THEN sm.qty_delta ELSE 0 END), 0) AS inbound_qty,
+                 COALESCE(SUM(CASE WHEN sm.movement_type IN ('IN','PURCHASE_IN','BONUS_IN','REFUND_RESTOCK') THEN sm.qty_delta ELSE 0 END), 0) AS inbound_qty,
                  COALESCE(SUM(CASE WHEN sm.movement_type IN ('OUT','MANUAL_OUT','SALE_OUT','WASTE_OUT','ADJUSTMENT','MANUAL_ADJUST','REVERSAL','SALE_REVERSAL') THEN sm.qty_delta ELSE 0 END), 0) AS outbound_qty,
                  COALESCE(SUM(CASE WHEN sm.movement_type = 'TRANSFER_IN' THEN sm.qty_delta ELSE 0 END), 0) AS transfer_in_qty,
                  COALESCE(SUM(CASE WHEN sm.movement_type = 'TRANSFER_OUT' THEN sm.qty_delta ELSE 0 END), 0) AS transfer_out_qty,

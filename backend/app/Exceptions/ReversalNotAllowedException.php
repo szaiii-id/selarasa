@@ -40,6 +40,13 @@ class ReversalNotAllowedException extends UnprocessableEntityHttpException imple
         );
     }
 
+    public static function refundRestockRequiresRestockWorkflow(): self
+    {
+        return new self(
+            'REFUND_RESTOCK movements are managed by the refund restock workflow and cannot be reversed manually.'
+        );
+    }
+
     public static function notAReversibleOrderSale(string $type): self
     {
         return new self(

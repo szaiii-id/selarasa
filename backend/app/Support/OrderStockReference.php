@@ -22,8 +22,21 @@ final class OrderStockReference
         return "order-{$orderId}-sale-{$rawMaterialId}";
     }
 
-    public static function reversalIdempotencyKey(int $orderId, int $rawMaterialId): string
-    {
-        return "order-{$orderId}-reversal-{$rawMaterialId}";
+    public static function reversalIdempotencyKey(
+        int $orderId,
+        int $rawMaterialId,
+        ?int $orderItemId = null,
+        ?int $saleMovementId = null,
+    ): string {
+        // Historical aggregated SALE_OUT rows keep the legacy replay key.
+        if ($orderItemId === null) {
+            return "order-{$orderId}-reversal-{$rawMaterialId}";
+        }
+
+        if ($saleMovementId !== null) {
+            return "order-{$orderId}-sale-{$saleMovementId}-reversal";
+        }
+
+        return "order-{$orderId}-item-{$orderItemId}-reversal-{$rawMaterialId}";
     }
 }

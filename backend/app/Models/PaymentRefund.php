@@ -64,10 +64,13 @@ class PaymentRefund extends Model
 
     public const RESOLUTION_MANUAL = 'manual';
 
+    public const PROVIDER_MANUAL = 'manual';
+
     protected $fillable = [
         'uuid',
         'outlet_id',
         'payment_intent_id',
+        'order_payment_id',
         'order_id',
         'provider',
         'refund_type',
@@ -95,6 +98,7 @@ class PaymentRefund extends Model
     protected $casts = [
         'outlet_id' => 'integer',
         'payment_intent_id' => 'integer',
+        'order_payment_id' => 'integer',
         'order_id' => 'integer',
         'amount' => 'decimal:2',
         'manual_settled_at' => 'datetime',
@@ -117,6 +121,14 @@ class PaymentRefund extends Model
     public function paymentIntent(): BelongsTo
     {
         return $this->belongsTo(PaymentIntent::class);
+    }
+
+    /**
+     * @return BelongsTo<OrderPayment, $this>
+     */
+    public function orderPayment(): BelongsTo
+    {
+        return $this->belongsTo(OrderPayment::class);
     }
 
     /**

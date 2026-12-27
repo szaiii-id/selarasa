@@ -43,6 +43,7 @@ use App\Services\Dining\OpenBillGroupService;
 use App\Services\Dining\OpenBillSettleService;
 use App\Services\Kds\KdsTicketService;
 use App\Services\Order\OrderCheckoutService;
+use App\Services\Order\OrderCompletionService;
 use App\Services\Order\OrderLineCostResolver;
 use App\Services\Shift\ShiftOvertimeGuard;
 use App\Support\BcMath;
@@ -71,6 +72,7 @@ final class PaymentIntentSettlementService
         private readonly PaymentIntentSnapshotService $snapshots,
         private readonly EqualSplitAllocationService $equalSplit,
         private readonly KdsTicketService $kds,
+        private readonly OrderCompletionService $orderCompletion,
     ) {}
 
     public function settleCapturedIntent(int $intentId, ?int $dispatchId = null): PaymentSettlementOutcome
@@ -136,6 +138,10 @@ final class PaymentIntentSettlementService
 
         if (! $shift instanceof CashierShift) {
             throw (new ModelNotFoundException)->setModel(CashierShift::class, [$preview->cashier_shift_id]);
+        }
+
+        if ($preview->source_type === PaymentIntent::SOURCE_ORDER_PAYMENT) {
+            return $this->settleOrderPaymentInTransaction($intentId, $dispatchId, $outlet, $shift, $preview);
         }
 
         $openBill = null;
@@ -507,6 +513,153 @@ final class PaymentIntentSettlementService
             PaymentSettlementOutcome::OUTCOME_SETTLED,
             (int) $order->id,
         );
+    }
+
+    /**
+     * Settle a QRIS leg for an existing partially_paid order. Lock order:
+     * outlets -> cashier_shifts -> orders -> payments -> payment_intents.
+     * If the order was already completed by manual cash/EDC first, the
+     * conflict is caught by the outer handler and the captured QRIS becomes
+     * captured_unsettled (DL-MIX1-04).
+     */
+    private function settleOrderPaymentInTransaction(
+        int $intentId,
+        ?int $dispatchId,
+        Outlet $outlet,
+        CashierShift $shift,
+        PaymentIntent $preview,
+    ): PaymentSettlementOutcome {
+        if ($preview->order_id === null) {
+            throw new PaymentSettlementConflictException('order_not_found', 'The order payment intent has no order link.');
+        }
+
+        $order = Order::query()
+            ->where('outlet_id', $outlet->id)
+            ->whereKey((int) $preview->order_id)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $order instanceof Order) {
+            throw new PaymentSettlementConflictException('order_not_found', 'The order for this QRIS payment no longer exists.');
+        }
+
+        $intent = PaymentIntent::query()->whereKey($intentId)->lockForUpdate()->first();
+
+        if (! $intent instanceof PaymentIntent) {
+            return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SKIPPED);
+        }
+
+        if ($intent->status === PaymentIntent::STATUS_SETTLED) {
+            $this->markDispatchProcessed($dispatchId, $intent);
+
+            return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SETTLED, (int) $order->id);
+        }
+
+        if ($intent->status === PaymentIntent::STATUS_CAPTURED_UNSETTLED) {
+            $this->markDispatchNeedsAttention($dispatchId, $intent, (string) ($intent->unsettled_reason ?? 'captured_unsettled'));
+
+            return new PaymentSettlementOutcome(
+                PaymentSettlementOutcome::OUTCOME_UNSETTLED,
+                null,
+                $intent->unsettled_reason,
+            );
+        }
+
+        if ($intent->status !== PaymentIntent::STATUS_CAPTURED) {
+            return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SKIPPED);
+        }
+
+        if ($intent->captured_amount === null || $intent->captured_at === null) {
+            throw new PaymentSettlementConflictException('invalid_intent_state', 'The captured intent has no captured amount.');
+        }
+
+        if (bccomp((string) $intent->captured_amount, (string) $intent->amount, BcMath::MONEY_SCALE) !== 0) {
+            throw new PaymentSettlementConflictException('amount_mismatch', 'Captured amount differs from the intent amount.');
+        }
+
+        if ($order->status !== Order::STATUS_PARTIALLY_PAID) {
+            throw new PaymentSettlementConflictException(
+                $order->status === Order::STATUS_COMPLETED ? 'order_already_paid' : 'order_not_payable',
+                'The order is no longer awaiting a QRIS payment.',
+            );
+        }
+
+        $captured = BcMath::round((string) $intent->captured_amount, BcMath::MONEY_SCALE);
+        $remaining = BcMath::round((string) $order->remaining_amount, BcMath::MONEY_SCALE);
+
+        if (bccomp($captured, $remaining, BcMath::MONEY_SCALE) > 0) {
+            throw new PaymentSettlementConflictException(
+                'amount_exceeds_remaining',
+                "Captured QRIS amount {$captured} exceeds the order remaining balance {$remaining}.",
+            );
+        }
+
+        $actor = User::query()->find($intent->created_by_user_id);
+
+        if (! $actor instanceof User) {
+            throw new PaymentSettlementConflictException('intent_actor_missing', 'The cashier who created the intent no longer exists.');
+        }
+
+        $mdr = $this->resolveMdr($intent);
+        $mdrRate = $mdr['rate'];
+        $mdrAmount = $mdr['amount'];
+        $netSettlement = $mdrRate instanceof PaymentMdrRate && $mdrAmount !== null
+            ? BcMath::round(bcsub($captured, $mdrAmount, BcMath::SCALE), BcMath::MONEY_SCALE)
+            : null;
+
+        OrderPayment::query()->create([
+            'order_id' => $order->id,
+            'payment_method' => OrderPayment::METHOD_QRIS,
+            'provider' => $intent->provider,
+            'payment_status' => OrderPayment::STATUS_CAPTURED,
+            'amount' => $captured,
+            'applied_amount' => $captured,
+            'tendered_amount' => $captured,
+            'status' => OrderPayment::STATUS_POSTED,
+            'cash_received' => null,
+            'change_amount' => '0.00',
+            'external_reference' => null,
+            'reference_number' => $intent->external_payment_id,
+            'issuer_label' => null,
+            'card_last4' => null,
+            'recorded_by_user_id' => $actor->id,
+            'paid_at' => now(),
+            'payment_intent_id' => $intent->id,
+            'mdr_rate_id' => $mdrRate instanceof PaymentMdrRate ? (int) $mdrRate->id : null,
+            'mdr_percent_rate_snapshot' => $mdrRate instanceof PaymentMdrRate ? (string) $mdrRate->percent_rate : null,
+            'mdr_fixed_fee_snapshot' => $mdrRate instanceof PaymentMdrRate ? (string) $mdrRate->fixed_fee : null,
+            'mdr_amount' => $mdrAmount,
+            'fee_bearer' => $mdrRate instanceof PaymentMdrRate ? PaymentMdrRate::FEE_BEARER_MERCHANT : null,
+            'net_settlement_amount' => $netSettlement,
+            'external_payment_id' => $intent->external_payment_id,
+            'idempotency_key' => null,
+        ]);
+
+        $newPaid = BcMath::round(bcadd((string) $order->paid_amount, $captured, BcMath::SCALE), BcMath::MONEY_SCALE);
+        $newRemaining = BcMath::round(bcsub($remaining, $captured, BcMath::SCALE), BcMath::MONEY_SCALE);
+
+        $order->update([
+            'paid_amount' => $newPaid,
+            'remaining_amount' => $newRemaining,
+            'version' => (int) $order->version + 1,
+        ]);
+
+        if (bccomp($newRemaining, '0', BcMath::MONEY_SCALE) === 0) {
+            $this->orderCompletion->complete($order->fresh(), $outlet, $actor, $intent->uuid);
+        }
+
+        $intent->status = PaymentIntent::STATUS_SETTLED;
+        $intent->settled_order_id = null;
+        $intent->settled_at = now();
+        $intent->settled_after_shift_close = $shift->status !== CashierShift::STATUS_OPEN;
+        $intent->mdr_rate_id = $mdrRate instanceof PaymentMdrRate ? (int) $mdrRate->id : null;
+        $intent->estimated_mdr_amount = $mdrAmount;
+        $intent->version = (int) $intent->version + 1;
+        $intent->save();
+
+        $this->markDispatchProcessed($dispatchId, $intent);
+
+        return new PaymentSettlementOutcome(PaymentSettlementOutcome::OUTCOME_SETTLED, (int) $order->id);
     }
 
     /**
@@ -927,7 +1080,9 @@ final class PaymentIntentSettlementService
 
                 return new PaymentSettlementOutcome(
                     PaymentSettlementOutcome::OUTCOME_SETTLED,
-                    $intent->settled_order_id !== null ? (int) $intent->settled_order_id : null,
+                    $intent->settled_order_id !== null
+                        ? (int) $intent->settled_order_id
+                        : ($intent->order_id !== null ? (int) $intent->order_id : null),
                 );
             }
 

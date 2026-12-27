@@ -2,6 +2,7 @@
 defineOptions({ name: 'CashierHome' });
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { useAuthStore } from '@/shared/stores/authStore';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useCatalogStore } from '@/features/cashier/stores/catalogStore';
 import { useCartStore } from '@/features/cashier/stores/cartStore';
@@ -11,6 +12,8 @@ import CashDrawerDrawer from '@/features/shift/components/CashDrawerDrawer.vue';
 import XReportModal from '@/features/shift/components/XReportModal.vue';
 import OrderHistoryPanel from '@/features/order/components/OrderHistoryPanel.vue';
 import OrderReceipt from '@/features/order/components/OrderReceipt.vue';
+import PartiallyPaidRecoveryModal from '@/features/order/components/PartiallyPaidRecoveryModal.vue';
+import OrderRefundModal from '@/features/order/components/OrderRefundModal.vue';
 import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import { useNoticeQueue } from '@/features/cashier/composables/useNoticeQueue';
 import { usePrintService } from '@/features/printing/services/printService';
@@ -27,6 +30,7 @@ import type {
 } from '@shared/types/posCatalog';
 
 const router = useRouter();
+const authStore = useAuthStore();
 const shiftStore = useShiftStore();
 const catalogStore = useCatalogStore();
 const cartStore = useCartStore();
@@ -44,6 +48,8 @@ const categoryId = ref<number | null>(null);
 const pendingChannelId = ref<number | null>(null);
 const selected = ref<{ product: PosCatalogProduct; variant: PosCatalogVariant } | null>(null);
 const selectedOptions = ref<Record<number, number[]>>({});
+
+const canRefundOrder = computed(() => ['admin', 'manager'].includes(authStore.user?.role ?? ''));
 
 const isLocked = computed(
   () => shiftStore.shiftStatus === 'overtime' && shiftStore.hasUsedGracePeriod,
@@ -73,6 +79,7 @@ onMounted(async () => {
   await catalogStore.loadChannels();
   await catalogStore.loadCategories();
   await reload();
+  void orderStore.loadPartiallyPaid();
 });
 
 const applyChannel = async (channelId: number): Promise<void> => {
@@ -182,6 +189,9 @@ const isXReportOpen = ref(false);
 const isHistoryOpen = ref(false);
 const isReceiptOpen = ref(false);
 const receiptOrder = ref<PosOrder | null>(null);
+const isPartialOpen = ref(false);
+const isRefundOpen = ref(false);
+const refundOrder = ref<PosOrder | null>(null);
 const isOfflineReceiptOpen = ref(false);
 const offlineReceiptOrder = ref<OfflineOutboxOrder | null>(null);
 
@@ -214,6 +224,37 @@ const handlePaid = (order: PosOrder): void => {
   }
 
   void reload(true);
+};
+
+const openDrawerForCashLeg = (): void => {
+  void printService.openDrawer({ reason: 'Pembayaran tunai multi-tender' });
+};
+
+const handlePartialOpened = (): void => {
+  isCheckoutOpen.value = false;
+  cartStore.clear();
+
+  if (orderStore.lastOpenDrawer) openDrawerForCashLeg();
+
+  void orderStore.loadPartiallyPaid();
+  isPartialOpen.value = true;
+};
+
+const handlePartialCompleted = (order: PosOrder): void => {
+  isPartialOpen.value = false;
+  handlePaid(order);
+};
+
+const openRefund = (order: PosOrder): void => {
+  refundOrder.value = order;
+  isRefundOpen.value = true;
+};
+
+const handleRefunded = (): void => {
+  isRefundOpen.value = false;
+  refundOrder.value = null;
+  showNotice('Refund berhasil diproses.', 'success');
+  void orderStore.loadPartiallyPaid();
 };
 
 const handleCatalogChanged = (): void => {
@@ -371,6 +412,16 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
           @click="isXReportOpen = true"
         >
           X-Report
+        </button>
+
+        <button
+          v-if="orderStore.partiallyPaidOrders.length > 0"
+          type="button"
+          data-testid="partially-paid-banner"
+          class="rounded-xl border border-warning/40 bg-warning/10 px-4 py-2 text-xs font-bold text-warning hover:bg-warning/20"
+          @click="isPartialOpen = true"
+        >
+          Sesi Pembayaran Tertunda ({{ orderStore.partiallyPaidOrders.length }})
         </button>
 
         <p v-if="catalogStore.lastUpdatedAt" class="text-[10px] text-text-secondary w-full">
@@ -615,6 +666,8 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
       :lines="cartStore.lines"
       @close="isCheckoutOpen = false"
       @paid="handlePaid"
+      @partial-opened="handlePartialOpened"
+      @open-drawer="openDrawerForCashLeg"
       @offline-paid="handleOfflinePaid"
       @catalog-changed="handleCatalogChanged"
       @shift-ended="handleShiftEnded"
@@ -628,7 +681,27 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
       @shift-ended="handleShiftEnded"
     />
 
-    <OrderReceipt :is-open="isReceiptOpen" :order="receiptOrder" @close="isReceiptOpen = false" />
+    <OrderReceipt
+      :is-open="isReceiptOpen"
+      :order="receiptOrder"
+      :can-refund="canRefundOrder"
+      @close="isReceiptOpen = false"
+      @refund="openRefund"
+    />
+
+    <PartiallyPaidRecoveryModal
+      :is-open="isPartialOpen"
+      @close="isPartialOpen = false"
+      @completed="handlePartialCompleted"
+      @open-drawer="openDrawerForCashLeg"
+    />
+
+    <OrderRefundModal
+      :is-open="isRefundOpen"
+      :order="refundOrder"
+      @close="isRefundOpen = false"
+      @refunded="handleRefunded"
+    />
 
     <OfflineReceipt
       :is-open="isOfflineReceiptOpen"

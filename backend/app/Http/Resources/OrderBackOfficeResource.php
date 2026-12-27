@@ -34,6 +34,9 @@ class OrderBackOfficeResource extends JsonResource
             'order_number' => $this->order_number,
             'status' => $this->status,
             'version' => $this->version,
+            'paid_amount' => $this->paid_amount,
+            'remaining_amount' => $this->remaining_amount,
+            'open_bill_id' => $this->open_bill_id,
             'is_grace_period_order' => (bool) $this->is_grace_period_order,
             'has_stock_warning' => (bool) $this->has_stock_warning,
             'outlet' => $this->whenLoaded('outlet', fn (): ?array => $this->outlet === null ? null : [
@@ -86,7 +89,10 @@ class OrderBackOfficeResource extends JsonResource
             'rounding_amount' => $this->rounding_amount,
             'total_paid' => bcadd((string) $this->grand_total, (string) $this->rounding_amount, 2),
             'payment_method' => $this->whenLoaded('payments', function (): ?string {
-                $methods = $this->payments->pluck('payment_method')->unique();
+                $methods = $this->payments
+                    ->where('status', '!=', OrderPayment::STATUS_VOIDED)
+                    ->pluck('payment_method')
+                    ->unique();
 
                 return $methods->count() > 1 ? 'split' : $methods->first();
             }),
@@ -130,10 +136,21 @@ class OrderBackOfficeResource extends JsonResource
                 ->map(fn (OrderPayment $payment): array => [
                     'id' => $payment->id,
                     'payment_method' => $payment->payment_method,
+                    'provider' => $payment->provider,
+                    'status' => $payment->status,
                     'amount' => $payment->amount,
+                    'applied_amount' => $payment->applied_amount,
+                    'tendered_amount' => $payment->tendered_amount,
                     'cash_received' => $payment->cash_received,
                     'change_amount' => $payment->change_amount,
                     'external_reference' => $payment->external_reference,
+                    'reference_number' => $payment->reference_number,
+                    'issuer_label' => $payment->issuer_label,
+                    'card_last4' => $payment->card_last4,
+                    'payment_intent_id' => $payment->payment_intent_id,
+                    'voided_at' => $payment->voided_at?->toIso8601String(),
+                    'void_reason' => $payment->void_reason,
+                    'void_reference' => $payment->void_reference,
                     'paid_at' => $payment->paid_at->toIso8601String(),
                 ])
                 ->all()),
@@ -179,6 +196,10 @@ class OrderBackOfficeResource extends JsonResource
         $total = '0';
 
         foreach ($this->payments as $payment) {
+            if ($payment->status === OrderPayment::STATUS_VOIDED) {
+                continue;
+            }
+
             if (in_array($payment->payment_method, $methods, true)) {
                 $total = bcadd($total, (string) $payment->amount, 8);
             }

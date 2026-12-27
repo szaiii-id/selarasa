@@ -10,6 +10,7 @@ import AlertBanner from '@/shared/components/common/AlertBanner.vue';
 import DenominationCounter from '@/features/shift/components/DenominationCounter.vue';
 import { useCurrencyInput } from '@/features/shift/composables/useCurrencyInput';
 import { formatRupiah, moneyStringFromInput, toMinorUnits } from '@shared/utils/money';
+import { newIdempotencyKey } from '@shared/utils/idempotencyKey';
 
 defineProps<{
   isOpen: boolean;
@@ -19,6 +20,7 @@ const emit = defineEmits(['close', 'success']);
 const shiftStore = useShiftStore();
 
 const currentStep = ref<1 | 2 | 3>(1);
+const closeIdempotencyKey = ref(newIdempotencyKey());
 
 const counted = ref(0);
 const countedTouched = ref(false);
@@ -34,6 +36,7 @@ const pinForm = reactive<CloseShiftPayload>({
   pin_code: '',
   denomination_breakdown: null,
   closing_note: null,
+  idempotency_key: closeIdempotencyKey.value,
 });
 
 const formattedClosingBalance = useCurrencyInput(
@@ -56,6 +59,10 @@ const pendingIntents = computed<PendingShiftPaymentIntent[]>(
 );
 const showPendingIntents = computed(
   () => pendingIntents.value.length > 0 || shiftStore.errorCode === 'pending_payment_intents',
+);
+const partiallyPaidOrders = computed(() => shiftStore.partiallyPaidOrders ?? []);
+const showPartiallyPaid = computed(
+  () => partiallyPaidOrders.value.length > 0 || shiftStore.errorCode === 'shift_has_partially_paid_orders',
 );
 
 const errorMessageOf = (caught: unknown, fallback: string): string => {
@@ -128,6 +135,8 @@ const cancelPendingIntent = async (intent: PendingShiftPaymentIntent): Promise<v
 
 const reset = (): void => {
   shiftStore.clearErrors();
+  closeIdempotencyKey.value = newIdempotencyKey();
+  pinForm.idempotency_key = closeIdempotencyKey.value;
   currentStep.value = 1;
   counted.value = 0;
   countedTouched.value = false;
@@ -167,6 +176,7 @@ const goToStep2 = (): void => {
   pinForm.closing_note = closingNote.value.trim() || null;
   pinForm.expected_version = shiftStore.currentShift?.version ?? 0;
   pinForm.pin_code = '';
+  pinForm.idempotency_key = closeIdempotencyKey.value;
   currentStep.value = 2;
 };
 
@@ -237,6 +247,31 @@ const finish = (): void => {
       </div>
 
       <AlertBanner v-if="shiftStore.errorMessage" :message="shiftStore.errorMessage" type="error" />
+
+      <div
+        v-if="showPartiallyPaid"
+        data-testid="partially-paid-orders"
+        class="mb-4 w-full max-w-2xl space-y-2 rounded-2xl border border-warning/30 bg-warning/5 p-4 text-xs text-warning"
+      >
+        <h3 class="font-bold">Sesi pembayaran multi-tender belum selesai</h3>
+        <p v-if="partiallyPaidOrders.length === 0">
+          Masih ada order partially_paid pada shift ini. Selesaikan atau batalkan sesinya sebelum menutup shift.
+        </p>
+        <ul class="space-y-2">
+          <li
+            v-for="order in partiallyPaidOrders"
+            :key="order.id"
+            data-testid="partially-paid-order-row"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/20 bg-surface/80 p-2 text-text-primary"
+          >
+            <span class="font-semibold">{{ order.order_number }}</span>
+            <span class="tabular-nums">
+              Sisa {{ formatRupiah(toMinorUnits(order.remaining_amount)) }} / {{ formatRupiah(toMinorUnits(order.grand_total)) }}
+            </span>
+          </li>
+        </ul>
+        <p class="font-semibold">Tutup modal ini dan selesaikan sesi lewat tombol "Sesi Pembayaran Tertunda".</p>
+      </div>
 
       <div
         v-if="showPendingIntents"

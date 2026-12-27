@@ -26,6 +26,7 @@ use App\Services\Order\OrderCheckoutService;
 use App\Services\Order\OrderVoidService;
 use App\Support\OrderChannelConfigHash;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -217,15 +218,43 @@ describe('OrderVoidService', function () {
 
         ($this->voidOrder)($order, 0, 'Salah input pesanan');
 
+        $sales = StockMovement::query()
+            ->where('movement_type', 'SALE_OUT')
+            ->orderBy('raw_material_id')
+            ->get();
         $reversals = StockMovement::query()
             ->where('movement_type', 'SALE_REVERSAL')
             ->orderBy('id')
             ->get();
+        $reversalsBySale = $reversals->keyBy('reference_movement_id');
 
         expect($reversals)->toHaveCount(2)
             ->and($reversals->pluck('raw_material_id')->all())->toBe([$first->id, $second->id])
-            ->and($reversals[0]->idempotency_key)->toBe("order-{$order->id}-reversal-{$first->id}")
-            ->and($reversals[1]->idempotency_key)->toBe("order-{$order->id}-reversal-{$second->id}");
+            ->and($reversalsBySale[$sales[0]->id]->idempotency_key)
+            ->toBe("order-{$order->id}-sale-{$sales[0]->id}-reversal")
+            ->and($reversalsBySale[$sales[1]->id]->idempotency_key)
+            ->toBe("order-{$order->id}-sale-{$sales[1]->id}-reversal");
+    });
+
+    it('keeps the legacy reversal key for historical SALE_OUT rows without an order item', function () {
+        [$variant, $material] = ($this->recipeProduct)();
+        $order = ($this->checkoutOrder)($variant);
+        $sale = StockMovement::query()->where('movement_type', 'SALE_OUT')->sole();
+
+        DB::transaction(function () use ($sale): void {
+            DB::statement('SET LOCAL session_replication_role = replica');
+            DB::table('stock_movements')->where('id', $sale->id)->update(['order_item_id' => null]);
+        });
+
+        ($this->voidOrder)($order, 0, 'Salah input pesanan');
+
+        $reversal = StockMovement::query()->where('movement_type', 'SALE_REVERSAL')->sole();
+
+        expect($reversal->idempotency_key)->toBe("order-{$order->id}-reversal-{$material->id}")
+            ->and($reversal->reference_movement_id)->toBe($sale->id)
+            ->and((string) OutletIngredient::query()
+                ->where('raw_material_id', $material->id)
+                ->value('stock_qty'))->toBe('100.0000');
     });
 
     it('replays the void for the same key and payload', function () {

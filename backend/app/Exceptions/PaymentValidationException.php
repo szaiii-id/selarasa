@@ -93,6 +93,33 @@ final class PaymentValidationException extends UnprocessableEntityHttpException 
         return new self('aggregator_reference_required', 'The external reference is required for aggregator payments.', ['payments' => ['The external reference is required for aggregator payments.']]);
     }
 
+    public static function exceedsRemaining(string $remaining, string $attempted): self
+    {
+        return new self(
+            'payment_exceeds_remaining',
+            "The payment amount {$attempted} exceeds the remaining bill balance {$remaining}.",
+            ['amount' => ["The payment amount {$attempted} exceeds the remaining bill balance {$remaining}."]],
+        );
+    }
+
+    public static function edcVoidReferenceRequired(): self
+    {
+        return new self(
+            'edc_void_reference_required',
+            'An EDC leg requires a void reference or explicit physical EDC void confirmation before cancelling the payment session.',
+            ['void_reference' => ['A void reference or edc_void_confirmed=true is required when EDC legs were recorded.']],
+        );
+    }
+
+    public static function remainingRequired(): self
+    {
+        return new self(
+            'payment_amount_required',
+            'A positive payment amount is required.',
+            ['amount' => ['A positive payment amount is required.']],
+        );
+    }
+
     public function code(): string
     {
         return $this->errorCode;

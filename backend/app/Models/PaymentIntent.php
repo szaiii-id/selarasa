@@ -70,6 +70,8 @@ class PaymentIntent extends Model
 
     public const SOURCE_OPEN_BILL = 'open_bill';
 
+    public const SOURCE_ORDER_PAYMENT = 'order_payment';
+
     public const PROVIDER_SANDBOX = 'sandbox';
 
     public const PROVIDER_MIDTRANS = 'midtrans';
@@ -102,6 +104,7 @@ class PaymentIntent extends Model
         'cashier_shift_id',
         'created_by_user_id',
         'source_type',
+        'order_id',
         'open_bill_id',
         'open_bill_version',
         'settled_order_id',
@@ -144,6 +147,7 @@ class PaymentIntent extends Model
     protected $casts = [
         'outlet_id' => 'integer',
         'cashier_shift_id' => 'integer',
+        'order_id' => 'integer',
         'open_bill_id' => 'integer',
         'open_bill_version' => 'integer',
         'settled_order_id' => 'integer',
@@ -196,6 +200,14 @@ class PaymentIntent extends Model
     public function openBill(): BelongsTo
     {
         return $this->belongsTo(OpenBill::class);
+    }
+
+    /**
+     * @return BelongsTo<Order, $this>
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
     /**

@@ -80,6 +80,7 @@ const inputUnitCode = computed(() =>
 
 const NON_REVERSIBLE_TYPES: MovementType[] = [
   'REVERSAL',
+  'REFUND_RESTOCK',
   'TRANSFER_OUT',
   'TRANSFER_IN',
   'TRANSFER_RETURN',

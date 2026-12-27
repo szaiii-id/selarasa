@@ -80,6 +80,7 @@ export interface CloseShiftPayload {
   pin_code: string;
   denomination_breakdown?: Record<number, number> | null;
   closing_note?: string | null;
+  idempotency_key?: string;
 }
 
 export interface HandoverShiftPayload {

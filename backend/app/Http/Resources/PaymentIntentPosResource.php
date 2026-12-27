@@ -32,6 +32,7 @@ class PaymentIntentPosResource extends JsonResource
             'captured_amount' => $this->captured_amount,
             'merchant_order_id' => $this->merchant_order_id,
             'open_bill_id' => $this->open_bill_id,
+            'order_id' => $this->order_id,
             'qr_string' => $pending ? $this->qr_string : null,
             'qr_image_url' => $pending ? $this->qr_image_url : null,
             'expires_at' => $this->expires_at->toIso8601String(),

@@ -33,6 +33,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
 use App\Models\OrderPayment;
+use App\Models\OrderPaymentEvent;
 use App\Models\Outlet;
 use App\Models\OutletCatalogSetting;
 use App\Models\OutletModifierChannelPrice;
@@ -51,6 +52,7 @@ use App\Services\InventoryService;
 use App\Services\Kds\KdsTicketService;
 use App\Services\Payment\CashRoundingCalculator;
 use App\Services\Payment\PaymentIntentBlockerService;
+use App\Services\Payment\TenderProcessor;
 use App\Services\SalesChannel\ChannelPricingService;
 use App\Services\Shift\ShiftOvertimeGuard;
 use App\Support\BcMath;
@@ -109,6 +111,7 @@ final class OrderCheckoutService
         private readonly ShiftOvertimeGuard $overtimeGuard,
         private readonly PaymentIntentBlockerService $paymentIntents,
         private readonly KdsTicketService $kds,
+        private readonly TenderProcessor $tenders,
     ) {}
 
     public function checkout(CheckoutOrderData $data, string $idempotencyKey, User $actor): CheckoutOrderResult
@@ -206,12 +209,50 @@ final class OrderCheckoutService
                     throw OrderCatalogChangedException::withChanges($changes);
                 }
 
-                $payments = $this->resolvePayments($data, $channel, $pricing, $outlet);
+                // A direct payment whose instruction total is below the bill
+                // opens a partially_paid multi-tender session (DL-MIX1-01).
+                // Aggregator channels keep their locked single-tender rail.
+                $requestedNominal = '0';
+                foreach ($data->payments as $paymentLine) {
+                    $requestedNominal = bcadd($requestedNominal, (string) $paymentLine->amount, BcMath::SCALE);
+                }
+
+                $isPartial = (string) $channel->channel_type !== SalesChannel::TYPE_AGGREGATOR
+                    && bccomp(BcMath::round($requestedNominal, BcMath::MONEY_SCALE), $pricing->grandTotal, BcMath::MONEY_SCALE) < 0;
+
+                if ($isPartial) {
+                    $settings = $this->paymentSettings->forOutlet((int) $outlet->id);
+                    $payments = $this->tenders->processPartial(
+                        array_map(
+                            static fn (CheckoutPaymentData $payment): PaymentLineData => new PaymentLineData(
+                                paymentMethod: $payment->paymentMethod,
+                                amount: $payment->amount,
+                                cashReceived: $payment->cashReceived,
+                                externalReference: $payment->externalReference,
+                                referenceNumber: $payment->referenceNumber,
+                                issuerLabel: $payment->issuerLabel,
+                                cardLast4: $payment->cardLast4,
+                            ),
+                            $data->payments,
+                        ),
+                        $pricing->grandTotal,
+                        $settings,
+                    );
+                } else {
+                    $payments = $this->resolvePayments($data, $channel, $pricing, $outlet);
+                }
 
                 // Manual checkout is blocked while this shift has a pending or
                 // in-flight gateway capture (captured_unsettled does not freeze
                 // the cashier).
                 $this->paymentIntents->assertDirectCheckoutClear((int) $lockedShift->id);
+
+                $paidAmount = $isPartial
+                    ? $payments->totalPaid
+                    : BcMath::round((string) $pricing->grandTotal, BcMath::MONEY_SCALE);
+                $remainingAmount = $isPartial
+                    ? BcMath::round(bcsub((string) $pricing->grandTotal, $payments->totalPaid, BcMath::SCALE), BcMath::MONEY_SCALE)
+                    : '0.00';
 
                 $order = $this->persistOrder(
                     $data,
@@ -226,12 +267,42 @@ final class OrderCheckoutService
                     $pricing,
                     $payments,
                     $isGracePeriodOrder,
+                    status: $isPartial ? Order::STATUS_PARTIALLY_PAID : Order::STATUS_COMPLETED,
+                    paidAmount: $paidAmount,
+                    remainingAmount: $remainingAmount,
                 );
 
-                $this->deductStock($prepared['items'], $order, $outlet, $actor);
-                $this->kds->createTicketsForDirectOrder($order, $actor);
+                if ($isPartial) {
+                    OrderPaymentEvent::query()->create([
+                        'outlet_id' => $outlet->id,
+                        'order_id' => $order->id,
+                        'event_type' => OrderPaymentEvent::EVENT_SESSION_OPENED,
+                        'actor_id' => (string) $actor->getAuthIdentifier(),
+                        'reason' => null,
+                        'payload' => [
+                            'paid_amount' => $paidAmount,
+                            'remaining_amount' => $remainingAmount,
+                            'payments' => $order->payments()->orderBy('id')->pluck('id')->all(),
+                        ],
+                    ]);
+                } else {
+                    $this->deductStock($prepared['items'], $order, $outlet, $actor);
+                    $this->kds->createTicketsForDirectOrder($order, $actor);
+                }
 
-                return new CheckoutOrderResult($this->loadOrder($order), replayed: false);
+                $openDrawer = false;
+                foreach ($payments->lines as $line) {
+                    if ($line->paymentMethod === OrderPayment::METHOD_CASH && bccomp($line->amount, '0', BcMath::MONEY_SCALE) > 0) {
+                        $openDrawer = true;
+                    }
+                }
+
+                return new CheckoutOrderResult(
+                    $this->loadOrder($order),
+                    replayed: false,
+                    openDrawer: $openDrawer,
+                    partiallyPaid: $isPartial,
+                );
             });
         } catch (QueryException $exception) {
             // A concurrent retry with the same key may win the unique index
@@ -355,6 +426,10 @@ final class OrderCheckoutService
         bool $isGracePeriodOrder,
         bool $settledAfterShiftClose = false,
         ?int $equalSplitParentBillId = null,
+        string $status = Order::STATUS_COMPLETED,
+        ?string $paidAmount = null,
+        ?string $remainingAmount = null,
+        ?int $openBillId = null,
     ): Order {
         return $this->persistOrder(
             $data,
@@ -371,6 +446,10 @@ final class OrderCheckoutService
             $isGracePeriodOrder,
             $settledAfterShiftClose,
             $equalSplitParentBillId,
+            $status,
+            $paidAmount,
+            $remainingAmount,
+            $openBillId,
         );
     }
 
@@ -1310,9 +1389,14 @@ final class OrderCheckoutService
         bool $isGracePeriodOrder,
         bool $settledAfterShiftClose = false,
         ?int $equalSplitParentBillId = null,
+        string $status = Order::STATUS_COMPLETED,
+        ?string $paidAmount = null,
+        ?string $remainingAmount = null,
+        ?int $openBillId = null,
     ): Order {
         $orderNumber = $this->orderNumbers->next($outlet);
         $completedAt = now();
+        $stockPlan = $this->buildStockPlan($preparedItems);
 
         $hasStockWarning = in_array(
             $pricing->hppStatus,
@@ -1326,8 +1410,10 @@ final class OrderCheckoutService
             'cashier_user_id' => $actor->getAuthIdentifier(),
             'sales_channel_id' => $channel->id,
             'equal_split_parent_bill_id' => $equalSplitParentBillId,
+            'open_bill_id' => $openBillId,
+            'stock_plan' => $stockPlan,
             'order_number' => $orderNumber,
-            'status' => Order::STATUS_COMPLETED,
+            'status' => $status,
             'idempotency_key' => $idempotencyKey,
             'request_fingerprint' => $fingerprint,
             'is_grace_period_order' => $isGracePeriodOrder,
@@ -1347,6 +1433,8 @@ final class OrderCheckoutService
             'tax_amount' => $pricing->taxAmount,
             'rounding_amount' => $payments->roundingAmount,
             'grand_total' => $pricing->grandTotal,
+            'paid_amount' => $paidAmount ?? BcMath::round((string) $pricing->grandTotal, BcMath::MONEY_SCALE),
+            'remaining_amount' => $remainingAmount ?? '0.00',
             'commission_amount' => $pricing->commissionAmount,
             'net_proceeds' => $pricing->netProceeds,
             'merchant_payout_estimate' => $pricing->merchantPayoutEstimate,
@@ -1432,6 +1520,9 @@ final class OrderCheckoutService
                 'provider' => $line->provider,
                 'payment_status' => $line->paymentStatus,
                 'amount' => $line->amount,
+                'applied_amount' => $line->amount,
+                'tendered_amount' => $line->cashReceived ?? $line->amount,
+                'status' => OrderPayment::STATUS_POSTED,
                 'cash_received' => $line->cashReceived,
                 'change_amount' => $line->changeAmount,
                 'external_reference' => $line->externalReference,
@@ -1467,63 +1558,106 @@ final class OrderCheckoutService
      *
      * @param  list<array<string, mixed>>  $preparedItems
      */
-    private function deductStock(array $preparedItems, Order $order, Outlet $outlet, User $actor): void
+    /**
+     * @param  list<array<string, mixed>>  $preparedItems
+     * @return list<list<array{raw_material_id: int, qty: string}>>
+     */
+    private function buildStockPlan(array $preparedItems): array
     {
-        /** @var array<int, string> $totals */
-        $totals = [];
+        $plan = [];
 
         foreach ($preparedItems as $prepared) {
-            $resolved = $prepared['resolved_recipe'];
+            $resolved = $prepared['resolved_recipe'] ?? null;
 
             if ($resolved === null || $resolved->stockMode === 'none') {
+                $plan[] = [];
+
                 continue;
             }
 
             $quantity = (string) $prepared['item']->quantity;
+            $rows = [];
 
             foreach ($resolved->components as $component) {
-                $lineQty = bcmul($component->grossQtyBase, $quantity, BcMath::SCALE);
-                $totals[$component->rawMaterialId] = bcadd(
-                    $totals[$component->rawMaterialId] ?? '0',
-                    $lineQty,
-                    BcMath::SCALE,
-                );
+                $qty = BcMath::round(bcmul($component->grossQtyBase, $quantity, BcMath::SCALE), BcMath::STORAGE_SCALE);
+
+                if (! BcMath::isZero($qty)) {
+                    $rows[$component->rawMaterialId] = bcadd($rows[$component->rawMaterialId] ?? '0', $qty, BcMath::SCALE);
+                }
             }
+
+            ksort($rows, SORT_NUMERIC);
+            $itemPlan = [];
+
+            foreach ($rows as $rawMaterialId => $qty) {
+                $itemPlan[] = ['raw_material_id' => (int) $rawMaterialId, 'qty' => BcMath::round((string) $qty, BcMath::STORAGE_SCALE)];
+            }
+
+            $plan[] = $itemPlan;
         }
 
-        ksort($totals, SORT_NUMERIC);
+        return $plan;
+    }
 
-        foreach ($totals as $rawMaterialId => $totalQty) {
-            $qty = BcMath::round($totalQty, BcMath::STORAGE_SCALE);
+    /**
+     * Issue one SALE_OUT per (order_item, raw material) from the immutable
+     * stock plan so refund restock can replay the exact historical cost.
+     *
+     * @param  list<array<string, mixed>>  $preparedItems
+     */
+    private function deductStock(array $preparedItems, Order $order, Outlet $outlet, User $actor): void
+    {
+        $plan = $order->stock_plan ?? $this->buildStockPlan($preparedItems);
 
-            if (BcMath::isZero($qty)) {
+        if ($plan === []) {
+            return;
+        }
+
+        $orderItems = $order->items()->orderBy('id')->get()->values();
+        $singleItem = $orderItems->count() === 1;
+
+        foreach ($orderItems as $index => $orderItem) {
+            $itemPlan = $plan[$index] ?? null;
+
+            if (! is_array($itemPlan)) {
                 continue;
             }
 
-            try {
-                $this->inventory->processStockMovement(
-                    new StockMovementData(
-                        rawMaterialId: $rawMaterialId,
-                        movementType: 'SALE_OUT',
-                        quantity: null,
-                        reason: "Order sale {$order->order_number}",
-                        referenceId: OrderStockReference::forOrder((int) $order->id),
-                        inputQty: $qty,
-                    ),
-                    $actor,
-                    OrderStockReference::saleIdempotencyKey((int) $order->id, $rawMaterialId),
-                    $outlet,
-                );
-            } catch (InsufficientStockException) {
-                $material = RawMaterial::withTrashed()->find($rawMaterialId);
+            foreach ($itemPlan as $row) {
+                $rawMaterialId = (int) ($row['raw_material_id'] ?? 0);
+                $qty = BcMath::round((string) ($row['qty'] ?? '0'), BcMath::STORAGE_SCALE);
 
-                $materialName = $material instanceof RawMaterial ? (string) $material->name : '';
-                $materialSku = $material instanceof RawMaterial ? (string) $material->sku : '';
+                if ($rawMaterialId <= 0 || BcMath::isZero($qty)) {
+                    continue;
+                }
 
-                throw OrderInsufficientStockException::fromMaterials([[
-                    'raw_material_name' => $materialName,
-                    'sku' => $materialSku,
-                ]]);
+                $idempotencyKey = $singleItem
+                    ? OrderStockReference::saleIdempotencyKey((int) $order->id, $rawMaterialId)
+                    : "order-{$order->id}-item-{$orderItem->id}-sale-{$rawMaterialId}";
+
+                try {
+                    $this->inventory->processStockMovement(
+                        new StockMovementData(
+                            rawMaterialId: $rawMaterialId,
+                            movementType: 'SALE_OUT',
+                            quantity: null,
+                            reason: "Order sale {$order->order_number}",
+                            referenceId: OrderStockReference::forOrder((int) $order->id),
+                            inputQty: $qty,
+                            orderItemId: (int) $orderItem->id,
+                        ),
+                        $actor,
+                        $idempotencyKey,
+                        $outlet,
+                    );
+                } catch (InsufficientStockException) {
+                    $material = RawMaterial::withTrashed()->find($rawMaterialId);
+
+                    throw OrderInsufficientStockException::fromMaterials([[
+                        'raw_material_name' => $material instanceof RawMaterial ? (string) $material->name : '',
+                        'sku' => $material instanceof RawMaterial ? (string) $material->sku : '',
+                    ]]);
+                }
             }
         }
     }

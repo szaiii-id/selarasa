@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\BackOffice\Payment;
 
 use App\Exceptions\PaymentIntentConflictException;
+use App\Exceptions\PaymentRefundConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Payment\ResolveUnsettledIntentRequest;
 use App\Http\Requests\Payment\StorePaymentRefundRequest;
@@ -44,7 +45,7 @@ class PaymentIntentBackOfficeController extends Controller
     {
         $request->validate([
             'status' => ['sometimes', 'nullable', 'string', 'in:'.implode(',', self::FILTER_STATUSES)],
-            'source_type' => ['sometimes', 'nullable', 'string', 'in:direct_checkout,open_bill'],
+            'source_type' => ['sometimes', 'nullable', 'string', 'in:direct_checkout,open_bill,order_payment'],
             'provider' => ['sometimes', 'nullable', 'string', 'in:sandbox,midtrans'],
             'unsettled' => ['sometimes', 'boolean'],
             'unresolved' => ['sometimes', 'boolean'],
@@ -176,6 +177,43 @@ class PaymentIntentBackOfficeController extends Controller
 
     public function storeRefund(StorePaymentRefundRequest $request, string $uuid): JsonResponse
     {
+        $intent = $this->findIntent($uuid);
+        $hasAllocations = is_array($request->validated('allocations') ?? null) && $request->validated('allocations') !== [];
+
+        if ($hasAllocations) {
+            $orderId = $intent->settled_order_id !== null
+                ? (int) $intent->settled_order_id
+                : ($intent->order_id !== null ? (int) $intent->order_id : null);
+
+            if ($orderId === null) {
+                throw PaymentRefundConflictException::invalidState();
+            }
+
+            $batch = $this->refunds->createForOrder(
+                $this->outletContext->id(),
+                $orderId,
+                $request->validated(),
+                (string) $request->validated('idempotency_key'),
+                $request->user(),
+            );
+
+            $resources = array_map(
+                static fn ($refund): array => (new PaymentRefundResource($refund))->toArray($request),
+                $batch['refunds'],
+            );
+
+            $response = response()->json([
+                'data' => $resources[0] ?? null,
+                'refunds' => $resources,
+            ], Response::HTTP_CREATED);
+
+            if ($batch['replayed']) {
+                $response->header('Idempotent-Replay', 'true');
+            }
+
+            return $response;
+        }
+
         $result = $this->refunds->create(
             $this->outletContext->id(),
             $uuid,

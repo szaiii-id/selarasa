@@ -40,6 +40,7 @@ class StockMovement extends Model
         'REVERSAL',
         'SALE_OUT',
         'SALE_REVERSAL',
+        'REFUND_RESTOCK',
     ];
 
     public const TRANSFER_TYPES = [
@@ -69,7 +70,7 @@ class StockMovement extends Model
     /**
      * Types that increase the balance.
      */
-    public const INBOUND_TYPES = ['IN', 'PURCHASE_IN', 'BONUS_IN', 'SALE_REVERSAL'];
+    public const INBOUND_TYPES = ['IN', 'PURCHASE_IN', 'BONUS_IN', 'SALE_REVERSAL', 'REFUND_RESTOCK'];
 
     /**
      * Types that decrease the balance.
@@ -107,6 +108,7 @@ class StockMovement extends Model
         'value_after',
         'cost_source',
         'reference_movement_id',
+        'order_item_id',
         'approved_by',
         'idempotency_key',
         'request_fingerprint',

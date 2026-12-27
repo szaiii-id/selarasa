@@ -19,6 +19,10 @@ final class OrderVoidConflictException extends ConflictHttpException implements 
 
     public const CODE_VERSION_CONFLICT = 'version_conflict';
 
+    public const CODE_HAS_REFUND_RESTOCK = 'order_has_refund_restock';
+
+    public const CODE_HAS_ACTIVE_OR_SUCCEEDED_REFUND = 'order_has_active_or_succeeded_refund';
+
     private function __construct(private readonly string $errorCode, string $message)
     {
         parent::__construct($message);
@@ -34,6 +38,22 @@ final class OrderVoidConflictException extends ConflictHttpException implements 
         return new self(
             self::CODE_VERSION_CONFLICT,
             "The order version is {$actual}, but the request expected {$expected}. Reload the order and try again."
+        );
+    }
+
+    public static function hasRefundRestock(): self
+    {
+        return new self(
+            self::CODE_HAS_REFUND_RESTOCK,
+            'This order has refund restock activity and cannot be voided.',
+        );
+    }
+
+    public static function hasActiveOrSucceededRefund(): self
+    {
+        return new self(
+            self::CODE_HAS_ACTIVE_OR_SUCCEEDED_REFUND,
+            'This order has an active or succeeded refund and cannot be voided.',
         );
     }
 

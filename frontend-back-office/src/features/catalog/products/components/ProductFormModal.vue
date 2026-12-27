@@ -53,6 +53,7 @@ interface ProductForm {
   is_taxable: boolean;
   is_service_chargeable: boolean;
   is_active: boolean;
+  allow_restock_on_refund: boolean;
   sort_order: number;
   description: string;
   /** Create only: template price of the default variant. */
@@ -71,6 +72,7 @@ const emptyForm = (): ProductForm => ({
   is_taxable: true,
   is_service_chargeable: true,
   is_active: true,
+  allow_restock_on_refund: false,
   sort_order: 0,
   description: '',
   default_price: '',
@@ -198,6 +200,7 @@ watch(
           is_taxable: editing.is_taxable,
           is_service_chargeable: editing.is_service_chargeable,
           is_active: editing.is_active,
+          allow_restock_on_refund: editing.allow_restock_on_refund ?? false,
           sort_order: editing.sort_order,
           description: editing.description ?? '',
           default_price: '',
@@ -228,6 +231,7 @@ const handleSubmit = () => {
     is_taxable: form.value.is_taxable,
     is_service_chargeable: form.value.is_service_chargeable,
     is_active: form.value.is_active,
+    allow_restock_on_refund: form.value.allow_restock_on_refund,
     sort_order: Number(form.value.sort_order),
     description: form.value.description.trim() ? form.value.description.trim() : null,
   };
@@ -489,6 +493,22 @@ const handleClose = () => {
                 <span class="text-sm font-semibold">Active</span>
               </label>
             </div>
+
+            <label class="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-white/60 border border-white/70 cursor-pointer select-none">
+              <input
+                v-model="form.allow_restock_on_refund"
+                type="checkbox"
+                name="allow_restock_on_refund"
+                data-testid="product-allow-restock"
+                class="mt-0.5 w-4 h-4 rounded accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              />
+              <span>
+                <span class="block text-sm font-semibold">Boleh Restock Saat Refund</span>
+                <span class="block text-[10px] text-text-secondary mt-0.5">
+                  Aktifkan hanya untuk produk kemasan tersegel seperti air botol atau snack retail.
+                </span>
+              </span>
+            </label>
 
             <!-- Description -->
             <div>

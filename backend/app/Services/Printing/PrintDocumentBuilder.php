@@ -115,6 +115,10 @@ final class PrintDocumentBuilder
                 $details[] = 'Ref: '.$payment['reference_number'];
             }
 
+            if (($payment['external_payment_id'] ?? null) !== null && $payment['external_payment_id'] !== '') {
+                $details[] = 'QR Ref: '.$payment['external_payment_id'];
+            }
+
             if (($payment['issuer_label'] ?? null) !== null && $payment['issuer_label'] !== '') {
                 $details[] = 'Penerbit: '.$payment['issuer_label'];
             }

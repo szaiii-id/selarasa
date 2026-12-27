@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Dining\OpenBillMonitoringController a
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\InventorySettingController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialCategoryController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\RawMaterialController;
+use App\Http\Controllers\Api\V1\BackOffice\Inventory\RefundRestockController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockMovementRequestController;
 use App\Http\Controllers\Api\V1\BackOffice\Inventory\StockOpnameController;
@@ -41,6 +42,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Ops\OpsHealthController as BackOffice
 use App\Http\Controllers\Api\V1\BackOffice\Order\OrderController as BackOfficeOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Outlet\OutletController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\MdrRateController;
+use App\Http\Controllers\Api\V1\BackOffice\Payment\OrderRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentIntentBackOfficeController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentRefundController;
 use App\Http\Controllers\Api\V1\BackOffice\Payment\PaymentSettingController;
@@ -67,6 +69,7 @@ use App\Http\Controllers\Api\V1\Pos\Dining\DiningController;
 use App\Http\Controllers\Api\V1\Pos\Kds\KdsController as PosKdsController;
 use App\Http\Controllers\Api\V1\Pos\Offline\OfflineController as PosOfflineController;
 use App\Http\Controllers\Api\V1\Pos\Order\OrderController as PosOrderController;
+use App\Http\Controllers\Api\V1\Pos\Order\OrderPaymentController as PosOrderPaymentController;
 use App\Http\Controllers\Api\V1\Pos\Payment\PaymentIntentController;
 use App\Http\Controllers\Api\V1\Pos\Printing\PrintingController as PosPrintingController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
@@ -282,6 +285,9 @@ Route::prefix('v1')->group(function () {
                     Route::post('/intents/{uuid}/refunds', [PaymentIntentBackOfficeController::class, 'storeRefund'])
                         ->whereUuid('uuid')
                         ->name('intents.refunds.store');
+                    Route::post('/orders/{order}/refunds', [OrderRefundController::class, 'store'])
+                        ->whereNumber('order')
+                        ->name('orders.refunds.store');
                     Route::post('/refunds/{uuid}/resolve-manual', [PaymentRefundController::class, 'resolveManual'])
                         ->whereUuid('uuid')
                         ->middleware('role:admin')
@@ -338,6 +344,7 @@ Route::prefix('v1')->group(function () {
                     Route::get('/', [BackOfficeOrderController::class, 'index'])->name('index');
                     Route::get('/{order}', [BackOfficeOrderController::class, 'show'])->whereNumber('order')->name('show');
                     Route::post('/{order}/void', [BackOfficeOrderController::class, 'void'])->whereNumber('order')->name('void');
+                    Route::post('/{order}/refunds', [OrderRefundController::class, 'store'])->whereNumber('order')->name('refunds.store');
                 });
 
                 /*
@@ -354,6 +361,12 @@ Route::prefix('v1')->group(function () {
                     Route::post('movements/preview', [StockMovementController::class, 'preview'])->name('movements.preview');
                     Route::post('movements/{id}/reverse', [StockMovementController::class, 'reverse'])->name('movements.reverse');
                     Route::apiResource('movements', StockMovementController::class)->only(['index', 'store'])->names('movements');
+                    Route::prefix('refund-restocks')->name('refund-restocks.')->group(function () {
+                        Route::get('/', [RefundRestockController::class, 'index'])->name('index');
+                        Route::get('/{id}', [RefundRestockController::class, 'show'])->whereNumber('id')->name('show');
+                        Route::post('/{id}/retry', [RefundRestockController::class, 'retry'])->whereNumber('id')->middleware('role:admin,manager')->name('retry');
+                        Route::post('/{id}/dismiss', [RefundRestockController::class, 'dismiss'])->whereNumber('id')->middleware('role:admin,manager')->name('dismiss');
+                    });
                     Route::prefix('movement-requests')->name('movement-requests.')->group(function () {
                         Route::get('/', [StockMovementRequestController::class, 'index'])->name('index');
                         Route::post('/{id}/approve', [StockMovementRequestController::class, 'approve'])->name('approve');
@@ -764,6 +777,17 @@ Route::prefix('v1')->group(function () {
                 Route::get('/', [PosOrderController::class, 'index'])
                     ->middleware('pos.shift')
                     ->name('index');
+                Route::get('/partially-paid', [PosOrderPaymentController::class, 'partiallyPaid'])
+                    ->middleware('pos.shift')
+                    ->name('partially-paid');
+                Route::post('/{order}/payments', [PosOrderPaymentController::class, 'store'])
+                    ->whereNumber('order')
+                    ->middleware('pos.shift')
+                    ->name('payments.store');
+                Route::post('/{order}/payments/cancel-session', [PosOrderPaymentController::class, 'cancelSession'])
+                    ->whereNumber('order')
+                    ->middleware('pos.shift')
+                    ->name('payments.cancel-session');
                 Route::get('/{order}', [PosOrderController::class, 'show'])
                     ->whereNumber('order')
                     ->middleware('pos.shift')

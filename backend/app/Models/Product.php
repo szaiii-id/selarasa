@@ -40,6 +40,7 @@ class Product extends Model
         'is_taxable',
         'is_service_chargeable',
         'is_active',
+        'allow_restock_on_refund',
         'sort_order',
         'description',
         'image_path',
@@ -50,6 +51,7 @@ class Product extends Model
         'is_taxable' => 'boolean',
         'is_service_chargeable' => 'boolean',
         'is_active' => 'boolean',
+        'allow_restock_on_refund' => 'boolean',
         'sort_order' => 'integer',
     ];
 

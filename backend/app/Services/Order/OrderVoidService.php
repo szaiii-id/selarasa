@@ -12,6 +12,10 @@ use App\Models\CashierShift;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\OrderVoid;
+use App\Models\Outlet;
+use App\Models\PaymentIntent;
+use App\Models\PaymentRefund;
+use App\Models\RefundRestockItem;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\InventoryService;
@@ -79,10 +83,17 @@ final class OrderVoidService
 
         try {
             return DB::transaction(function () use ($order, $expectedVersion, $reason, $key, $fingerprint, $actor, $actorId): VoidOrderResult {
+                // Lock in global order: outlets -> cashier_shifts -> orders ->
+                // order_payments -> payment_refunds -> refund_restock_items.
+                Outlet::query()
+                    ->whereKey($order->outlet_id)
+                    ->lockForUpdate()
+                    ->first();
+
                 // Serialize with shift close/handover before touching the
-                // order: the shift row is the first lock of the global order,
-                // so a void can never land in the gap between the close
-                // timestamp and its commit while escaping the Z-Report.
+                // order: the shift row is locked before the order, so a void
+                // can never land in the gap between the close timestamp and
+                // its commit while escaping the Z-Report.
                 CashierShift::query()
                     ->whereKey($order->cashier_shift_id)
                     ->lockForUpdate()
@@ -111,12 +122,60 @@ final class OrderVoidService
                     throw OrderVoidConflictException::versionConflict($expectedVersion, (int) $locked->version);
                 }
 
+                $orderPayments = OrderPayment::query()
+                    ->where('order_id', $locked->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $intentIds = PaymentIntent::query()
+                    ->where(function ($query) use ($locked): void {
+                        $query->where('order_id', $locked->id)
+                            ->orWhere('settled_order_id', $locked->id);
+                    })
+                    ->pluck('id')
+                    ->all();
+
+                $activeRefunds = PaymentRefund::query()
+                    ->whereIn('status', [
+                        PaymentRefund::STATUS_REQUESTED,
+                        PaymentRefund::STATUS_PROCESSING,
+                        PaymentRefund::STATUS_MANUAL_REFUND_REQUIRED,
+                        PaymentRefund::STATUS_SUCCEEDED,
+                    ])
+                    ->where(function ($query) use ($locked, $orderPayments, $intentIds): void {
+                        $query->where('order_id', $locked->id)
+                            ->orWhereIn('order_payment_id', $orderPayments->pluck('id')->all())
+                            ->orWhereIn('payment_intent_id', $intentIds);
+                    })
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $activeRestocks = RefundRestockItem::query()
+                    ->where('order_id', $locked->id)
+                    ->whereIn('status', [
+                        RefundRestockItem::STATUS_PENDING_GATEWAY,
+                        RefundRestockItem::STATUS_POSTED,
+                        RefundRestockItem::STATUS_DEFERRED,
+                    ])
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($activeRestocks->isNotEmpty()) {
+                    throw OrderVoidConflictException::hasRefundRestock();
+                }
+
+                if ($activeRefunds->isNotEmpty()) {
+                    throw OrderVoidConflictException::hasActiveOrSucceededRefund();
+                }
+
                 // Gateway-captured orders are permanently protected from void:
                 // the money must be refunded in the Back Office (no auto-restock).
-                if (OrderPayment::query()
-                    ->where('order_id', $locked->id)
-                    ->where('provider', '<>', OrderPayment::PROVIDER_MANUAL)
-                    ->exists()) {
+                if ($orderPayments->contains(
+                    fn (OrderPayment $payment): bool => $payment->provider !== OrderPayment::PROVIDER_MANUAL
+                )) {
                     throw PaymentIntentConflictException::gatewayRefundRequired();
                 }
 
@@ -180,7 +239,12 @@ final class OrderVoidService
                 (int) $sale->id,
                 $actor,
                 $reason,
-                OrderStockReference::reversalIdempotencyKey((int) $order->id, (int) $sale->raw_material_id),
+                OrderStockReference::reversalIdempotencyKey(
+                    (int) $order->id,
+                    (int) $sale->raw_material_id,
+                    $sale->order_item_id !== null ? (int) $sale->order_item_id : null,
+                    (int) $sale->id,
+                ),
             );
         }
     }

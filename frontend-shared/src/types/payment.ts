@@ -12,7 +12,7 @@ export type PaymentIntentStatus =
   | 'expired'
   | 'cancelled';
 
-export type PaymentIntentSourceType = 'direct_checkout' | 'open_bill';
+export type PaymentIntentSourceType = 'direct_checkout' | 'open_bill' | 'order_payment';
 
 export type QrisMode = 'manual_static' | 'dynamic_gateway' | 'both';
 
@@ -26,6 +26,7 @@ export interface PaymentIntent {
   captured_amount: string | null;
   merchant_order_id: string;
   open_bill_id: number | null;
+  order_id?: number | null;
   qr_string: string | null;
   qr_image_url: string | null;
   expires_at: string | null;
@@ -234,6 +235,7 @@ export interface PaymentIntentBackOffice {
   estimated_mdr_amount: string | null;
   actual_mdr_amount: string | null;
   open_bill_id: number | null;
+  order_id?: number | null;
   settled_order_id: number | null;
   settled_after_shift_close: boolean;
   unsettled_reason: string | null;

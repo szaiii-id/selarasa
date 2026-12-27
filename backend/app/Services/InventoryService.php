@@ -275,7 +275,13 @@ class InventoryService
 
         try {
             return DB::transaction(function () use ($data, $actor, $type, $idempotencyKey, $fingerprint, $outlet): StockMovementResult {
-                $material = RawMaterial::where('id', $data->rawMaterialId)
+                $materialQuery = RawMaterial::query();
+
+                if ($type === 'REFUND_RESTOCK') {
+                    $materialQuery->withTrashed();
+                }
+
+                $material = $materialQuery->where('id', $data->rawMaterialId)
                     ->lockForUpdate()
                     ->first();
 
@@ -283,7 +289,9 @@ class InventoryService
                     throw new ModelNotFoundException("Raw material ID {$data->rawMaterialId} not found.");
                 }
 
-                $this->assertMaterialMovable($material);
+                if ($type !== 'REFUND_RESTOCK') {
+                    $this->assertMaterialMovable($material);
+                }
 
                 // SELECT ... FOR UPDATE on the per-outlet balance: concurrent
                 // movements on the same material serialize here.
@@ -610,6 +618,10 @@ class InventoryService
 
                 if ($original->movement_type === 'REVERSAL' || $original->movement_type === 'SALE_REVERSAL') {
                     throw ReversalNotAllowedException::cannotReverseReversal();
+                }
+
+                if ($original->movement_type === 'REFUND_RESTOCK') {
+                    throw ReversalNotAllowedException::refundRestockRequiresRestockWorkflow();
                 }
 
                 $alreadyReversed = StockMovement::query()
@@ -1005,6 +1017,7 @@ class InventoryService
             'PURCHASE_IN' => 'purchase',
             'BONUS_IN' => 'bonus',
             'IN' => 'legacy_unvalued',
+            'REFUND_RESTOCK' => 'refund_restock',
             default => 'manual',
         };
 
@@ -1080,7 +1093,7 @@ class InventoryService
         // costed inbound on an empty balance establishes the baseline, while
         // an unvalued inbound on an empty balance marks it as unvalued.
         if (
-            in_array($preview->movementType, ['IN', 'PURCHASE_IN', 'BONUS_IN'], true)
+            in_array($preview->movementType, ['IN', 'PURCHASE_IN', 'BONUS_IN', 'REFUND_RESTOCK'], true)
             && bccomp($preview->qtyDelta, '0', BcMath::SCALE) > 0
         ) {
             $incomingHasCost = $preview->netTotalCost !== null
@@ -1161,6 +1174,7 @@ class InventoryService
             'balance_after' => $preview->stockAfter,
             'reason' => $data->reason,
             'reference_id' => $data->referenceId,
+            'order_item_id' => $data->orderItemId,
             'input_unit_id' => $preview->inputUnitId,
             'input_qty' => $preview->inputQty,
             'cost_input_mode' => $data->costInputMode,
@@ -1205,7 +1219,7 @@ class InventoryService
         // SALE_OUT is accepted by the service for internal order checkouts;
         // the generic HTTP endpoint still validates against RECORDABLE_TYPES
         // and can never record order movements by hand.
-        $allowed = [...StockMovement::RECORDABLE_TYPES, 'SALE_OUT'];
+        $allowed = [...StockMovement::RECORDABLE_TYPES, 'SALE_OUT', 'REFUND_RESTOCK'];
 
         if (! in_array($type, $allowed, true)) {
             throw new InvalidArgumentException(

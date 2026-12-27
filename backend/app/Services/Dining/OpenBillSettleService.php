@@ -24,6 +24,8 @@ use App\Models\OpenBillEvent;
 use App\Models\OpenBillItem;
 use App\Models\OpenBillItemMaterial;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderPaymentEvent;
 use App\Models\Outlet;
 use App\Models\OutletCatalogSetting;
 use App\Models\OutletSalesChannel;
@@ -36,6 +38,7 @@ use App\Services\Order\OrderCheckoutService;
 use App\Services\Order\OrderLineCostResolver;
 use App\Services\Order\OrderPricingService;
 use App\Services\Payment\PaymentIntentBlockerService;
+use App\Services\Payment\TenderProcessor;
 use App\Services\Shift\ShiftOvertimeGuard;
 use App\Support\BcMath;
 use App\Support\OrderStockReference;
@@ -66,6 +69,7 @@ final class OpenBillSettleService
         private readonly OpenBillGroupService $groups,
         private readonly PaymentIntentBlockerService $paymentIntents,
         private readonly EqualSplitAllocationService $equalSplit,
+        private readonly TenderProcessor $tenders,
     ) {}
 
     /**
@@ -112,6 +116,18 @@ final class OpenBillSettleService
                 }
 
                 return Order::query()->findOrFail((int) $lockedBill->settled_order_id);
+            }
+
+            // A partially paid open-bill session has no BILL_SETTLED event
+            // yet; the order itself carries the settlement idempotency key.
+            $existingPartial = Order::query()->where('idempotency_key', $idempotencyKey)->first();
+
+            if ($existingPartial instanceof Order) {
+                if (! hash_equals((string) $existingPartial->request_fingerprint, $fingerprint)) {
+                    throw IdempotencyConflictException::keyReused();
+                }
+
+                return $existingPartial->load(['items.modifiers', 'payments', 'salesChannel']);
             }
 
             if (! $lockedBill->isOpen()) {
@@ -237,14 +253,32 @@ final class OpenBillSettleService
                 ]]);
             }
 
-            $paymentContext = new PaymentContext(
-                channelType: SalesChannel::TYPE_DIRECT,
-                grandTotal: $pricing->grandTotal,
-                expectedRoundingMode: $expectedRoundingMode,
-                settings: $this->paymentSettings->forOutlet((int) $outlet->id),
-                lines: array_map(static fn (array $line): PaymentLineData => PaymentLineData::fromArray($line), $paymentLines),
-            );
-            $processed = $this->paymentProcessor->process($paymentContext);
+            $settings = $this->paymentSettings->forOutlet((int) $outlet->id);
+            $paymentLineData = array_map(static fn (array $line): PaymentLineData => PaymentLineData::fromArray($line), $paymentLines);
+            $requestedNominal = '0';
+
+            foreach ($paymentLineData as $paymentLine) {
+                $requestedNominal = bcadd($requestedNominal, (string) $paymentLine->amount, BcMath::SCALE);
+            }
+
+            $isPartial = bccomp(
+                BcMath::round($requestedNominal, BcMath::MONEY_SCALE),
+                (string) $pricing->grandTotal,
+                BcMath::MONEY_SCALE,
+            ) < 0;
+
+            if ($isPartial) {
+                $processed = $this->tenders->processPartial($paymentLineData, (string) $pricing->grandTotal, $settings);
+            } else {
+                $paymentContext = new PaymentContext(
+                    channelType: SalesChannel::TYPE_DIRECT,
+                    grandTotal: $pricing->grandTotal,
+                    expectedRoundingMode: $expectedRoundingMode,
+                    settings: $settings,
+                    lines: $paymentLineData,
+                );
+                $processed = $this->paymentProcessor->process($paymentContext);
+            }
 
             $channel = SalesChannel::query()->findOrFail($lockedBill->sales_channel_id);
             // Snapshot names of the moment the bill was opened; the settle must
@@ -265,6 +299,13 @@ final class OpenBillSettleService
                 customerNote: null,
             );
 
+            $paidAmount = $isPartial
+                ? $processed->totalPaid
+                : BcMath::round((string) $pricing->grandTotal, BcMath::MONEY_SCALE);
+            $remainingAmount = $isPartial
+                ? BcMath::round(bcsub((string) $pricing->grandTotal, $processed->totalPaid, BcMath::SCALE), BcMath::MONEY_SCALE)
+                : '0.00';
+
             $order = $this->checkout->writeSettledOrder(
                 $data,
                 $idempotencyKey,
@@ -278,7 +319,29 @@ final class OpenBillSettleService
                 $pricing,
                 $processed,
                 $isGracePeriodOrder,
+                status: $isPartial ? Order::STATUS_PARTIALLY_PAID : Order::STATUS_COMPLETED,
+                paidAmount: $paidAmount,
+                remainingAmount: $remainingAmount,
+                openBillId: (int) $lockedBill->id,
             );
+
+            if ($isPartial) {
+                OrderPaymentEvent::query()->create([
+                    'outlet_id' => $outlet->id,
+                    'order_id' => $order->id,
+                    'event_type' => OrderPaymentEvent::EVENT_SESSION_OPENED,
+                    'actor_id' => (string) $actor->getAuthIdentifier(),
+                    'reason' => null,
+                    'payload' => [
+                        'open_bill_id' => (int) $lockedBill->id,
+                        'paid_amount' => $paidAmount,
+                        'remaining_amount' => $remainingAmount,
+                        'payments' => $order->payments()->orderBy('id')->pluck('id')->all(),
+                    ],
+                ]);
+
+                return $order->load(['items.modifiers', 'payments', 'salesChannel']);
+            }
 
             $this->issueSaleOut($order, $lockedBill, $outlet, $actor);
             $this->reservations->releaseForBill($lockedBill, OpenBillItemMaterial::RELEASE_BILL_SETTLED);
@@ -470,39 +533,74 @@ final class OpenBillSettleService
 
     public function issueSaleOut(Order $order, OpenBill $bill, Outlet $outlet, User $actor): void
     {
-        $totals = DB::table('open_bill_item_materials as m')
-            ->join('open_bill_items as i', 'i.id', '=', 'm.open_bill_item_id')
-            ->where('i.open_bill_id', $bill->id)
-            ->where('i.status', OpenBillItem::STATUS_FIRED)
-            ->whereNull('m.released_at')
-            ->groupBy('m.raw_material_id')
-            ->orderBy('m.raw_material_id')
-            ->selectRaw('m.raw_material_id, COALESCE(SUM(m.reserved_qty), 0) as total')
-            ->get();
+        $firedItems = OpenBillItem::query()
+            ->where('open_bill_id', $bill->id)
+            ->where('status', OpenBillItem::STATUS_FIRED)
+            ->orderBy('id')
+            ->with(['materials' => fn ($query) => $query->whereNull('released_at')->orderBy('raw_material_id')])
+            ->get()
+            ->values();
 
-        foreach ($totals as $row) {
-            $quantity = BcMath::round((string) $row->total, 4);
+        $orderItems = OrderItem::query()->where('order_id', $order->id)->orderBy('id')->get()->values();
+        $singleItemOrder = $orderItems->count() === 1 && $firedItems->count() === 1;
+        $rows = [];
+
+        foreach ($firedItems as $index => $fired) {
+            $orderItem = $orderItems->get($index);
+            $orderItemId = $orderItem instanceof OrderItem && ! $orderItem->is_equal_split_synthetic
+                ? (int) $orderItem->id
+                : null;
+
+            foreach ($fired->materials as $material) {
+                $quantity = BcMath::round((string) $material->reserved_qty, BcMath::STORAGE_SCALE);
+
+                if (BcMath::isZero($quantity)) {
+                    continue;
+                }
+
+                $rawMaterialId = (int) $material->raw_material_id;
+                $key = ($orderItemId ?? 0).':'.$rawMaterialId;
+                $rows[$key] ??= [
+                    'raw_material_id' => $rawMaterialId,
+                    'order_item_id' => $orderItemId,
+                    'qty' => '0',
+                ];
+                $rows[$key]['qty'] = bcadd($rows[$key]['qty'], $quantity, BcMath::SCALE);
+            }
+        }
+
+        ksort($rows, SORT_NATURAL);
+
+        foreach ($rows as $row) {
+            $quantity = BcMath::round((string) $row['qty'], BcMath::STORAGE_SCALE);
 
             if (BcMath::isZero($quantity)) {
                 continue;
             }
 
+            $rawMaterialId = (int) $row['raw_material_id'];
+            $orderItemId = $row['order_item_id'] !== null ? (int) $row['order_item_id'] : null;
+            $idempotencyKey = $singleItemOrder
+                ? OrderStockReference::saleIdempotencyKey((int) $order->id, $rawMaterialId)
+                : 'order-'.(int) $order->id.'-item-'.($orderItemId ?? 0).'-sale-'.$rawMaterialId;
+
             try {
                 $this->inventory->processStockMovement(
                     new StockMovementData(
-                        rawMaterialId: (int) $row->raw_material_id,
+                        rawMaterialId: $rawMaterialId,
                         movementType: 'SALE_OUT',
                         quantity: null,
                         reason: 'Open bill sale '.$bill->bill_number,
                         referenceId: OrderStockReference::forOrder((int) $order->id),
                         inputQty: $quantity,
+                        orderItemId: $orderItemId,
                     ),
                     $actor,
-                    OrderStockReference::saleIdempotencyKey((int) $order->id, (int) $row->raw_material_id),
+                    $idempotencyKey,
                     $outlet,
                 );
             } catch (InsufficientStockException) {
-                $material = RawMaterial::withTrashed()->find($row->raw_material_id);
+                $material = RawMaterial::withTrashed()->find($rawMaterialId);
 
                 throw OrderInsufficientStockException::fromMaterials([[
                     'raw_material_name' => $material instanceof RawMaterial ? (string) $material->name : '',

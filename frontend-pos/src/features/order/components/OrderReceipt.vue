@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { formatRupiah, toMinorUnits } from '@shared/utils/money';
 import { useModalFocus } from '@shared/composables/useModalFocus';
 import type { PosOrder } from '@shared/types/order';
@@ -7,11 +7,17 @@ import type { PosOrder } from '@shared/types/order';
 const props = defineProps<{
   isOpen: boolean;
   order: PosOrder | null;
+  canRefund?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'close'): void;
+  (e: 'refund', order: PosOrder): void;
 }>();
+
+const canRefund = computed(() =>
+  Boolean(props.canRefund) && props.order?.status === 'completed',
+);
 
 const panel = ref<HTMLElement | null>(null);
 
@@ -100,10 +106,17 @@ const formatDateTime = (value: string): string =>
           </div>
 
           <div v-if="order.payments.length" class="mt-3 space-y-2 text-[11px]">
-            <div v-for="payment in order.payments" :key="payment.id" class="space-y-0.5">
+            <div v-for="payment in order.payments" :key="payment.id" class="space-y-0.5" :data-testid="`receipt-payment-${payment.id}`">
               <div class="flex justify-between font-semibold">
-                <span class="uppercase">{{ payment.payment_method }}</span>
-                <span class="tabular-nums">{{ formatRupiah(toMinorUnits(payment.amount)) }}</span>
+                <span class="uppercase">
+                  {{ payment.payment_method }}
+                  <span v-if="payment.status === 'voided'" class="text-[10px] text-error">(void)</span>
+                </span>
+                <span class="tabular-nums">{{ formatRupiah(toMinorUnits(payment.applied_amount ?? payment.amount)) }}</span>
+              </div>
+              <div v-if="payment.external_payment_id" class="flex justify-between text-[10px]">
+                <span class="text-text-secondary">QR Ref</span>
+                <span>{{ payment.external_payment_id }}</span>
               </div>
               <div v-if="payment.reference_number" class="flex justify-between text-[10px]">
                 <span class="text-text-secondary">Ref</span>
@@ -143,13 +156,22 @@ const formatDateTime = (value: string): string =>
           <p class="mt-5 text-center text-[10px] text-text-secondary">Terima kasih!</p>
         </div>
 
-        <div class="mt-5 flex gap-2 print:hidden">
+        <div class="mt-5 flex flex-wrap gap-2 print:hidden">
           <button
             type="button"
             class="flex-1 rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
             @click="print"
           >
             Print Receipt
+          </button>
+          <button
+            v-if="canRefund"
+            type="button"
+            data-testid="receipt-refund-btn"
+            class="flex-1 rounded-xl border border-error/30 px-4 py-2 text-xs font-semibold text-error hover:bg-error/10"
+            @click="order && emit('refund', order)"
+          >
+            Refund &amp; Restock
           </button>
           <button
             type="button"
