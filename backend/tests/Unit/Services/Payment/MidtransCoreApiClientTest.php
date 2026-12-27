@@ -69,6 +69,8 @@ beforeEach(function () {
         'server_key' => 'SB-Mid-server-TESTKEY',
         'client_key' => 'SB-Mid-client-TESTKEY',
         'acquirer' => null,
+        // Non-production fixture: legacy tests sign with the server key.
+        'allow_server_key_signature_fallback' => true,
     ]);
 
     $this->client = new MidtransCoreApiClient;

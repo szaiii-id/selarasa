@@ -114,8 +114,18 @@ final class OpsHealthService
     private function checkHeartbeat(bool $allowStaleHeartbeat): array
     {
         $store = config('ops.scheduler.store');
-        $raw = Cache::store(is_string($store) && trim($store) !== '' ? trim($store) : null)
-            ->get((string) config('ops.scheduler.heartbeat_key', 'ops:scheduler:last_heartbeat_at'));
+
+        try {
+            $raw = Cache::store(is_string($store) && trim($store) !== '' ? trim($store) : null)
+                ->get((string) config('ops.scheduler.heartbeat_key', 'ops:scheduler:last_heartbeat_at'));
+        } catch (Throwable) {
+            return [
+                'status' => $allowStaleHeartbeat ? 'warning' : 'fail',
+                'last_heartbeat_at' => null,
+                'age_seconds' => null,
+                'error' => 'cache_store_unavailable',
+            ];
+        }
 
         if (! is_string($raw) || trim($raw) === '') {
             return [

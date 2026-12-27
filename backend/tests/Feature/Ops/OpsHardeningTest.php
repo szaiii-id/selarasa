@@ -317,6 +317,36 @@ it('requires authentication for the ops health endpoint', function () {
     $this->getJson('/api/v1/backoffice/ops/health')->assertUnauthorized();
 });
 
+it('returns structured fail JSON and 503 when the heartbeat cache store throws', function () {
+    opsHardeningBindRedis();
+    Cache::shouldReceive('store')
+        ->andThrow(new RuntimeException('redis connection lost secret-dsn'));
+
+    $result = opsHardeningRunHealth();
+
+    expect($result['exit'])->toBe(1)
+        ->and($result['json']['status'])->toBe('fail')
+        ->and($result['json']['healthy'])->toBeFalse()
+        ->and($result['json']['checks']['scheduler_heartbeat'])->toMatchArray([
+            'status' => 'fail',
+            'last_heartbeat_at' => null,
+            'age_seconds' => null,
+            'error' => 'cache_store_unavailable',
+        ])
+        ->and($result['raw'])->not->toContain('secret-dsn')
+        ->and($result['raw'])->not->toContain('RuntimeException');
+
+    Sanctum::actingAs(User::factory()->create(['role' => Role::Admin->value, 'is_active' => true]));
+
+    $response = $this->getJson('/api/v1/backoffice/ops/health');
+
+    $response->assertStatus(503)
+        ->assertJsonPath('status', 'fail')
+        ->assertJsonPath('checks.scheduler_heartbeat.status', 'fail')
+        ->assertJsonPath('checks.scheduler_heartbeat.error', 'cache_store_unavailable');
+    expect($response->getContent())->not->toContain('secret-dsn');
+});
+
 it('returns 503 from the ops health endpoint when degraded or failing', function () {
     opsHardeningBindRedis();
     opsHardeningHeartbeat('2026-12-27T09:56:00Z');

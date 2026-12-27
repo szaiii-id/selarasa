@@ -202,3 +202,55 @@ it('rejects server key signatures when fallback is disabled', function () {
         ->not->toContain(OPS1_SERVER_KEY);
     Log::shouldNotHaveReceived('warning');
 });
+
+it('fails closed in production when the current secret is missing and fallback is disabled', function () {
+    app()->detectEnvironment(static fn (): string => 'production');
+    config()->set('payments.profiles.midtrans_default.signature_secret_key', null);
+    config()->set('payments.profiles.midtrans_default.signature_secret_key_previous', null);
+    config()->set('payments.profiles.midtrans_default.allow_server_key_signature_fallback', false);
+    Log::spy();
+
+    $payload = ops1RotationPayload('tx-ops1-prod-missing-current');
+    $signature = hash(
+        'sha512',
+        $payload['order_id'].$payload['status_code'].$payload['gross_amount'].OPS1_SERVER_KEY,
+    );
+
+    $response = ops1SignedWebhookRequest($this, $payload, OPS1_SERVER_KEY);
+
+    $response->assertStatus(401)->assertJsonPath('message', 'Invalid webhook signature.');
+    expect(PaymentEvent::query()->count())->toBe(0)
+        ->and($response->getContent())->not->toContain($signature)
+        ->not->toContain(OPS1_SERVER_KEY);
+
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->withArgs(function (string $message, array $context = []) use ($signature): bool {
+            $encoded = json_encode([$message, $context], JSON_THROW_ON_ERROR);
+
+            return $message === 'webhook_signature_secret_key_missing'
+                && $context['fallback_allowed'] === false
+                && ! str_contains($encoded, OPS1_SERVER_KEY)
+                && ! str_contains($encoded, $signature);
+        });
+});
+
+it('also rejects a missing current secret outside production unless fallback is explicitly enabled', function () {
+    config()->set('payments.profiles.midtrans_default.signature_secret_key', null);
+    config()->set('payments.profiles.midtrans_default.signature_secret_key_previous', null);
+    config()->set('payments.profiles.midtrans_default.allow_server_key_signature_fallback', false);
+    Log::spy();
+
+    $payload = ops1RotationPayload('tx-ops1-testing-missing-current');
+    $response = ops1SignedWebhookRequest($this, $payload, OPS1_SERVER_KEY);
+
+    $response->assertStatus(401)->assertJsonPath('message', 'Invalid webhook signature.');
+    expect(PaymentEvent::query()->count())->toBe(0);
+    Log::shouldHaveReceived('warning')->once();
+
+    config()->set('payments.profiles.midtrans_default.allow_server_key_signature_fallback', true);
+    $allowed = ops1SignedWebhookRequest($this, ops1RotationPayload('tx-ops1-testing-explicit-fallback'), OPS1_SERVER_KEY);
+
+    $allowed->assertOk()->assertJsonPath('received', true);
+    expect(PaymentEvent::query()->count())->toBe(1);
+});

@@ -41,8 +41,8 @@ return [
             'server_key' => env('PAYMENT_MIDTRANS_SERVER_KEY'),
             'client_key' => env('PAYMENT_MIDTRANS_CLIENT_KEY'),
             // Midtrans separates webhook signature verification from API auth
-            // since 28 Oct 2026; fall back to server_key when unset or when the
-            // explicit rotation flag is enabled.
+            // since 28 Oct 2026. Server-key fallback is disabled by default and
+            // only allowed when this explicit emergency flag is enabled.
             'signature_secret_key' => env('PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY'),
             'signature_secret_key_previous' => env('PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS'),
             'signature_secret_key_previous_expires_at' => env('PAYMENT_MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS_EXPIRES_AT'),

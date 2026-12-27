@@ -77,16 +77,14 @@ final class WebhookSignatureVerifier
         $fallbackKey = null;
         $fallbackReason = null;
 
-        if ($serverKey !== null) {
-            if ($current === null) {
-                $fallbackKey = $serverKey;
-                $fallbackReason = 'signature_secret_key_missing';
-            } elseif ($allowServerFallback
-                && $serverKey !== $current
-                && $serverKey !== $previous) {
-                $fallbackKey = $serverKey;
-                $fallbackReason = 'rotation_fallback_enabled';
-            }
+        if ($allowServerFallback
+            && $serverKey !== null
+            && $serverKey !== $current
+            && $serverKey !== $previous) {
+            $fallbackKey = $serverKey;
+            $fallbackReason = $current === null
+                ? 'signature_secret_key_missing'
+                : 'rotation_fallback_enabled';
         }
 
         if ($fallbackKey !== null
@@ -101,6 +99,18 @@ final class WebhookSignatureVerifier
                 WebhookSignatureResult::SLOT_SERVER_KEY_FALLBACK,
                 $fallbackReason,
             );
+        }
+
+        if ($current === null) {
+            Log::warning('webhook_signature_secret_key_missing', [
+                'event' => 'webhook_signature_secret_key_missing',
+                'provider' => $provider,
+                'profile' => $credentialProfileKey,
+                'fallback_allowed' => $allowServerFallback,
+                'reason' => 'no_matching_signature',
+            ]);
+
+            return new WebhookSignatureResult(false, null, 'signature_secret_key_missing');
         }
 
         return new WebhookSignatureResult(false, null, 'no_matching_signature');

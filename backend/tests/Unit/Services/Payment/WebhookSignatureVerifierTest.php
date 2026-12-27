@@ -169,6 +169,66 @@ it('fails closed and logs an error when the previous expiry is malformed', funct
         });
 });
 
+it('rejects server key signatures when current is missing and fallback is disabled with a zero-secret warning', function () {
+    Log::spy();
+    $profile = ops1VerifierProfile([
+        'signature_secret_key' => null,
+        'signature_secret_key_previous' => null,
+        'allow_server_key_signature_fallback' => false,
+    ]);
+    $serverKey = (string) $profile['server_key'];
+    $signature = ops1WebhookSign($serverKey);
+
+    $result = (new WebhookSignatureVerifier)->verify(
+        'midtrans_default',
+        $profile,
+        'SR-OPS1-1',
+        '200',
+        '55000.00',
+        $signature,
+    );
+
+    expect($result->matched)->toBeFalse()
+        ->and($result->slot)->toBeNull()
+        ->and($result->reason)->toBe('signature_secret_key_missing');
+
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->withArgs(function (string $message, array $context = []) use ($serverKey, $signature): bool {
+            $encoded = json_encode([$message, $context], JSON_THROW_ON_ERROR);
+
+            return $message === 'webhook_signature_secret_key_missing'
+                && $context['event'] === 'webhook_signature_secret_key_missing'
+                && $context['fallback_allowed'] === false
+                && ! str_contains($encoded, $serverKey)
+                && ! str_contains($encoded, $signature);
+        });
+});
+
+it('allows server key fallback when current is missing only with explicit opt-in', function () {
+    Log::spy();
+    $profile = ops1VerifierProfile([
+        'signature_secret_key' => null,
+        'signature_secret_key_previous' => null,
+        'allow_server_key_signature_fallback' => true,
+    ]);
+
+    $result = (new WebhookSignatureVerifier)->verify(
+        'midtrans_default',
+        $profile,
+        'SR-OPS1-1',
+        '200',
+        '55000.00',
+        ops1WebhookSign((string) $profile['server_key']),
+    );
+
+    expect($result->matched)->toBeTrue()
+        ->and($result->slot)->toBe(WebhookSignatureResult::SLOT_SERVER_KEY_FALLBACK)
+        ->and($result->reason)->toBe('signature_secret_key_missing');
+
+    Log::shouldHaveReceived('warning')->once();
+});
+
 it('rejects server key signatures while fallback is disabled and accepts them only when opted in', function () {
     Log::spy();
     $profile = ops1VerifierProfile();
