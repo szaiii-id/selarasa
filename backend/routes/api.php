@@ -544,7 +544,9 @@ Route::prefix('v1')->group(function () {
                     });
 
                     Route::prefix('issues')->name('issues.')->group(function () {
-                        Route::get('/', [BackOfficeOfflineSyncController::class, 'issues'])->name('index');
+                        Route::get('/', [BackOfficeOfflineSyncController::class, 'issues'])
+                            ->middleware('throttle:offline-review-badge')
+                            ->name('index');
                         Route::post('/{id}/retry-stock-deduction', [BackOfficeOfflineSyncController::class, 'retryStockDeduction'])
                             ->whereNumber('id')
                             ->name('retry-stock-deduction');
