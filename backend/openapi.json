@@ -14694,6 +14694,32 @@
                                                                     },
                                                                     "status": {
                                                                         "type": "string",
+                                                                        "const": "idempotency_conflict"
+                                                                    },
+                                                                    "error_code": {
+                                                                        "type": "string",
+                                                                        "const": "idempotency_conflict"
+                                                                    },
+                                                                    "message": {
+                                                                        "type": "string",
+                                                                        "const": "The client order UUID was already used by an incompatible order."
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "client_order_uuid",
+                                                                    "status",
+                                                                    "error_code",
+                                                                    "message"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "client_order_uuid": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "status": {
+                                                                        "type": "string",
                                                                         "enum": [
                                                                             "synced_with_review",
                                                                             "synced"

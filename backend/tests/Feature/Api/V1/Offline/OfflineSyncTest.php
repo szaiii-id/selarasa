@@ -12,6 +12,7 @@ use App\Models\Outlet;
 use App\Models\OutletIngredient;
 use App\Models\OutletVariantChannelPrice;
 use App\Models\PosDevice;
+use App\Models\Shift;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\OfflineCatalogService;
@@ -52,6 +53,44 @@ function offlineForbiddenKeyPaths(mixed $payload, array $needles, string $prefix
     }
 
     return array_values(array_unique($found));
+}
+
+/**
+ * @return array{0: Outlet, 1: User, 2: CashierShift}
+ */
+function offlineSecondOutletWorld(): array
+{
+    $outlet = Outlet::factory()->create(['is_active' => true]);
+    $cashier = User::factory()->assignedTo($outlet)->create(['role' => Role::Cashier->value]);
+    $masterShift = Shift::factory()->create([
+        'outlet_id' => $outlet->id,
+        'start_time' => '00:00:00',
+        'end_time' => '23:59:59',
+    ]);
+    $shift = CashierShift::factory()->create([
+        'outlet_id' => $outlet->id,
+        'user_id' => $cashier->id,
+        'shift_id' => $masterShift->id,
+        'status' => CashierShift::STATUS_OPEN,
+    ]);
+
+    return [$outlet, $cashier, $shift];
+}
+
+/**
+ * @param  array<string, mixed>  $result
+ */
+function offlineAssertConflictResult(array $result, string $uuid): void
+{
+    expect(array_keys($result))->toEqualCanonicalizing([
+        'client_order_uuid',
+        'status',
+        'error_code',
+        'message',
+    ])->and($result['client_order_uuid'])->toBe($uuid)
+        ->and($result['status'])->toBe('idempotency_conflict')
+        ->and($result['error_code'])->toBe('idempotency_conflict')
+        ->and($result['message'])->toBeString();
 }
 
 describe('offline device registry & bootstrap', function () {
@@ -206,6 +245,135 @@ describe('offline order sync', function () {
         expect(Order::query()->count())->toBe(1)
             ->and($response->json('data.results.0.client_order_uuid'))->toBe($onlineKey)
             ->and(OfflineSyncEvent::query()->where('event_type', 'order_sync_replayed')->count())->toBe(1);
+    });
+
+    it('rejects a cross-outlet online timeout replay without leaking order metadata', function () {
+        $onlineKey = (string) Str::uuid();
+
+        Sanctum::actingAs($this->cashier);
+        $this->withHeader('Idempotency-Key', $onlineKey)
+            ->postJson($this->posOrdersUrl, $this->checkoutPayload())
+            ->assertCreated();
+        $this->flushHeaders();
+
+        $onlineOrder = Order::query()->where('idempotency_key', $onlineKey)->firstOrFail();
+
+        [$outletB, $cashierB, $shiftB] = offlineSecondOutletWorld();
+        $deviceB = $this->registerDeviceRecord($outletB, $cashierB);
+        $payload = $this->offlineOrderPayload($deviceB, [
+            'client_order_uuid' => $onlineKey,
+            'cashier_shift_id' => $shiftB->id,
+            'cashier_user_id' => $cashierB->id,
+            'offline_ref_number' => 'OFF-POS1-20261226-0098',
+        ]);
+
+        $response = $this->syncOfflineBatch($deviceB, [$payload], $cashierB)->assertOk();
+        /** @var array<string, mixed> $result */
+        $result = $response->json('data.results.0');
+
+        offlineAssertConflictResult($result, $onlineKey);
+
+        expect(Order::query()->where('outlet_id', $outletB->id)->count())->toBe(0)
+            ->and(Order::query()->count())->toBe(1)
+            ->and($response->getContent())->not->toContain((string) $onlineOrder->order_number)
+            ->and($onlineOrder->fresh()->outlet_id)->toBe($this->outlet->id);
+    });
+
+    it('rejects a cross-outlet offline replay without leaking order metadata', function () {
+        $deviceA = $this->registerDeviceRecord($this->outlet, $this->cashier);
+        $original = $this->offlineOrderPayload($deviceA, [
+            'offline_ref_number' => 'OFF-POS1-20261226-0101',
+        ]);
+        $uuid = (string) $original['client_order_uuid'];
+
+        $this->syncOfflineBatch($deviceA, [$original], $this->cashier)
+            ->assertOk()
+            ->assertJsonPath('data.results.0.status', 'synced');
+
+        $originalOrder = Order::query()->where('client_order_uuid', $uuid)->firstOrFail();
+
+        [$outletB, $cashierB, $shiftB] = offlineSecondOutletWorld();
+        $deviceB = $this->registerDeviceRecord($outletB, $cashierB);
+        $replay = $this->offlineOrderPayload($deviceB, [
+            'client_order_uuid' => $uuid,
+            'cashier_shift_id' => $shiftB->id,
+            'cashier_user_id' => $cashierB->id,
+            'offline_ref_number' => 'OFF-POS1-20261226-0102',
+        ]);
+
+        $response = $this->syncOfflineBatch($deviceB, [$replay], $cashierB)->assertOk();
+        /** @var array<string, mixed> $result */
+        $result = $response->json('data.results.0');
+
+        offlineAssertConflictResult($result, $uuid);
+
+        expect(Order::query()->where('outlet_id', $outletB->id)->count())->toBe(0)
+            ->and(Order::query()->count())->toBe(1)
+            ->and($response->getContent())->not->toContain((string) $originalOrder->order_number)
+            ->and($response->getContent())->not->toContain((string) $originalOrder->offline_ref_number)
+            ->and($originalOrder->fresh()->outlet_id)->toBe($this->outlet->id);
+    });
+
+    it('rejects a same-outlet online replay when the shift or financial fingerprint differs', function () {
+        $device = $this->registerDeviceRecord($this->outlet, $this->cashier);
+        $onlineKey = (string) Str::uuid();
+
+        Sanctum::actingAs($this->cashier);
+        $this->withHeader('Idempotency-Key', $onlineKey)
+            ->postJson($this->posOrdersUrl, $this->checkoutPayload())
+            ->assertCreated();
+        $this->flushHeaders();
+
+        $otherCashier = $this->cashierForSecondShift();
+        $otherShift = $otherCashier->cashierShifts()
+            ->where('status', CashierShift::STATUS_OPEN)
+            ->firstOrFail();
+
+        $shiftMismatch = $this->offlineOrderPayload($device, [
+            'client_order_uuid' => $onlineKey,
+            'cashier_shift_id' => $otherShift->id,
+            'cashier_user_id' => $otherCashier->id,
+            'offline_ref_number' => 'OFF-POS1-20261226-0201',
+        ]);
+        $shiftResponse = $this->syncOfflineBatch($device, [$shiftMismatch], $otherCashier)->assertOk();
+        /** @var array<string, mixed> $shiftResult */
+        $shiftResult = $shiftResponse->json('data.results.0');
+        offlineAssertConflictResult($shiftResult, $onlineKey);
+
+        $grandTotalMismatch = $this->offlineOrderPayload($device, [
+            'client_order_uuid' => $onlineKey,
+            'grand_total' => '99999.00',
+            'offline_ref_number' => 'OFF-POS1-20261226-0202',
+        ]);
+        $grandResponse = $this->syncOfflineBatch($device, [$grandTotalMismatch], $this->cashier)->assertOk();
+        /** @var array<string, mixed> $grandResult */
+        $grandResult = $grandResponse->json('data.results.0');
+        offlineAssertConflictResult($grandResult, $onlineKey);
+
+        $itemMismatch = $this->offlineOrderPayload($device, [
+            'client_order_uuid' => $onlineKey,
+            'offline_ref_number' => 'OFF-POS1-20261226-0203',
+        ]);
+        $itemMismatch['items'][0]['quantity'] = 2;
+        $itemMismatch['items'][0]['line_subtotal'] = '50000.00';
+        $itemResponse = $this->syncOfflineBatch($device, [$itemMismatch], $this->cashier)->assertOk();
+        /** @var array<string, mixed> $itemResult */
+        $itemResult = $itemResponse->json('data.results.0');
+        offlineAssertConflictResult($itemResult, $onlineKey);
+
+        $methodMismatch = $this->offlineOrderPayload($device, [
+            'client_order_uuid' => $onlineKey,
+            'offline_ref_number' => 'OFF-POS1-20261226-0204',
+        ]);
+        $methodMismatch['payments'][0]['payment_method'] = 'edc_debit';
+        $methodMismatch['payments'][0]['cash_received'] = null;
+        $methodMismatch['payments'][0]['reference_number'] = 'EDC-REPLAY-0001';
+        $methodResponse = $this->syncOfflineBatch($device, [$methodMismatch], $this->cashier)->assertOk();
+        /** @var array<string, mixed> $methodResult */
+        $methodResult = $methodResponse->json('data.results.0');
+        offlineAssertConflictResult($methodResult, $onlineKey);
+
+        expect(Order::query()->count())->toBe(1);
     });
 
     it('computes BcMath tax/service totals from the snapshot and rejects tampered amounts without poisoning the batch', function () {

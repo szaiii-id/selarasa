@@ -524,19 +524,31 @@ final class OfflineOrderSyncService
                 $existing = Order::query()
                     ->where(function ($query) use ($idempotencyKey, $uuid): void {
                         $query->where('idempotency_key', $idempotencyKey)
-                            ->orWhere('idempotency_key', $uuid);
+                            ->orWhere('idempotency_key', $uuid)
+                            ->orWhere('client_order_uuid', $uuid);
                     })
                     ->lockForUpdate()
                     ->first();
 
                 if ($existing !== null) {
+                    // Detect cross-outlet collisions globally so another outlet
+                    // cannot create a duplicate order, but never reveal metadata
+                    // belonging to the other outlet.
+                    if ((int) $existing->outlet_id !== (int) $lockedOutlet->id) {
+                        return $this->conflictResult($uuid);
+                    }
+
                     // A timed-out online checkout may already have persisted the
                     // order under the raw UUID idempotency key. Reusing the same
                     // client_order_uuid on offline fallback must not duplicate it.
                     $onlineOriginal = (string) $existing->idempotency_key === $uuid
                         && $existing->client_order_uuid === null;
 
-                    if (! $onlineOriginal && ! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
+                    if ($onlineOriginal) {
+                        if (! $this->onlineReplayMatches($existing, $shift, $actor, $validated)) {
+                            return $this->conflictResult($uuid);
+                        }
+                    } elseif (! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
                         throw IdempotencyConflictException::keyReused();
                     }
 
@@ -553,11 +565,17 @@ final class OfflineOrderSyncService
                     );
 
                     $issues = OfflineSyncIssue::query()
+                        ->where('outlet_id', $lockedOutlet->id)
                         ->where('order_id', $existing->id)
                         ->orderBy('id')
                         ->get();
 
-                    return $this->resultFromExistingOrder($existing, $issues->all(), $uuid);
+                    return $this->resultFromExistingOrder(
+                        $existing,
+                        $issues->all(),
+                        $uuid,
+                        (int) $lockedOutlet->id,
+                    );
                 }
 
                 $channel = SalesChannel::withTrashed()->whereKey((int) $validated['channel_id'])->first();
@@ -1216,6 +1234,10 @@ final class OfflineOrderSyncService
             $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
 
             if ($sqlState === '23505') {
+                if ($this->isOrderIdempotencyConflict($exception)) {
+                    return $this->conflictResult($uuid);
+                }
+
                 return $this->rejectedResult(
                     $uuid,
                     ['offline_ref_number' => ['The offline reference number has already been used for another order at this outlet.']],
@@ -1228,15 +1250,111 @@ final class OfflineOrderSyncService
     }
 
     /**
-     * @return array<string, mixed>
+     * Financial fields that must agree before an online timeout fallback may
+     * reuse the original order. Timestamps are intentionally excluded: the
+     * online and offline payloads format them at different moments.
+     *
+     * @param  array<string, mixed>  $validated
      */
+    private function onlineReplayMatches(
+        Order $existing,
+        CashierShift $shift,
+        User $actor,
+        array $validated,
+    ): bool {
+        if ((int) $existing->cashier_shift_id !== (int) $shift->id) {
+            return false;
+        }
+
+        if ($actor->roleValue() === 'cashier'
+            && (string) $existing->cashier_user_id !== (string) $actor->id) {
+            return false;
+        }
+
+        if (bccomp(
+            $this->money((string) $existing->grand_total),
+            $this->money((string) $validated['grand_total']),
+            BcMath::MONEY_SCALE,
+        ) !== 0) {
+            return false;
+        }
+
+        $existingItems = [];
+
+        /** @var OrderItem $item */
+        foreach (OrderItem::query()->where('order_id', $existing->id)->get(['product_variant_id', 'quantity']) as $item) {
+            $existingItems[] = [(int) $item->product_variant_id, (int) $item->quantity];
+        }
+
+        $payloadItems = [];
+
+        foreach ((array) $validated['items'] as $item) {
+            $payloadItems[] = [(int) $item['variant_id'], (int) $item['quantity']];
+        }
+
+        sort($existingItems);
+        sort($payloadItems);
+
+        if ($existingItems !== $payloadItems) {
+            return false;
+        }
+
+        $existingMethods = [];
+
+        foreach (OrderPayment::query()->where('order_id', $existing->id)->pluck('payment_method') as $method) {
+            $existingMethods[] = strtolower(trim((string) $method));
+        }
+
+        $payloadMethods = [];
+
+        foreach ((array) $validated['payments'] as $payment) {
+            $payloadMethods[] = strtolower(trim((string) $payment['payment_method']));
+        }
+
+        sort($existingMethods);
+        sort($payloadMethods);
+
+        return $existingMethods === $payloadMethods;
+    }
+
+    /**
+     * Generic conflict without any existing order metadata.
+     *
+     * @return array{client_order_uuid: string, status: string, error_code: string, message: string}
+     */
+    private function conflictResult(string $uuid): array
+    {
+        return [
+            'client_order_uuid' => $uuid,
+            'status' => 'idempotency_conflict',
+            'error_code' => IdempotencyConflictException::CODE,
+            'message' => 'The client order UUID was already used by an incompatible order.',
+        ];
+    }
+
+    private function isOrderIdempotencyConflict(QueryException $exception): bool
+    {
+        $message = $exception->getMessage();
+
+        return str_contains($message, 'orders_idempotency_key_unique')
+            || str_contains($message, 'orders_client_order_uuid_unique');
+    }
+
     /**
      * @return array<string, mixed>
      */
-    private function resultFromExistingOrder(Order $order, array $issues, ?string $fallbackUuid = null): array
-    {
+    private function resultFromExistingOrder(
+        Order $order,
+        array $issues,
+        string $uuid,
+        int $outletId,
+    ): array {
+        if ((int) $order->outlet_id !== $outletId) {
+            return $this->conflictResult($uuid);
+        }
+
         return [
-            'client_order_uuid' => (string) ($order->client_order_uuid ?? $fallbackUuid ?? ''),
+            'client_order_uuid' => (string) ($order->client_order_uuid ?? $uuid),
             'status' => 'already_synced',
             'order_id' => (int) $order->id,
             'order_number' => (string) $order->order_number,
