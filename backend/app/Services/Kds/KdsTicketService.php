@@ -651,6 +651,13 @@ final class KdsTicketService
 
         return DB::transaction(function () use ($ticket, $action, $expectedVersion, $actor): KdsTicket {
             [$locked, $items] = $this->lockTicketAndItems((int) $ticket->id);
+
+            // A pending void takes precedence over version staleness for bump
+            // so a concurrent void winner always returns void_ack_required.
+            if ($action === 'bump' && $items->contains(fn (KdsTicketItem $item): bool => $item->hasPendingVoid())) {
+                throw KdsConflictException::voidAckRequired();
+            }
+
             $this->assertExpectedVersion($locked, $expectedVersion);
 
             if ($action === 'recall') {
@@ -817,15 +824,14 @@ final class KdsTicketService
 
             foreach ($tickets as $ticket) {
                 $expected = (int) ($expectedVersions[(string) $ticket->id] ?? $expectedVersions[$ticket->id] ?? 0);
-
-                if ($expected !== (int) $ticket->version) {
-                    throw KdsConflictException::versionConflict($expected, (int) $ticket->version, 'KDS ticket');
-                }
-
                 $ticketItems = $items->get($ticket->id, collect());
 
                 if ($ticketItems->contains(fn (KdsTicketItem $item): bool => $item->hasPendingVoid())) {
                     throw KdsConflictException::voidAckRequired();
+                }
+
+                if ($expected !== (int) $ticket->version) {
+                    throw KdsConflictException::versionConflict($expected, (int) $ticket->version, 'KDS ticket');
                 }
 
                 $activeItems = $ticketItems->filter(fn (KdsTicketItem $item): bool => $item->status !== KdsTicketItem::STATUS_CANCELLED);
