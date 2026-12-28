@@ -250,7 +250,24 @@ async function submitViaApi(
   };
 }
 
+function closeSelfOrderShift(): void {
+  tinker(`
+    $user = \\App\\Models\User::query()->where('username', 'e2e_self_order')->first();
+    if ($user) {
+      \\App\\Models\CashierShift::query()
+        ->where('user_id', $user->id)
+        ->where('status', 'open')
+        ->update(['status' => 'closed', 'ended_at' => now()]);
+    }
+    echo 'ok';
+  `);
+}
+
 test.describe('Self Order QR (POS + public page)', () => {
+  test.afterAll(() => {
+    closeSelfOrderShift();
+  });
+
   test.afterEach(() => {
     try {
       execSync(
