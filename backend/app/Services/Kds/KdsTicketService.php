@@ -116,6 +116,7 @@ final class KdsTicketService
                 'idempotency_key' => $key,
                 'source_group_key' => $sourceGroupKey,
                 'source_type' => KdsTicket::SOURCE_OPEN_BILL_ROUND,
+                'is_self_order' => collect($groupItems)->contains(fn (OpenBillItem $item): bool => $item->self_order_request_id !== null),
                 'open_bill_id' => $bill->id,
                 'order_id' => null,
                 'round_no' => $roundNo,

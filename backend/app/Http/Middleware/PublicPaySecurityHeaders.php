@@ -23,6 +23,10 @@ final class PublicPaySecurityHeaders
             'api/v1/public/pay/*',
             'api-test/v1/public/pay',
             'api-test/v1/public/pay/*',
+            'api/v1/public/self-order',
+            'api/v1/public/self-order/*',
+            'api-test/v1/public/self-order',
+            'api-test/v1/public/self-order/*',
         );
     }
 

@@ -37,6 +37,7 @@ class KdsTicketResource extends JsonResource
             ]),
             'source_type' => $this->source_type,
             'source_group_key' => $this->source_group_key,
+            'is_self_order' => (bool) ($this->is_self_order ?? false),
             'open_bill_id' => $this->open_bill_id === null ? null : (int) $this->open_bill_id,
             'order_id' => $this->order_id === null ? null : (int) $this->order_id,
             'round_no' => $this->round_no === null ? null : (int) $this->round_no,

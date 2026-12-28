@@ -61,6 +61,7 @@ use App\Http\Controllers\Api\V1\BackOffice\Purchasing\SupplierPaymentController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ConsolidatedReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\InventoryReportController;
 use App\Http\Controllers\Api\V1\BackOffice\Report\ReportController;
+use App\Http\Controllers\Api\V1\BackOffice\SelfOrder\SelfOrderController as BackOfficeSelfOrderController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\CashierShiftController as BackOfficeCashierShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\Shift\ShiftController;
 use App\Http\Controllers\Api\V1\BackOffice\User\UserController;
@@ -75,9 +76,11 @@ use App\Http\Controllers\Api\V1\Pos\Order\OrderPaymentController as PosOrderPaym
 use App\Http\Controllers\Api\V1\Pos\Payment\PaymentIntentController;
 use App\Http\Controllers\Api\V1\Pos\Payment\PaymentLinkController as PosPaymentLinkController;
 use App\Http\Controllers\Api\V1\Pos\Printing\PrintingController as PosPrintingController;
+use App\Http\Controllers\Api\V1\Pos\SelfOrder\SelfOrderController as PosSelfOrderController;
 use App\Http\Controllers\Api\V1\Pos\Shift\CashierShiftController;
 use App\Http\Controllers\Api\V1\Pos\Shift\ShiftController as PosShiftController;
 use App\Http\Controllers\Api\V1\PublicPay\PublicPaymentLinkController;
+use App\Http\Controllers\Api\V1\PublicSelfOrder\PublicSelfOrderController;
 use App\Http\Controllers\Api\V1\Webhook\WebhookController;
 use App\Http\Middleware\PublicPaySecurityHeaders;
 use App\Http\Middleware\RejectCardDataFields;
@@ -136,6 +139,42 @@ Route::prefix('v1')->group(function () {
                 ->whereUuid('uuid')->name('intents.status');
             Route::post('/{token}/channel', [PublicPaymentLinkController::class, 'initiate'])
                 ->name('channel.select');
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | 0c. PUBLIC TABLE QR SELF-ORDER (Load Testing, No Throttle)
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('public/self-order')
+        ->name('test.v1.public.self-order.')
+        ->middleware([PublicPaySecurityHeaders::class, RejectCardDataFields::class])
+        ->group(function () {
+            Route::get('/{token}', [PublicSelfOrderController::class, 'show'])
+                ->name('show');
+            Route::get('/{token}/menu', [PublicSelfOrderController::class, 'menu'])
+                ->name('menu');
+            Route::post('/{token}/quote', [PublicSelfOrderController::class, 'quote'])
+                ->name('quote');
+            Route::post('/{token}/requests', [PublicSelfOrderController::class, 'submit'])
+                ->name('requests.store');
+            Route::get('/{token}/requests/{trackingToken}', [PublicSelfOrderController::class, 'status'])
+                ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
+                ->name('requests.show');
+            Route::post('/{token}/requests/{trackingToken}/cancel', [PublicSelfOrderController::class, 'cancel'])
+                ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
+                ->name('requests.cancel');
+            Route::delete('/{token}/requests/{trackingToken}', [PublicSelfOrderController::class, 'cancel'])
+                ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
+                ->name('requests.destroy.alias');
+            Route::post('/{token}/orders', [PublicSelfOrderController::class, 'submit'])
+                ->name('orders.store.alias');
+            Route::get('/{token}/orders/{trackingToken}', [PublicSelfOrderController::class, 'status'])
+                ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
+                ->name('orders.show.alias');
+            Route::post('/{token}/orders/{trackingToken}/cancel', [PublicSelfOrderController::class, 'cancel'])
+                ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
+                ->name('orders.cancel.alias');
         });
 
     /*
@@ -276,6 +315,26 @@ Route::prefix('v1')->group(function () {
                     Route::get('/settings', [BackOfficeDiningSettingController::class, 'show'])->name('settings.show');
                     Route::put('/settings', [BackOfficeDiningSettingController::class, 'update'])->middleware('role:admin')->name('settings.update');
                 });
+                // ==========================================
+                // SELF ORDER QR, SETTINGS & HISTORY (PRD-SR-SO-001)
+                // ==========================================
+                Route::prefix('self-order')->name('test.v1.backoffice.self-order.')->group(function () {
+                    Route::get('tables', [BackOfficeSelfOrderController::class, 'tables'])->name('tables.index');
+                    Route::post('tables/{table}/qr', [BackOfficeSelfOrderController::class, 'generateQr'])
+                        ->whereNumber('table')
+                        ->middleware('role:admin')
+                        ->name('tables.qr.store');
+                    Route::post('tables/{table}/qr/revoke', [BackOfficeSelfOrderController::class, 'revokeQr'])
+                        ->whereNumber('table')
+                        ->middleware('role:admin')
+                        ->name('tables.qr.revoke');
+                    Route::get('settings', [BackOfficeSelfOrderController::class, 'showSettings'])->name('settings.show');
+                    Route::put('settings', [BackOfficeSelfOrderController::class, 'updateSettings'])
+                        ->middleware('role:admin')
+                        ->name('settings.update');
+                    Route::get('requests', [BackOfficeSelfOrderController::class, 'requests'])->name('requests.index');
+                });
+
                 Route::get('open-bill-events', [BackOfficeOpenBillController::class, 'events'])->name('test.v1.backoffice.open-bill-events.index');
                 Route::prefix('open-bills')->name('test.v1.backoffice.open-bills.')->group(function () {
                     Route::get('/', [BackOfficeOpenBillController::class, 'index'])->name('index');
@@ -851,6 +910,20 @@ Route::prefix('v1')->group(function () {
                 Route::get('/{id}/events', [PosPaymentLinkController::class, 'events'])->whereNumber('id')->name('events');
                 Route::post('/{id}/cancel', [PosPaymentLinkController::class, 'cancel'])->whereNumber('id')->name('cancel');
                 Route::post('/{id}/reissue', [PosPaymentLinkController::class, 'reissue'])->whereNumber('id')->name('reissue');
+            });
+
+            // ==========================================
+            // SELF ORDER CASHIER QUEUE (PRD-SR-SO-001)
+            // ==========================================
+            Route::prefix('self-orders')->name('test.v1.pos.self-orders.')->middleware('pos.shift')->group(function () {
+                Route::get('/', [PosSelfOrderController::class, 'index'])
+                    ->name('index');
+                Route::post('/{id}/confirm', [PosSelfOrderController::class, 'confirm'])
+                    ->whereNumber('id')
+                    ->name('confirm');
+                Route::post('/{id}/reject', [PosSelfOrderController::class, 'reject'])
+                    ->whereNumber('id')
+                    ->name('reject');
             });
 
             Route::prefix('orders')->name('test.v1.pos.orders.')->group(function () {

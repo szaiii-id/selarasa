@@ -9,6 +9,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * @property int $id
+ * @property string $code
+ * @property string $name
+ * @property string $timezone
+ * @property bool $is_active
+ */
 class Outlet extends Model
 {
     use HasFactory;

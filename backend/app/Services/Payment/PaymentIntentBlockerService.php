@@ -50,6 +50,7 @@ final class PaymentIntentBlockerService
             ->where(function ($query): void {
                 $query->whereIn('status', [
                     PaymentIntent::STATUS_PENDING,
+                    PaymentIntent::STATUS_PENDING_REVIEW,
                     PaymentIntent::STATUS_CAPTURED,
                 ])->orWhere(function ($unsettled): void {
                     $unsettled->where('status', PaymentIntent::STATUS_CAPTURED_UNSETTLED)
@@ -61,6 +62,10 @@ final class PaymentIntentBlockerService
             ->get();
 
         $this->lazyExpirePending($intents);
+
+        if ($intents->contains(fn (PaymentIntent $intent): bool => $intent->status === PaymentIntent::STATUS_PENDING_REVIEW)) {
+            throw PaymentIntentConflictException::pendingReviewLocked();
+        }
 
         if ($intents->contains(fn (PaymentIntent $intent): bool => $intent->status === PaymentIntent::STATUS_PENDING)) {
             throw PaymentIntentConflictException::pendingIntentExists();

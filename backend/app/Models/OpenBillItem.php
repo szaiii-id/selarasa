@@ -35,6 +35,7 @@ class OpenBillItem extends Model
 
     protected $fillable = [
         'open_bill_id',
+        'self_order_request_id',
         'origin_bill_id',
         'split_from_item_id',
         'product_id',
@@ -59,6 +60,7 @@ class OpenBillItem extends Model
 
     protected $casts = [
         'open_bill_id' => 'integer',
+        'self_order_request_id' => 'integer',
         'origin_bill_id' => 'integer',
         'split_from_item_id' => 'integer',
         'product_id' => 'integer',

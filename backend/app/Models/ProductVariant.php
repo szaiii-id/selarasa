@@ -11,10 +11,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 use LogicException;
 
 /**
  * @property int $id
+ * @property string $public_id
  * @property int $product_id
  * @property string $sku
  * @property string $name
@@ -28,7 +30,17 @@ class ProductVariant extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $model): void {
+            if ($model->getAttribute('public_id') === null) {
+                $model->setAttribute('public_id', (string) Str::uuid());
+            }
+        });
+    }
+
     protected $fillable = [
+        'public_id',
         'product_id',
         'sku',
         'name',

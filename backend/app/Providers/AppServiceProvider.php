@@ -164,6 +164,7 @@ class AppServiceProvider extends ServiceProvider
                 'api.v1.pos.open-bills.quote',
                 'api.v1.pos.payment-intents.show',
                 'api.v1.pos.payment-intents.refresh',
+                'api.v1.pos.self-orders.index',
             )) {
                 return Limit::none();
             }
@@ -215,6 +216,21 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('public-pay-initiate', function (Request $request): Limit {
             return Limit::perMinute(10)->by('public-pay-initiate|'.$request->ip());
+        });
+
+        RateLimiter::for('public-self-order-read', function (Request $request): Limit {
+            $token = (string) $request->route('token');
+
+            return Limit::perMinute(120)->by('public-self-order-read|'.$request->ip().'|'.$token);
+        });
+
+        RateLimiter::for('public-self-order-submit', function (Request $request): array {
+            $token = (string) $request->route('token');
+
+            return [
+                Limit::perMinute(10)->by('public-self-order-submit|'.$request->ip().'|'.$token),
+                Limit::perMinute(60)->by('public-self-order-token|'.$token),
+            ];
         });
 
         RateLimiter::for('pin-verification', function (Request $request): array {
