@@ -466,14 +466,37 @@ final class SelfOrderService
             return $request;
         }
 
-        return DB::transaction(function () use ($request): SelfOrderRequest {
-            $locked = SelfOrderRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
-            if ($locked->status === SelfOrderRequest::STATUS_PENDING && $locked->expires_at->isPast()) {
-                $locked->update(['status' => SelfOrderRequest::STATUS_EXPIRED]);
-                $this->recordEvent((int) $locked->outlet_id, (int) $locked->dining_table_id, (int) $locked->table_qr_token_id, (int) $locked->id, 'request_expired');
+        $this->expirePendingRequest((int) $request->id);
+
+        $fresh = $request->fresh();
+
+        return $fresh instanceof SelfOrderRequest ? $fresh : $request;
+    }
+
+    /**
+     * Atomically expire one overdue pending request. Safe under parallel workers.
+     */
+    public function expirePendingRequest(int $requestId): bool
+    {
+        return DB::transaction(function () use ($requestId): bool {
+            $locked = SelfOrderRequest::query()->whereKey($requestId)->lockForUpdate()->first();
+
+            if (! $locked instanceof SelfOrderRequest
+                || $locked->status !== SelfOrderRequest::STATUS_PENDING
+                || ! $locked->expires_at->isPast()) {
+                return false;
             }
 
-            return $locked;
+            $locked->update(['status' => SelfOrderRequest::STATUS_EXPIRED]);
+            $this->recordEvent(
+                (int) $locked->outlet_id,
+                (int) $locked->dining_table_id,
+                (int) $locked->table_qr_token_id,
+                (int) $locked->id,
+                'request_expired',
+            );
+
+            return true;
         });
     }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useSelfOrderQueueStore } from '../stores/selfOrderQueueStore';
 import { useOfflineStore } from '@/features/offline/stores/offlineStore';
 import { formatCurrency, formatTime } from '../utils/format';
@@ -107,15 +107,49 @@ const submitReject = async (id: number, requestCode: string): Promise<void> => {
   }
 };
 
+const isDocumentHidden = (): boolean =>
+  typeof document !== 'undefined' && document.hidden;
+
+const clearPollTimer = (): void => {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+};
+
+const canPoll = (): boolean =>
+  props.open &&
+  !isOffline.value &&
+  store.enabled &&
+  !isDocumentHidden() &&
+  store.actingId === null;
+
 const startPolling = (): void => {
   clearTimers();
-  if (!props.open || isOffline.value) return;
+  if (!props.open || isOffline.value || !store.enabled) return;
   pollTimer = setInterval(() => {
-    if (props.open && !isOffline.value && store.actingId === null) {
+    if (canPoll()) {
       void store.fetchQueue();
     }
   }, 8000);
 };
+
+const handleVisibilityChange = (): void => {
+  if (isDocumentHidden()) {
+    clearPollTimer();
+    return;
+  }
+  if (props.open && !isOffline.value && store.enabled) {
+    void refresh();
+    startPolling();
+  }
+};
+
+onMounted(() => {
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
+});
 
 watch(
   () => props.open,
@@ -134,7 +168,7 @@ watch(
 );
 
 watch(isOffline, (offline) => {
-  if (props.open && !offline) {
+  if (props.open && !offline && store.enabled) {
     void refresh();
     startPolling();
   } else if (offline) {
@@ -142,7 +176,23 @@ watch(isOffline, (offline) => {
   }
 });
 
-onBeforeUnmount(clearTimers);
+watch(
+  () => store.enabled,
+  (enabled) => {
+    if (!enabled) {
+      clearPollTimer();
+    } else if (props.open && !isOffline.value && !isDocumentHidden()) {
+      startPolling();
+    }
+  },
+);
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }
+  clearTimers();
+});
 </script>
 
 <template>

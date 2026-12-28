@@ -163,21 +163,21 @@ Route::prefix('v1')->group(function () {
                 ->middleware('throttle:public-self-order-submit')->name('requests.store');
             Route::get('/{token}/requests/{trackingToken}', [PublicSelfOrderController::class, 'status'])
                 ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
-                ->middleware('throttle:public-self-order-read')->name('requests.show');
+                ->middleware('throttle:public-self-order-tracking')->name('requests.show');
             Route::post('/{token}/requests/{trackingToken}/cancel', [PublicSelfOrderController::class, 'cancel'])
                 ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
-                ->middleware('throttle:public-self-order-submit')->name('requests.cancel');
+                ->middleware('throttle:public-self-order-tracking')->name('requests.cancel');
             Route::delete('/{token}/requests/{trackingToken}', [PublicSelfOrderController::class, 'cancel'])
                 ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
-                ->middleware('throttle:public-self-order-submit')->name('requests.destroy.alias');
+                ->middleware('throttle:public-self-order-tracking')->name('requests.destroy.alias');
             Route::post('/{token}/orders', [PublicSelfOrderController::class, 'submit'])
                 ->middleware('throttle:public-self-order-submit')->name('orders.store.alias');
             Route::get('/{token}/orders/{trackingToken}', [PublicSelfOrderController::class, 'status'])
                 ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
-                ->middleware('throttle:public-self-order-read')->name('orders.show.alias');
+                ->middleware('throttle:public-self-order-tracking')->name('orders.show.alias');
             Route::post('/{token}/orders/{trackingToken}/cancel', [PublicSelfOrderController::class, 'cancel'])
                 ->where('trackingToken', '[A-Za-z0-9_-]{32,128}')
-                ->middleware('throttle:public-self-order-submit')->name('orders.cancel.alias');
+                ->middleware('throttle:public-self-order-tracking')->name('orders.cancel.alias');
         });
 
     /*

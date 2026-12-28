@@ -6,6 +6,16 @@ import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useSessionStore } from '@/shared/stores/sessionStore';
 import PosTopbar from '@/layouts/PosTopbar.vue';
 
+const selfOrderStoreMock = vi.hoisted(() => ({
+  enabled: false,
+  pendingCount: 0,
+  fetchQueue: vi.fn(),
+}));
+
+vi.mock('@/features/self-order/stores/selfOrderQueueStore', () => ({
+  useSelfOrderQueueStore: () => selfOrderStoreMock,
+}));
+
 // Mock stores
 vi.mock('@/shared/stores/authStore', () => ({
   useAuthStore: vi.fn(),
@@ -121,6 +131,10 @@ describe('PosTopbar Component', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    selfOrderStoreMock.enabled = false;
+    selfOrderStoreMock.pendingCount = 0;
+    selfOrderStoreMock.fetchQueue.mockReset();
+    selfOrderStoreMock.fetchQueue.mockResolvedValue(undefined);
 
     mockAuthStore = {
       logout: vi.fn(),
@@ -155,12 +169,16 @@ describe('PosTopbar Component', () => {
     vi.mocked(useSessionStore).mockReturnValue(mockSessionStore as unknown as ReturnType<typeof useSessionStore>);
   });
 
+  let mountedWrappers: VueWrapper[] = [];
+
   afterEach(() => {
+    mountedWrappers.forEach((wrapper) => wrapper.unmount());
+    mountedWrappers = [];
     vi.restoreAllMocks();
   });
 
   const mountPosTopbar = (): VueWrapper => {
-    return mount(PosTopbar, {
+    const wrapper = mount(PosTopbar, {
       global: {
         stubs: {
           Teleport: true,
@@ -168,6 +186,8 @@ describe('PosTopbar Component', () => {
         },
       },
     });
+    mountedWrappers.push(wrapper);
+    return wrapper;
   };
 
   // Helper untuk mencari button berdasarkan teks
@@ -489,6 +509,55 @@ describe('PosTopbar Component', () => {
       await flushPromises();
 
       expect(closeModal.props('isOpen')).toBe(false);
+    });
+  });
+
+  describe('Self Order polling', () => {
+    it('does not keep polling when Self Order is disabled for the outlet', async () => {
+      vi.useFakeTimers();
+      selfOrderStoreMock.enabled = false;
+
+      try {
+        mountPosTopbar();
+        await flushPromises();
+
+        expect(selfOrderStoreMock.fetchQueue).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(45000);
+        expect(selfOrderStoreMock.fetchQueue).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('pauses the 15s interval while hidden and resumes when visible', async () => {
+      vi.useFakeTimers();
+      selfOrderStoreMock.enabled = true;
+
+      try {
+        mountPosTopbar();
+        await flushPromises();
+
+        expect(selfOrderStoreMock.fetchQueue).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(15000);
+        expect(selfOrderStoreMock.fetchQueue).toHaveBeenCalledTimes(2);
+
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        selfOrderStoreMock.fetchQueue.mockClear();
+        await vi.advanceTimersByTimeAsync(45000);
+        expect(selfOrderStoreMock.fetchQueue).not.toHaveBeenCalled();
+
+        Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+        document.dispatchEvent(new Event('visibilitychange'));
+        await flushPromises();
+        expect(selfOrderStoreMock.fetchQueue).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(15000);
+        expect(selfOrderStoreMock.fetchQueue).toHaveBeenCalledTimes(2);
+      } finally {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+        vi.useRealTimers();
+      }
     });
   });
 });

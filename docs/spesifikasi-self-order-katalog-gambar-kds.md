@@ -33,7 +33,7 @@
 >   Feature flag global `SELF_ORDER_ENABLED` default false; origin publik `SELF_ORDER_PUBLIC_BASE_URL` (fallback `FRONTEND_POS_URL`, wajib HTTPS produksi).
 > - **API publik** `/api/v1/public/self-order/{token}` (GET status, GET `/menu`, POST `/quote`, POST `/requests`, GET `/requests/{trackingToken}`,
 >   POST `/requests/{trackingToken}/cancel`; alias `/orders` tersedia) tanpa Sanctum/CSRF, dengan security headers publik, `RejectCardDataFields`,
->   rate limit `public-self-order-read` 120/menit per IP+token dan `public-self-order-submit` 10/menit per IP+token + 60/menit per token.
+>   rate limit `public-self-order-read` 60/menit per IP, `public-self-order-submit` 10/menit per `(token_hash + IP)` + 30/menit per IP (key memakai SHA-256 hash token QR), dan `public-self-order-tracking` 30/menit per IP.
 > - **POS:** `GET /api/v1/pos/self-orders` (disabled → `{enabled:false,data:[],pending_count:0}`), `POST /{id}/confirm`, `POST /{id}/reject`;
 >   topbar menampilkan tombol antrean + badge dan modal konfirmasi/tolak (alasan 5–255), dengan guard offline.
 > - **Back Office:** `/self-order?tab=meja|pengaturan|riwayat` (admin editable, manager read-only, inventory 403; outlet nonaktif read-only);
@@ -182,7 +182,7 @@ Semua endpoint di bawah `/api/v1/public/self-order/{token}`:
 
 Catatan:
 
-- Tanpa Sanctum/CSRF; gunakan security headers publik + rate limit khusus (usulan `public-self-order-read` 120/menit per IP+token, `public-self-order-submit` 10/menit per token+IP, plus cap per token).
+- Tanpa Sanctum/CSRF; gunakan security headers publik + rate limit khusus (`public-self-order-read` 60/menit per IP, `public-self-order-submit` 10/menit per `(token_hash + IP)` + 30/menit per IP, `public-self-order-tracking` 30/menit per IP; key memakai SHA-256 hash token QR).
 - CORS hanya untuk origin POS publik.
 - Endpoint publish juga harus dicerminkan di `routes/api_testing.php` (tanpa throttle) sesuai konvensi repo.
 - Response error memakai kode stabil, misalnya: `self_order_unavailable`, `self_order_table_inactive`, `self_order_item_unavailable`, `self_order_bill_locked`, `self_order_shift_closed`, `idempotency_conflict`.

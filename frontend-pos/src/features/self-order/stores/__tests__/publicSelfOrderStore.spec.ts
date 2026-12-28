@@ -55,6 +55,19 @@ const submitData: SelfOrderSubmitData = {
   replayed: false,
 };
 
+const sessionValues = new Map<string, string>();
+const sessionShim = {
+  getItem: (key: string) => sessionValues.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    sessionValues.set(key, value);
+  },
+  removeItem: (key: string) => {
+    sessionValues.delete(key);
+  },
+  clear: () => {
+    sessionValues.clear();
+  },
+};
 const localValues = new Map<string, string>();
 const localShim = {
   getItem: (key: string) => localValues.get(key) ?? null,
@@ -72,7 +85,9 @@ const localShim = {
 describe('publicSelfOrderStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    sessionValues.clear();
     localValues.clear();
+    Object.defineProperty(window, 'sessionStorage', { value: sessionShim, configurable: true });
     Object.defineProperty(window, 'localStorage', { value: localShim, configurable: true });
     vi.clearAllMocks();
   });
@@ -129,7 +144,7 @@ describe('publicSelfOrderStore', () => {
     expect(store.quoteError).toBe('Ada item yang sedang tidak tersedia. Silakan perbarui pesanan.');
   });
 
-  it('submits with an idempotency key, persists the tracking token and supports status/cancel', async () => {
+  it('submits with an idempotency key, persists the tracking token only in sessionStorage and supports status/cancel', async () => {
     vi.mocked(publicSelfOrderApi.submit).mockResolvedValue({ data: { data: submitData } } as never);
 
     const store = usePublicSelfOrderStore();
@@ -153,7 +168,8 @@ describe('publicSelfOrderStore', () => {
     );
     expect(store.request?.request_code).toBe('SO-20261228-000001');
     expect(store.trackingToken).toBe('tracking-token');
-    expect(window.localStorage.getItem('selarasa.self-order.tracking.qr-token')).toBe('tracking-token');
+    expect(window.sessionStorage.getItem('selarasa.self-order.tracking.qr-token')).toBe('tracking-token');
+    expect(window.localStorage.getItem('selarasa.self-order.tracking.qr-token')).toBeNull();
 
     vi.mocked(publicSelfOrderApi.getRequest).mockResolvedValue({
       data: { data: { ...request, status: 'confirmed', open_bill_round_no: 1 } },
@@ -196,7 +212,7 @@ describe('publicSelfOrderStore', () => {
   });
 
   it('forgets a tracking token when the server reports it missing', async () => {
-    window.localStorage.setItem('selarasa.self-order.tracking.qr-token', 'stale');
+    window.sessionStorage.setItem('selarasa.self-order.tracking.qr-token', 'stale');
     vi.mocked(publicSelfOrderApi.getRequest).mockRejectedValueOnce({
       response: { status: 404, data: { code: 'self_order_request_not_found' } },
     });
@@ -204,6 +220,28 @@ describe('publicSelfOrderStore', () => {
     const store = usePublicSelfOrderStore();
     await expect(store.refreshRequest('qr-token')).resolves.toBe(false);
     expect(store.request).toBeNull();
+    expect(window.sessionStorage.getItem('selarasa.self-order.tracking.qr-token')).toBeNull();
+  });
+
+  it('keeps tracking in memory when sessionStorage is blocked by the browser', async () => {
+    Object.defineProperty(window, 'sessionStorage', {
+      get: () => {
+        throw new Error('storage blocked');
+      },
+      configurable: true,
+    });
+    vi.mocked(publicSelfOrderApi.submit).mockResolvedValue({ data: { data: submitData } } as never);
+
+    const store = usePublicSelfOrderStore();
+    await expect(
+      store.submit(
+        'qr-token',
+        { guest_name: null, order_note: null, expected_total: '25000.00', items: [] },
+        'key-1',
+      ),
+    ).resolves.toBe(true);
+
+    expect(store.trackingToken).toBe('tracking-token');
     expect(window.localStorage.getItem('selarasa.self-order.tracking.qr-token')).toBeNull();
   });
 });

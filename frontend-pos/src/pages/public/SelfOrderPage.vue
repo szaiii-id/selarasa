@@ -303,13 +303,29 @@ const handleOffline = (): void => {
   isOnline.value = false;
 };
 
+const handleVisibilityChange = (): void => {
+  if (
+    typeof document !== 'undefined' &&
+    !document.hidden &&
+    view.value === 'status' &&
+    store.request?.status === 'pending_confirmation' &&
+    isOnline.value
+  ) {
+    void store.refreshRequest(token.value);
+  }
+};
+
 onMounted(() => {
   if (typeof window !== 'undefined') {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
   }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
   pollTimer = setInterval(() => {
     if (
+      (typeof document === 'undefined' || !document.hidden) &&
       view.value === 'status' &&
       store.request?.status === 'pending_confirmation' &&
       isOnline.value
@@ -324,6 +340,9 @@ onBeforeUnmount(() => {
   if (typeof window !== 'undefined') {
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
+  }
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
   }
   if (pollTimer !== null) {
     clearInterval(pollTimer);

@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\CashierShift;
 use App\Models\DiningArea;
 use App\Models\DiningTable;
+use App\Models\KdsStation;
 use App\Models\OpenBill;
 use App\Models\OpenBillItem;
 use App\Models\Outlet;
@@ -11,6 +12,7 @@ use App\Models\OutletProductVariant;
 use App\Models\OutletSalesChannel;
 use App\Models\OutletSelfOrderSetting;
 use App\Models\OutletVariantChannelPrice;
+use App\Models\PaymentIntent;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
@@ -19,6 +21,7 @@ use App\Models\SelfOrderEvent;
 use App\Models\SelfOrderRequest;
 use App\Models\Shift;
 use App\Models\User;
+use App\Services\Dining\OpenBillService;
 use App\Services\SelfOrder\SelfOrderService;
 use App\Services\SelfOrder\TableQrService;
 use Illuminate\Database\ConnectionInterface;
@@ -265,10 +268,24 @@ function selfOrderRaceFixtures(int $maxPending = 3): array
         ],
     );
     $qr = app(TableQrService::class)->generate((int) $outlet->id, (int) $table->id, $cashier)['token'];
+    $station = KdsStation::query()->create([
+        'outlet_id' => $outlet->id,
+        'code' => 'kitchen',
+        'name' => 'Dapur',
+        'role' => KdsStation::ROLE_KITCHEN,
+        'linked_printer_id' => null,
+        'warning_minutes' => 10,
+        'overdue_minutes' => 15,
+        'recall_window_minutes' => 120,
+        'sound_enabled' => true,
+        'is_default_for_role' => true,
+        'is_active' => true,
+        'version' => 1,
+    ]);
 
     return compact(
         'outlet', 'cashier', 'masterShift', 'cashierShift', 'channel',
-        'category', 'product', 'variant', 'area', 'table', 'qr',
+        'category', 'product', 'variant', 'area', 'table', 'qr', 'station',
     ) + ['maxPending' => $maxPending];
 }
 
@@ -291,6 +308,19 @@ function selfOrderRaceCleanup(array $fixtures): void
         DB::table('self_order_requests')->where('outlet_id', $outletId)->delete();
         DB::table('table_qr_tokens')->where('outlet_id', $outletId)->delete();
 
+        $kdsTicketIds = DB::table('kds_tickets')->where('outlet_id', $outletId)->pluck('id')->all();
+        if ($kdsTicketIds !== []) {
+            $kdsItemIds = DB::table('kds_ticket_items')->whereIn('kds_ticket_id', $kdsTicketIds)->pluck('id')->all();
+            if ($kdsItemIds !== []) {
+                DB::table('kds_ticket_item_voids')->whereIn('kds_ticket_item_id', $kdsItemIds)->delete();
+            }
+            DB::table('kds_ticket_events')->whereIn('kds_ticket_id', $kdsTicketIds)->delete();
+            DB::table('kds_ticket_items')->whereIn('kds_ticket_id', $kdsTicketIds)->delete();
+            DB::table('kds_tickets')->whereIn('id', $kdsTicketIds)->delete();
+        }
+        DB::table('kds_station_routes')->where('outlet_id', $outletId)->delete();
+        DB::table('payment_intents')->where('outlet_id', $outletId)->delete();
+
         $billIds = DB::table('open_bills')->where('outlet_id', $outletId)->pluck('id')->all();
         if ($billIds !== []) {
             $itemIds = DB::table('open_bill_items')->whereIn('open_bill_id', $billIds)->pluck('id')->all();
@@ -302,6 +332,7 @@ function selfOrderRaceCleanup(array $fixtures): void
             DB::table('open_bill_items')->whereIn('open_bill_id', $billIds)->delete();
             DB::table('open_bills')->whereIn('id', $billIds)->delete();
         }
+        DB::table('kds_stations')->where('outlet_id', $outletId)->delete();
         DB::table('open_bill_groups')->where('outlet_id', $outletId)->delete();
         DB::table('outlet_open_bill_sequences')->where('outlet_id', $outletId)->delete();
         DB::table('outlet_self_order_settings')->where('outlet_id', $outletId)->delete();
@@ -355,6 +386,47 @@ function selfOrderRaceCreatePendingRequest(array $fixtures): array
     $result = $service->submit($qr, selfOrderRacePayload($fixtures), (string) Str::uuid());
 
     return ['id' => (int) $result['request']->id, 'code' => (string) $result['request']->request_code];
+}
+
+/**
+ * @param  array<string, mixed>  $fixtures
+ */
+function selfOrderRaceCreateOpenBill(array $fixtures): OpenBill
+{
+    $shift = CashierShift::query()->findOrFail((int) $fixtures['cashierShift']->id);
+    $actor = User::query()->findOrFail((string) $fixtures['cashier']->id);
+
+    return app(OpenBillService::class)->open($shift, [
+        'channel_id' => (int) $fixtures['channel']->id,
+        'dining_table_id' => (int) $fixtures['table']->id,
+        'guest_label' => 'Race Bill',
+    ], $actor);
+}
+
+/**
+ * @param  array<string, mixed>  $fixtures
+ */
+function selfOrderRaceCreateFiredOpenBill(array $fixtures): OpenBill
+{
+    $openBills = app(OpenBillService::class);
+    $shift = CashierShift::query()->findOrFail((int) $fixtures['cashierShift']->id);
+    $actor = User::query()->findOrFail((string) $fixtures['cashier']->id);
+    $bill = $openBills->open($shift, [
+        'channel_id' => (int) $fixtures['channel']->id,
+        'dining_table_id' => (int) $fixtures['table']->id,
+        'guest_label' => 'Race Bill',
+    ], $actor);
+
+    $openBills->addItem($shift, $bill, [
+        'expected_version' => (int) $bill->fresh()->version,
+        'variant_id' => (int) $fixtures['variant']->id,
+        'quantity' => 1,
+        'selected_option_ids' => [],
+    ], $actor);
+
+    $openBills->fire($shift, $bill, (int) $bill->fresh()->version, (string) Str::uuid(), $actor);
+
+    return $bill->fresh();
 }
 
 describe('self order under concurrency', function () {
@@ -481,4 +553,214 @@ describe('self order under concurrency', function () {
             selfOrderRaceCleanup($fixtures);
         }
     });
+
+    it('concurrent confirm and equal-split lock never slip a round into a locked bill', function () {
+        $fixtures = selfOrderRaceFixtures();
+        $bill = selfOrderRaceCreateFiredOpenBill($fixtures);
+        $request = selfOrderRaceCreatePendingRequest($fixtures);
+        $expectedVersion = (int) $bill->fresh()->version;
+
+        try {
+            $results = selfOrderRaceRunTogether('open_bills', (int) $bill->id, [
+                [
+                    'mode' => 'confirm',
+                    'shift_id' => (int) $fixtures['cashierShift']->id,
+                    'actor_id' => (string) $fixtures['cashier']->id,
+                    'request_id' => $request['id'],
+                    'idempotency_key' => (string) Str::uuid(),
+                ],
+                [
+                    'mode' => 'equal_split',
+                    'shift_id' => (int) $fixtures['cashierShift']->id,
+                    'actor_id' => (string) $fixtures['cashier']->id,
+                    'bill_id' => (int) $bill->id,
+                    'expected_version' => $expectedVersion,
+                    'parts' => 2,
+                    'idempotency_key' => (string) Str::uuid(),
+                ],
+            ]);
+
+            $saved = SelfOrderRequest::query()->findOrFail($request['id']);
+            $statuses = collect($results)->pluck('status')->sort()->values()->all();
+            $selfOrderItems = OpenBillItem::query()
+                ->where('self_order_request_id', $request['id'])
+                ->count();
+            $selfOrderKds = DB::table('kds_tickets')
+                ->where('outlet_id', $fixtures['outlet']->id)
+                ->where('is_self_order', true)
+                ->count();
+
+            expect($statuses)->toBe([200, 409])
+                ->and(collect($results)->where('status', 500))->toBeEmpty()
+                ->and($selfOrderItems)->toBe($saved->status === 'confirmed' ? 1 : 0)
+                ->and($selfOrderKds)->toBe($saved->status === 'confirmed' ? 1 : 0);
+
+            if ($saved->status === 'confirmed') {
+                $bill->refresh();
+                expect($bill->status)->toBe(OpenBill::STATUS_OPEN)
+                    ->and($saved->open_bill_round_no)->toBe(2)
+                    ->and(collect($results)->first(fn (array $item): bool => ($item['code'] ?? null) === 'version_conflict'))->not->toBeNull();
+            } else {
+                $bill->refresh();
+                expect($saved->status)->toBe('pending_confirmation')
+                    ->and($bill->status)->toBe(OpenBill::STATUS_SPLIT)
+                    ->and(collect($results)->first(fn (array $item): bool => ($item['code'] ?? null) === 'open_bill_locked_by_split'))->not->toBeNull();
+            }
+        } finally {
+            selfOrderRaceCleanup($fixtures);
+        }
+    });
+
+    it('concurrent confirm and QRIS pending/pending_review creation never slip a round into a locked bill', function () {
+        foreach ([PaymentIntent::STATUS_PENDING, PaymentIntent::STATUS_PENDING_REVIEW] as $intentStatus) {
+            $fixtures = selfOrderRaceFixtures();
+            $bill = selfOrderRaceCreateOpenBill($fixtures);
+            $request = selfOrderRaceCreatePendingRequest($fixtures);
+
+            try {
+                $results = selfOrderRaceRunTogether('open_bills', (int) $bill->id, [
+                    [
+                        'mode' => 'confirm',
+                        'shift_id' => (int) $fixtures['cashierShift']->id,
+                        'actor_id' => (string) $fixtures['cashier']->id,
+                        'request_id' => $request['id'],
+                        'idempotency_key' => (string) Str::uuid(),
+                    ],
+                    [
+                        'mode' => 'payment_intent',
+                        'bill_id' => (int) $bill->id,
+                        'shift_id' => (int) $fixtures['cashierShift']->id,
+                        'actor_id' => (string) $fixtures['cashier']->id,
+                        'intent_status' => $intentStatus,
+                    ],
+                ]);
+
+                $saved = SelfOrderRequest::query()->findOrFail($request['id']);
+                $confirmResult = collect($results)->first(fn (array $item): bool => ! isset($item['intent_status']));
+                $intentResult = collect($results)->first(fn (array $item): bool => isset($item['intent_status']));
+
+                expect($intentResult['status'] ?? null)->toBe(201)
+                    ->and($intentResult['intent_status'] ?? null)->toBe($intentStatus)
+                    ->and(collect($results)->where('status', 500))->toBeEmpty();
+
+                if ($confirmResult === null) {
+                    // Both results are successful and only one carries intent_status.
+                    $confirmResult = collect($results)->first(fn (array $item): bool => ($item['status'] ?? null) === 200 && ! isset($item['intent_status']));
+                }
+
+                if (($confirmResult['status'] ?? null) === 409) {
+                    expect($confirmResult['code'])->toBe('open_bill_has_pending_payment')
+                        ->and($saved->status)->toBe('pending_confirmation')
+                        ->and(OpenBillItem::query()->where('self_order_request_id', $request['id'])->count())->toBe(0)
+                        ->and(DB::table('kds_tickets')->where('outlet_id', $fixtures['outlet']->id)->where('is_self_order', true)->count())->toBe(0);
+                } else {
+                    expect($confirmResult['status'] ?? null)->toBe(200)
+                        ->and($saved->status)->toBe('confirmed')
+                        ->and(OpenBillItem::query()->where('self_order_request_id', $request['id'])->count())->toBe(1)
+                        ->and(DB::table('kds_tickets')->where('outlet_id', $fixtures['outlet']->id)->where('is_self_order', true)->count())->toBe(1);
+                }
+
+                expect(PaymentIntent::query()->where('outlet_id', $fixtures['outlet']->id)->where('status', $intentStatus)->count())->toBe(1);
+            } finally {
+                selfOrderRaceCleanup($fixtures);
+            }
+        }
+    });
+
+    it('concurrent confirm and QR revoke leave consistent state without orphans', function () {
+        $fixtures = selfOrderRaceFixtures();
+        $request = selfOrderRaceCreatePendingRequest($fixtures);
+
+        try {
+            $results = selfOrderRaceRunTogether('dining_tables', (int) $fixtures['table']->id, [
+                [
+                    'mode' => 'confirm',
+                    'shift_id' => (int) $fixtures['cashierShift']->id,
+                    'actor_id' => (string) $fixtures['cashier']->id,
+                    'request_id' => $request['id'],
+                    'idempotency_key' => (string) Str::uuid(),
+                ],
+                [
+                    'mode' => 'revoke_qr',
+                    'outlet_id' => (int) $fixtures['outlet']->id,
+                    'table_id' => (int) $fixtures['table']->id,
+                    'actor_id' => (string) $fixtures['cashier']->id,
+                    'reason' => 'Race revoke',
+                ],
+            ]);
+
+            $saved = SelfOrderRequest::query()->findOrFail($request['id']);
+            $billCount = OpenBill::query()->where('outlet_id', $fixtures['outlet']->id)->count();
+            $kdsCount = DB::table('kds_tickets')
+                ->where('outlet_id', $fixtures['outlet']->id)
+                ->where('is_self_order', true)
+                ->count();
+
+            expect(collect($results)->pluck('status')->sort()->values()->all())->toBe([200, 200])
+                ->and(collect($results)->where('status', 500))->toBeEmpty()
+                ->and($saved->status)->toBe('confirmed')
+                ->and($billCount)->toBe(1)
+                ->and($kdsCount)->toBe(1)
+                ->and(SelfOrderEvent::query()->where('self_order_request_id', $saved->id)->where('event_type', 'request_confirmed')->count())->toBe(1)
+                ->and(DB::table('table_qr_tokens')->where('id', (int) $saved->table_qr_token_id)->value('status'))->toBe('revoked');
+        } finally {
+            selfOrderRaceCleanup($fixtures);
+        }
+    });
+
+    it('concurrent expire-pending and confirm have exactly one winner without deadlock', function () {
+        $fixtures = selfOrderRaceFixtures();
+        $request = selfOrderRaceCreatePendingRequest($fixtures);
+        $model = SelfOrderRequest::query()->findOrFail($request['id']);
+        $expiresAt = $model->expires_at->copy();
+        $confirmNow = $expiresAt->copy()->subMinute()->toIso8601String();
+        $expireNow = $expiresAt->copy()->addMinute()->toIso8601String();
+
+        try {
+            $results = selfOrderRaceRunTogether('self_order_requests', (int) $request['id'], [
+                [
+                    'mode' => 'confirm',
+                    'now' => $confirmNow,
+                    'shift_id' => (int) $fixtures['cashierShift']->id,
+                    'actor_id' => (string) $fixtures['cashier']->id,
+                    'request_id' => $request['id'],
+                    'idempotency_key' => (string) Str::uuid(),
+                ],
+                [
+                    'mode' => 'expire',
+                    'now' => $expireNow,
+                ],
+            ]);
+
+            $saved = SelfOrderRequest::query()->findOrFail($request['id']);
+            $confirmResult = collect($results)->first(fn (array $item): bool => ! isset($item['output']));
+            $kdsCount = DB::table('kds_tickets')
+                ->where('outlet_id', $fixtures['outlet']->id)
+                ->where('is_self_order', true)
+                ->count();
+            $billCount = OpenBill::query()->where('outlet_id', $fixtures['outlet']->id)->count();
+
+            $statuses = collect($results)->pluck('status')->sort()->values()->all();
+
+            expect(collect($results)->where('status', 500))->toBeEmpty()
+                ->and(in_array($statuses, [[200, 200], [200, 409]], true))->toBeTrue()
+                ->and(in_array($saved->status, ['confirmed', 'expired'], true))->toBeTrue();
+
+            if ($saved->status === 'confirmed') {
+                expect($kdsCount)->toBe(1)
+                    ->and($billCount)->toBe(1)
+                    ->and(SelfOrderEvent::query()->where('self_order_request_id', $saved->id)->where('event_type', 'request_confirmed')->count())->toBe(1)
+                    ->and(SelfOrderEvent::query()->where('self_order_request_id', $saved->id)->where('event_type', 'request_expired')->count())->toBe(0);
+            } else {
+                expect($kdsCount)->toBe(0)
+                    ->and($billCount)->toBe(0)
+                    ->and(SelfOrderEvent::query()->where('self_order_request_id', $saved->id)->where('event_type', 'request_confirmed')->count())->toBe(0)
+                    ->and(SelfOrderEvent::query()->where('self_order_request_id', $saved->id)->where('event_type', 'request_expired')->count())->toBe(1)
+                    ->and($confirmResult['code'] ?? null)->toBe('self_order_invalid_state');
+            }
+        } finally {
+            selfOrderRaceCleanup($fixtures);
+        }
+    });
+
 });

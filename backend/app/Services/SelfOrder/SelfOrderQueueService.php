@@ -92,6 +92,27 @@ final class SelfOrderQueueService
         return $query->paginate($perPage)->through(fn (SelfOrderRequest $request): array => $this->adminItem($request));
     }
 
+    /**
+     * Expire overdue pending requests across all outlets.
+     */
+    public function expireOverduePending(): int
+    {
+        $expired = 0;
+        $dueIds = SelfOrderRequest::query()
+            ->where('status', SelfOrderRequest::STATUS_PENDING)
+            ->where('expires_at', '<=', now())
+            ->orderBy('id')
+            ->pluck('id');
+
+        foreach ($dueIds as $id) {
+            if ($this->selfOrders->expirePendingRequest((int) $id)) {
+                $expired++;
+            }
+        }
+
+        return $expired;
+    }
+
     public function expireOverdueForOutlet(int $outletId): void
     {
         $overdue = SelfOrderRequest::query()

@@ -38,6 +38,62 @@ const selfOrderStore = (() => {
   }
 })();
 let selfOrderPollTimer: ReturnType<typeof setInterval> | null = null;
+let selfOrderOutletId: number | null | undefined = shiftStore.currentShift?.outlet_id;
+let selfOrderQueueLoaded = false;
+
+const isDocumentHidden = (): boolean =>
+  typeof document !== 'undefined' && document.hidden;
+
+const stopSelfOrderPolling = (): void => {
+  if (selfOrderPollTimer !== null) {
+    clearInterval(selfOrderPollTimer);
+    selfOrderPollTimer = null;
+  }
+};
+
+const canPollSelfOrder = (): boolean =>
+  selfOrderStore !== null &&
+  selfOrderStore.enabled &&
+  !isDocumentHidden() &&
+  (offlineStore === null || offlineStore.isOnline);
+
+const startSelfOrderPolling = (): void => {
+  stopSelfOrderPolling();
+  if (
+    selfOrderStore === null ||
+    !selfOrderStore.enabled ||
+    isDocumentHidden()
+  ) {
+    return;
+  }
+
+  selfOrderPollTimer = setInterval(() => {
+    if (canPollSelfOrder()) {
+      void selfOrderStore.fetchQueue();
+    }
+  }, 15000);
+};
+
+const refreshSelfOrderQueue = async (): Promise<void> => {
+  if (selfOrderStore === null) return;
+  selfOrderQueueLoaded = true;
+  await selfOrderStore.fetchQueue();
+  startSelfOrderPolling();
+};
+
+const handleSelfOrderVisibilityChange = (): void => {
+  if (isDocumentHidden()) {
+    stopSelfOrderPolling();
+    return;
+  }
+
+  if (selfOrderStore !== null && selfOrderStore.enabled) {
+    if (offlineStore === null || offlineStore.isOnline) {
+      void selfOrderStore.fetchQueue();
+    }
+    startSelfOrderPolling();
+  }
+};
 
 const guardOutbox = (action: string): boolean => {
   if (offlineStore !== null && offlineStore.hasUnsyncedOutbox) {
@@ -104,21 +160,47 @@ onMounted(async () => {
   }
 
   if (selfOrderStore !== null) {
-    void selfOrderStore.fetchQueue();
-    selfOrderPollTimer = setInterval(() => {
-      if (offlineStore === null || offlineStore.isOnline) {
-        void selfOrderStore.fetchQueue();
-      }
-    }, 15000);
+    const outletId = shiftStore.currentShift?.outlet_id ?? null;
+
+    if (!selfOrderQueueLoaded || outletId !== (selfOrderOutletId ?? null)) {
+      selfOrderOutletId = outletId;
+      void refreshSelfOrderQueue();
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleSelfOrderVisibilityChange);
+    }
   }
 });
 
 onBeforeUnmount(() => {
-  if (selfOrderPollTimer !== null) {
-    clearInterval(selfOrderPollTimer);
-    selfOrderPollTimer = null;
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleSelfOrderVisibilityChange);
   }
+  stopSelfOrderPolling();
 });
+
+watch(
+  () => selfOrderStore?.enabled,
+  (enabled) => {
+    if (enabled) {
+      startSelfOrderPolling();
+    } else {
+      stopSelfOrderPolling();
+    }
+  },
+);
+
+watch(
+  () => shiftStore.currentShift?.outlet_id,
+  (outletId) => {
+    const nextOutletId = outletId ?? null;
+    if (nextOutletId === (selfOrderOutletId ?? null) || selfOrderStore === null) return;
+    selfOrderOutletId = nextOutletId;
+    stopSelfOrderPolling();
+    void refreshSelfOrderQueue();
+  },
+);
 
 // ==========================================
 // AUTO-TRIGGER END SHIFT MODAL

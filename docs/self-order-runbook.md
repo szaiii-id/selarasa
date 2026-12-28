@@ -19,7 +19,7 @@ tetap di kasir.
    - `SELF_ORDER_TRACKING_HMAC_KEY=<minimal 32 byte acak>` — kunci HMAC untuk token tracking
      tamu yang deterministik. Bila kosong, fallback ke `APP_KEY`. Setelah production roll-out
      sebaiknya tetapkan kunci khusus dan simpan di secret manager.
-3. Jalankan `php artisan config:cache` lalu reload app/worker/scheduler.
+3. Jalankan `php artisan config:cache` lalu reload app/worker/scheduler. Pastikan `php artisan schedule:list` memuat `self-order:expire-pending` setiap menit (`withoutOverlapping(2)`, `onOneServer()`).
 4. Pastikan migrasi berjalan (`php artisan migrate --force`): `public_id` UUID pada tabel
    katalog, `outlet_self_order_settings`, `table_qr_tokens`, `self_order_requests`,
    `self_order_request_items`, `self_order_events`, serta kolom penanda
@@ -115,8 +115,9 @@ Checklist operasional sebelum go-live outlet:
 - **Permukaan publik** `/api/v1/public/self-order/{token}` tidak memakai Sanctum/CSRF,
   dikecualikan dari CSRF stateful, dan dilindungi security headers publik
   (`no-store`, `noindex`, `no-referrer`) serta `RejectCardDataFields` (PCI guard).
-  Rate limit: `public-self-order-read` 120/menit per IP+token; `public-self-order-submit`
-  10/menit per IP+token + 60/menit per token.
+  Rate limit: `public-self-order-read` 60/menit per IP; `public-self-order-submit`
+  10/menit per `(token_hash + IP)` + 30/menit per IP (key memakai SHA-256 hash token QR,
+  bukan plaintext token); `public-self-order-tracking` 30/menit per IP untuk status/cancel.
 - **Data yang tidak boleh keluar**: menu publik hanya memakai UUID publik katalog; tidak
   pernah menampilkan ID internal, HPP/margin, stok detail, nama staf, data outlet sensitif,
   atau ID open bill. Status request hanya dapat dibaca dengan tracking token 64-hex milik
@@ -140,8 +141,10 @@ Checklist operasional sebelum go-live outlet:
 
 ## 5. Monitoring & Query Insiden
 
+`php artisan ops:health --json` menyertakan checks.self_order zero-secret: `enabled`, `active_qr_count`, `pending_confirmation_count` (warning bila fitur aktif tanpa QR aktif, fail bila query DB gagal tanpa membocorkan error). Monitoring scheduler: `php artisan schedule:list` memuat `self-order:expire-pending` setiap menit.
+
 ```sql
--- Request pending yang sudah lewat TTL (belum di-lazy-expire)
+-- Request pending yang sudah lewat TTL (belum di-expire)
 SELECT outlet_id, dining_table_id, COUNT(*)
 FROM self_order_requests
 WHERE status = 'pending_confirmation' AND expires_at <= NOW()

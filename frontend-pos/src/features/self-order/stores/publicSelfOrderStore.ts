@@ -78,23 +78,39 @@ export const usePublicSelfOrderStore = defineStore('publicSelfOrder', () => {
     }
   };
 
+  const trackingStorage = (): Storage | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+      return window.sessionStorage;
+    } catch {
+      return null;
+    }
+  };
+
   const persistTracking = (token: string, nextTracking: string | null): void => {
-    if (typeof window === 'undefined') return;
-    const storage = window.localStorage;
+    const storage = trackingStorage();
     if (!storage) return;
 
-    if (nextTracking) {
-      storage.setItem(trackingStorageKey(token), nextTracking);
-    } else {
-      storage.removeItem(trackingStorageKey(token));
+    try {
+      if (nextTracking) {
+        storage.setItem(trackingStorageKey(token), nextTracking);
+      } else {
+        storage.removeItem(trackingStorageKey(token));
+      }
+    } catch {
+      // Private browsing or blocked storage: keep the request state in memory only.
     }
   };
 
   const readTracking = (token: string): string | null => {
-    if (typeof window === 'undefined') return null;
-    const storage = window.localStorage;
+    const storage = trackingStorage();
     if (!storage) return null;
-    return storage.getItem(trackingStorageKey(token));
+
+    try {
+      return storage.getItem(trackingStorageKey(token));
+    } catch {
+      return null;
+    }
   };
 
   const submit = async (

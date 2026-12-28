@@ -39,6 +39,7 @@ final class OpsHealthService
             'queue_worker' => $this->checkQueueWorker(),
             'payments_config' => $this->checkPaymentsConfig(),
             'payment_channels' => $this->checkPaymentChannels(),
+            'self_order' => $this->checkSelfOrder(),
             'runtime_drivers' => $this->checkRuntimeDrivers(),
         ];
 
@@ -304,6 +305,35 @@ final class OpsHealthService
             'status' => $status,
             'flags' => $flags,
             'counters' => $counters,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function checkSelfOrder(): array
+    {
+        $enabled = (bool) config('self_order.enabled', false);
+
+        try {
+            $activeQrCount = (int) DB::table('table_qr_tokens')->where('status', 'active')->count();
+            $pendingCount = (int) DB::table('self_order_requests')
+                ->where('status', 'pending_confirmation')
+                ->count();
+        } catch (Throwable) {
+            return [
+                'status' => 'fail',
+                'enabled' => $enabled,
+                'active_qr_count' => null,
+                'pending_confirmation_count' => null,
+            ];
+        }
+
+        return [
+            'status' => $enabled && $activeQrCount === 0 ? 'warning' : 'ok',
+            'enabled' => $enabled,
+            'active_qr_count' => $activeQrCount,
+            'pending_confirmation_count' => $pendingCount,
         ];
     }
 

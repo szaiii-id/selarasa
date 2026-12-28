@@ -219,18 +219,20 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('public-self-order-read', function (Request $request): Limit {
-            $token = (string) $request->route('token');
-
-            return Limit::perMinute(120)->by('public-self-order-read|'.$request->ip().'|'.$token);
+            return Limit::perMinute(60)->by('public-self-order-read|'.$request->ip());
         });
 
         RateLimiter::for('public-self-order-submit', function (Request $request): array {
-            $token = (string) $request->route('token');
+            $tokenHash = hash('sha256', (string) $request->route('token'));
 
             return [
-                Limit::perMinute(10)->by('public-self-order-submit|'.$request->ip().'|'.$token),
-                Limit::perMinute(60)->by('public-self-order-token|'.$token),
+                Limit::perMinute(10)->by('public-self-order-submit|'.$tokenHash.'|'.$request->ip()),
+                Limit::perMinute(30)->by('public-self-order-ip|'.$request->ip()),
             ];
+        });
+
+        RateLimiter::for('public-self-order-tracking', function (Request $request): Limit {
+            return Limit::perMinute(30)->by('public-self-order-tracking|'.$request->ip());
         });
 
         RateLimiter::for('pin-verification', function (Request $request): array {

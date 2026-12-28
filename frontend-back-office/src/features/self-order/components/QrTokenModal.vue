@@ -18,6 +18,27 @@ const isGenerating = ref(false)
 const qrError = ref<string | null>(null)
 const copied = ref<'url' | 'token' | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | null = null
+let activePrintFrame: HTMLIFrameElement | null = null
+let printCleanupTimer: ReturnType<typeof setTimeout> | null = null
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
+const cleanupPrintFrame = (): void => {
+  if (printCleanupTimer !== null) {
+    clearTimeout(printCleanupTimer)
+    printCleanupTimer = null
+  }
+  if (activePrintFrame !== null) {
+    activePrintFrame.remove()
+    activePrintFrame = null
+  }
+}
 
 const fileName = computed<string>(() => {
   const safeTable = props.tableLabel
@@ -86,6 +107,8 @@ const downloadQr = (): void => {
 
 const printQr = (): void => {
   if (!qrDataUrl.value) return
+  cleanupPrintFrame()
+
   const frame = document.createElement('iframe')
   frame.style.position = 'fixed'
   frame.style.right = '0'
@@ -95,14 +118,22 @@ const printQr = (): void => {
   frame.style.border = '0'
   frame.setAttribute('aria-hidden', 'true')
   document.body.appendChild(frame)
+  activePrintFrame = frame
 
-  const doc = frame.contentWindow?.document
-  if (!doc) {
-    frame.remove()
+  const win = frame.contentWindow
+  const doc = win?.document
+  if (!win || !doc) {
+    cleanupPrintFrame()
     return
   }
 
-  const safeLabel = props.tableLabel.replace(/[<>&]/g, '')
+  const safeLabel = escapeHtml(props.tableLabel)
+  const safeUrl = escapeHtml(props.publicUrl)
+  const safeQr = escapeHtml(qrDataUrl.value)
+  const safeWarning = escapeHtml(
+    'QR dan token ini hanya ditampilkan sekali. Jangan bagikan tautan ini kepada orang lain.',
+  )
+
   doc.open()
   doc.write(`<!doctype html>
 <html>
@@ -114,23 +145,32 @@ const printQr = (): void => {
   h1 { font-size: 22px; margin: 0 0 6px; }
   p { font-size: 12px; margin: 0 0 18px; word-break: break-all; }
   img { width: 320px; height: 320px; }
+  .warning { margin-top: 18px; color: #7a5c00; font-weight: 600; }
 </style>
 </head>
 <body>
   <h1>Self Order ${safeLabel}</h1>
   <p>Pindai QR untuk melihat menu dan memesan.</p>
-  <img src="${qrDataUrl.value}" alt="QR Self Order ${safeLabel}" />
+  <img src="${safeQr}" alt="QR Self Order ${safeLabel}" />
+  <p>${safeUrl}</p>
+  <p class="warning">${safeWarning}</p>
 </body>
 </html>`)
   doc.close()
 
-  frame.contentWindow?.focus()
-  frame.contentWindow?.print()
-  setTimeout(() => frame.remove(), 1500)
+  const handleAfterPrint = (): void => {
+    cleanupPrintFrame()
+  }
+  win.addEventListener('afterprint', handleAfterPrint, { once: true })
+  printCleanupTimer = setTimeout(handleAfterPrint, 5000)
+
+  win.focus()
+  win.print()
 }
 
 onBeforeUnmount(() => {
   if (copyTimer !== null) clearTimeout(copyTimer)
+  cleanupPrintFrame()
 })
 </script>
 

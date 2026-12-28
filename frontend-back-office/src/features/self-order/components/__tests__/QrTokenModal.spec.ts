@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import QRCode from 'qrcode';
 import QrTokenModal from '../QrTokenModal.vue';
@@ -10,6 +10,11 @@ vi.mock('qrcode', () => ({
 }));
 
 describe('QrTokenModal', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    document.querySelectorAll('iframe').forEach((frame) => frame.remove());
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(QRCode.toDataURL).mockResolvedValue('data:image/png;base64,qr');
@@ -57,5 +62,55 @@ describe('QrTokenModal', () => {
 
     expect(wrapper.find('[data-testid="qr-token-modal"]').exists()).toBe(false);
     expect(QRCode.toDataURL).not.toHaveBeenCalled();
+  });
+
+  it('escapes print HTML and cleans up the hidden iframe after print', async () => {
+    vi.useFakeTimers();
+    const payload = '<img src=x onerror="window.__xss=1">';
+    const wrapper = mount(QrTokenModal, {
+      global: { stubs: { Teleport: true } },
+      props: {
+        open: true,
+        tableLabel: payload,
+        publicUrl: 'https://pos.example.test/order/token-123?x="><script>window.__xss=1</script>',
+        issuedAt: '2026-12-28T11:40:00+00:00',
+      },
+    });
+
+    await flushPromises();
+    await wrapper.find('[data-testid="qr-token-print"]').trigger('click');
+
+    const frame = document.querySelector('iframe');
+    expect(frame).not.toBeNull();
+    const doc = frame?.contentDocument;
+    expect(doc).not.toBeNull();
+    expect(doc?.querySelectorAll('script')).toHaveLength(0);
+    expect(doc?.querySelectorAll('img')).toHaveLength(1);
+    expect(doc?.querySelectorAll('img')[0]?.getAttribute('src')).toBe('data:image/png;base64,qr');
+    expect(doc?.body.textContent).toContain(payload);
+    expect(doc?.querySelectorAll('[onerror]')).toHaveLength(0);
+
+    vi.advanceTimersByTime(5000);
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('cleans up the hidden iframe on afterprint', async () => {
+    const wrapper = mount(QrTokenModal, {
+      global: { stubs: { Teleport: true } },
+      props: {
+        open: true,
+        tableLabel: 'Meja A01',
+        publicUrl: 'https://pos.example.test/order/token-123',
+        issuedAt: null,
+      },
+    });
+
+    await flushPromises();
+    await wrapper.find('[data-testid="qr-token-print"]').trigger('click');
+
+    const frame = document.querySelector('iframe');
+    expect(frame).not.toBeNull();
+    frame?.contentWindow?.dispatchEvent(new Event('afterprint'));
+    expect(document.querySelector('iframe')).toBeNull();
   });
 });
