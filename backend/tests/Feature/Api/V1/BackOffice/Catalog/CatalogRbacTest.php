@@ -9,11 +9,14 @@ use App\Models\User;
 use App\Support\OutletContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    Storage::fake('public');
+
     $this->categoriesUrl = '/api/v1/backoffice/catalog/product-categories';
     $this->productsUrl = '/api/v1/backoffice/catalog/products';
 

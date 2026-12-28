@@ -7,6 +7,7 @@ import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useCatalogStore } from '@/features/cashier/stores/catalogStore';
 import { useCartStore } from '@/features/cashier/stores/cartStore';
 import { useOrderStore } from '@/features/order/stores/orderStore';
+import ProductCatalogCard from '@/features/cashier/components/ProductCatalogCard.vue';
 import CheckoutDrawer from '@/features/order/components/CheckoutDrawer.vue';
 import CashDrawerDrawer from '@/features/shift/components/CashDrawerDrawer.vue';
 import XReportModal from '@/features/shift/components/XReportModal.vue';
@@ -311,7 +312,7 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
 </script>
 
 <template>
-  <div class="h-full flex flex-col lg:flex-row gap-6 animate-fade-in absolute inset-0 pb-6 pr-4 lg:pr-6">
+  <div class="h-full flex flex-col lg:flex-row gap-6 animate-fade-in absolute inset-0 pr-4 lg:pr-6">
     <!-- ========================================== -->
     <!-- CATALOG                                     -->
     <!-- ========================================== -->
@@ -338,13 +339,13 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
       </div>
 
       <!-- Toolbar -->
-      <div class="p-5 flex flex-wrap items-end gap-3 border-b border-white/40">
+      <div class="p-3 flex flex-wrap items-end gap-2 border-b border-white/40">
         <div>
           <label for="pos-channel" class="text-[11px] font-semibold">Channel</label>
           <select
             id="pos-channel"
             :value="catalogStore.activeChannelId ?? undefined"
-            class="mt-1 rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-xs"
+            class="mt-1 rounded-xl border border-custom-border bg-white/60 px-3 py-1.5 text-xs"
             @change="requestChannel(Number(($event.target as HTMLSelectElement).value))"
           >
             <option v-for="channel in catalogStore.channels" :key="channel.id" :value="channel.id">
@@ -360,14 +361,14 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
             v-model="search"
             type="search"
             placeholder="Product, variant or SKU"
-            class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-2 text-xs"
+            class="mt-1 w-full rounded-xl border border-custom-border bg-white/60 px-3 py-1.5 text-xs"
             @keyup.enter="reload()"
           />
         </div>
 
         <button
           type="button"
-          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          class="rounded-xl border border-custom-border px-3 py-1.5 text-xs font-semibold hover:bg-white/60"
           @click="refresh"
         >
           Refresh
@@ -377,7 +378,7 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
           v-if="shiftStore.currentShift"
           type="button"
           data-testid="open-tables-btn"
-          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
+          class="rounded-xl border border-custom-border px-3 py-1.5 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
           :disabled="offlineStore.isOffline"
           :title="offlineStore.isOffline ? 'Open Bill membutuhkan koneksi internet' : undefined"
           @click="router.push({ name: 'Tables' })"
@@ -388,7 +389,7 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
         <button
           type="button"
           data-testid="open-kds-btn"
-          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
+          class="rounded-xl border border-custom-border px-3 py-1.5 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
           :disabled="offlineStore.isOffline"
           :title="offlineStore.isOffline ? 'KDS membutuhkan koneksi internet' : undefined"
           @click="router.push({ name: 'Kds' })"
@@ -399,7 +400,7 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
         <button
           v-if="shiftStore.currentShift"
           type="button"
-          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          class="rounded-xl border border-custom-border px-3 py-1.5 text-xs font-semibold hover:bg-white/60"
           @click="isCashDrawerOpen = true"
         >
           Arus Kas
@@ -408,7 +409,7 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
         <button
           v-if="shiftStore.currentShift"
           type="button"
-          class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60"
+          class="rounded-xl border border-custom-border px-3 py-1.5 text-xs font-semibold hover:bg-white/60"
           @click="isXReportOpen = true"
         >
           X-Report
@@ -424,13 +425,16 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
           Sesi Pembayaran Tertunda ({{ orderStore.partiallyPaidOrders.length }})
         </button>
 
-        <p v-if="catalogStore.lastUpdatedAt" class="text-[10px] text-text-secondary w-full">
+        <p
+          v-if="catalogStore.lastUpdatedAt"
+          class="hidden whitespace-nowrap text-[10px] text-text-secondary 2xl:inline"
+        >
           Last updated: {{ new Date(catalogStore.lastUpdatedAt).toLocaleTimeString() }}
         </p>
       </div>
 
       <!-- Categories -->
-      <div class="px-5 pt-4 flex flex-wrap gap-2">
+      <div class="px-4 pt-2 flex flex-wrap gap-2">
         <button
           type="button"
           class="rounded-full px-3 py-1 text-[11px] font-semibold border"
@@ -458,7 +462,7 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
       </div>
 
       <!-- Grid -->
-      <div v-else class="flex-1 overflow-y-auto p-5">
+      <div v-else class="flex-1 overflow-y-auto p-3">
         <div v-if="catalogStore.isLoading && variantCards.length === 0" class="py-16 text-center text-sm text-text-secondary">
           Loading catalog...
         </div>
@@ -469,36 +473,20 @@ const openHistoryOrder = async (orderId: number): Promise<void> => {
         </div>
 
         <div v-else class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-          <button
+          <ProductCatalogCard
             v-for="card in variantCards"
             :key="card.variant.id"
-            type="button"
-            class="text-left rounded-xl border border-custom-border bg-white/60 p-3 transition hover:border-primary/50 disabled:opacity-50 disabled:cursor-not-allowed"
-            :disabled="isLocked || card.variant.status !== 'available' || !card.variant.is_orderable"
-            @click="openVariant(card.product, card.variant)"
-          >
-            <p class="text-xs font-bold truncate">{{ card.product.name }}</p>
-            <p class="text-[10px] text-text-secondary truncate">{{ card.variant.name }} · {{ card.variant.sku }}</p>
-            <p class="text-sm font-bold text-primary mt-2 tabular-nums">{{ formatRupiah(toMinor(card.variant.price)) }}</p>
-            <span
-              v-if="card.variant.status === 'outlet_sold_out'"
-              class="inline-block mt-1 rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-bold uppercase text-text-secondary"
-            >
-              Sold out
-            </span>
-            <span
-              v-else-if="!card.variant.is_orderable"
-              class="inline-block mt-1 rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-bold uppercase text-warning"
-            >
-              Modifier unavailable
-            </span>
-          </button>
+            :product="card.product"
+            :variant="card.variant"
+            :locked="isLocked"
+            @select="openVariant"
+          />
         </div>
 
         <div v-if="catalogStore.hasMore" class="mt-5 text-center">
           <button
             type="button"
-            class="rounded-xl border border-custom-border px-4 py-2 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
+            class="rounded-xl border border-custom-border px-3 py-1.5 text-xs font-semibold hover:bg-white/60 disabled:opacity-40"
             :disabled="catalogStore.isLoading"
             @click="loadMore"
           >

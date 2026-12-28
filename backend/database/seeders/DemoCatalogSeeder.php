@@ -24,6 +24,9 @@ use App\Models\SalesChannel;
 use App\Models\Unit;
 use App\Models\VariantRecipe;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 /**
  * Deterministic demo catalog for local/testing (PRD-SR-ORD-001 §12.1).
@@ -37,6 +40,19 @@ use Illuminate\Database\Seeder;
 class DemoCatalogSeeder extends Seeder
 {
     private const STOCK = '1000.0000';
+
+    /**
+     * Bundled 4:3 demo product images (800x600 JPEG), keyed by product SKU.
+     *
+     * @var array<string, string>
+     */
+    private const PRODUCT_IMAGES = [
+        'PRD-DEMO-NASGOR' => 'nasi-goreng-spesial.jpg',
+        'PRD-DEMO-KOPISUSU' => 'kopi-susu.jpg',
+        'PRD-DEMO-TEH' => 'es-teh-manis.jpg',
+        'PRD-DEMO-KRIPIK' => 'keripik-singkong.jpg',
+        'PRD-DEMO-AIR' => 'air-mineral.jpg',
+    ];
 
     /**
      * Fixed material master: sku => [name, unit code, wac per base unit].
@@ -84,10 +100,49 @@ class DemoCatalogSeeder extends Seeder
         $keripik = $this->seedKeripik($dineIn, $gofood);
         $air = $this->seedAirMineral($dineIn);
 
+        $this->seedProductImages();
+
         $this->command?->info(sprintf(
             'Demo catalog seeded: %d products.',
             count([$nasgor, $kopiSusu, $teh, $keripik, $air]),
         ));
+    }
+
+    /**
+     * Copy the bundled demo images into the catalog disk and attach them to
+     * demo products. Idempotent and never replaces a valid admin upload.
+     */
+    private function seedProductImages(): void
+    {
+        $disk = Storage::disk((string) config('catalog.media_disk', 'public'));
+
+        foreach (self::PRODUCT_IMAGES as $sku => $filename) {
+            $product = Product::query()->where('sku', $sku)->firstOrFail();
+
+            if ($product->image_path !== null && $disk->exists($product->image_path)) {
+                continue;
+            }
+
+            $path = "products/{$filename}";
+
+            if (! $disk->exists($path)) {
+                $source = database_path("seeders/assets/products/{$filename}");
+
+                if (! File::exists($source)) {
+                    $this->command?->warn("Demo product image asset missing: {$filename}");
+
+                    continue;
+                }
+
+                if (! $disk->put($path, File::get($source))) {
+                    throw new RuntimeException("Failed to store demo product image: {$path}");
+                }
+            }
+
+            if ($product->image_path !== $path) {
+                $product->update(['image_path' => $path]);
+            }
+        }
     }
 
     private function seedCategories(): void

@@ -15,11 +15,14 @@ use App\Services\Recipe\RecipeResolverService;
 use App\Support\OutletContext;
 use Database\Seeders\DemoCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    Storage::fake('public');
+
     $this->seed(DemoCatalogSeeder::class);
 
     $this->outlet = Outlet::query()->where('code', Outlet::DEFAULT_CODE)->firstOrFail();
@@ -88,6 +91,83 @@ describe('DemoCatalogSeeder', function () {
 
         expect($names->all())->toContain('Nasi Goreng Spesial')
             ->and($names->all())->not->toContain('Air Mineral');
+    });
+
+    it('seeds a valid 4:3 image for every demo product', function () {
+        $skus = [
+            'PRD-DEMO-NASGOR',
+            'PRD-DEMO-KOPISUSU',
+            'PRD-DEMO-TEH',
+            'PRD-DEMO-KRIPIK',
+            'PRD-DEMO-AIR',
+        ];
+
+        $products = Product::query()->whereIn('sku', $skus)->get();
+
+        expect($products)->toHaveCount(5);
+
+        foreach ($products as $product) {
+            $path = (string) $product->image_path;
+            $disk = Storage::disk('public');
+
+            expect($path)->toStartWith('products/')
+                ->and($disk->exists($path))->toBeTrue();
+
+            $contents = (string) $disk->get($path);
+            $dimensions = getimagesizefromstring($contents);
+
+            expect(strlen($contents))->toBeGreaterThan(5 * 1024)
+                ->and($dimensions)->toBeArray()
+                ->and($dimensions[0] ?? null)->toBe(800)
+                ->and($dimensions[1] ?? null)->toBe(600);
+        }
+    });
+
+    it('exposes non-null image URLs in the POS catalog', function () {
+        $dineIn = SalesChannel::query()->where('code', 'dine_in')->firstOrFail();
+
+        $products = collect(
+            $this->getJson("/api/v1/pos/catalog?channel_id={$dineIn->id}")->assertOk()->json('data')
+        )->keyBy('name');
+
+        foreach ([
+            'Nasi Goreng Spesial',
+            'Kopi Susu',
+            'Es Teh Manis',
+            'Keripik Singkong',
+            'Air Mineral',
+        ] as $name) {
+            $url = $products[$name]['image_url'] ?? null;
+
+            expect($url)->toBeString()->toContain('/storage/products/');
+
+            $path = 'products/'.basename((string) parse_url((string) $url, PHP_URL_PATH));
+
+            expect(Storage::disk('public')->exists($path))->toBeTrue();
+        }
+    });
+
+    it('does not overwrite a valid custom product image on rerun', function () {
+        $product = Product::query()->where('sku', 'PRD-DEMO-NASGOR')->firstOrFail();
+        $customPath = 'products/custom-nasi-goreng.jpg';
+        Storage::disk('public')->put($customPath, 'custom-image-bytes');
+        $product->update(['image_path' => $customPath]);
+
+        $this->seed(DemoCatalogSeeder::class);
+
+        expect($product->fresh()?->image_path)->toBe($customPath)
+            ->and(Storage::disk('public')->get($customPath))->toBe('custom-image-bytes');
+    });
+
+    it('restores a missing demo image file on rerun', function () {
+        $product = Product::query()->where('sku', 'PRD-DEMO-TEH')->firstOrFail();
+        $path = (string) $product->image_path;
+        Storage::disk('public')->delete($path);
+
+        $this->seed(DemoCatalogSeeder::class);
+
+        expect(Storage::disk('public')->exists($path))->toBeTrue()
+            ->and($product->fresh()?->image_path)->toBe($path);
     });
 
     it('resolves the demo recipes including modifier ADD rules', function () {

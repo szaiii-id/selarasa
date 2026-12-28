@@ -22,4 +22,14 @@ describe('public pay Workbox fallback patterns', () => {
     expect(matchesAny(navigateFallbackAllowlist, '/payments')).toBe(true);
     expect(matchesAny(navigateFallbackAllowlist, '/home')).toBe(true);
   });
+
+  it('denies every /storage path without blocking similarly named routes', () => {
+    expect(matchesAny(navigateFallbackDenylist, '/storage')).toBe(true);
+    expect(matchesAny(navigateFallbackDenylist, '/storage/products/a.jpg')).toBe(true);
+    expect(matchesAny(navigateFallbackDenylist, '/storage/other/file.pdf')).toBe(true);
+    expect(matchesAny(navigateFallbackDenylist, '/storage-location')).toBe(false);
+    expect(matchesAny(navigateFallbackAllowlist, '/storage')).toBe(false);
+    expect(matchesAny(navigateFallbackAllowlist, '/storage/products/a.jpg')).toBe(false);
+    expect(matchesAny(navigateFallbackAllowlist, '/storage-location')).toBe(true);
+  });
 });

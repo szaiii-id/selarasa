@@ -10,7 +10,7 @@ Repository sudah menyertakan target produksi dan CI build image:
 |---|---|
 | `frontend-pos/dockerfile`, `frontend-back-office/dockerfile` | Multi-stage `node:24-alpine`: `dev` (Vite dev server untuk compose lokal), `build` (`npm ci` + `npm run build`), `prod` (default, `nginx:alpine` menyajikan `dist/` + SPA fallback). |
 | `backend/dockerfile` | Image `dunglas/frankenphp:php8.4` + `pcntl`/`phpredis` (base sudah menyertakan `posix`); `COMPOSER_FLAGS` dapat diisi `--no-dev` untuk produksi; `HEALTHCHECK` ke `/up`; satu image dipakai ulang untuk app/worker/scheduler. |
-| `backend/docker/entrypoint.sh` | `config:cache` di produksi, `migrate --force` default hanya untuk peran app (worker/scheduler tidak race migrasi), seeding hanya jika `RUN_SEEDERS=true`, lalu `exec docker-php-entrypoint "$@"` sebagai PID 1 untuk graceful `SIGTERM`. |
+| `backend/docker/entrypoint.sh` | `config:cache` di produksi, `migrate --force` default hanya untuk peran app (worker/scheduler tidak race migrasi), symlink relatif `public/storage -> ../storage/app/public` idempoten untuk peran app, seeding hanya jika `RUN_SEEDERS=true`, lalu `exec docker-php-entrypoint "$@"` sebagai PID 1 untuk graceful `SIGTERM`. |
 | `.github/workflows/docker-build.yml` | Build 3 image produksi pada PR/push `main`; **belum push ke registry**. |
 | `docker-compose.yml` | Lingkungan pengembangan lokal: `backend` app `:8000`, `worker` (`queue:work redis`), `scheduler` (`schedule:work`), `backend_test` `:8001`, POS `:5173`, Back Office `:5174`, Postgres `:5432`, PgBouncer `:6432`, Redis `:6379`. Bukan topologi produksi. |
 | Rollback | Runbook ada di dokumen ini; image belum diberi tag rilis/registry. |
@@ -93,8 +93,9 @@ Konfigurasi berasal dari environment, bukan dari image. Lihat `backend/.env.exam
 
 1. `APP_ENV=production` → `php artisan config:cache` (non-produksi: clear cache).
 2. `php artisan migrate --force` — default hanya peran app (HTTP); worker/scheduler memakai image yang sama dengan `RUN_MIGRATIONS=false` otomatis agar tidak balapan migrasi.
-3. Seeding demo hanya bila `RUN_SEEDERS=true` (compose lokal); **jangan aktifkan di produksi**.
-4. `exec docker-php-entrypoint "$@"`: argumen Compose menjalankan `frankenphp run` (app), `php artisan queue:work redis ...` (worker), atau `php artisan schedule:work` (scheduler); `exec` menjaga PHP sebagai PID 1 sehingga `SIGTERM` memicu graceful shutdown.
+3. Peran app memastikan symlink relatif `public/storage -> ../storage/app/public` tersedia (idempoten; worker/scheduler tidak menjalankannya) agar gambar katalog `/storage/products/*` tersaji.
+4. Seeding demo hanya bila `RUN_SEEDERS=true` (compose lokal); **jangan aktifkan di produksi**.
+5. `exec docker-php-entrypoint "$@"`: argumen Compose menjalankan `frankenphp run` (app), `php artisan queue:work redis ...` (worker), atau `php artisan schedule:work` (scheduler); `exec` menjaga PHP sebagai PID 1 sehingga `SIGTERM` memicu graceful shutdown.
 
 Catatan multi-replica & worker:
 
