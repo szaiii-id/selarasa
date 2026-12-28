@@ -36,7 +36,9 @@ export const unlockKdsAudio = async (): Promise<boolean> => {
   }
 };
 
-export const playKdsChime = async (): Promise<void> => {
+export type KdsChimeKind = 'new' | 'void';
+
+export const playKdsChime = async (kind: KdsChimeKind = 'new'): Promise<void> => {
   const context = getAudioContext();
   if (!context) return;
 
@@ -48,15 +50,26 @@ export const playKdsChime = async (): Promise<void> => {
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(880, now);
-    oscillator.frequency.setValueAtTime(1175, now + 0.16);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.2, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+    if (kind === 'void') {
+      // Descending two-note warning for an item void needing confirmation.
+      oscillator.frequency.setValueAtTime(740, now);
+      oscillator.frequency.setValueAtTime(440, now + 0.18);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.44);
+    } else {
+      oscillator.frequency.setValueAtTime(880, now);
+      oscillator.frequency.setValueAtTime(1175, now + 0.16);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.2, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+    }
+
     oscillator.connect(gain);
     gain.connect(context.destination);
     oscillator.start(now);
-    oscillator.stop(now + 0.38);
+    oscillator.stop(now + (kind === 'void' ? 0.46 : 0.38));
   } catch {
     // Audio is best-effort only.
   }

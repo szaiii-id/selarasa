@@ -1,0 +1,212 @@
+/*
+ * KDS design tokens (PRD-SR-KDS-002 v1.1).
+ *
+ * Scoped under .kds-root so the cashier POS theme is never affected.
+ * Text tokens are verified >= 4.5:1 WCAG AA against the card surface.
+ */
+
+.kds-root {
+  color-scheme: dark;
+  --kds-bg: #111315;
+  --kds-surface: #181b20;
+  --kds-card: #20242b;
+  --kds-card-elevated: #262b34;
+  --kds-border: #303640;
+  --kds-text-primary: #f3f5f7;
+  --kds-text-secondary: #b0b8c4;
+  --kds-sla-ok-text: #10b981;
+  --kds-sla-warn-text: #f59e0b;
+  --kds-sla-late-text: #f87171;
+  --kds-sla-late-badge-text: #fca5a5;
+  --kds-ready-text: #14b8a6;
+  --kds-highlight-text: #38bdf8;
+  --kds-void-text: #fb7185;
+  --kds-void-bg: #3b1d24;
+  --kds-void-bg-2: #2a1419;
+  --kds-note-bg: #3a2e14;
+  --kds-note-text: #fde68a;
+  --kds-ok-bg: rgba(16, 185, 129, 0.16);
+  --kds-warn-bg: rgba(245, 158, 11, 0.16);
+  --kds-late-bg: rgba(248, 113, 113, 0.16);
+  --kds-ready-bg: rgba(20, 184, 166, 0.16);
+  --kds-highlight-bg: rgba(56, 189, 248, 0.14);
+  --kds-void-border: #fb7185;
+  --kds-focus: #38bdf8;
+  --kds-overlay: rgba(0, 0, 0, 0.58);
+  --kds-action-bg: #f59e0b;
+  --kds-action-hover: #fbbf24;
+  --kds-action-text: #111827;
+  --kds-action-disabled-bg: #4b5563;
+  --kds-action-disabled-text: #e5e7eb;
+  --kds-on-ready: #052e2b;
+  --kds-on-danger: #111827;
+  --kds-danger-bg: rgba(185, 28, 28, 0.18);
+  --kds-danger-text: #fca5a5;
+  --kds-danger-border: rgba(248, 113, 113, 0.45);
+  --kds-info-bg: rgba(56, 189, 248, 0.12);
+  --kds-info-text: #bae6fd;
+  --kds-info-border: rgba(56, 189, 248, 0.35);
+  --kds-radius-card: 10px;
+  --kds-radius-control: 8px;
+  --kds-identity-size: 28px;
+  --kds-menu-size: 22px;
+  --kds-timer-size: 24px;
+  --kds-note-size: 15px;
+  --kds-action-h: 56px;
+  background: var(--kds-bg);
+  color: var(--kds-text-primary);
+}
+
+.kds-root[data-kds-theme='light'] {
+  color-scheme: light;
+  --kds-bg: #f3f4f6;
+  --kds-surface: #ffffff;
+  --kds-card: #ffffff;
+  --kds-card-elevated: #f9fafb;
+  --kds-border: #d1d5db;
+  --kds-text-primary: #111827;
+  --kds-text-secondary: #4b5563;
+  --kds-sla-ok-text: #047857;
+  --kds-sla-warn-text: #b45309;
+  --kds-sla-late-text: #b91c1c;
+  --kds-sla-late-badge-text: #b91c1c;
+  --kds-ready-text: #0f766e;
+  --kds-highlight-text: #0369a1;
+  --kds-void-text: #be123c;
+  --kds-void-bg: #ffe4e6;
+  --kds-void-bg-2: #fff1f2;
+  --kds-note-bg: #fef3c7;
+  --kds-note-text: #92400e;
+  --kds-ok-bg: #ecfdf5;
+  --kds-warn-bg: #fffbeb;
+  --kds-late-bg: #fef2f2;
+  --kds-ready-bg: #f0fdfa;
+  --kds-highlight-bg: #f0f9ff;
+  --kds-void-border: #be123c;
+  --kds-focus: #0369a1;
+  --kds-overlay: rgba(17, 24, 39, 0.38);
+  --kds-action-bg: #f59e0b;
+  --kds-action-hover: #fbbf24;
+  --kds-action-text: #111827;
+  --kds-action-disabled-bg: #e5e7eb;
+  --kds-action-disabled-text: #4b5563;
+  --kds-on-ready: #ffffff;
+  --kds-on-danger: #ffffff;
+  --kds-danger-bg: #fef2f2;
+  --kds-danger-text: #b91c1c;
+  --kds-danger-border: #fca5a5;
+  --kds-info-bg: #f0f9ff;
+  --kds-info-text: #075985;
+  --kds-info-border: #7dd3fc;
+}
+
+.kds-root[data-kds-density='ringkas'] {
+  --kds-identity-size: 24px;
+  --kds-menu-size: 18px;
+  --kds-timer-size: 20px;
+  --kds-note-size: 14px;
+  --kds-action-h: 56px;
+}
+
+.kds-root[data-kds-density='standar'] {
+  --kds-identity-size: 28px;
+  --kds-menu-size: 22px;
+  --kds-timer-size: 24px;
+  --kds-note-size: 15px;
+  --kds-action-h: 56px;
+}
+
+.kds-root[data-kds-density='besar'] {
+  --kds-identity-size: 32px;
+  --kds-menu-size: 24px;
+  --kds-timer-size: 28px;
+  --kds-note-size: 16px;
+  --kds-action-h: 64px;
+}
+
+.kds-brand {
+  padding: 4px 8px;
+  gap: 6px;
+  border-radius: 8px;
+}
+
+.kds-brand svg {
+  width: 20px;
+  height: 20px;
+}
+
+.kds-brand > div span:last-child {
+  display: none;
+}
+
+.kds-identity {
+  font-size: var(--kds-identity-size);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.kds-menu {
+  font-size: var(--kds-menu-size);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.kds-timer {
+  font-size: var(--kds-timer-size);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kds-note {
+  font-size: var(--kds-note-size);
+  line-height: 1.35;
+}
+
+.kds-action {
+  min-height: var(--kds-action-h);
+}
+
+.kds-void-stripe {
+  background-color: var(--kds-void-bg);
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--kds-void-bg) 0,
+    var(--kds-void-bg) 10px,
+    var(--kds-void-bg-2) 10px,
+    var(--kds-void-bg-2) 20px
+  );
+  color: var(--kds-void-text);
+}
+
+.kds-focusable:focus-visible {
+  outline: 2px solid var(--kds-focus);
+  outline-offset: 2px;
+}
+
+.kds-action-primary {
+  min-height: var(--kds-action-h);
+  background: var(--kds-action-bg);
+  color: var(--kds-action-text);
+}
+
+.kds-action-primary:hover:not(:disabled) {
+  background: var(--kds-action-hover);
+}
+
+.kds-action-primary:disabled {
+  background: var(--kds-action-disabled-bg);
+  color: var(--kds-action-disabled-text);
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kds-root *,
+  .kds-root *::before,
+  .kds-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,50 +1,49 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useKdsStore } from '@/features/kds/stores/kdsStore';
+import { useKdsUiStore } from '@/features/kds/stores/kdsUiStore';
 import KdsTicketCard from '@/features/kds/components/KdsTicketCard.vue';
-import { playKdsChime, unlockKdsAudio } from '@/features/kds/utils/kdsAudio';
+import KdsActiveItemsSidebar from '@/features/kds/components/KdsActiveItemsSidebar.vue';
+import { playKdsChime } from '@/features/kds/utils/kdsAudio';
 import {
-  ROLE_LABELS,
-  TICKET_STATUS_LABELS,
+  LANE_LABELS,
+  classifyTicketLane,
   formatElapsed,
+  isTicketActive,
+  shortTicketNumber,
+  statusLabel as formatStatusLabel,
+  ticketHasPendingVoid,
+  type KdsLane,
 } from '@/features/kds/utils/kdsFormat';
-import type { KdsExpoGroup, KdsTicket, KdsTicketItem } from '@shared/types/kds';
-
-interface WakeLockSentinelLike {
-  released?: boolean;
-  release(): Promise<void>;
-  addEventListener?: (type: string, listener: () => void) => void;
-}
+import type {
+  KdsAllDayCount,
+  KdsExpoGroup,
+  KdsExpoOverallStatus,
+  KdsTicket,
+  KdsTicketItem,
+} from '@shared/types/kds';
 
 const store = useKdsStore();
+const ui = useKdsUiStore();
 
 const nowMs = ref(Date.now());
 const syncLocalAt = ref(Date.now());
-const audioUnlocked = ref(false);
-const wakeLockActive = ref(false);
+const highlightKey = ref<string | null>(null);
+const laneTab = ref<KdsLane>('new');
+const undoTicket = ref<KdsTicket | null>(null);
 
 let tickTimer: ReturnType<typeof setInterval> | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
-let wakeLockSentinel: WakeLockSentinelLike | null = null;
+let undoTimer: ReturnType<typeof setTimeout> | null = null;
 let pollInFlight = false;
 let trackingReady = false;
 const knownTicketIds = new Set<number>();
+const knownVoidTicketIds = new Set<number>();
 
 const readOnly = computed(() => !store.canMutate);
 const isInitialLoading = computed(
   () => store.isLoading && store.tickets.length === 0 && store.expoGroups.length === 0,
 );
-
-const lastSyncedLabel = computed(() => {
-  if (!store.lastSyncedAt) return '—';
-  const date = new Date(store.lastSyncedAt);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleTimeString('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-});
 
 const stationOptions = computed(() => store.productionStations);
 const selectedStationValue = computed(() => store.selectedStationId ?? '');
@@ -54,36 +53,72 @@ const elapsedFor = (ticket: KdsTicket): number => {
   return ticket.elapsed_seconds + extra;
 };
 
-const groupStatusLabel = (status: string): string =>
-  TICKET_STATUS_LABELS[status] ?? status;
+const groupStatusLabel = (status: KdsExpoOverallStatus): string => formatStatusLabel(status);
+
+const groupIdentity = (group: KdsExpoGroup): string =>
+  group.table_label?.trim() ||
+  group.guest_label?.trim() ||
+  group.channel_name?.trim() ||
+  'Pesanan Langsung';
 
 const groupStationSummary = (group: KdsExpoGroup): string =>
   group.stations
-    .map((station) => `${station.station_name ?? `#${station.station_id}`} (${station.ready_count}/${station.item_count})`)
+    .map(
+      (station) =>
+        `${station.station_name ?? `#${station.station_id}`} (${station.ready_count}/${station.item_count})`,
+    )
     .join(' · ');
 
 const groupCanBump = (group: KdsExpoGroup): boolean => {
   if (group.overall_status !== 'ready' || group.has_void_pending_ack) return false;
   if (group.tickets.length === 0) return true;
+
   return group.tickets.every((ticket) => {
-    if (ticket.has_void_pending_ack) return false;
+    if (ticketHasPendingVoid(ticket)) return false;
     const activeItems = (ticket.items ?? []).filter((item) => item.status !== 'cancelled');
     if (activeItems.length === 0) return ticket.status === 'ready';
+
     return ticket.status === 'ready' && activeItems.every((item) => item.status === 'ready');
   });
+};
+
+const groupStatusStyle = (status: KdsExpoOverallStatus) => {
+  if (status === 'void_pending_ack') {
+    return { background: 'var(--kds-void-bg)', color: 'var(--kds-void-text)' };
+  }
+  if (status === 'new') {
+    return { background: 'var(--kds-warn-bg)', color: 'var(--kds-sla-warn-text)' };
+  }
+  if (status === 'in_progress') {
+    return { background: 'var(--kds-info-bg)', color: 'var(--kds-info-text)' };
+  }
+  if (status === 'ready') {
+    return { background: 'var(--kds-ready-bg)', color: 'var(--kds-ready-text)' };
+  }
+  if (status === 'cancelled') {
+    return { background: 'var(--kds-late-bg)', color: 'var(--kds-sla-late-text)' };
+  }
+
+  return { background: 'var(--kds-card-elevated)', color: 'var(--kds-text-secondary)' };
 };
 
 const resetTracking = (): void => {
   trackingReady = false;
   knownTicketIds.clear();
+  knownVoidTicketIds.clear();
 };
 
 const detectNewTickets = (): void => {
   const currentIds = new Set(store.tickets.map((ticket) => ticket.id));
+  const currentVoidIds = new Set(
+    store.tickets.filter((ticket) => ticketHasPendingVoid(ticket)).map((ticket) => ticket.id),
+  );
 
   if (!trackingReady) {
     knownTicketIds.clear();
+    knownVoidTicketIds.clear();
     for (const id of currentIds) knownTicketIds.add(id);
+    for (const id of currentVoidIds) knownVoidTicketIds.add(id);
     trackingReady = true;
     return;
   }
@@ -92,14 +127,26 @@ const detectNewTickets = (): void => {
     (ticket) =>
       currentIds.has(ticket.id) &&
       !knownTicketIds.has(ticket.id) &&
-      (ticket.station?.sound_enabled ?? false),
+      ui.shouldPlaySound(ticket.station?.sound_enabled),
+  );
+  const newVoidTickets = store.tickets.filter(
+    (ticket) =>
+      currentVoidIds.has(ticket.id) &&
+      !knownVoidTicketIds.has(ticket.id) &&
+      ui.shouldPlaySound(ticket.station?.sound_enabled),
   );
 
   knownTicketIds.clear();
+  knownVoidTicketIds.clear();
   for (const id of currentIds) knownTicketIds.add(id);
+  for (const id of currentVoidIds) knownVoidTicketIds.add(id);
 
-  if (newTickets.length > 0 && store.scope === 'active') {
-    void playKdsChime();
+  if (store.scope !== 'active') return;
+
+  if (newVoidTickets.length > 0) {
+    void playKdsChime('void');
+  } else if (newTickets.length > 0) {
+    void playKdsChime('new');
   }
 };
 
@@ -122,82 +169,35 @@ const onStationChange = async (event: Event): Promise<void> => {
   const raw = (event.target as HTMLSelectElement).value;
   const stationId = raw === '' ? null : Number(raw);
   store.setSelectedStation(Number.isFinite(stationId) ? stationId : null);
+  highlightKey.value = null;
   resetTracking();
   await syncNow({ reset: true });
 };
 
-const onViewChange = async (next: 'board' | 'expo'): Promise<void> => {
+const changeView = async (next: 'board' | 'expo'): Promise<void> => {
   if (store.view === next) return;
   store.setView(next);
+  highlightKey.value = null;
   resetTracking();
   await syncNow({ reset: true });
 };
 
-const onScopeChange = async (next: 'active' | 'history'): Promise<void> => {
+const changeScope = async (next: 'active' | 'history'): Promise<void> => {
   if (store.scope === next) return;
   store.setScope(next);
+  highlightKey.value = null;
   resetTracking();
   await syncNow({ reset: true });
+};
+
+const toggleScope = async (): Promise<void> => {
+  await changeScope(store.scope === 'active' ? 'history' : 'active');
 };
 
 const retry = async (): Promise<void> => {
   store.clearFeedback();
   resetTracking();
   await syncNow({ reset: true });
-};
-
-const enableAudio = async (): Promise<void> => {
-  audioUnlocked.value = await unlockKdsAudio();
-};
-
-const onUserGesture = (): void => {
-  if (!audioUnlocked.value) {
-    void unlockKdsAudio().then((ok) => {
-      if (ok) audioUnlocked.value = true;
-    });
-  }
-};
-
-const requestWakeLock = async (): Promise<void> => {
-  if (typeof navigator === 'undefined' || document.hidden) return;
-  const wakeLock = (
-    navigator as unknown as {
-      wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinelLike> };
-    }
-  ).wakeLock;
-  if (!wakeLock) return;
-  try {
-    wakeLockSentinel = await wakeLock.request('screen');
-    wakeLockActive.value = !wakeLockSentinel.released;
-    if (typeof wakeLockSentinel.addEventListener === 'function') {
-      wakeLockSentinel.addEventListener('release', () => {
-        wakeLockActive.value = false;
-      });
-    }
-  } catch {
-    wakeLockActive.value = false;
-  }
-};
-
-const releaseWakeLock = async (): Promise<void> => {
-  try {
-    if (wakeLockSentinel && !wakeLockSentinel.released) {
-      await wakeLockSentinel.release();
-    }
-  } catch {
-    // Ignore release failures on unload.
-  }
-  wakeLockSentinel = null;
-  wakeLockActive.value = false;
-};
-
-const onVisibilityChange = (): void => {
-  if (document.hidden) {
-    void releaseWakeLock();
-    return;
-  }
-  void requestWakeLock();
-  void poll();
 };
 
 const handleItemStatus = async (
@@ -209,11 +209,42 @@ const handleItemStatus = async (
   detectNewTickets();
 };
 
+const clearUndo = (): void => {
+  if (undoTimer !== null) {
+    clearTimeout(undoTimer);
+    undoTimer = null;
+  }
+  undoTicket.value = null;
+};
+
+const showUndo = (ticket: KdsTicket): void => {
+  if (undoTimer !== null) {
+    clearTimeout(undoTimer);
+  }
+  undoTicket.value = ticket;
+  undoTimer = setTimeout(() => {
+    undoTicket.value = null;
+    undoTimer = null;
+  }, 6000);
+};
+
 const handleAction = async (
   ticket: KdsTicket,
   action: 'start_all' | 'ready_all' | 'bump' | 'recall',
 ): Promise<void> => {
-  await store.ticketAction(ticket, action);
+  const updated = await store.ticketAction(ticket, action);
+  if (action === 'bump' && updated !== null) {
+    showUndo(updated);
+  }
+  detectNewTickets();
+};
+
+const undoBump = async (): Promise<void> => {
+  const ticket = undoTicket.value;
+  if (ticket === null) return;
+
+  clearUndo();
+  await store.ticketAction(ticket, 'recall');
   detectNewTickets();
 };
 
@@ -225,6 +256,158 @@ const handleAckVoid = async (ticket: KdsTicket, item: KdsTicketItem): Promise<vo
 const handleBumpGroup = async (group: KdsExpoGroup): Promise<void> => {
   await store.bumpGroup(group);
   detectNewTickets();
+};
+
+const countKey = (count: KdsAllDayCount): string =>
+  `${count.product_name}\u0000${count.variant_name ?? ''}`;
+
+const totalActiveCount = computed(() =>
+  store.allDayCounts.reduce((total, count) => total + count.active_qty, 0),
+);
+
+const activeHighlightCount = computed(() => {
+  if (highlightKey.value === null) return null;
+
+  return store.allDayCounts.find((count) => countKey(count) === highlightKey.value) ?? null;
+});
+
+const visibleTicketIds = computed<Set<number>>(() => {
+  const ids = new Set<number>();
+  if (store.view === 'expo') {
+    for (const group of store.expoGroups) {
+      for (const ticket of group.tickets) ids.add(ticket.id);
+    }
+    return ids;
+  }
+
+  for (const ticket of store.tickets) ids.add(ticket.id);
+  return ids;
+});
+
+const highlightedTicketIds = computed<Set<number>>(() => {
+  const count = activeHighlightCount.value;
+  if (count === null) return new Set<number>();
+
+  return new Set(count.ticket_ids.filter((id) => visibleTicketIds.value.has(id)));
+});
+
+const highlightNoMatchMessage = computed(() =>
+  highlightKey.value !== null && highlightedTicketIds.value.size === 0
+    ? 'Tidak ada tiket item ini di stasiun terpilih'
+    : null,
+);
+
+const toggleHighlight = (count: KdsAllDayCount): void => {
+  const key = countKey(count);
+  highlightKey.value = highlightKey.value === key ? null : key;
+};
+
+const isTicketHighlighted = (ticketId: number): boolean =>
+  highlightedTicketIds.value.has(ticketId);
+
+const isTicketDimmed = (ticketId: number): boolean =>
+  highlightedTicketIds.value.size > 0 && !highlightedTicketIds.value.has(ticketId);
+
+const isGroupHighlighted = (group: KdsExpoGroup): boolean =>
+  group.tickets.some((ticket) => isTicketHighlighted(ticket.id));
+
+const isGroupDimmed = (group: KdsExpoGroup): boolean =>
+  highlightedTicketIds.value.size > 0 && !isGroupHighlighted(group);
+
+const sortLaneTickets = (tickets: KdsTicket[]): KdsTicket[] =>
+  [...tickets].sort((a, b) => {
+    const aPending = ticketHasPendingVoid(a) ? 0 : 1;
+    const bPending = ticketHasPendingVoid(b) ? 0 : 1;
+    if (aPending !== bPending) return aPending - bPending;
+
+    const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+    const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+    if (aTime !== bTime) return aTime - bTime;
+
+    return a.id - b.id;
+  });
+
+const lanes = computed<Record<KdsLane, KdsTicket[]>>(() => {
+  const grouped: Record<KdsLane, KdsTicket[]> = { new: [], in_progress: [], ready: [] };
+  for (const ticket of store.tickets) {
+    if (!isTicketActive(ticket)) continue;
+    grouped[classifyTicketLane(ticket)].push(ticket);
+  }
+
+  return {
+    new: sortLaneTickets(grouped.new),
+    in_progress: sortLaneTickets(grouped.in_progress),
+    ready: sortLaneTickets(grouped.ready),
+  };
+});
+
+const laneTabs: readonly KdsLane[] = ['new', 'in_progress', 'ready'];
+
+const isEditableTarget = (target: EventTarget | null): boolean => {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+
+  return (
+    tag === 'INPUT' ||
+    tag === 'SELECT' ||
+    tag === 'TEXTAREA' ||
+    target.isContentEditable
+  );
+};
+
+const onKeydown = (event: KeyboardEvent): void => {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
+    return;
+  }
+  if (isEditableTarget(event.target)) return;
+
+  if (event.key === 'Escape') {
+    if (highlightKey.value !== null) {
+      highlightKey.value = null;
+      event.preventDefault();
+      return;
+    }
+    if (!ui.isDesktop && ui.sidebarOpen) {
+      ui.setSidebarOpen(false);
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (document.querySelector('[data-kds-popover-open="true"]') !== null) return;
+
+  switch (event.key.toLowerCase()) {
+    case '1':
+      event.preventDefault();
+      void changeView('board');
+      break;
+    case '2':
+      event.preventDefault();
+      void changeView('expo');
+      break;
+    case '3':
+      event.preventDefault();
+      void toggleScope();
+      break;
+    case 'a':
+      event.preventDefault();
+      ui.toggleSidebar();
+      break;
+    case 'r':
+      event.preventDefault();
+      void retry();
+      break;
+    case 't':
+      event.preventDefault();
+      ui.toggleTheme();
+      break;
+    default:
+      break;
+  }
+};
+
+const onVisibilityChange = (): void => {
+  if (!document.hidden) void poll();
 };
 
 watch(
@@ -248,10 +431,7 @@ onMounted(async () => {
   }, 3000);
 
   document.addEventListener('visibilitychange', onVisibilityChange);
-  // Unlock audio on the click bubble (after the target handler) so the first
-  // kiosk tap is never lost to a synchronous layout change.
-  window.addEventListener('click', onUserGesture);
-  void requestWakeLock();
+  window.addEventListener('keydown', onKeydown);
 });
 
 onBeforeUnmount(() => {
@@ -263,353 +443,476 @@ onBeforeUnmount(() => {
     clearInterval(pollTimer);
     pollTimer = null;
   }
+  if (undoTimer !== null) {
+    clearTimeout(undoTimer);
+    undoTimer = null;
+  }
   document.removeEventListener('visibilitychange', onVisibilityChange);
-  window.removeEventListener('click', onUserGesture);
-  void releaseWakeLock();
+  window.removeEventListener('keydown', onKeydown);
 });
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 p-4 lg:p-6" data-testid="kds-page">
-    <section
-      class="flex flex-col gap-4 rounded-3xl border border-slate-800 bg-slate-900/80 p-4 shadow-xl"
+  <div
+    class="flex min-h-0 flex-1 flex-col bg-[var(--kds-bg)] text-[var(--kds-text-primary)]"
+    data-testid="kds-page"
+  >
+    <div
+      data-testid="kds-control-bar"
+      class="flex h-[52px] shrink-0 items-center gap-2 overflow-x-auto border-b border-[var(--kds-border)] bg-[var(--kds-surface)] px-3"
     >
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div class="flex flex-wrap items-end gap-3">
-          <label class="block">
-            <span class="mb-1 block text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Stasiun
-            </span>
-            <select
-              :value="selectedStationValue"
-              data-testid="kds-station-select"
-              class="min-w-44 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-              @change="onStationChange"
-            >
-              <option value="">Semua Stasiun</option>
-              <option
-                v-for="station in stationOptions"
-                :key="station.id"
-                :value="station.id"
-              >
-                {{ station.name }} · {{ ROLE_LABELS[station.role] ?? station.role }}
-              </option>
-            </select>
-          </label>
-
-          <div
-            class="flex rounded-xl border border-slate-700 bg-slate-950 p-1"
-            role="group"
-            aria-label="Mode tampilan KDS"
-          >
-            <button
-              type="button"
-              data-testid="kds-view-board"
-              class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors"
-              :class="
-                store.view === 'board'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'text-slate-300 hover:bg-slate-800'
-              "
-              @click="onViewChange('board')"
-            >
-              Papan Stasiun
-            </button>
-            <button
-              type="button"
-              data-testid="kds-view-expo"
-              class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors"
-              :class="
-                store.view === 'expo'
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'text-slate-300 hover:bg-slate-800'
-              "
-              @click="onViewChange('expo')"
-            >
-              Expo
-            </button>
-          </div>
-
-          <div
-            class="flex rounded-xl border border-slate-700 bg-slate-950 p-1"
-            role="group"
-            aria-label="Cakupan tiket KDS"
-          >
-            <button
-              type="button"
-              data-testid="kds-scope-active"
-              class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors"
-              :class="
-                store.scope === 'active'
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'text-slate-300 hover:bg-slate-800'
-              "
-              @click="onScopeChange('active')"
-            >
-              Aktif
-            </button>
-            <button
-              type="button"
-              data-testid="kds-scope-history"
-              class="rounded-lg px-3 py-1.5 text-xs font-bold transition-colors"
-              :class="
-                store.scope === 'history'
-                  ? 'bg-sky-500 text-slate-950'
-                  : 'text-slate-300 hover:bg-slate-800'
-              "
-              @click="onScopeChange('history')"
-            >
-              Riwayat
-            </button>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <span
-            data-testid="kds-sync-status"
-            class="rounded-full border border-slate-700 bg-slate-950 px-3 py-1.5 text-[11px] font-semibold text-slate-300"
-          >
-            <span
-              class="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
-              :class="store.isSyncing ? 'animate-pulse bg-amber-400' : 'bg-emerald-400'"
-            ></span>
-            Sinkron {{ lastSyncedLabel }}
-          </span>
-          <span
-            data-testid="kds-wakelock-status"
-            class="rounded-full border border-slate-700 bg-slate-950 px-3 py-1.5 text-[11px] font-semibold"
-            :class="wakeLockActive ? 'text-emerald-300' : 'text-slate-400'"
-          >
-            {{ wakeLockActive ? 'Layar Tetap Nyala' : 'Wake Lock Off' }}
-          </span>
-          <button
-            type="button"
-            data-testid="kds-audio-btn"
-            class="inline-flex w-32 items-center justify-center rounded-xl border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-400/10"
-            @click="enableAudio"
-          >
-            {{ audioUnlocked ? 'Suara Aktif' : 'Aktifkan Suara' }}
-          </button>
-          <button
-            type="button"
-            data-testid="kds-refresh-btn"
-            class="rounded-xl border border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800"
-            :disabled="store.isSyncing"
-            @click="retry"
-          >
-            Muat Ulang
-          </button>
-        </div>
-      </div>
-
-      <p
-        v-if="readOnly"
-        data-testid="kds-readonly-banner"
-        class="rounded-2xl border border-sky-400/30 bg-sky-500/10 p-3 text-xs font-semibold text-sky-200"
+      <div
+        class="flex shrink-0 items-center gap-1 rounded-lg border border-[var(--kds-border)] bg-[var(--kds-card)]"
+        role="group"
+        aria-label="Mode tampilan KDS"
       >
-        Mode baca saja — hanya Admin, Manager, dan Kitchen yang dapat mengubah status atau
-        mengonfirmasi void tiket. Anda tetap dapat memantau antrean dan riwayat.
-      </p>
-
-      <p
-        v-if="store.errorMessage"
-        role="alert"
-        data-testid="kds-error"
-        class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-xs font-semibold text-red-200"
-      >
-        <span>{{ store.errorMessage }}</span>
         <button
           type="button"
-          data-testid="kds-error-retry-btn"
-          class="rounded-lg border border-red-400/40 px-2.5 py-1 font-bold hover:bg-red-500/20"
-          @click="retry"
+          data-testid="kds-view-board"
+          class="kds-focusable inline-flex h-11 items-center rounded-lg border px-3 text-sm font-bold"
+          :class="
+            store.view === 'board'
+              ? 'border-[var(--kds-highlight-text)] bg-[var(--kds-highlight-bg)] text-[var(--kds-text-primary)]'
+              : 'border-transparent text-[var(--kds-text-secondary)] hover:bg-[var(--kds-card-elevated)]'
+          "
+          :aria-pressed="store.view === 'board'"
+          @click="changeView('board')"
         >
-          Coba Lagi
+          Papan
         </button>
-      </p>
-
-      <section
-        data-testid="kds-all-day-counts"
-        class="rounded-2xl border border-slate-800 bg-slate-950/60 p-3"
-        aria-label="All-Day Count"
-      >
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300">
-            All-Day Count
-          </h2>
-          <span class="text-[10px] text-slate-400">
-            Total item aktif (new + diproses) seluruh outlet
-          </span>
-        </div>
-        <p
-          v-if="store.allDayCounts.length === 0"
-          data-testid="kds-all-day-empty"
-          class="text-xs text-slate-400"
+        <button
+          type="button"
+          data-testid="kds-view-expo"
+          class="kds-focusable inline-flex h-11 items-center rounded-lg border px-3 text-sm font-bold"
+          :class="
+            store.view === 'expo'
+              ? 'border-[var(--kds-highlight-text)] bg-[var(--kds-highlight-bg)] text-[var(--kds-text-primary)]'
+              : 'border-transparent text-[var(--kds-text-secondary)] hover:bg-[var(--kds-card-elevated)]'
+          "
+          :aria-pressed="store.view === 'expo'"
+          @click="changeView('expo')"
         >
-          Belum ada item aktif.
-        </p>
-        <div v-else class="flex flex-wrap gap-2">
-          <div
-            v-for="count in store.allDayCounts"
-            :key="`${count.product_name}-${count.variant_name ?? ''}`"
-            data-testid="kds-all-day-item"
-            class="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs"
-          >
-            <span class="font-semibold text-slate-100">
-              {{ count.product_name }}
-              <span v-if="count.variant_name" class="text-slate-400">
-                · {{ count.variant_name }}
-              </span>
-            </span>
-            <span
-              class="rounded-lg bg-amber-400 px-2 py-0.5 font-mono text-sm font-black text-slate-950"
-            >
-              {{ count.active_qty }}
-            </span>
-          </div>
-        </div>
-      </section>
-    </section>
+          Expo
+        </button>
+      </div>
 
-    <div
-      v-if="isInitialLoading"
-      data-testid="kds-loading"
-      class="flex items-center justify-center gap-3 rounded-3xl border border-slate-800 bg-slate-900/60 py-16 text-sm font-semibold text-slate-300"
-    >
-      <span class="h-5 w-5 animate-spin rounded-full border-2 border-amber-400 border-t-transparent"></span>
-      Memuat tiket KDS...
+      <div
+        class="flex shrink-0 items-center gap-1 rounded-lg border border-[var(--kds-border)] bg-[var(--kds-card)]"
+        role="group"
+        aria-label="Cakupan tiket KDS"
+      >
+        <button
+          type="button"
+          data-testid="kds-scope-active"
+          class="kds-focusable inline-flex h-11 items-center rounded-lg border px-3 text-sm font-bold"
+          :class="
+            store.scope === 'active'
+              ? 'border-[var(--kds-highlight-text)] bg-[var(--kds-highlight-bg)] text-[var(--kds-text-primary)]'
+              : 'border-transparent text-[var(--kds-text-secondary)] hover:bg-[var(--kds-card-elevated)]'
+          "
+          :aria-pressed="store.scope === 'active'"
+          @click="changeScope('active')"
+        >
+          Aktif
+        </button>
+        <button
+          type="button"
+          data-testid="kds-scope-history"
+          class="kds-focusable inline-flex h-11 items-center rounded-lg border px-3 text-sm font-bold"
+          :class="
+            store.scope === 'history'
+              ? 'border-[var(--kds-highlight-text)] bg-[var(--kds-highlight-bg)] text-[var(--kds-text-primary)]'
+              : 'border-transparent text-[var(--kds-text-secondary)] hover:bg-[var(--kds-card-elevated)]'
+          "
+          :aria-pressed="store.scope === 'history'"
+          @click="changeScope('history')"
+        >
+          Riwayat
+        </button>
+      </div>
+
+      <label class="sr-only" for="kds-station-select">Stasiun</label>
+      <select
+        id="kds-station-select"
+        data-testid="kds-station-select"
+        :value="selectedStationValue"
+        class="kds-focusable h-11 w-44 shrink-0 rounded-lg border border-[var(--kds-border)] bg-[var(--kds-card)] px-2.5 text-sm font-semibold text-[var(--kds-text-primary)]"
+        @change="onStationChange"
+      >
+        <option value="">Semua Stasiun</option>
+        <option
+          v-for="station in stationOptions"
+          :key="station.id"
+          :value="station.id"
+        >
+          {{ station.name }}
+        </option>
+      </select>
+
+      <button
+        type="button"
+        data-testid="kds-sidebar-toggle"
+        class="kds-focusable inline-flex h-11 shrink-0 items-center rounded-lg border border-[var(--kds-border)] bg-[var(--kds-card)] px-3 text-sm font-bold text-[var(--kds-text-primary)] hover:bg-[var(--kds-card-elevated)]"
+        :aria-expanded="ui.sidebarOpen"
+        aria-controls="kds-active-items-sidebar"
+        @click="ui.toggleSidebar()"
+      >
+        Total Item Aktif ({{ totalActiveCount }})
+      </button>
+
+      <button
+        type="button"
+        data-testid="kds-refresh-btn"
+        class="kds-focusable inline-flex h-11 shrink-0 items-center rounded-lg border border-[var(--kds-border)] bg-[var(--kds-card)] px-3 text-sm font-bold text-[var(--kds-text-primary)] hover:bg-[var(--kds-card-elevated)] disabled:opacity-50"
+        :disabled="store.isSyncing"
+        @click="retry"
+      >
+        Muat Ulang
+      </button>
     </div>
 
-    <template v-else-if="store.view === 'expo'">
-      <div
-        v-if="store.expoGroups.length === 0"
-        data-testid="kds-expo-empty"
-        class="rounded-3xl border border-dashed border-slate-700 bg-slate-900/50 py-16 text-center text-sm text-slate-400"
-      >
-        Belum ada grup tiket untuk ditampilkan.
-      </div>
+    <p
+      v-if="readOnly"
+      data-testid="kds-readonly-banner"
+      class="mx-3 mt-2 shrink-0 rounded-lg border border-[var(--kds-info-border)] bg-[var(--kds-info-bg)] px-3 py-2 text-sm font-semibold text-[var(--kds-info-text)]"
+    >
+      Hanya lihat — hanya Admin, Manager, dan Kitchen yang dapat mengubah status atau
+      mengonfirmasi void tiket. Anda tetap dapat memantau antrean dan riwayat.
+    </p>
 
-      <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-        <article
-          v-for="group in store.expoGroups"
-          :key="group.source_group_key"
-          data-testid="kds-expo-group"
-          :data-group-key="group.source_group_key"
-          class="flex flex-col gap-3 rounded-2xl border-2 p-4 shadow-lg"
-          :class="{
-            'border-amber-400/60 bg-amber-950/20': group.overall_status === 'void_pending_ack',
-            'border-red-500/50 bg-red-950/20': group.overall_status === 'new',
-            'border-sky-500/50 bg-sky-950/20':
-              group.overall_status === 'in_progress' || group.overall_status === 'ready',
-            'border-slate-700 bg-slate-900/80':
-              group.overall_status === 'bumped' || group.overall_status === 'cancelled',
-          }"
+    <p
+      v-if="store.errorMessage"
+      role="alert"
+      data-testid="kds-error"
+      class="mx-3 mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--kds-danger-border)] bg-[var(--kds-danger-bg)] px-3 py-2 text-sm font-semibold text-[var(--kds-danger-text)]"
+    >
+      <span>{{ store.errorMessage }}</span>
+      <button
+        type="button"
+        data-testid="kds-error-retry-btn"
+        class="kds-focusable inline-flex min-h-[44px] items-center rounded-lg border border-[var(--kds-danger-border)] px-3 text-sm font-bold hover:brightness-110"
+        @click="retry"
+      >
+        Coba Lagi
+      </button>
+    </p>
+
+    <div class="flex min-h-0 flex-1 overflow-hidden">
+      <KdsActiveItemsSidebar
+        v-if="ui.isDesktop && ui.sidebarOpen"
+        class="w-60 shrink-0"
+        :counts="store.allDayCounts"
+        :active-key="highlightKey"
+        :no-match-message="highlightNoMatchMessage"
+        @select="toggleHighlight"
+      />
+
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          v-if="isInitialLoading"
+          data-testid="kds-loading"
+          class="flex flex-1 items-center justify-center gap-3 text-base font-semibold text-[var(--kds-text-secondary)]"
         >
-          <header class="flex items-start justify-between gap-2 border-b border-slate-700/70 pb-3">
-            <div class="min-w-0">
-              <p class="truncate text-base font-black text-slate-50">
-                {{ group.table_label || group.guest_label || group.source_group_key }}
-              </p>
-              <p class="truncate text-[11px] text-slate-400">
-                {{ group.channel_name }}
-                <template v-if="group.latest_ticket_number">
-                  · {{ group.latest_ticket_number }}
-                </template>
-                <template v-if="group.round_no !== null"> · Round {{ group.round_no }}</template>
-              </p>
-              <p class="mt-1 text-[11px] text-slate-300">
-                {{ groupStationSummary(group) }}
-              </p>
-            </div>
-            <span
-              data-testid="kds-expo-status"
-              class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black uppercase"
-              :class="{
-                'bg-red-500/20 text-red-200': group.overall_status === 'new',
-                'bg-sky-500/20 text-sky-200':
-                  group.overall_status === 'in_progress' || group.overall_status === 'ready',
-                'bg-amber-400/20 text-amber-200': group.overall_status === 'void_pending_ack',
-                'bg-slate-700 text-slate-300':
-                  group.overall_status === 'bumped' || group.overall_status === 'cancelled',
-              }"
-            >
-              {{ groupStatusLabel(group.overall_status) }}
-            </span>
-          </header>
+          <span
+            class="h-5 w-5 animate-spin rounded-full border-2 border-[var(--kds-sla-warn-text)] border-t-transparent"
+          ></span>
+          Memuat tiket KDS...
+        </div>
 
-          <ul class="space-y-2">
-            <li
-              v-for="ticket in group.tickets"
+        <template v-else-if="store.view === 'expo'">
+          <div
+            v-if="store.expoGroups.length === 0"
+            data-testid="kds-expo-empty"
+            class="flex flex-1 items-center justify-center p-6 text-center text-base text-[var(--kds-text-secondary)]"
+          >
+            Belum ada grup tiket untuk ditampilkan.
+          </div>
+
+          <div
+            v-else
+            class="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3 md:grid-cols-2 2xl:grid-cols-3"
+          >
+            <article
+              v-for="group in store.expoGroups"
+              :key="group.source_group_key"
+              data-testid="kds-expo-group"
+              :data-group-key="group.source_group_key"
+              :data-highlighted="isGroupHighlighted(group) ? 'true' : 'false'"
+              class="flex flex-col gap-3 rounded-[var(--kds-radius-card)] border border-[var(--kds-border)] bg-[var(--kds-card)] p-3 transition-opacity"
+              :class="[
+                isGroupHighlighted(group) ? 'ring-2 ring-[var(--kds-highlight-text)]' : '',
+                isGroupDimmed(group) ? 'opacity-45' : '',
+              ]"
+            >
+              <header
+                class="flex items-start justify-between gap-2 border-b border-[var(--kds-border)] pb-2.5"
+                :class="group.has_void_pending_ack ? 'kds-void-stripe -mx-3 -mt-3 mb-0 rounded-t-[var(--kds-radius-card)] px-3 pt-3' : ''"
+              >
+                <div class="min-w-0">
+                  <p class="kds-identity truncate text-[var(--kds-text-primary)]">
+                    {{ groupIdentity(group) }}
+                  </p>
+                  <p class="mt-0.5 truncate text-sm text-[var(--kds-text-secondary)]">
+                    {{ group.channel_name }}
+                    <template v-if="group.latest_ticket_number">
+                      · {{ shortTicketNumber(group.latest_ticket_number) }}
+                    </template>
+                    <template v-if="group.round_no !== null">
+                      · Ronde {{ group.round_no }}
+                    </template>
+                  </p>
+                  <p class="mt-1 text-sm text-[var(--kds-text-secondary)]">
+                    {{ groupStationSummary(group) }}
+                  </p>
+                </div>
+                <span
+                  data-testid="kds-expo-status"
+                  class="shrink-0 rounded-full px-2.5 py-1 text-sm font-bold"
+                  :style="groupStatusStyle(group.overall_status)"
+                >
+                  {{ groupStatusLabel(group.overall_status) }}
+                </span>
+              </header>
+
+              <ul class="space-y-2">
+                <li
+                  v-for="ticket in group.tickets"
+                  :key="ticket.id"
+                  data-testid="kds-expo-ticket"
+                  class="rounded-[var(--kds-radius-control)] border border-[var(--kds-border)] bg-[var(--kds-card-elevated)] p-2.5"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span
+                      class="text-sm font-bold text-[var(--kds-text-primary)]"
+                      :title="ticket.ticket_number"
+                    >
+                      {{ shortTicketNumber(ticket.ticket_number) }}
+                    </span>
+                    <span class="text-sm font-semibold text-[var(--kds-text-secondary)]">
+                      {{ ticket.station?.name ?? `Stasiun #${ticket.station_id}` }} ·
+                      {{ formatStatusLabel(ticket.status) }}
+                    </span>
+                  </div>
+                  <p class="mt-1 text-sm text-[var(--kds-text-secondary)]">
+                    {{ ticket.items.length }} item ·
+                    {{ ticket.items.filter((item) => item.status === 'ready').length }} siap ·
+                    {{ formatElapsed(elapsedFor(ticket)) }}
+                    <span
+                      v-if="ticketHasPendingVoid(ticket)"
+                      class="font-bold text-[var(--kds-void-text)]"
+                    >
+                      · void menunggu
+                    </span>
+                  </p>
+                </li>
+              </ul>
+
+              <footer class="flex justify-end">
+                <button
+                  v-if="store.scope === 'active' && !readOnly"
+                  type="button"
+                  data-testid="kds-expo-bump-group-btn"
+                  class="kds-focusable kds-action-primary inline-flex items-center justify-center rounded-[var(--kds-radius-control)] px-4 text-sm font-bold disabled:cursor-not-allowed"
+                  :disabled="!groupCanBump(group) || store.isMutating"
+                  :title="groupCanBump(group) ? 'Selesaikan semua tiket grup' : 'Semua tiket harus Siap'"
+                  @click="handleBumpGroup(group)"
+                >
+                  Selesaikan Semua
+                </button>
+                <span
+                  v-else-if="store.scope === 'active' && readOnly"
+                  class="text-sm font-semibold text-[var(--kds-text-secondary)]"
+                >
+                  Hanya lihat
+                </span>
+              </footer>
+            </article>
+          </div>
+        </template>
+
+        <template v-else-if="store.scope === 'history'">
+          <div
+            v-if="store.tickets.length === 0"
+            data-testid="kds-tickets-empty"
+            class="flex flex-1 items-center justify-center p-6 text-center text-base text-[var(--kds-text-secondary)]"
+          >
+            Belum ada riwayat tiket KDS.
+          </div>
+
+          <div
+            v-else
+            class="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3 md:grid-cols-2 2xl:grid-cols-3"
+          >
+            <KdsTicketCard
+              v-for="ticket in store.tickets"
               :key="ticket.id"
-              data-testid="kds-expo-ticket"
-              class="rounded-xl border border-slate-700/80 bg-slate-950/50 p-3"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-xs font-bold text-amber-300">
-                  {{ ticket.ticket_number }}
-                </span>
-                <span class="text-[10px] font-bold uppercase text-slate-400">
-                  {{ ticket.station?.name ?? `Stasiun #${ticket.station_id}` }} ·
-                  {{ groupStatusLabel(ticket.status) }}
-                </span>
-              </div>
-              <p class="mt-1 text-xs text-slate-300">
-                {{ ticket.items.length }} item ·
-                {{ ticket.items.filter((item) => item.status === 'ready').length }} siap
-                · {{ formatElapsed(elapsedFor(ticket)) }}
-                <span v-if="ticket.has_void_pending_ack" class="font-bold text-amber-300">
-                  · void menunggu
-                </span>
-              </p>
-            </li>
-          </ul>
+              :ticket="ticket"
+              :elapsed-seconds="elapsedFor(ticket)"
+              :now-ms="nowMs"
+              :can-mutate="store.canMutate"
+              :busy="store.isMutating"
+              history
+              :highlighted="isTicketHighlighted(ticket.id)"
+              :dimmed="isTicketDimmed(ticket.id)"
+              @action="handleAction"
+            />
+          </div>
+        </template>
 
-          <footer class="flex justify-end">
+        <template v-else>
+          <div
+            v-if="ui.isNarrow"
+            class="flex shrink-0 items-center gap-2 border-b border-[var(--kds-border)] px-3 py-2"
+            role="tablist"
+            aria-label="Pilih lane KDS"
+          >
             <button
-              v-if="store.scope === 'active' && !readOnly"
+              v-for="laneKey in laneTabs"
+              :key="laneKey"
               type="button"
-              data-testid="kds-expo-bump-group-btn"
-              class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
-              :disabled="!groupCanBump(group) || store.isMutating"
-              :title="groupCanBump(group) ? 'Bump semua tiket grup' : 'Semua tiket harus siap'"
-              @click="handleBumpGroup(group)"
+              role="tab"
+              :aria-selected="laneTab === laneKey"
+              :data-testid="`kds-lane-tab-${laneKey}`"
+              class="kds-focusable inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border text-sm font-bold"
+              :class="
+                laneTab === laneKey
+                  ? 'border-[var(--kds-highlight-text)] bg-[var(--kds-highlight-bg)] text-[var(--kds-text-primary)]'
+                  : 'border-[var(--kds-border)] bg-[var(--kds-card)] text-[var(--kds-text-secondary)]'
+              "
+              @click="laneTab = laneKey"
             >
-              Bump Semua
+              {{ LANE_LABELS[laneKey] }} ({{ lanes[laneKey].length }})
             </button>
-            <span v-else-if="store.scope === 'active' && readOnly" class="text-[11px] text-slate-400">
-              Hanya lihat
-            </span>
-          </footer>
-        </article>
-      </div>
-    </template>
+          </div>
 
-    <template v-else>
-      <div
-        v-if="store.tickets.length === 0"
-        data-testid="kds-tickets-empty"
-        class="rounded-3xl border border-dashed border-slate-700 bg-slate-900/50 py-16 text-center text-sm text-slate-400"
-      >
-        {{
-          store.scope === 'history'
-            ? 'Belum ada riwayat tiket KDS.'
-            : 'Belum ada tiket aktif untuk stasiun ini.'
-        }}
-      </div>
+          <div
+            v-if="store.tickets.length === 0"
+            data-testid="kds-tickets-empty"
+            class="flex flex-1 items-center justify-center p-6 text-center text-base text-[var(--kds-text-secondary)]"
+          >
+            Belum ada tiket aktif untuk stasiun ini.
+          </div>
 
-      <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        <KdsTicketCard
-          v-for="ticket in store.tickets"
-          :key="ticket.id"
-          :ticket="ticket"
-          :elapsed-seconds="elapsedFor(ticket)"
-          :can-mutate="store.canMutate"
-          :history="store.scope === 'history'"
-          @item-status="handleItemStatus"
-          @action="handleAction"
-          @ack-void="handleAckVoid"
+          <div
+            v-else-if="ui.isNarrow"
+            class="min-h-0 flex-1 overflow-y-auto p-3"
+          >
+            <div class="space-y-2">
+              <p
+                v-if="lanes[laneTab].length === 0"
+                class="p-4 text-center text-sm text-[var(--kds-text-secondary)]"
+              >
+                Tidak ada tiket di lane ini.
+              </p>
+              <KdsTicketCard
+                v-for="ticket in lanes[laneTab]"
+                :key="ticket.id"
+                :ticket="ticket"
+                :lane="laneTab"
+                :elapsed-seconds="elapsedFor(ticket)"
+                :now-ms="nowMs"
+                :can-mutate="store.canMutate"
+                :busy="store.isMutating"
+                :highlighted="isTicketHighlighted(ticket.id)"
+                :dimmed="isTicketDimmed(ticket.id)"
+                @item-status="handleItemStatus"
+                @action="handleAction"
+                @ack-void="handleAckVoid"
+              />
+            </div>
+          </div>
+
+          <div
+            v-else
+            class="grid min-h-0 flex-1 grid-cols-3 gap-3 overflow-hidden p-3"
+          >
+            <section
+              v-for="laneKey in laneTabs"
+              :key="laneKey"
+              :data-testid="`kds-lane-${laneKey}`"
+              class="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[var(--kds-radius-card)] border border-[var(--kds-border)] bg-[var(--kds-surface)]"
+            >
+              <header
+                class="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--kds-border)] px-3 py-2"
+              >
+                <h2 class="text-base font-bold text-[var(--kds-text-primary)]">
+                  {{ LANE_LABELS[laneKey] }} ({{ lanes[laneKey].length }})
+                </h2>
+              </header>
+              <div class="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+                <p
+                  v-if="lanes[laneKey].length === 0"
+                  class="p-3 text-center text-sm text-[var(--kds-text-secondary)]"
+                >
+                  Tidak ada tiket
+                </p>
+                <KdsTicketCard
+                  v-for="ticket in lanes[laneKey]"
+                  :key="ticket.id"
+                  :ticket="ticket"
+                  :lane="laneKey"
+                  :elapsed-seconds="elapsedFor(ticket)"
+                  :now-ms="nowMs"
+                  :can-mutate="store.canMutate"
+                  :busy="store.isMutating"
+                  :highlighted="isTicketHighlighted(ticket.id)"
+                  :dimmed="isTicketDimmed(ticket.id)"
+                  @item-status="handleItemStatus"
+                  @action="handleAction"
+                  @ack-void="handleAckVoid"
+                />
+              </div>
+            </section>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <template v-if="!ui.isDesktop && ui.sidebarOpen">
+      <button
+        type="button"
+        aria-label="Tutup daftar Total Item Aktif"
+        class="fixed inset-0 z-40 cursor-default bg-[var(--kds-overlay)]"
+        @click="ui.setSidebarOpen(false)"
+      ></button>
+      <div class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-2xl">
+        <KdsActiveItemsSidebar
+          closable
+          :counts="store.allDayCounts"
+          :active-key="highlightKey"
+          :no-match-message="highlightNoMatchMessage"
+          @select="toggleHighlight"
+          @close="ui.setSidebarOpen(false)"
         />
       </div>
     </template>
+
+    <div
+      v-if="undoTicket"
+      data-testid="kds-undo-toast"
+      role="status"
+      aria-live="polite"
+      class="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[var(--kds-border)] bg-[var(--kds-surface)] px-4 py-3 shadow-xl"
+    >
+      <span class="text-sm font-semibold text-[var(--kds-text-primary)]">
+        Tiket {{ shortTicketNumber(undoTicket.ticket_number) }} selesai.
+      </span>
+      <button
+        type="button"
+        data-testid="kds-undo-btn"
+        class="kds-focusable inline-flex min-h-[44px] items-center rounded-lg border border-[var(--kds-highlight-text)] px-3 text-sm font-bold text-[var(--kds-highlight-text)] hover:bg-[var(--kds-highlight-bg)]"
+        @click="undoBump"
+      >
+        Urungkan
+      </button>
+      <button
+        type="button"
+        aria-label="Tutup notifikasi"
+        class="kds-focusable inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-base font-bold text-[var(--kds-text-secondary)] hover:bg-[var(--kds-card-elevated)]"
+        @click="clearUndo"
+      >
+        ×
+      </button>
+    </div>
   </div>
 </template>

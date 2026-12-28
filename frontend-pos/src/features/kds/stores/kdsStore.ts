@@ -90,6 +90,7 @@ export const useKdsStore = defineStore('kds', () => {
   const errorMessage = ref<string | null>(null);
   const actionMessage = ref<string | null>(null);
   const validationErrors = ref<Record<string, string[]>>({});
+  const isDisconnected = ref(false);
 
   /**
    * Monotonic epoch/token guards: a poll response that started before a
@@ -151,9 +152,9 @@ export const useKdsStore = defineStore('kds', () => {
       case 'version_conflict':
         return 'Tiket sudah berubah di perangkat lain. Memuat ulang data terbaru...';
       case 'void_ack_required':
-        return 'Terima semua void terlebih dahulu sebelum bump tiket.';
+        return 'Konfirmasi void item terlebih dahulu sebelum menyelesaikan tiket.';
       case 'kds_items_not_ready':
-        return 'Semua item aktif harus Siap sebelum tiket di-bump.';
+        return 'Semua item aktif harus Siap sebelum tiket diselesaikan.';
       case 'kds_invalid_state':
       case 'kds_recall_window_expired':
         return data.message ?? fallback;
@@ -245,6 +246,7 @@ export const useKdsStore = defineStore('kds', () => {
         if (epoch !== stateEpoch || requestSeq !== ticketRequestSeq) {
           return false;
         }
+        isDisconnected.value = false;
         const payload = response.data.data;
         tickets.value = payload.tickets;
         allDayCounts.value = payload.all_day_counts;
@@ -266,6 +268,7 @@ export const useKdsStore = defineStore('kds', () => {
       if (epoch !== stateEpoch || requestSeq !== ticketRequestSeq) {
         return false;
       }
+      isDisconnected.value = false;
       const payload = response.data.data;
 
       if (reset || payload.full_sync) {
@@ -284,6 +287,7 @@ export const useKdsStore = defineStore('kds', () => {
       fullSync.value = false;
       return true;
     } catch (error: unknown) {
+      isDisconnected.value = true;
       if (epoch === stateEpoch) {
         handleError(error, 'Gagal memuat tiket KDS.');
       }
@@ -305,12 +309,14 @@ export const useKdsStore = defineStore('kds', () => {
       if (epoch !== stateEpoch || requestSeq !== expoRequestSeq) {
         return false;
       }
+      isDisconnected.value = false;
       const payload = response.data.data;
       expoGroups.value = payload.groups;
       serverTime.value = payload.server_time;
       lastSyncedAt.value = payload.server_time;
       return true;
     } catch (error: unknown) {
+      isDisconnected.value = true;
       if (epoch === stateEpoch) {
         handleError(error, 'Gagal memuat layar Expo KDS.');
       }
@@ -362,10 +368,10 @@ export const useKdsStore = defineStore('kds', () => {
   const runMutation = async (
     operation: () => Promise<KdsTicket>,
     fallback: string,
-  ): Promise<boolean> => {
+  ): Promise<KdsTicket | null> => {
     if (isReadOnly.value) {
       errorMessage.value = 'Mode baca saja: role Anda tidak dapat mengubah tiket KDS.';
-      return false;
+      return null;
     }
     isMutating.value = true;
     clearFeedback();
@@ -374,16 +380,17 @@ export const useKdsStore = defineStore('kds', () => {
       const updated = await operation();
       // Invalidate any poll that started while this mutation was in flight.
       stateEpoch += 1;
+      isDisconnected.value = false;
       upsertTicket(updated);
       if (view.value === 'expo' && scope.value === 'active') {
         await fetchExpo();
       }
-      return true;
+      return updated;
     } catch (error: unknown) {
       handleError(error, fallback);
       stateEpoch += 1;
       await refresh({ reset: true });
-      return false;
+      return null;
     } finally {
       isMutating.value = false;
     }
@@ -393,7 +400,7 @@ export const useKdsStore = defineStore('kds', () => {
     ticket: KdsTicket,
     item: KdsTicketItem,
     status: 'in_progress' | 'ready',
-  ): Promise<boolean> => {
+  ): Promise<KdsTicket | null> => {
     const current = tickets.value.find((row) => row.id === ticket.id) ?? ticket;
     return runMutation(
       async () =>
@@ -412,7 +419,7 @@ export const useKdsStore = defineStore('kds', () => {
   const ticketAction = async (
     ticket: KdsTicket,
     action: 'start_all' | 'ready_all' | 'bump' | 'recall',
-  ): Promise<boolean> => {
+  ): Promise<KdsTicket | null> => {
     const current = tickets.value.find((row) => row.id === ticket.id) ?? ticket;
     return runMutation(
       async () =>
@@ -427,7 +434,10 @@ export const useKdsStore = defineStore('kds', () => {
     );
   };
 
-  const ackVoid = async (ticket: KdsTicket, item: KdsTicketItem): Promise<boolean> => {
+  const ackVoid = async (
+    ticket: KdsTicket,
+    item: KdsTicketItem,
+  ): Promise<KdsTicket | null> => {
     const current = tickets.value.find((row) => row.id === ticket.id) ?? ticket;
     return runMutation(
       async () =>
@@ -498,6 +508,7 @@ export const useKdsStore = defineStore('kds', () => {
     errorMessage,
     actionMessage,
     validationErrors,
+    isDisconnected,
     outletId,
     activeOutlet,
     role,
