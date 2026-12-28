@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   navigateFallbackAllowlist,
   navigateFallbackDenylist,
+  productImageCachePattern,
 } from '../constants/workboxPatterns';
 
 const matchesAny = (patterns: RegExp[], value: string): boolean =>
@@ -21,5 +22,22 @@ describe('public pay Workbox fallback patterns', () => {
     expect(matchesAny(navigateFallbackAllowlist, '/pay/abc')).toBe(false);
     expect(matchesAny(navigateFallbackAllowlist, '/payments')).toBe(true);
     expect(matchesAny(navigateFallbackAllowlist, '/home')).toBe(true);
+  });
+
+  it('denies every /storage path without blocking similarly named routes', () => {
+    expect(matchesAny(navigateFallbackDenylist, '/storage')).toBe(true);
+    expect(matchesAny(navigateFallbackDenylist, '/storage/products/a.jpg')).toBe(true);
+    expect(matchesAny(navigateFallbackDenylist, '/storage/other/file.pdf')).toBe(true);
+    expect(matchesAny(navigateFallbackDenylist, '/storage-location')).toBe(false);
+    expect(matchesAny(navigateFallbackAllowlist, '/storage')).toBe(false);
+    expect(matchesAny(navigateFallbackAllowlist, '/storage/products/a.jpg')).toBe(false);
+    expect(matchesAny(navigateFallbackAllowlist, '/storage-location')).toBe(true);
+  });
+
+  it('matches only /storage/products/ for the product image cache', () => {
+    expect(productImageCachePattern.test('/storage/products/nasi-goreng-spesial.jpg')).toBe(true);
+    expect(productImageCachePattern.test('/storage/products/a.jpg')).toBe(true);
+    expect(productImageCachePattern.test('/storage/logos/outlet.png')).toBe(false);
+    expect(productImageCachePattern.test('/home')).toBe(false);
   });
 });
