@@ -155,9 +155,10 @@ export const useKdsStore = defineStore('kds', () => {
         return 'Konfirmasi void item terlebih dahulu sebelum menyelesaikan tiket.';
       case 'kds_items_not_ready':
         return 'Semua item aktif harus Siap sebelum tiket diselesaikan.';
-      case 'kds_invalid_state':
       case 'kds_recall_window_expired':
-        return data.message ?? fallback;
+        return 'Batas waktu panggil ulang sudah berakhir.';
+      case 'kds_invalid_state':
+        return 'Status tiket sudah berubah dan tidak dapat diproses — tampilan disinkronkan.';
       case 'outlet_inactive':
         return 'Outlet nonaktif. Layar KDS hanya dapat dibaca.';
       default:

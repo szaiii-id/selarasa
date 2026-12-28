@@ -12,6 +12,7 @@ import {
   isTicketActive,
   shortTicketNumber,
   statusLabel as formatStatusLabel,
+  ticketDurationSeconds,
   ticketHasPendingVoid,
   type KdsLane,
 } from '@/features/kds/utils/kdsFormat';
@@ -52,6 +53,11 @@ const elapsedFor = (ticket: KdsTicket): number => {
   const extra = Math.max(0, Math.floor((nowMs.value - syncLocalAt.value) / 1000));
   return ticket.elapsed_seconds + extra;
 };
+
+const expoElapsedText = (ticket: KdsTicket): string =>
+  store.scope === 'history'
+    ? formatElapsed(ticketDurationSeconds(ticket))
+    : formatElapsed(elapsedFor(ticket));
 
 const groupStatusLabel = (status: KdsExpoOverallStatus): string => formatStatusLabel(status);
 
@@ -696,7 +702,7 @@ onBeforeUnmount(() => {
                   <p class="mt-1 text-sm text-[var(--kds-text-secondary)]">
                     {{ ticket.items.length }} item ·
                     {{ ticket.items.filter((item) => item.status === 'ready').length }} siap ·
-                    {{ formatElapsed(elapsedFor(ticket)) }}
+                    <span data-testid="kds-expo-ticket-elapsed">{{ expoElapsedText(ticket) }}</span>
                     <span
                       v-if="ticketHasPendingVoid(ticket)"
                       class="font-bold text-[var(--kds-void-text)]"

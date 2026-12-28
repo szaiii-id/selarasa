@@ -107,6 +107,22 @@ describe('kdsUiStore', () => {
     await store.unlockAudio();
     expect(unlockKdsAudio).toHaveBeenCalledTimes(1);
     expect(store.audioUnlocked).toBe(true);
+
+    vi.mocked(unlockKdsAudio).mockClear();
+    store.onUserGesture();
+    await Promise.resolve();
+    expect(unlockKdsAudio).not.toHaveBeenCalled();
+  });
+
+  it('unlocks audio from the first user gesture after a reload with saved sound enabled', async () => {
+    setStorage({ [KDS_UI_STORAGE_KEYS.soundEnabled]: 'true' });
+    const store = useKdsUiStore();
+
+    expect(store.soundEnabled).toBe(true);
+    store.onUserGesture();
+    await Promise.resolve();
+
+    expect(unlockKdsAudio).toHaveBeenCalledTimes(1);
   });
 
   it('releases wake lock and never auto-reacquires while Layar Normal is active', async () => {

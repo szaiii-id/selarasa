@@ -39,13 +39,16 @@ export const unlockKdsAudio = async (): Promise<boolean> => {
 export type KdsChimeKind = 'new' | 'void';
 
 export const playKdsChime = async (kind: KdsChimeKind = 'new'): Promise<void> => {
-  const context = getAudioContext();
-  if (!context) return;
+  // Never create an AudioContext before a user gesture. unlockKdsAudio()
+  // initializes the shared instance from the first interaction.
+  const context = sharedContext;
+  if (context === null) return;
 
   try {
     if (context.state === 'suspended') {
       await context.resume();
     }
+    if (context.state !== 'running') return;
     const now = context.currentTime;
     const oscillator = context.createOscillator();
     const gain = context.createGain();

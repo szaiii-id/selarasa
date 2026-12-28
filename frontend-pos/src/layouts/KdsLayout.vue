@@ -86,8 +86,12 @@ const onDocumentKeydown = (event: KeyboardEvent): void => {
   }
 };
 
-const handleUserGesture = (): void => {
-  ui.onUserGesture();
+const handleFirstGesture = (): void => {
+  window.removeEventListener('pointerdown', handleFirstGesture);
+  window.removeEventListener('keydown', handleFirstGesture);
+  if (ui.soundEnabled) {
+    ui.onUserGesture();
+  }
 };
 
 const handleVisibilityChange = (): void => {
@@ -126,7 +130,8 @@ onMounted(async () => {
   document.addEventListener('keydown', onDocumentKeydown);
   document.addEventListener('visibilitychange', handleVisibilityChange);
   window.addEventListener('resize', handleResize);
-  window.addEventListener('click', handleUserGesture);
+  window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
+  window.addEventListener('keydown', handleFirstGesture, { once: true });
 });
 
 onBeforeUnmount(() => {
@@ -138,7 +143,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onDocumentKeydown);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
   window.removeEventListener('resize', handleResize);
-  window.removeEventListener('click', handleUserGesture);
+  window.removeEventListener('pointerdown', handleFirstGesture);
+  window.removeEventListener('keydown', handleFirstGesture);
   void ui.releaseWakeLock();
 });
 </script>

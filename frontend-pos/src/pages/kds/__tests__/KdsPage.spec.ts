@@ -581,6 +581,53 @@ describe('KdsPage', () => {
     input.remove();
   });
 
+  it('shows historical duration instead of live elapsed_seconds in Expo + Riwayat', async () => {
+    const historyTicket: KdsTicket = {
+      ...activeTicket,
+      id: 70,
+      status: 'bumped',
+      version: 5,
+      elapsed_seconds: 3600,
+      created_at: '2026-12-26T10:00:00+00:00',
+      bumped_at: '2026-12-26T10:01:30+00:00',
+      items: [{ ...baseItem, id: 102, kds_ticket_id: 70, status: 'ready' }],
+    };
+    const historyGroup = {
+      source_group_key: 'open_bill:1:r:1',
+      source_type: 'open_bill_round' as const,
+      open_bill_id: 1,
+      order_id: null,
+      round_no: 1,
+      table_label: 'Meja 1',
+      guest_label: 'Tamu',
+      channel_name: 'Dine In',
+      latest_ticket_number: 'BILL-0001',
+      overall_status: 'bumped' as const,
+      has_void_pending_ack: false,
+      stations: [],
+      tickets: [historyTicket],
+    };
+
+    vi.mocked(kdsApi.getTickets).mockImplementation(async (filters = {}) => {
+      if (filters.scope === 'history') return ticketsResponse([historyTicket]) as never;
+      return ticketsResponse([activeTicket]) as never;
+    });
+    vi.mocked(kdsApi.getExpo).mockResolvedValue({
+      data: { data: { server_time: '2026-12-26T10:00:10+00:00', groups: [historyGroup] } },
+    } as never);
+
+    await mountPage();
+    await wrapper!.find('[data-testid="kds-view-expo"]').trigger('click');
+    await flushPromises();
+    await wrapper!.find('[data-testid="kds-scope-history"]').trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    const elapsed = wrapper!.find('[data-testid="kds-expo-ticket-elapsed"]');
+    expect(elapsed.text()).toBe('01:30');
+    expect(wrapper!.text()).not.toContain('60:00');
+  });
+
   it('shows Expo groups and bumps the whole group with expected ticket versions', async () => {
     const readyTicket: KdsTicket = {
       ...activeTicket,
