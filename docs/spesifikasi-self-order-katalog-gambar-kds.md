@@ -1,6 +1,6 @@
 # Spesifikasi Review — Self Order, Gambar Katalog, dan Redesign KDS
 
-- **Status:** Gambar di Katalog **SELESAI** (`PRD-SR-CAT-001`, PR #81); Redesign KDS **SELESAI** (`PRD-SR-KDS-002 v1.1`, PR #82); Self Order masih DRAFT untuk review
+- **Status:** Gambar di Katalog **SELESAI** (`PRD-SR-CAT-001`, PR #81); Redesign KDS **SELESAI** (`PRD-SR-KDS-002 v1.1`, PR #82); Self Order QR Meja **SELESAI** (`PRD-SR-SO-001 v1.1`, PR #83)
 - **Tanggal:** 27 Desember 2026 (diperbarui 28 Desember 2026)
 - **Ruang lingkup:** POS + Back Office + API
 - **Cara membaca:** setiap bagian berisi kondisi saat ini, masalah, spesifikasi usulan, acceptance criteria, dan pertanyaan yang perlu diputuskan sebelum implementasi.
@@ -16,6 +16,33 @@
 ---
 
 # 1. Self Order
+
+> **Status implementasi: SELESAI (`PRD-SR-SO-001 v1.1`, PR #83).** MVP dine-in dengan **konfirmasi kasir wajib**:
+> tamu memindai QR meja, memilih menu memakai UUID publik katalog (tanpa ID internal/HPP/stok), mengirim request staging,
+> lalu kasir mengonfirmasi/menolak dari antrean POS. Konfirmasi memvalidasi ulang harga, channel, ketersediaan item,
+> soft-check stok, dan konflik Open Bill/split/payment sebelum menambah item ke Open Bill meja sebagai ronde baru
+> (item bertanda `self_order_request_id`, tiket KDS `is_self_order=true`).
+>
+> Implementasi kunci:
+> - **Token QR & tracking:** `table_qr_tokens` menyimpan hash SHA-256 token plaintext (dikembalikan sekali saat generate/regenerate),
+>   partial unique satu QR aktif per meja, trigger menolak DELETE/perubahan identitas dan hanya mengizinkan `active → revoked`;
+>   `self_order_requests` menyimpan hash tracking token turunan `HMAC-SHA256("so-track:v1|{qr_id}|{request_code}|{idempotency_key}")`
+>   dengan kunci `SELF_ORDER_TRACKING_HMAC_KEY` (fallback `APP_KEY`) dan hash payload untuk idempotensi (replay `200`, payload berubah `422`).
+> - **Pengaturan outlet:** `outlet_self_order_settings` (`self_order_enabled` default false, `self_order_require_confirmation` wajib true,
+>   channel direct aktif, `max_pending_per_table` 1–10, `max_items_per_request` 1–100, `request_ttl_minutes` 5–180, `version`).
+>   Feature flag global `SELF_ORDER_ENABLED` default false; origin publik `SELF_ORDER_PUBLIC_BASE_URL` (fallback `FRONTEND_POS_URL`, wajib HTTPS produksi).
+> - **API publik** `/api/v1/public/self-order/{token}` (GET status, GET `/menu`, POST `/quote`, POST `/requests`, GET `/requests/{trackingToken}`,
+>   POST `/requests/{trackingToken}/cancel`; alias `/orders` tersedia) tanpa Sanctum/CSRF, dengan security headers publik, `RejectCardDataFields`,
+>   rate limit `public-self-order-read` 120/menit per IP+token dan `public-self-order-submit` 10/menit per IP+token + 60/menit per token.
+> - **POS:** `GET /api/v1/pos/self-orders` (disabled → `{enabled:false,data:[],pending_count:0}`), `POST /{id}/confirm`, `POST /{id}/reject`;
+>   topbar menampilkan tombol antrean + badge dan modal konfirmasi/tolak (alasan 5–255), dengan guard offline.
+> - **Back Office:** `/self-order?tab=meja|pengaturan|riwayat` (admin editable, manager read-only, inventory 403; outlet nonaktif read-only);
+>   halaman QR memakai pustaka `qrcode` client-side, modal token sekali tampil dengan salin link/unduh PNG/cetak.
+> - **Keamanan & audit:** `self_order_events` append-only; konflik stabil `open_bill_locked_by_split`, `open_bill_channel_mismatch`,
+>   `open_bill_has_pending_payment`, `price_changed_since_submit`, `item_unavailable`, `table_pending_limit_reached`, `self_order_invalid_state`;
+>   lock order konfirmasi `cashier_shifts → dining_tables → table_qr_tokens → open_bill_groups → open_bills → payment_intents →
+>   self_order_requests → orders → catalog → raw_materials → outlet_ingredients`.
+> - **Runbook:** aktivasi, operasi QR, dan insiden keamanan ada di [`self-order-runbook.md`](self-order-runbook.md).
 
 ## 1.1 Kondisi saat ini
 

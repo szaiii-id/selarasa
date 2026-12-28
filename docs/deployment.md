@@ -1,6 +1,6 @@
 # Deployment Guide & Runbook
 
-Dokumen ini adalah acuan operasional SelaRasa: build/release image, konfigurasi runtime, scheduler, backup/restore, observability, SOP insiden pembayaran, rotasi secret, checklist go-live Midtrans, rollback, serta aktivasi channel remote & PCI SAQ-A (lihat [`payment-channels-runbook.md`](payment-channels-runbook.md)).
+Dokumen ini adalah acuan operasional SelaRasa: build/release image, konfigurasi runtime, scheduler, backup/restore, observability, SOP insiden pembayaran, rotasi secret, checklist go-live Midtrans, rollback, serta aktivasi channel remote & PCI SAQ-A (lihat [`payment-channels-runbook.md`](payment-channels-runbook.md)), dan aktivasi/operasi/keamanan Self Order QR Meja (lihat [`self-order-runbook.md`](self-order-runbook.md)).
 
 ## 1. Status Repository Saat Ini
 
@@ -72,6 +72,11 @@ Konfigurasi berasal dari environment, bukan dari image. Lihat `backend/.env.exam
   - `PAYMENT_MIDTRANS_ALLOW_SERVER_KEY_SIGNATURE_FALLBACK` (produksi: `false`)
   - `PAYMENT_MIDTRANS_ACQUIRER` (`gopay` default atau `airpay shopee`)
   - `PAYMENT_REFUND_PROCESSING_SLA_HOURS`
+- Self Order QR Meja (`PRD-SR-SO-001 v1.1`, default **nonaktif**):
+  - `SELF_ORDER_ENABLED=false` — feature flag global; harus `true` agar menu publik/antrean POS aktif walaupun toggle outlet aktif.
+  - `SELF_ORDER_PUBLIC_BASE_URL=https://pos.example.com` — origin publik untuk URL QR `/order/{token}` (fallback `FRONTEND_POS_URL`; produksi wajib HTTPS, tidak memakai header Host).
+  - `SELF_ORDER_TRACKING_HMAC_KEY` — kunci HMAC token tracking tamu (fallback `APP_KEY`; gunakan secret khusus di produksi).
+  - Aktivasi per outlet di BO `/self-order?tab=pengaturan` (admin): channel direct aktif, batas pending/item/TTL; konfirmasi kasir wajib aktif. Detail runbook: [`self-order-runbook.md`](self-order-runbook.md).
 - Multi-channel remote (default **nonaktif**, aktifkan bertahap per channel setelah smoke test):
   - `PAYMENT_VA_ENABLED=false`, `PAYMENT_VA_BANKS=bca,bni,bri,permata,mandiri`, `PAYMENT_VA_EXPIRY_MINUTES=1440`
   - `PAYMENT_EWALLET_ENABLED=false`, `PAYMENT_EWALLET_PROVIDERS=gopay,shopeepay`, `PAYMENT_EWALLET_EXPIRY_MINUTES=15`
@@ -267,6 +272,7 @@ Jangan set `gateway_enabled=true` di produksi sebelum seluruh checklist ini sele
 - [ ] Konfirmasi tertulis Midtrans terkait **MDR BI 0% untuk transaksi ≤ Rp100.000** (jika diklaim) dan tarif MDR final; masukkan tarif di menu Tarif MDR.
 - [ ] Konfirmasi **acquirer QRIS produksi** (`gopay` atau `airpay shopee`) dan dukungan partial refund; flag refund tetap `false` sampai disetujui.
 - [ ] Uji terkontrol (sandbox/staging) termasuk settlement, cancel, expire, refund, replay webhook, dan `captured_unsettled` selesai.
+- [ ] **Self Order QR** (`PRD-SR-SO-001 v1.1`): `SELF_ORDER_ENABLED=true` hanya setelah `SELF_ORDER_PUBLIC_BASE_URL` HTTPS final dan `SELF_ORDER_TRACKING_HMAC_KEY` terisi; uji scan `/order/:token` tanpa login, konfirmasi/tolak kasir, item masuk Open Bill/KDS berbadge Self Order, serta nonaktifkan QR dari BO. Pastikan endpoint publik tidak membocorkan ID internal/HPP dan header `no-store`/`noindex`/`no-referrer` aktif.
 - [ ] **Remote channels** (`PRD-SR-PAY-003 v1.1`): `PAYMENT_VA_ENABLED`, `PAYMENT_EWALLET_ENABLED`, `PAYMENT_CARD_3DS_ENABLED` default `false`; aktifkan bertahap **VA → E-Wallet → Kartu 3DS** dan ikuti smoke test §4 [`payment-channels-runbook.md`](payment-channels-runbook.md) dengan kredensial Sandbox asli sebelum canary.
 - [ ] Snap card: `PAYMENT_MIDTRANS_SNAP_BASE_URL` produksi, Snap + 3DS/FDS aktif di dashboard Midtrans, `PAYMENT_CARD_3DS_ENABLED=true` hanya setelah uji challenge/accept/deny + verify tidak ada PAN/CVV di SelaRasa (SAQ-A).
 - [ ] `PAYMENT_ALLOWED_REDIRECT_HOSTS`/`PAYMENT_ALLOWED_DEEPLINK_SCHEMES`/`PAYMENT_LINK_PUBLIC_BASE_URL` sudah final; halaman `/pay/:token` memakai HTTPS dan tidak di-cache service worker.
@@ -314,6 +320,14 @@ Channel remote VA/E-Wallet/Kartu 3DS, aktivasi flag, smoke test provider, alert 
 - Kill-switch per channel cukup dengan flag env → `config:cache` → reload app/worker/scheduler; jangan drop tabel. Webhook, scheduler `payment:reconcile-remote`, refund, dan retry stok/KDS BO tetap bekerja untuk transaksi yang sudah terlanjur dibuat.
 - Refund VA dirutekan manual (bank transfer) dengan event `manual_refund_routed`; e-wallet/kartu memakai API refund Midtrans; chargeback membuka `dispute_status=open` + audit event.
 - Detail kontrak, checklist SAQ-A tahunan, insiden token/secret/chargeback, dan smoke test wajib ada di runbook tersebut; jangan aktifkan `PAYMENT_CARD_3DS_ENABLED` sebelum review SAQ-A dan verifikasi Snap 3DS selesai.
+
+## 11a. Self Order QR Meja Runbook
+
+Aktivasi, operasi QR meja (generate/regenerate/revoke, token sekali tampil), alur konfirmasi/tolak kasir beserta kode konflik stabil, rotasi `SELF_ORDER_TRACKING_HMAC_KEY`, query monitoring, dan kill switch didokumentasikan di [`self-order-runbook.md`](self-order-runbook.md).
+
+- Flag global `SELF_ORDER_ENABLED` default `false`; halaman publik `/order/:token` dan `/api/v1/public/self-order/*` tanpa Sanctum/CSRF dengan rate limit per IP+token serta security headers publik. Workbox mengecualikan `/order/` dan `/api/v1/public/self-order/` dari cache/fallback.
+- QR plaintext hanya dikembalikan sekali saat generate/regenerate; server menyimpan hash SHA-256. Regenerate mencabut QR lama seketika; jangan menyimpan token QR di log/analytics. `self_order_events` append-only untuk audit.
+- Kill switch: matikan `SELF_ORDER_ENABLED` (global) atau toggle outlet, lalu reload app/worker/scheduler; data request/QR tetap utuh untuk audit.
 
 ## 12. Follow-up di Luar Dokumen Ini
 
