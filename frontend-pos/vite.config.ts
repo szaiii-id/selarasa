@@ -9,7 +9,6 @@ import { VitePWA } from 'vite-plugin-pwa'
 import {
   navigateFallbackAllowlist,
   navigateFallbackDenylist,
-  productImageCachePattern,
 } from './src/features/public-pay/constants/workboxPatterns'
 
 // https://vite.dev/config/
@@ -77,7 +76,10 @@ export default defineConfig(({ mode }) => {
             {
               // Product photos are immutable per uploaded filename and can be
               // cached briefly on the tablet, bounded to protect storage.
-              urlPattern: ({ url }) => productImageCachePattern.test(url.pathname),
+              // Keep the matcher self-contained: Workbox serializes this
+              // callback into the service worker where imported module
+              // bindings do not exist.
+              urlPattern: ({ url }) => url.pathname.startsWith('/storage/products/'),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'pos-product-images',

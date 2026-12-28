@@ -9,5 +9,3 @@ export const navigateFallbackDenylist = [
 export const navigateFallbackAllowlist = [
   /^(?!\/(?:pay|api|sanctum|api-test|storage)(?:\/|$)).*/,
 ];
-
-export const productImageCachePattern = /^\/storage\/products\//;
