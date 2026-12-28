@@ -28,6 +28,14 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/order/:token',
+    name: 'PublicSelfOrder',
+    component: () => import('@/pages/public/SelfOrderPage.vue'),
+    meta: {
+      public: true,
+    },
+  },
+  {
     path: '/login',
     name: 'Login',
     component: Login,
@@ -114,7 +122,7 @@ const router = createRouter({
  * and ensure active cashier shifts.
  */
 router.beforeEach(async (to) => {
-  // Public payment-link page is completely outside staff auth/shift state.
+  // Public payment-link and self-order pages are outside staff auth/shift state.
   if (to.meta.public) {
     return true;
   }

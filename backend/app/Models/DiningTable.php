@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $code
  * @property string $name
  * @property int $capacity
+ * @property bool $is_active
  * @property int $version
  */
 class DiningTable extends Model

@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property string $public_id
  * @property string $name
  * @property string $selection_type
  * @property int $min_select
@@ -25,6 +27,15 @@ class ModifierGroup extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $model): void {
+            if ($model->getAttribute('public_id') === null) {
+                $model->setAttribute('public_id', (string) Str::uuid());
+            }
+        });
+    }
+
     /**
      * Whitelist of selection types - single source of truth, mirroring the
      * modifier_groups_selection_type_check constraint.
@@ -32,6 +43,7 @@ class ModifierGroup extends Model
     public const SELECTION_TYPES = ['single', 'multiple'];
 
     protected $fillable = [
+        'public_id',
         'name',
         'selection_type',
         'min_select',

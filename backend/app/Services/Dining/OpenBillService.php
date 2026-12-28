@@ -482,6 +482,7 @@ final class OpenBillService
 
             $item = OpenBillItem::query()->create([
                 'open_bill_id' => $lockedBill->id,
+                'self_order_request_id' => isset($data['self_order_request_id']) ? (int) $data['self_order_request_id'] : null,
                 'origin_bill_id' => $lockedBill->id,
                 'product_id' => $line['product']->id,
                 'product_variant_id' => $line['variant']->id,
@@ -591,9 +592,14 @@ final class OpenBillService
      *
      * @return array<string, mixed>
      */
-    public function fire(CashierShift $shift, OpenBill $bill, int $expectedVersion, string $idempotencyKey, User $actor): array
+    /**
+     * @param  list<int>|null  $onlyItemIds  When set, only these draft lines are fired
+     *                                       (used by self-order confirmation so cashier
+     *                                       drafts on the same bill stay untouched).
+     */
+    public function fire(CashierShift $shift, OpenBill $bill, int $expectedVersion, string $idempotencyKey, User $actor, ?array $onlyItemIds = null): array
     {
-        return DB::transaction(function () use ($shift, $bill, $expectedVersion, $idempotencyKey, $actor): array {
+        return DB::transaction(function () use ($shift, $bill, $expectedVersion, $idempotencyKey, $actor, $onlyItemIds): array {
             $lockedShift = $this->lockShift($shift);
             $outlet = $lockedShift->outlet;
             $this->assertNotOvertime($lockedShift, $outlet);
@@ -622,6 +628,7 @@ final class OpenBillService
                 ->with('modifiers')
                 ->where('open_bill_id', $lockedBill->id)
                 ->where('status', OpenBillItem::STATUS_DRAFT)
+                ->when($onlyItemIds !== null, fn ($query) => $query->whereIn('id', $onlyItemIds))
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get();

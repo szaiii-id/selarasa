@@ -44,6 +44,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'api/v1/public/pay/*',
             'api-test/v1/public/pay/*',
+            'api/v1/public/self-order/*',
+            'api-test/v1/public/self-order/*',
         ]);
 
         /**

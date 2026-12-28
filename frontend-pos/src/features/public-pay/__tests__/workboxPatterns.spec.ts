@@ -16,6 +16,15 @@ describe('public pay Workbox fallback patterns', () => {
     expect(matchesAny(navigateFallbackDenylist, '/api/v1/public/pay/token')).toBe(true);
   });
 
+  it('denies /order and every nested path without blocking /orders', () => {
+    expect(matchesAny(navigateFallbackDenylist, '/order')).toBe(true);
+    expect(matchesAny(navigateFallbackDenylist, '/order/token')).toBe(true);
+    expect(matchesAny(navigateFallbackDenylist, '/orders')).toBe(false);
+    expect(matchesAny(navigateFallbackDenylist, '/api/v1/public/self-order/token/menu')).toBe(true);
+    expect(matchesAny(navigateFallbackAllowlist, '/order/token')).toBe(false);
+    expect(matchesAny(navigateFallbackAllowlist, '/orders')).toBe(true);
+  });
+
   it('excludes public pay paths from the dev fallback allowlist only', () => {
     expect(matchesAny(navigateFallbackAllowlist, '/pay')).toBe(false);
     expect(matchesAny(navigateFallbackAllowlist, '/pay/abc')).toBe(false);

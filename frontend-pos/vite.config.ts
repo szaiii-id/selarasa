@@ -64,10 +64,13 @@ export default defineConfig(({ mode }) => {
               urlPattern: ({ url }) =>
                 url.pathname.startsWith('/api/') ||
                 url.pathname.startsWith('/api/v1/public/pay/') ||
+                url.pathname.startsWith('/api/v1/public/self-order/') ||
                 url.pathname.startsWith('/sanctum/') ||
                 url.pathname.startsWith('/api-test/') ||
                 url.pathname === '/pay' ||
-                url.pathname.startsWith('/pay/'),
+                url.pathname.startsWith('/pay/') ||
+                url.pathname === '/order' ||
+                url.pathname.startsWith('/order/'),
               handler: 'NetworkOnly',
               options: {
                 cacheName: 'selarasa-network-only',
@@ -101,10 +104,13 @@ export default defineConfig(({ mode }) => {
                 url.origin === self.location.origin &&
                 !url.pathname.startsWith('/api/') &&
                 !url.pathname.startsWith('/api/v1/public/pay/') &&
+                !url.pathname.startsWith('/api/v1/public/self-order/') &&
                 !url.pathname.startsWith('/sanctum/') &&
                 !url.pathname.startsWith('/api-test/') &&
                 url.pathname !== '/pay' &&
                 !url.pathname.startsWith('/pay/') &&
+                url.pathname !== '/order' &&
+                !url.pathname.startsWith('/order/') &&
                 !url.pathname.startsWith('/storage/') &&
                 !url.pathname.startsWith('/__devtools__'),
               handler: 'StaleWhileRevalidate',

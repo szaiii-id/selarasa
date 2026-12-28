@@ -14,6 +14,15 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use ValueError;
 
+/**
+ * @property string $id
+ * @property string $name
+ * @property string $username
+ * @property string $password
+ * @property string|null $pin_code
+ * @property Role $role
+ * @property bool $is_active
+ */
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, HasUuids, Notifiable;

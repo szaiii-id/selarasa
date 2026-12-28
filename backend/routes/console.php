@@ -32,6 +32,11 @@ foreach ([
         });
 }
 
+Schedule::command('self-order:expire-pending')
+    ->everyMinute()
+    ->withoutOverlapping(2)
+    ->onOneServer();
+
 Schedule::command('payment:reconcile-remote')
     ->everyMinute()
     ->withoutOverlapping(2)

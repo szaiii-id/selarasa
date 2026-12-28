@@ -1,5 +1,6 @@
 export const navigateFallbackDenylist = [
   /^\/pay(\/|$)/,
+  /^\/order(\/|$)/,
   /^\/api\//,
   /^\/sanctum\//,
   /^\/api-test\//,
@@ -7,5 +8,5 @@ export const navigateFallbackDenylist = [
 ];
 
 export const navigateFallbackAllowlist = [
-  /^(?!\/(?:pay|api|sanctum|api-test|storage)(?:\/|$)).*/,
+  /^(?!\/(?:pay|order|api|sanctum|api-test|storage)(?:\/|$)).*/,
 ];

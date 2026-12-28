@@ -11,9 +11,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
+ * @property string $public_id
  * @property int $modifier_group_id
  * @property string $name
  * @property string $default_price_delta
@@ -25,7 +27,17 @@ class ModifierOption extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $model): void {
+            if ($model->getAttribute('public_id') === null) {
+                $model->setAttribute('public_id', (string) Str::uuid());
+            }
+        });
+    }
+
     protected $fillable = [
+        'public_id',
         'modifier_group_id',
         'name',
         'default_price_delta',

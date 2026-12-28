@@ -11,10 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 use LogicException;
 
 /**
  * @property int $id
+ * @property string $public_id
  * @property int $category_id
  * @property string $name
  * @property string $sku
@@ -30,9 +32,19 @@ class Product extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $model): void {
+            if ($model->getAttribute('public_id') === null) {
+                $model->setAttribute('public_id', (string) Str::uuid());
+            }
+        });
+    }
+
     public const STOCK_MODES = ['recipe', 'direct', 'none'];
 
     protected $fillable = [
+        'public_id',
         'category_id',
         'name',
         'sku',

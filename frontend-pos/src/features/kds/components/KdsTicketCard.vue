@@ -47,6 +47,9 @@ const pendingItems = computed(() => pendingVoidItems(props.ticket));
 const statusLabel = computed(() => formatStatusLabel(props.ticket.status));
 const identity = computed(() => ticketIdentity(props.ticket));
 const ticketNumberShort = computed(() => shortTicketNumber(props.ticket.ticket_number));
+const isSelfOrder = computed<boolean>(() =>
+  Boolean((props.ticket as KdsTicket & { is_self_order?: boolean }).is_self_order),
+);
 const stationName = computed(() => stationLabel(props.ticket));
 const elapsedText = computed(() => formatElapsed(props.elapsedSeconds));
 const historyDuration = computed(() => formatElapsed(ticketDurationSeconds(props.ticket)));
@@ -248,6 +251,14 @@ const pendingCount = computed(() => pendingItems.value.length);
           >
             {{ ticketNumberShort }}
           </span>
+          <span
+            v-if="isSelfOrder"
+            data-testid="kds-self-order-badge"
+            class="inline-flex items-center rounded-full px-2 py-0.5 text-sm font-bold"
+            style="background: var(--kds-info-bg); color: var(--kds-info-text)"
+          >
+            Self Order
+          </span>
         </div>
         <p class="kds-identity truncate text-[var(--kds-text-primary)]">{{ identity }}</p>
         <p class="mt-0.5 truncate text-sm text-[var(--kds-text-secondary)]">
@@ -384,6 +395,14 @@ const pendingCount = computed(() => pendingItems.value.length);
         <p class="kds-identity truncate text-[var(--kds-text-primary)]">{{ identity }}</p>
         <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-[var(--kds-text-secondary)]">
           <span :title="ticket.ticket_number">{{ ticketNumberShort }}</span>
+          <span
+            v-if="isSelfOrder"
+            data-testid="kds-self-order-badge"
+            class="inline-flex items-center rounded-full px-2 py-0.5 text-sm font-bold"
+            style="background: var(--kds-info-bg); color: var(--kds-info-text)"
+          >
+            Self Order
+          </span>
           <template v-if="roundText">
             <span>·</span>
             <span>{{ roundText }}</span>

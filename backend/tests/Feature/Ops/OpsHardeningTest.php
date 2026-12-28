@@ -22,6 +22,7 @@ beforeEach(function () {
     config()->set('ops.scheduler.store', 'array');
     config()->set('ops.scheduler.heartbeat_url', '');
     config()->set('ops.scheduler.heartbeat_max_age_seconds', 180);
+    config()->set('self_order.enabled', false);
     config()->set('payments.providers.midtrans.default_webhook_profile', 'midtrans_default');
     config()->set('payments.profiles.midtrans_default', [
         'provider' => 'midtrans',

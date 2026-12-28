@@ -47,6 +47,7 @@ class KdsTicket extends Model
         'idempotency_key',
         'source_group_key',
         'source_type',
+        'is_self_order',
         'open_bill_id',
         'order_id',
         'round_no',
@@ -68,6 +69,7 @@ class KdsTicket extends Model
     protected $casts = [
         'outlet_id' => 'integer',
         'station_id' => 'integer',
+        'is_self_order' => 'boolean',
         'open_bill_id' => 'integer',
         'order_id' => 'integer',
         'round_no' => 'integer',
