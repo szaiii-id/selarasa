@@ -33,6 +33,18 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
     php artisan migrate --force
 fi
 
+# Serve uploaded catalog images from the public disk. The HTTP app role owns
+# the relative symlink; workers and schedulers do not serve static files.
+if [ "$DEFAULT_ROLE" = "true" ]; then
+    if [ -d public/storage ] && [ ! -L public/storage ]; then
+        echo "public/storage is a real directory; skipping storage link." >&2
+    elif [ "$(readlink public/storage 2>/dev/null || true)" != "../storage/app/public" ]; then
+        mkdir -p storage/app/public
+        rm -f public/storage
+        ln -s ../storage/app/public public/storage
+    fi
+fi
+
 # Demo users have well-known passwords, so seeding is opt-in. docker-compose
 # enables it for local development; never enable it in production.
 if [ "${RUN_SEEDERS:-false}" = "true" ]; then

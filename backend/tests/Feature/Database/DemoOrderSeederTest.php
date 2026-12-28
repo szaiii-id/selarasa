@@ -10,10 +10,13 @@ use Database\Seeders\DemoCatalogSeeder;
 use Database\Seeders\DemoOrderSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    Storage::fake('public');
+
     $this->seed([UserSeeder::class, DemoCatalogSeeder::class]);
 });
 

@@ -13,6 +13,7 @@ frankenphp
 frankenphp-worker.php
 
 # Runtime state that must not be baked into an image.
+public/storage
 storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
