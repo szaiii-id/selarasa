@@ -252,9 +252,9 @@ async function submitViaApi(
 
 function closeSelfOrderShift(): void {
   tinker(`
-    $user = \\App\\Models\User::query()->where('username', 'e2e_self_order')->first();
+    $user = \\App\\Models\\User::query()->where('username', 'e2e_self_order')->first();
     if ($user) {
-      \\App\\Models\CashierShift::query()
+      \\App\\Models\\CashierShift::query()
         ->where('user_id', $user->id)
         ->where('status', 'open')
         ->update(['status' => 'closed', 'ended_at' => now()]);
