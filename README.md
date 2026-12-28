@@ -1,6 +1,128 @@
-# SelaRasa
+<p align="center">
+  <img src="docs/assets/portfolio/hero-banner.png" alt="SelaRasa — Restaurant Operating System" width="100%" />
+</p>
 
-SelaRasa adalah sistem **POS restoran multi-outlet + Back Office** dalam satu repository:
+<h1 align="center">SelaRasa</h1>
+
+<p align="center">
+  <strong>Restaurant Operating System Multi-Outlet</strong><br />
+  POS · Back Office · KDS · Self Order QR · Midtrans · Offline-first · Inventory · Purchasing
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 13" />
+  <img src="https://img.shields.io/badge/Vue-3-42B883?style=for-the-badge&logo=vue.js&logoColor=white" alt="Vue 3" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
+  <img src="https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+</p>
+
+<p align="center">
+  <a href="#demo"><strong>🎬 Demo Self Order</strong></a> &nbsp;·&nbsp;
+  <a href="#galeri"><strong>🖼️ Galeri Screenshot</strong></a> &nbsp;·&nbsp;
+  <a href="#arsitektur"><strong>🧱 Arsitektur</strong></a> &nbsp;·&nbsp;
+  <a href="#quick-start"><strong>🚀 Quick Start</strong></a> &nbsp;·&nbsp;
+  <a href="docs/architecture.md"><strong>📚 Dokumentasi Teknis</strong></a>
+</p>
+
+---
+
+## ✨ Sorotan Produk
+
+SelaRasa adalah **sistem operasional restoran end-to-end** — bukan sekadar aplikasi kasir. Satu backend melayani POS kasir, Back Office multi-outlet, layar dapur KDS, halaman Self Order QR untuk tamu, payment gateway Midtrans, hingga operasional gudang dan pengadaan.
+
+| | |
+|---|---|
+| 🧾 **POS Multi-Outlet** | Katalog per sales channel, split payment, cash rounding, Open Bill, split/merge bill, QRIS dinamis/manual, cetak thermal, X/Z-Report, handover shift, dan mode offline-first. |
+| 🍽️ **Self Order QR Meja** | Tamu scan QR → pilih menu & modifier → review quote server → kirim request → kasir konfirmasi → Open Bill + KDS. Tanpa login, token aman, rate limit per token hash. |
+| 👨‍🍳 **KDS & Dapur** | Papan produksi 3 lane (`Baru → Diproses → Siap`), Expo per grup, riwayat & recall, auto-print KOT, routing stasiun, suara notifikasi, dan tema gelap/terang. |
+| 💳 **Payment Gateway** | Midtrans Core/Snap: QRIS dinamis, VA, e-wallet, kartu 3DS, payment link publik, webhook signature rotation, settlement, refund, MDR, dan rekonsiliasi. |
+| 📦 **Inventory & Purchasing** | Ledger stok immutable, WAC, resep/BOM, Stock Opname, transfer antar-outlet, waste, purchasing PO → GR → invoice → payment → AP aging, dan laporan Qty-only untuk role gudang. |
+| 📊 **Laporan & Observability** | Laporan penjualan, produk, shift, inventory, konsolidasi multi-outlet, export CSV, `ops:health` zero-secret, heartbeat scheduler, dan audit trail append-only. |
+| 🔐 **Keamanan & RBAC** | Sanctum SPA cookie, 5 role (`admin`, `manager`, `inventory`, `cashier`, `kitchen`), multi-outlet assignment, PIN supervisor, lock order PostgreSQL, dan PCI SAQ-A boundary. |
+
+<a id="demo"></a>
+## 🎬 Demo Self Order QR
+
+Alur nyata **scan QR meja sampai tiket masuk dapur** — direkam dari aplikasi yang berjalan dengan Cloudflare Tunnel, validasi server, antrean kasir, Open Bill, dan KDS.
+
+<p align="center">
+  <img src="docs/assets/portfolio/self-order-demo.gif" alt="Demo animasi alur Self Order QR Meja SelaRasa" width="100%" />
+</p>
+
+<p align="center">
+  <a href="docs/assets/portfolio/self-order-demo.mp4"><strong>▶️ Putar video demo MP4</strong></a>
+</p>
+
+**Yang ditunjukkan demo:**
+
+1. Back Office membuat QR meja — token plaintext hanya tampil sekali.
+2. Tamu scan QR dan membuka menu mobile-first tanpa login.
+3. Pilih varian & modifier; harga dihitung ulang di server.
+4. Review keranjang dan kirim request dengan `Idempotency-Key`.
+5. Kasir melihat antrean Self Order di topbar POS, lalu konfirmasi/tolak.
+6. Status tamu ter-update real-time; polling berhenti di status terminal/tab hidden.
+7. Item masuk Open Bill sebagai ronde Self Order dan tiket KDS berbadge **Self Order**.
+
+<a id="galeri"></a>
+## 🖼️ Galeri Screenshot
+
+### POS Kasir
+
+| Katalog & Keranjang | Checkout QRIS Dinamis |
+|---|---|
+| <img src="docs/assets/portfolio/pos-catalog.png" alt="POS Katalog dan Keranjang" width="100%" /> | <img src="docs/assets/portfolio/pos-checkout-qris.png" alt="POS Checkout QRIS Dinamis" width="100%" /> |
+
+| Open Bill / Meja | KDS — Badge Self Order |
+|---|---|
+| <img src="docs/assets/portfolio/pos-open-bill.png" alt="POS Open Bill" width="100%" /> | <img src="docs/assets/portfolio/kds-board.png" alt="KDS dengan badge Self Order" width="100%" /> |
+
+### Back Office
+
+| Dashboard Operasional | Pembayaran & Settlement |
+|---|---|
+| <img src="docs/assets/portfolio/bo-dashboard.png" alt="Back Office Dashboard" width="100%" /> | <img src="docs/assets/portfolio/bo-payments.png" alt="Back Office Pembayaran dan Settlement" width="100%" /> |
+
+| Laporan Konsolidasi | Payment Link Publik |
+|---|---|
+| <img src="docs/assets/portfolio/bo-reports.png" alt="Laporan Konsolidasi" width="100%" /> | <img src="docs/assets/portfolio/payment-link.png" alt="Halaman Payment Link Publik" width="100%" /> |
+
+### Self Order QR Meja
+
+| QR Management & Modal Token | Mobile Guest Flow |
+|---|---|
+| <img src="docs/assets/portfolio/self-order-qr.png" alt="QR Management dan Modal Token" width="100%" /> | <img src="docs/assets/portfolio/self-order-mobile-flow.png" alt="Mobile flow Self Order: menu, review, status diterima" width="100%" /> |
+
+<a id="arsitektur"></a>
+## 🧱 Arsitektur & Stack
+
+```mermaid
+flowchart LR
+    subgraph Client["Frontend"]
+        POS["POS Kasir<br/>Vue 3 + TypeScript"]
+        BO["Back Office<br/>Vue 3 + TypeScript"]
+        GUEST["Self Order / Public Pay<br/>Mobile Web"]
+    end
+
+    API["Laravel 13 API<br/>Sanctum SPA Cookie"]
+    DB[("PostgreSQL 16<br/>PgBouncer")]
+    REDIS[("Redis<br/>Cache · Queue · Session")]
+    WORKER["Worker + Scheduler<br/>Queue & Cron"]
+    MIDTRANS["Midtrans<br/>QRIS · VA · E-Wallet · Card"]
+    PRINT["Print Bridge<br/>Go daemon"]
+
+    POS --> API
+    BO --> API
+    GUEST --> API
+    API --> DB
+    API --> REDIS
+    WORKER --> DB
+    WORKER --> REDIS
+    API --> MIDTRANS
+    MIDTRANS -->|Webhook + Signature| API
+    POS --> PRINT
+```
 
 | Komponen | Teknologi | Peran |
 |---|---|---|
@@ -9,16 +131,18 @@ SelaRasa adalah sistem **POS restoran multi-outlet + Back Office** dalam satu re
 | `frontend-back-office/` | Vue 3 + TypeScript + Vite + Tailwind CSS + Pinia | Aplikasi admin, manajer, staf gudang |
 | `frontend-shared/` | TypeScript types, utils, composable, komponen identik | Kode bersama dua frontend (tanpa build step) |
 | `tools/print-bridge/` | Go stdlib-only daemon + mock TCP printer | Jembatan cetak thermal lokal (HTTP `127.0.0.1:9199` → TCP 9100 / USB ESC/POS) |
-| `docker-compose.yml` | Satu image backend untuk peran `backend` (app HTTP `:8000`), `worker` (`queue:work`), dan `scheduler` (`schedule:work`); POS `:5173`, Back Office `:5174`, PostgreSQL `:5432`, PgBouncer `:6432`, Redis `:6379`, backend test `:8001` | Stack pengembangan & CI lokal |
+| `docker-compose.yml` | Satu image backend untuk peran `backend` (`:8000`), `worker`, dan `scheduler`; POS `:5173`, Back Office `:5174`, PostgreSQL `:5432`, PgBouncer `:6432`, Redis `:6379`, backend test `:8001` | Stack pengembangan & CI lokal |
 
-Dokumen pendalaman:
+**Dokumen pendalaman:**
 
-- [`docs/architecture.md`](docs/architecture.md) — autentikasi, multi-outlet, siklus pembayaran, dan urutan lock.
+- [`docs/architecture.md`](docs/architecture.md) — autentikasi, multi-outlet, siklus pembayaran, urutan lock, dan detail teknis.
 - [`docs/deployment.md`](docs/deployment.md) — build image produksi, scheduler, backup/restore, observability, SOP, rotasi secret, checklist go-live, rollback.
-- [`docs/payment-channels-runbook.md`](docs/payment-channels-runbook.md) — runbook aktivasi channel remote VA/E-Wallet/Kartu 3DS, alert, kill-switch, dan PCI DSS SAQ-A.
-- [`docs/self-order-runbook.md`](docs/self-order-runbook.md) — runbook aktivasi, operasi QR meja, dan keamanan Self Order QR Meja.
-- [`AGENTS.md`](AGENTS.md) — catatan operasional/arsitektur tambahan untuk kontributor dan agen otomasi.
+- [`docs/payment-channels-runbook.md`](docs/payment-channels-runbook.md) — runbook channel remote VA/E-Wallet/Kartu 3DS, alert, kill-switch, PCI DSS SAQ-A.
+- [`docs/self-order-runbook.md`](docs/self-order-runbook.md) — runbook aktivasi, operasi QR meja, dan keamanan Self Order.
+- [`AGENTS.md`](AGENTS.md) — catatan operasional/arsitektur untuk kontributor dan agen otomasi.
 - [`backend/docs/adr/`](backend/docs/adr/) — keputusan arsitektur (ADR).
+
+---
 
 ## Peran & Hak Akses
 
@@ -47,7 +171,7 @@ RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyemb
 - Meja & Open Bill: area/meja, draft item, fire per round, void, pindah meja/pindah grup, merge, split bill flat-group (split bersarang, partial-qty dengan stepper `Qty Split`, bagi rata 2–20 bagian dengan preview & PIN untuk bill tercetak), print proforma, cancel, settle per bagian ke order + `SALE_OUT`; laporan produk/BOM menghitung split rata sekali dari item induk.
 - QRIS: mode `manual_static`, `dynamic_gateway`, `both`; menampilkan QR, countdown, polling status 3 detik, status eksplisit termasuk `captured_unsettled`.
 - **Halaman pembayaran publik `/pay/:token`**: route tanpa login/shift (guard publik early-bypass), HTTP client publik terpisah tanpa cookie staf; memilih VA bank, e-wallet deeplink/QR, atau redirect kartu 3DS; menampilkan instruksi + copy VA/biller, countdown, polling 3 detik, refresh/cancel intent, status `pending_review`, lunas/kedaluwarsa/dibatalkan. Workbox mengecualikan `/pay/` dan `/api/v1/public/pay/` dari cache/fallback.
-- **Self Order QR Meja** (`PRD-SR-SO-001 v1.1`): route publik `/order/:token` tanpa login/shift (client publik terpisah tanpa cookie/CSRF, guard offline, Workbox `NetworkOnly` + denylist `/order/`); menu hanya menampilkan item/varian/modifier tersedia di channel dengan UUID publik tanpa ID internal/HPP/stok, review memakai quote server, kirim request staging dengan `Idempotency-Key`, status tracking token deterministik (HMAC) + persist localStorage, batalkan request pending, dan banner status terakhir. Kasir mengelola antrean dari tombol **Self Order** di topbar (badge pending, modal konfirmasi/tolak beralasan); konfirmasi mengirim item Self Order ke Open Bill meja sebagai ronde baru + tiket KDS berbadge `Self Order`. Workbox mengecualikan `/order/`, `/api/v1/public/self-order/`, `/pay/`, `/api/v1/public/pay/`.
+- **Self Order QR Meja** (`PRD-SR-SO-001 v1.1`): route publik `/order/:token` tanpa login/shift (client publik terpisah tanpa cookie/CSRF, guard offline, Workbox `NetworkOnly` + denylist `/order/`); menu hanya menampilkan item/varian/modifier tersedia di channel dengan UUID publik tanpa ID internal/HPP/stok, review memakai quote server, kirim request staging dengan `Idempotency-Key`, status tracking token deterministik (HMAC) + persist `sessionStorage`, batalkan request pending, dan banner status terakhir. Kasir mengelola antrean dari tombol **Self Order** di topbar (badge pending, modal konfirmasi/tolak beralasan); konfirmasi mengirim item Self Order ke Open Bill meja sebagai ronde baru + tiket KDS berbadge `Self Order`. Workbox mengecualikan `/order/`, `/api/v1/public/self-order/`, `/pay/`, `/api/v1/public/pay/`.
 - Cetak thermal: auto-print struk, KOT per ronde, bill sementara (proforma), void item, dan Z-Report (blind-close aman kasir) lewat print bridge lokal (`127.0.0.1:9199`) dengan header `X-Bridge-Token`; fallback WebUSB untuk printer USB dan fallback cetak browser bila bridge gagal. Indikator status bridge di topbar, pengaturan lokal (URL/token/fallback), toast gagal dengan Coba Lagi / Cetak via Browser, serta Print Center berisi riwayat sesi, **Virtual Receipt Preview**, cetak ulang dan buka laci dengan alasan + PIN supervisor untuk kasir.
 - KDS kiosk (`/kds`, layout terpisah `KdsLayout`): papan tiket per stasiun/Semua stasiun, tampilan **Expo** per grup bill/order dengan Selesaikan Semua, tab **Aktif/Riwayat** dengan Panggil Ulang dalam recall window, waktu berjalan + warna SLA warning/overdue, **Total Item Aktif** (`new` + `in_progress` aktif saja), Terima Void untuk item yang dibatalkan, suara notifikasi (WebAudio), dan Screen Wake Lock. Payload KDS bebas nominal (tanpa harga/total/pajak/biaya); cashier hanya bisa membaca. Login kitchen diarahkan langsung ke `/kds` tanpa shift.
 - **Redesign KDS** (`PRD-SR-KDS-002 v1.1`): default tema **Gelap Graphite** + **Terang** (token WCAG AA terisolasi `.kds-root`), header `≤ 64px` + control bar `≤ 52px`, 2 sumbu navigasi `Papan/Expo` × `Aktif/Riwayat`, papan **3 lane `Baru → Diproses → Siap`** (1 kartu = 1 tiket stasiun), sidebar collapsible **`Total Item Aktif · seluruh outlet`** dengan sorotan tiket, **`Terima Void` per item** dan `Selesaikan` terkunci saat void pending, copy Indonesia, audio chime baru vs void, Wake Lock toggle, toast **Urungkan** via `recall`, serta shortcut keyboard. `0` perubahan kontrak API backend.
@@ -98,6 +222,7 @@ RBAC ditegakkan di backend (middleware `role:` + policy); frontend hanya menyemb
 - **Refund:** VA → manual bank transfer (`manual_refund_required`, event `manual_refund_routed`, resolve manual BO); E-Wallet/Kartu → API remote gateway; `PaymentRefundResource` memuat `payment_method`, `channel_provider`, `refund_routing`. Chargeback/dispute dan `pending_review` tampil di `/payments`.
 - **Scheduler/report/health:** `payment:reconcile-remote` tiap menit (expire link/intent remote + polling); `payment:intents:expire` hanya QRIS in-shift; laporan memakai `leftJoin` + `provider_group='remote'` + group `remote`; `ops:health` melaporkan `payment_channels` (flag & counter). Uji Pest: `RemotePaymentLinkApiTest`, `RemoteChannelMidtransTest`, `RemotePaymentConcurrencyTest` (3 skenario multi-proses). Runbook aktivasi & PCI SAQ-A: [`docs/payment-channels-runbook.md`](docs/payment-channels-runbook.md).
 
+<a id="quick-start"></a>
 ## Quick Start (Local Development)
 
 Prasyarat: Docker + Docker Compose. Node.js `^22.18.0 || >=24.12.0` diperlukan untuk menjalankan frontend langsung di host.
@@ -152,20 +277,19 @@ go build -o selarasa-print-bridge .
 
 ---
 
-## Baseline CI — `main @ c7425ec`
+## ✅ CI & Quality Gate
 
-Hasil check GitHub Actions terakhir untuk isi yang sama dengan `main @ c7425ec`:
+Setiap perubahan melewati automated quality gate:
 
-| Check | Hasil |
+| Gate | Cakupan |
 |---|---|
-| Backend CI (Pest) | **2400 passed**, 8919 assertions |
-| Frontend POS Vitest | **42 test files, 613 passed** |
-| Frontend POS Playwright E2E | **38 total: 37 passed, 1 skipped** |
-| Frontend Back Office Vitest | **163 test files, 2940 passed** |
-| Frontend Back Office Playwright E2E | **140 passed** |
-| Docker Image Build | **sukses** (build 3 image produksi, tanpa push registry) |
+| **Backend CI** | Pest feature/unit test, Pint `--test`, PHPStan level 5, audit dependency, diff Scramble OpenAPI |
+| **Frontend POS CI** | Oxlint + ESLint, Vitest, `vue-tsc` + Vite build, Playwright E2E |
+| **Frontend Back Office CI** | Oxlint + ESLint, Vitest, `vue-tsc` + Vite build, Playwright E2E |
+| **Docker Build** | Build image produksi backend, POS, dan Back Office |
+| **Print Bridge CI** | Test & build daemon Go cetak thermal |
 
-Workflow: `.github/workflows/backend-ci.yml`, `ci-frontend-pos.yml`, `ci-frontend-backoffice.yml`, `ci-print-bridge.yml`, `docker-build.yml`. `k6` load test hanya dijalankan manual via `workflow_dispatch`.
+Workflow tersedia di `.github/workflows/`: `backend-ci.yml`, `ci-frontend-pos.yml`, `ci-frontend-backoffice.yml`, `ci-print-bridge.yml`, `docker-build.yml`. Load test k6 dijalankan manual lewat `workflow_dispatch`.
 
 ## Glossary
 
