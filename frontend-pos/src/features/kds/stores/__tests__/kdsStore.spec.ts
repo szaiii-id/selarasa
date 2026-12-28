@@ -164,4 +164,34 @@ describe('kdsStore stale-response guard', () => {
     expect(store.tickets[0]?.status).toBe('ready');
     expect(store.tickets[0]?.version).toBe(2);
   });
+
+  it('returns the updated ticket and maps void_ack_required before refreshing on conflict', async () => {
+    const store = useKdsStore();
+    const fresh = makeTicket('ready', 2, 'ready');
+
+    vi.mocked(kdsApi.getTickets).mockResolvedValue(
+      ticketsPayload(fresh, '2026-12-26T10:00:10+00:00') as never,
+    );
+    await store.init();
+
+    vi.mocked(kdsApi.ticketAction).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { code: 'void_ack_required', message: 'Acknowledge all pending voided items' },
+      },
+    });
+    const failed = await store.ticketAction(fresh, 'bump');
+
+    expect(failed).toBeNull();
+    expect(store.errorMessage).toContain('Konfirmasi void item terlebih dahulu');
+    expect(kdsApi.getTickets).toHaveBeenCalledTimes(2);
+
+    vi.mocked(kdsApi.ticketAction).mockResolvedValueOnce({
+      data: { data: { ...fresh, version: 3, status: 'bumped' } },
+    } as never);
+    const updated = await store.ticketAction(fresh, 'bump');
+
+    expect(updated?.version).toBe(3);
+    expect(updated?.status).toBe('bumped');
+  });
 });

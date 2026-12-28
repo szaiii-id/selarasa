@@ -4,7 +4,10 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import KdsPage from '../KdsPage.vue';
 import { useAuthStore } from '@/shared/stores/authStore';
+import { useKdsUiStore } from '@/features/kds/stores/kdsUiStore';
 import { kdsApi } from '@/features/kds/api/kdsApi';
+import { playKdsChime } from '@/features/kds/utils/kdsAudio';
+import type { KdsTicket, KdsTicketItem } from '@shared/types/kds';
 
 vi.mock('@/features/kds/api/kdsApi', () => ({
   kdsApi: {
@@ -16,6 +19,11 @@ vi.mock('@/features/kds/api/kdsApi', () => ({
     ackVoid: vi.fn(),
     bumpGroup: vi.fn(),
   },
+}));
+
+vi.mock('@/features/kds/utils/kdsAudio', () => ({
+  playKdsChime: vi.fn(),
+  unlockKdsAudio: vi.fn().mockResolvedValue(true),
 }));
 
 const station = {
@@ -47,7 +55,7 @@ const ticketStation = {
   sound_enabled: true,
 };
 
-const baseItem = {
+const baseItem: KdsTicketItem = {
   id: 100,
   kds_ticket_id: 50,
   open_bill_item_id: 10,
@@ -60,7 +68,7 @@ const baseItem = {
   acked_void_qty: 0,
   active_qty: 2,
   notes: 'Tanpa es',
-  status: 'new' as const,
+  status: 'new',
   started_at: null,
   ready_at: null,
   last_void_reason: null,
@@ -68,21 +76,21 @@ const baseItem = {
   last_void_at: null,
 };
 
-const activeTicket = {
+const activeTicket: KdsTicket = {
   id: 50,
   outlet_id: 1,
   station_id: 1,
   station: ticketStation,
-  source_type: 'open_bill_round' as const,
+  source_type: 'open_bill_round',
   source_group_key: 'open_bill:1:r:1',
   open_bill_id: 1,
   order_id: null,
   round_no: 1,
-  ticket_number: 'B-001',
+  ticket_number: 'BILL-OUTLET-01-20261227-0001',
   table_label: 'Meja 1',
   guest_label: 'Tamu',
   channel_name: 'Dine In',
-  status: 'new' as const,
+  status: 'new',
   recalled_count: 0,
   started_at: null,
   ready_at: null,
@@ -98,7 +106,7 @@ const activeTicket = {
   updated_at: '2026-12-26T10:00:00+00:00',
 };
 
-const ticketsResponse = (tickets: unknown[], allDayCounts: unknown[] = []) => ({
+const ticketsResponse = (tickets: KdsTicket[], allDayCounts: unknown[] = []) => ({
   data: {
     data: {
       server_time: '2026-12-26T10:00:10+00:00',
@@ -120,6 +128,7 @@ const mountPage = async (): Promise<VueWrapper> => {
 let wrapper: VueWrapper | null = null;
 
 beforeEach(() => {
+  Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true, writable: true });
   Object.defineProperty(window, 'localStorage', {
     value: {
       getItem: vi.fn(() => null),
@@ -170,34 +179,38 @@ afterEach(() => {
 });
 
 describe('KdsPage', () => {
-  it('loads kitchen tickets without a shift, renders zero-money details, notes and all-day counts', async () => {
+  it('renders three lanes, zero-money details, notes, all-day sidebar and item actions', async () => {
     await mountPage();
 
     expect(kdsApi.getStations).toHaveBeenCalledWith(1);
-    expect(kdsApi.getTickets).toHaveBeenCalledWith(
-      { scope: 'active', limit: 100 },
-      1,
-    );
+    expect(kdsApi.getTickets).toHaveBeenCalledWith({ scope: 'active', limit: 100 }, 1);
 
     const page = wrapper!;
+    expect(page.find('[data-testid="kds-lane-new"]').text()).toContain('Baru');
+    expect(page.find('[data-testid="kds-lane-in_progress"]').exists()).toBe(true);
+    expect(page.find('[data-testid="kds-lane-ready"]').exists()).toBe(true);
     expect(page.find('[data-testid="kds-ticket-card"]').exists()).toBe(true);
     expect(page.text()).toContain('Latte');
     expect(page.text()).toContain('Tanpa es');
     expect(page.text()).toContain('Less Sugar');
+    expect(page.text()).not.toContain('Rp');
+    expect(page.find('[data-testid="kds-all-day-counts"]').text()).toContain('Total Item Aktif');
+    expect(page.find('[data-testid="kds-all-day-counts"]').text()).toContain('seluruh outlet');
     expect(page.find('[data-testid="kds-all-day-counts"]').text()).toContain('2');
     expect(page.find('[data-testid="kds-item-start-btn"]').exists()).toBe(true);
     expect(page.find('[data-testid="kds-item-ready-btn"]').exists()).toBe(true);
+    expect(page.find('[data-testid="kds-ticket-start-all-btn"]').text()).toBe('Mulai');
     expect(page.find('[data-testid="kds-readonly-banner"]').exists()).toBe(false);
   });
 
-  it('sends expected_version when starting items and bumping a ready ticket', async () => {
+  it('sends expected_version when starting items and bumping a ready ticket, then shows undo toast', async () => {
     await mountPage();
 
-    const readyTicket = {
+    const readyTicket: KdsTicket = {
       ...activeTicket,
-      status: 'ready' as const,
+      status: 'ready',
       version: 2,
-      items: [{ ...baseItem, status: 'ready' as const }],
+      items: [{ ...baseItem, status: 'ready' }],
     };
     vi.mocked(kdsApi.updateItemStatus).mockResolvedValue({
       data: { data: readyTicket },
@@ -213,9 +226,11 @@ describe('KdsPage', () => {
       1,
     );
     expect(wrapper!.find('[data-testid="kds-ticket-bump-btn"]').attributes('disabled')).toBeUndefined();
+    expect(wrapper!.find('[data-testid="kds-ticket-bump-btn"]').text()).toBe('Selesaikan');
 
+    const bumpedTicket: KdsTicket = { ...readyTicket, status: 'bumped', version: 3, bumped_at: new Date().toISOString() };
     vi.mocked(kdsApi.ticketAction).mockResolvedValue({
-      data: { data: { ...readyTicket, status: 'bumped', version: 3 } },
+      data: { data: bumpedTicket },
     } as never);
 
     await wrapper!.find('[data-testid="kds-ticket-bump-btn"]').trigger('click');
@@ -227,11 +242,32 @@ describe('KdsPage', () => {
       1,
     );
     expect(wrapper!.find('[data-testid="kds-ticket-card"]').exists()).toBe(false);
+    expect(wrapper!.find('[data-testid="kds-undo-toast"]').exists()).toBe(true);
+    expect(wrapper!.find('[data-testid="kds-undo-btn"]').text()).toBe('Urungkan');
+
+    const recalledTicket: KdsTicket = { ...readyTicket, status: 'ready', version: 4 };
+    vi.mocked(kdsApi.ticketAction).mockResolvedValue({
+      data: { data: recalledTicket },
+    } as never);
+    await wrapper!.find('[data-testid="kds-undo-btn"]').trigger('click');
+    await flushPromises();
+
+    expect(kdsApi.ticketAction).toHaveBeenLastCalledWith(
+      50,
+      { action: 'recall', expected_version: 3 },
+      1,
+    );
   });
 
   it('is read-only for cashier while still rendering the kiosk board', async () => {
     const authStore = useAuthStore();
-    authStore.user = { ...authStore.user!, id: 'u2', name: 'Kasir', username: 'cashier', role: 'cashier' };
+    authStore.user = {
+      ...authStore.user!,
+      id: 'u2',
+      name: 'Kasir',
+      username: 'cashier',
+      role: 'cashier',
+    };
 
     await mountPage();
 
@@ -240,77 +276,214 @@ describe('KdsPage', () => {
     expect(wrapper!.find('[data-testid="kds-item-start-btn"]').exists()).toBe(false);
     expect(wrapper!.find('[data-testid="kds-item-ready-btn"]').exists()).toBe(false);
     expect(wrapper!.find('[data-testid="kds-ticket-bump-btn"]').exists()).toBe(false);
+    expect(wrapper!.find('[data-testid="kds-ticket-start-all-btn"]').exists()).toBe(false);
   });
 
-  it('acknowledges pending voids and recalls bumped tickets from history', async () => {
-    const voidedItem = {
+  it('keeps partial void cookable, acks void per item with fresh versions, and locks bump until acked', async () => {
+    const partialVoidItem: KdsTicketItem = {
       ...baseItem,
+      status: 'ready',
       quantity: 2,
       voided_qty: 1,
       acked_void_qty: 0,
       active_qty: 1,
-      status: 'in_progress' as const,
       last_void_reason: 'Tamu batal 1',
       last_void_by_name: 'Kasir',
     };
-    const pendingTicket = {
+    const pendingTicket: KdsTicket = {
       ...activeTicket,
-      status: 'in_progress' as const,
+      status: 'ready',
       version: 2,
       has_void_pending_ack: true,
-      items: [voidedItem],
+      items: [partialVoidItem],
     };
-    const bumpedTicket = {
-      ...pendingTicket,
-      id: 60,
-      status: 'bumped' as const,
-      version: 5,
-      has_void_pending_ack: false,
-      bumped_at: new Date().toISOString(),
-      items: [{ ...baseItem, id: 101, kds_ticket_id: 60, status: 'ready' as const }],
-    };
-
-    vi.mocked(kdsApi.getTickets).mockImplementation(async (filters = {}) => {
-      if (filters.scope === 'history') {
-        return ticketsResponse([bumpedTicket]) as never;
-      }
-      return ticketsResponse([pendingTicket]) as never;
-    });
+    vi.mocked(kdsApi.getTickets).mockResolvedValue(ticketsResponse([pendingTicket]) as never);
 
     await mountPage();
 
-    const page = wrapper!;
-    const ackButton = page.find('[data-testid="kds-ack-void"]');
-    expect(ackButton.exists()).toBe(true);
-    expect(page.find('[data-testid="kds-ticket-bump-btn"]').attributes('disabled')).toBeDefined();
+    expect(wrapper!.find('[data-testid="kds-ticket-status"]').text()).toContain(
+      'VOID PERLU KONFIRMASI',
+    );
+    expect(wrapper!.find('[data-testid="kds-ticket-bump-btn"]').attributes('disabled')).toBeDefined();
+    expect(wrapper!.text()).toContain('Konfirmasi void dulu');
 
-    vi.mocked(kdsApi.ackVoid).mockResolvedValue({
-      data: { data: { ...pendingTicket, version: 3, has_void_pending_ack: false } },
+    const ackedTicket: KdsTicket = {
+      ...pendingTicket,
+      version: 3,
+      has_void_pending_ack: false,
+      items: [{ ...partialVoidItem, acked_void_qty: 1 }],
+    };
+    vi.mocked(kdsApi.ackVoid).mockResolvedValue({ data: { data: ackedTicket } } as never);
+    await wrapper!.find('[data-testid="kds-ack-void"]').trigger('click');
+    await flushPromises();
+
+    expect(kdsApi.ackVoid).toHaveBeenCalledWith(50, 100, { expected_version: 2 }, 1);
+    expect(wrapper!.find('[data-testid="kds-ticket-bump-btn"]').attributes('disabled')).toBeUndefined();
+  });
+
+  it('keeps the active portion of a partial void cookable', async () => {
+    const partialItem: KdsTicketItem = {
+      ...baseItem,
+      status: 'in_progress',
+      quantity: 2,
+      voided_qty: 1,
+      acked_void_qty: 0,
+      active_qty: 1,
+    };
+    const pendingTicket: KdsTicket = {
+      ...activeTicket,
+      status: 'in_progress',
+      version: 2,
+      has_void_pending_ack: true,
+      items: [partialItem],
+    };
+    vi.mocked(kdsApi.getTickets).mockResolvedValue(ticketsResponse([pendingTicket]) as never);
+    vi.mocked(kdsApi.updateItemStatus).mockResolvedValue({
+      data: {
+        data: {
+          ...pendingTicket,
+          version: 3,
+          items: [{ ...partialItem, status: 'ready' }],
+        },
+      },
     } as never);
 
-    await ackButton.trigger('click');
+    await mountPage();
+    await wrapper!.find('[data-testid="kds-item-ready-btn"]').trigger('click');
     await flushPromises();
-    expect(kdsApi.ackVoid).toHaveBeenCalledWith(
+
+    expect(kdsApi.updateItemStatus).toHaveBeenCalledWith(
       50,
       100,
-      { expected_version: 2 },
+      { status: 'ready', expected_version: 2 },
       1,
     );
+  });
 
-    await page.find('[data-testid="kds-scope-history"]').trigger('click');
+  it('handles two pending void items sequentially using the latest ticket version', async () => {
+    const firstItem: KdsTicketItem = {
+      ...baseItem,
+      id: 100,
+      status: 'ready',
+      quantity: 1,
+      voided_qty: 1,
+      acked_void_qty: 0,
+      active_qty: 0,
+    };
+    const secondItem: KdsTicketItem = {
+      ...baseItem,
+      id: 101,
+      kds_ticket_id: 50,
+      status: 'ready',
+      quantity: 1,
+      voided_qty: 1,
+      acked_void_qty: 0,
+      active_qty: 0,
+    };
+    const pendingTicket: KdsTicket = {
+      ...activeTicket,
+      status: 'ready',
+      version: 2,
+      has_void_pending_ack: true,
+      items: [firstItem, secondItem],
+    };
+    vi.mocked(kdsApi.getTickets).mockResolvedValue(ticketsResponse([pendingTicket]) as never);
+
+    await mountPage();
+    expect(wrapper!.findAll('[data-testid="kds-ack-void"]')).toHaveLength(2);
+
+    const afterFirst: KdsTicket = {
+      ...pendingTicket,
+      version: 3,
+      has_void_pending_ack: true,
+      items: [
+        { ...firstItem, acked_void_qty: 1 },
+        secondItem,
+      ],
+    };
+    const afterSecond: KdsTicket = {
+      ...pendingTicket,
+      version: 4,
+      has_void_pending_ack: false,
+      items: [
+        { ...firstItem, acked_void_qty: 1 },
+        { ...secondItem, acked_void_qty: 1 },
+      ],
+    };
+
+    vi.mocked(kdsApi.ackVoid)
+      .mockResolvedValueOnce({ data: { data: afterFirst } } as never)
+      .mockResolvedValueOnce({ data: { data: afterSecond } } as never);
+
+    await wrapper!.findAll('[data-testid="kds-ack-void"]')[0]!.trigger('click');
+    await flushPromises();
+    await wrapper!.findAll('[data-testid="kds-ack-void"]')[0]!.trigger('click');
     await flushPromises();
 
-    expect(kdsApi.getTickets).toHaveBeenCalledWith(
-      { scope: 'history', limit: 100 },
-      1,
-    );
-    const recallButton = page.find('[data-testid="kds-ticket-recall-btn"]');
-    expect(recallButton.exists()).toBe(true);
+    expect(kdsApi.ackVoid).toHaveBeenNthCalledWith(1, 50, 100, { expected_version: 2 }, 1);
+    expect(kdsApi.ackVoid).toHaveBeenNthCalledWith(2, 50, 101, { expected_version: 3 }, 1);
+    expect(wrapper!.find('[data-testid="kds-ticket-bump-btn"]').attributes('disabled')).toBeUndefined();
+  });
 
+  it('recalls bumped history tickets and keeps Expo + Riwayat accessible', async () => {
+    const bumpedTicket: KdsTicket = {
+      ...activeTicket,
+      id: 60,
+      status: 'bumped',
+      version: 5,
+      has_void_pending_ack: false,
+      bumped_at: new Date().toISOString(),
+      items: [{ ...baseItem, id: 101, kds_ticket_id: 60, status: 'ready', notes: 'Tanpa gula' }],
+    };
+    const historyGroup = {
+      source_group_key: 'open_bill:1:r:1',
+      source_type: 'open_bill_round' as const,
+      open_bill_id: 1,
+      order_id: null,
+      round_no: 1,
+      table_label: 'Meja 1',
+      guest_label: 'Tamu',
+      channel_name: 'Dine In',
+      latest_ticket_number: 'BILL-0001',
+      overall_status: 'bumped' as const,
+      has_void_pending_ack: false,
+      stations: [],
+      tickets: [bumpedTicket],
+    };
+
+    vi.mocked(kdsApi.getTickets).mockImplementation(async (filters = {}) => {
+      if (filters.scope === 'history') return ticketsResponse([bumpedTicket]) as never;
+      return ticketsResponse([activeTicket]) as never;
+    });
+    vi.mocked(kdsApi.getExpo).mockResolvedValue({
+      data: { data: { server_time: '2026-12-26T10:00:10+00:00', groups: [historyGroup] } },
+    } as never);
+
+    await mountPage();
+
+    await wrapper!.find('[data-testid="kds-view-expo"]').trigger('click');
+    await flushPromises();
+    await wrapper!.find('[data-testid="kds-scope-history"]').trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    expect(kdsApi.getExpo).toHaveBeenLastCalledWith({ scope: 'history' }, 1);
+    expect(wrapper!.find('[data-testid="kds-expo-group"]').exists()).toBe(true);
+
+    await wrapper!.find('[data-testid="kds-view-board"]').trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    const historyCard = wrapper!.find('[data-testid="kds-ticket-card"]');
+    expect(historyCard.exists()).toBe(true);
+    expect(historyCard.attributes('data-ticket-status')).toBe('bumped');
+    expect(historyCard.text()).toContain('Tanpa gula');
+
+    const recallButton = historyCard.find('[data-testid="kds-ticket-recall-btn"]');
+    expect(recallButton.exists()).toBe(true);
     vi.mocked(kdsApi.ticketAction).mockResolvedValue({
       data: { data: { ...bumpedTicket, status: 'ready', version: 6 } },
     } as never);
-
     await recallButton.trigger('click');
     await flushPromises();
     expect(kdsApi.ticketAction).toHaveBeenCalledWith(
@@ -320,12 +493,100 @@ describe('KdsPage', () => {
     );
   });
 
-  it('shows Expo groups and bumps the whole group with expected ticket versions', async () => {
-    const readyTicket = {
+  it('highlights matching tickets from Total Item Aktif and shows a no-match message', async () => {
+    vi.mocked(kdsApi.getTickets).mockResolvedValue(
+      ticketsResponse(
+        [activeTicket],
+        [{ product_name: 'Latte', variant_name: 'Large', active_qty: 2, ticket_ids: [50] }],
+      ) as never,
+    );
+
+    await mountPage();
+    await wrapper!.find('[data-testid="kds-all-day-item"]').trigger('click');
+
+    expect(wrapper!.find('[data-testid="kds-ticket-card"]').attributes('data-highlighted')).toBe('true');
+
+    await wrapper!.find('[data-testid="kds-all-day-item"]').trigger('click');
+    expect(wrapper!.find('[data-testid="kds-ticket-card"]').attributes('data-highlighted')).toBe('false');
+
+    await wrapper!.find('[data-testid="kds-all-day-item"]').trigger('click');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flushPromises();
+    expect(wrapper!.find('[data-testid="kds-ticket-card"]').attributes('data-highlighted')).toBe('false');
+  });
+
+  it('shows no-match feedback when the item has no ticket in the selected station', async () => {
+    vi.mocked(kdsApi.getTickets).mockResolvedValue(
+      ticketsResponse(
+        [activeTicket],
+        [{ product_name: 'Latte', variant_name: 'Large', active_qty: 2, ticket_ids: [999] }],
+      ) as never,
+    );
+
+    await mountPage();
+    await wrapper!.find('[data-testid="kds-all-day-item"]').trigger('click');
+
+    expect(wrapper!.find('[data-testid="kds-all-day-no-match"]').text()).toContain(
+      'Tidak ada tiket item ini di stasiun terpilih',
+    );
+    expect(wrapper!.find('[data-testid="kds-ticket-card"]').attributes('data-highlighted')).toBe('false');
+  });
+
+  it('collapses sidebar by default below 1440px and opens it as an overlay from the control bar', async () => {
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true, writable: true });
+    await mountPage();
+
+    expect(wrapper!.find('[data-testid="kds-all-day-counts"]').exists()).toBe(false);
+    expect(wrapper!.find('[data-testid="kds-sidebar-toggle"]').text()).toContain('Total Item Aktif (2)');
+
+    await wrapper!.find('[data-testid="kds-sidebar-toggle"]').trigger('click');
+    expect(wrapper!.find('[data-testid="kds-all-day-counts"]').exists()).toBe(true);
+  });
+
+  it('does not chime on initial load but chimes when a ticket transitions to pending void', async () => {
+    vi.mocked(kdsApi.getTickets).mockResolvedValue(ticketsResponse([activeTicket]) as never);
+    await mountPage();
+    expect(playKdsChime).not.toHaveBeenCalled();
+
+    const pendingTicket: KdsTicket = {
       ...activeTicket,
-      status: 'ready' as const,
+      status: 'ready',
+      version: 2,
+      has_void_pending_ack: true,
+      items: [{ ...baseItem, status: 'ready', voided_qty: 1, active_qty: 1 }],
+    };
+    vi.mocked(kdsApi.getTickets).mockResolvedValue(ticketsResponse([pendingTicket]) as never);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    await flushPromises();
+
+    expect(playKdsChime).toHaveBeenCalledWith('void');
+  });
+
+  it('persists theme toggle and ignores shortcuts while typing in an input', async () => {
+    await mountPage();
+    const ui = useKdsUiStore();
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 't' }));
+    await flushPromises();
+    expect(ui.theme).toBe('light');
+    expect(window.localStorage.setItem).toHaveBeenCalledWith('selarasa_kds_theme', 'light');
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+    await flushPromises();
+    expect(ui.theme).toBe('light');
+
+    input.remove();
+  });
+
+  it('shows Expo groups and bumps the whole group with expected ticket versions', async () => {
+    const readyTicket: KdsTicket = {
+      ...activeTicket,
+      status: 'ready',
       version: 4,
-      items: [{ ...baseItem, status: 'ready' as const }],
+      items: [{ ...baseItem, status: 'ready' }],
     };
     const group = {
       source_group_key: 'open_bill:1:r:1',
@@ -336,7 +597,7 @@ describe('KdsPage', () => {
       table_label: 'Meja 1',
       guest_label: 'Tamu',
       channel_name: 'Dine In',
-      latest_ticket_number: 'B-001',
+      latest_ticket_number: 'BILL-0001',
       overall_status: 'ready' as const,
       has_void_pending_ack: false,
       stations: [
@@ -369,6 +630,7 @@ describe('KdsPage', () => {
     const page = wrapper!;
     expect(page.find('[data-testid="kds-expo-group"]').exists()).toBe(true);
     expect(page.text()).toContain('Meja 1');
+    expect(page.find('[data-testid="kds-expo-bump-group-btn"]').text()).toBe('Selesaikan Semua');
 
     const bumpButton = page.find('[data-testid="kds-expo-bump-group-btn"]');
     expect(bumpButton.attributes('disabled')).toBeUndefined();
