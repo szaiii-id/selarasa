@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, computed } from 'vue';
+import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue';
 import { useAuthStore } from '@/shared/stores/authStore';
 import { useShiftStore } from '@/features/shift/stores/shiftStore';
 import { useSessionStore } from '@/shared/stores/sessionStore';
@@ -15,6 +15,8 @@ import { usePrintingStore } from '@/features/printing/stores/printingStore';
 import { usePrintService } from '@/features/printing/services/printService';
 import OfflineStatusWidget from '@/features/offline/components/OfflineStatusWidget.vue';
 import { useOfflineStore } from '@/features/offline/stores/offlineStore';
+import SelfOrderQueueModal from '@/features/self-order/components/SelfOrderQueueModal.vue';
+import { useSelfOrderQueueStore } from '@/features/self-order/stores/selfOrderQueueStore';
 
 const authStore = useAuthStore();
 const shiftStore = useShiftStore();
@@ -28,6 +30,14 @@ const offlineStore = (() => {
     return null;
   }
 })();
+const selfOrderStore = (() => {
+  try {
+    return useSelfOrderQueueStore();
+  } catch {
+    return null;
+  }
+})();
+let selfOrderPollTimer: ReturnType<typeof setInterval> | null = null;
 
 const guardOutbox = (action: string): boolean => {
   if (offlineStore !== null && offlineStore.hasUnsyncedOutbox) {
@@ -63,6 +73,8 @@ const isCloseShiftModalOpen = ref<boolean>(false);
 const isHandoverModalOpen = ref<boolean>(false);
 const isPrintSettingsOpen = ref<boolean>(false);
 const isPrintCenterOpen = ref<boolean>(false);
+const isSelfOrderModalOpen = ref<boolean>(false);
+const selfOrderPendingCount = computed<number>(() => selfOrderStore?.pendingCount ?? 0);
 
 // Auto-lock if idle for 3 minutes
 useIdleTimeout(3, () => {
@@ -89,6 +101,22 @@ onMounted(async () => {
       defaultOutletId: authStore.defaultOutletId,
       shift: shiftStore.currentShift,
     });
+  }
+
+  if (selfOrderStore !== null) {
+    void selfOrderStore.fetchQueue();
+    selfOrderPollTimer = setInterval(() => {
+      if (offlineStore === null || offlineStore.isOnline) {
+        void selfOrderStore.fetchQueue();
+      }
+    }, 15000);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (selfOrderPollTimer !== null) {
+    clearInterval(selfOrderPollTimer);
+    selfOrderPollTimer = null;
   }
 });
 
@@ -208,6 +236,30 @@ const handleHandoverFromLockScreen = (): void => {
       <!-- Offline outbox connection status -->
       <OfflineStatusWidget />
 
+      <!-- Self Order queue trigger -->
+      <button
+        type="button"
+        data-testid="self-order-queue-trigger"
+        class="relative flex items-center gap-1.5 rounded-2xl border border-primary/30 bg-primary/5 px-3 py-2.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors"
+        title="Antrean Self Order"
+        @click="isSelfOrderModalOpen = true"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <path d="M14 14h3v3h-3zM20 14v3M14 20h6" />
+        </svg>
+        <span class="hidden xl:inline">Self Order</span>
+        <span
+          v-if="selfOrderPendingCount > 0"
+          class="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1 text-[10px] font-black text-white"
+          data-testid="self-order-queue-badge"
+        >
+          {{ selfOrderPendingCount }}
+        </span>
+      </button>
+
       <!-- Local Print Bridge status -->
       <div class="flex items-center gap-1 rounded-2xl border border-custom-border bg-white/60 p-1 shadow-sm">
         <button
@@ -317,6 +369,11 @@ const handleHandoverFromLockScreen = (): void => {
     <LockScreen @trigger-handover="handleHandoverFromLockScreen" />
     <PrintBridgeSettingsModal :is-open="isPrintSettingsOpen" @close="isPrintSettingsOpen = false" />
     <PrintCenterModal :is-open="isPrintCenterOpen" @close="isPrintCenterOpen = false" />
+    <SelfOrderQueueModal
+      v-if="isSelfOrderModalOpen"
+      :open="isSelfOrderModalOpen"
+      @close="isSelfOrderModalOpen = false"
+    />
     <PrintFailureToast />
 
   </header>

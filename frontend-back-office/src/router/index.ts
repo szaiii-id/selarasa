@@ -117,6 +117,12 @@ const routes: RouteRecordRaw[] = [
         meta: { allowedRoles: ['admin', 'manager'] }
       },
       {
+        path: 'self-order',
+        name: 'SelfOrder',
+        component: () => import('../pages/self-order/SelfOrderPage.vue'),
+        meta: { allowedRoles: ['admin', 'manager'] }
+      },
+      {
         path: 'inventory/opnames',
         name: 'InventoryStockOpnames',
         component: () => import('../pages/inventory/StockOpnameIndex.vue'),
