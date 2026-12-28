@@ -3,11 +3,11 @@ import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
 
 /**
- * KDS kiosk (PRD-SR-KDS-001 v1.1) - multi-context E2E.
+ * KDS kiosk (PRD-SR-KDS-002 v1.1).
  *
- * Kitchen logs in straight to /kds without a cashier shift, readies and bumps
- * the ticket, then recalls it from history. Cashier stays on POS normally and
- * opens /kds read-only from a separate browser context.
+ * Kitchen logs in straight to /kds without a cashier shift, works the three
+ * status lanes, acknowledges partial voids, bumps and recalls, while cashier
+ * stays on POS and reads the KDS read-only from a separate context.
  */
 
 const backendContainer = process.env.BACKEND_CONTAINER || 'selarasa_backend';
@@ -21,6 +21,8 @@ const RUN_LOWER = RUN.toLowerCase();
 const STATION_CODE = `e2e-kds-pos-${RUN_LOWER}`;
 const STATION_NAME = `Dapur E2E POS ${RUN}`;
 const PRODUCT_NAME = `Kopi E2E ${RUN}`;
+const VOID_PRODUCT_NAME = `Kopi Void E2E ${RUN}`;
+const SIDEBAR_PRODUCT_NAME = `Roti E2E ${RUN}`;
 const TICKET_NUMBER = `KDS-E2E-${RUN}`;
 
 const clearBackendCache = (): void => {
@@ -78,34 +80,71 @@ const setupFixtures = (): void => {
       'version' => 1,
     ]);
 
-    $ticket = \\App\\Models\\KdsTicket::query()->create([
-      'outlet_id' => $outlet->id,
-      'station_id' => $station->id,
-      'idempotency_key' => 'e2e-kds-pos:${RUN_LOWER}:ticket',
-      'source_group_key' => 'e2e-kds-pos:${RUN_LOWER}:group',
-      'source_type' => 'direct_order',
-      'open_bill_id' => null,
-      'order_id' => null,
-      'round_no' => null,
-      'ticket_number' => '${TICKET_NUMBER}',
-      'table_label' => 'Meja E2E ${RUN}',
-      'guest_label' => 'Tamu E2E',
-      'channel_name' => 'Dine In',
-      'status' => 'new',
-      'version' => 1,
-    ]);
+    $makeTicket = function (string $suffix, string $table, string $product, string $status, string $itemStatus, int $qty = 1) use ($outlet, $station): \\App\\Models\\KdsTicket {
+      $ticket = \\App\\Models\\KdsTicket::query()->create([
+        'outlet_id' => $outlet->id,
+        'station_id' => $station->id,
+        'idempotency_key' => 'e2e-kds-pos:${RUN_LOWER}:ticket:' . $suffix,
+        'source_group_key' => 'e2e-kds-pos:${RUN_LOWER}:group:' . $suffix,
+        'source_type' => 'direct_order',
+        'open_bill_id' => null,
+        'order_id' => null,
+        'round_no' => null,
+        'ticket_number' => '${TICKET_NUMBER}' . $suffix,
+        'table_label' => $table,
+        'guest_label' => 'Tamu E2E',
+        'channel_name' => 'Dine In',
+        'status' => $status,
+        'version' => 1,
+      ]);
 
-    $ticketItem = \\App\\Models\\KdsTicketItem::query()->create([
-      'kds_ticket_id' => $ticket->id,
+      return $ticket;
+    };
+
+    $mainTicket = $makeTicket('', 'Meja E2E ${RUN}', '${PRODUCT_NAME}', 'new', 'new');
+    \\App\\Models\\KdsTicketItem::query()->create([
+      'kds_ticket_id' => $mainTicket->id,
       'open_bill_item_id' => null,
       'order_item_id' => null,
       'product_name_snapshot' => '${PRODUCT_NAME}',
       'variant_snapshot' => 'Hot',
       'modifiers_snapshot' => [],
       'quantity' => 1,
-      'voided_qty' => 0,
-      'acked_void_qty' => 0,
       'notes' => 'Tanpa gula',
+      'status' => 'new',
+    ]);
+
+    $voidTicket = $makeTicket('-V', 'Meja Void ${RUN}', '${VOID_PRODUCT_NAME}', 'ready', 'ready', 2);
+    $voidItem = \\App\\Models\\KdsTicketItem::query()->create([
+      'kds_ticket_id' => $voidTicket->id,
+      'open_bill_item_id' => null,
+      'order_item_id' => null,
+      'product_name_snapshot' => '${VOID_PRODUCT_NAME}',
+      'variant_snapshot' => 'Hot',
+      'modifiers_snapshot' => [],
+      'quantity' => 2,
+      'notes' => 'Void sebagian',
+      'status' => 'ready',
+    ]);
+    \\Illuminate\\Support\\Facades\\DB::table('kds_ticket_items')
+      ->where('id', $voidItem->id)
+      ->update([
+        'voided_qty' => 1,
+        'acked_void_qty' => 0,
+        'last_void_reason' => 'Tamu batal 1',
+        'last_void_by_name' => 'Kasir',
+      ]);
+
+    $sidebarTicket = $makeTicket('-S', 'Meja Roti ${RUN}', '${SIDEBAR_PRODUCT_NAME}', 'new', 'new');
+    \\App\\Models\\KdsTicketItem::query()->create([
+      'kds_ticket_id' => $sidebarTicket->id,
+      'open_bill_item_id' => null,
+      'order_item_id' => null,
+      'product_name_snapshot' => '${SIDEBAR_PRODUCT_NAME}',
+      'variant_snapshot' => 'Original',
+      'modifiers_snapshot' => [],
+      'quantity' => 1,
+      'notes' => null,
       'status' => 'new',
     ]);
 
@@ -125,7 +164,7 @@ const cleanupFixtures = (): void => {
         \\Illuminate\\Support\\Facades\\DB::statement('SET LOCAL session_replication_role = replica');
         $ticketIds = \\Illuminate\\Support\\Facades\\DB::table('kds_tickets')
           ->where('outlet_id', $outlet->id)
-          ->where('ticket_number', 'like', 'KDS-E2E-${RUN}%')
+          ->where('ticket_number', 'like', '${TICKET_NUMBER}%')
           ->pluck('id');
         if ($ticketIds->isNotEmpty()) {
           $itemIds = \\Illuminate\\Support\\Facades\\DB::table('kds_ticket_items')
@@ -173,6 +212,13 @@ async function loginOn(page: Page, username: string): Promise<void> {
   await page.click('button[type="submit"]');
 }
 
+async function loginKitchen(page: Page): Promise<void> {
+  await loginOn(page, 'kitchen');
+  await page.waitForURL(/\/kds/, { timeout: 20000 });
+  await expect(page.locator('[data-testid="kds-layout-header"]')).toBeVisible();
+  await expect(page.locator('[data-testid="kds-page"]')).toBeVisible();
+}
+
 async function selectOurStation(page: Page): Promise<void> {
   const select = page.locator('[data-testid="kds-station-select"]');
   await expect(select).toBeVisible({ timeout: 15000 });
@@ -192,7 +238,14 @@ async function selectOurStation(page: Page): Promise<void> {
   await page.waitForTimeout(200);
 }
 
-test.describe('KDS kiosk multi-context (POS)', () => {
+async function ensureSidebarVisible(page: Page): Promise<void> {
+  if ((await page.locator('[data-testid="kds-all-day-counts"]').count()) === 0) {
+    await page.locator('[data-testid="kds-sidebar-toggle"]').click();
+  }
+  await expect(page.locator('[data-testid="kds-all-day-counts"]')).toBeVisible();
+}
+
+test.describe('KDS kiosk redesign (POS)', () => {
   test.beforeAll(() => {
     setupFixtures();
   });
@@ -201,29 +254,31 @@ test.describe('KDS kiosk multi-context (POS)', () => {
     clearBackendCache();
   });
 
-  test('kitchen mengelola tiket tanpa shift sementara kasir hanya membaca dari konteks terpisah', async ({ browser }) => {
-    test.setTimeout(60_000);
-    const kitchenContext = await browser.newContext({ baseURL });
-    const cashierContext = await browser.newContext({ baseURL });
+  test('kitchen mengelola tiket lintas lane, void per item, bump/recall, sementara kasir hanya membaca', async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const kitchenContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+    const cashierContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
 
     try {
       const kitchenPage = await kitchenContext.newPage();
-      await loginOn(kitchenPage, 'kitchen');
-      await kitchenPage.waitForURL(/\/kds/, { timeout: 20000 });
-      await expect(kitchenPage.locator('[data-testid="kds-layout-header"]')).toBeVisible();
-      await expect(kitchenPage.locator('[data-testid="kds-page"]')).toBeVisible();
-
+      await loginKitchen(kitchenPage);
       await selectOurStation(kitchenPage);
-      const card = kitchenPage
-        .locator('[data-testid="kds-ticket-card"]')
+
+      const mainCard = kitchenPage
+        .locator('[data-testid="kds-lane-new"] [data-testid="kds-ticket-card"]')
         .filter({ hasText: PRODUCT_NAME });
-      await expect(card).toBeVisible({ timeout: 15000 });
-      await expect(card).toContainText(TICKET_NUMBER);
-      await expect(card).toContainText('Tanpa gula');
-      await expect(card).not.toContainText('Rp');
+      await expect(mainCard).toBeVisible({ timeout: 15000 });
+      await expect(mainCard.locator(`[title="${TICKET_NUMBER}"]`)).toHaveCount(1);
+      await expect(mainCard).toContainText('Tanpa gula');
+      await expect(mainCard).not.toContainText('Rp');
+
+      await ensureSidebarVisible(kitchenPage);
       await expect(kitchenPage.locator('[data-testid="kds-all-day-counts"]')).toContainText(
         PRODUCT_NAME,
       );
+      await kitchenPage.locator('[data-testid="kds-sidebar-close"]').click();
 
       // Cashier normally stays on POS, opens /kds directly and sees read-only UI.
       const cashierPage = await cashierContext.newPage();
@@ -239,8 +294,30 @@ test.describe('KDS kiosk multi-context (POS)', () => {
       await expect(cashierPage.locator('[data-testid="kds-readonly-banner"]')).toBeVisible();
       await expect(cashierCard.locator('[data-testid="kds-item-ready-btn"]')).toHaveCount(0);
       await expect(cashierCard.locator('[data-testid="kds-ticket-bump-btn"]')).toHaveCount(0);
+      await expect(cashierCard.locator('[data-testid="kds-ticket-start-all-btn"]')).toHaveCount(0);
+      await expect(cashierCard.locator('[data-testid="kds-readonly-note"]')).toBeVisible();
 
-      // Kitchen readies + bumps the ticket, then recalls it from history.
+      // Kitchen: Mulai -> Tandai Siap -> Selesaikan -> Riwayat -> Panggil Ulang.
+      const [startResponse] = await Promise.all([
+        kitchenPage.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            response.url().includes('/pos/kds/') &&
+            response.url().includes('/status'),
+          { timeout: 30000 },
+        ),
+        mainCard.locator('[data-testid="kds-ticket-start-all-btn"]').click({ timeout: 10000 }),
+      ]);
+      expect(startResponse.status()).toBe(200);
+
+      const processingCard = kitchenPage
+        .locator('[data-testid="kds-lane-in_progress"] [data-testid="kds-ticket-card"]')
+        .filter({ hasText: PRODUCT_NAME });
+      await expect(processingCard).toBeVisible({ timeout: 15000 });
+      await expect(processingCard.locator('[data-testid="kds-ticket-ready-all-btn"]')).toHaveText(
+        'Tandai Siap',
+      );
+
       const [readyResponse] = await Promise.all([
         kitchenPage.waitForResponse(
           (response) =>
@@ -249,16 +326,16 @@ test.describe('KDS kiosk multi-context (POS)', () => {
             response.url().includes('/status'),
           { timeout: 30000 },
         ),
-        card.locator('[data-testid="kds-item-ready-btn"]').click({ timeout: 10000 }),
+        processingCard.locator('[data-testid="kds-ticket-ready-all-btn"]').click(),
       ]);
       expect(readyResponse.status()).toBe(200);
-      await expect(card.locator('[data-testid="kds-ticket-status"]')).toContainText('Siap', {
-        timeout: 15000,
-      });
 
-      await expect(card.locator('[data-testid="kds-ticket-bump-btn"]')).toBeEnabled({
-        timeout: 5000,
-      });
+      const readyCard = kitchenPage
+        .locator('[data-testid="kds-lane-ready"] [data-testid="kds-ticket-card"]')
+        .filter({ hasText: PRODUCT_NAME });
+      await expect(readyCard).toBeVisible({ timeout: 15000 });
+      await expect(readyCard.locator('[data-testid="kds-ticket-bump-btn"]')).toBeEnabled();
+
       const [bumpResponse] = await Promise.all([
         kitchenPage.waitForResponse(
           (response) =>
@@ -266,10 +343,14 @@ test.describe('KDS kiosk multi-context (POS)', () => {
             response.url().includes('/pos/kds/') &&
             response.url().includes('/status'),
         ),
-        card.locator('[data-testid="kds-ticket-bump-btn"]').click(),
+        readyCard.locator('[data-testid="kds-ticket-bump-btn"]').click(),
       ]);
       expect(bumpResponse.status()).toBe(200);
-      await expect(card).toHaveCount(0, { timeout: 15000 });
+      await expect(
+        kitchenPage.locator('[data-testid="kds-ticket-card"]').filter({ hasText: PRODUCT_NAME }),
+      ).toHaveCount(0, { timeout: 15000 });
+      await expect(kitchenPage.locator('[data-testid="kds-undo-toast"]')).toBeVisible();
+      await expect(kitchenPage.locator('[data-testid="kds-undo-btn"]')).toHaveText('Urungkan');
 
       await kitchenPage.locator('[data-testid="kds-scope-history"]').click();
       const historyCard = kitchenPage
@@ -277,6 +358,15 @@ test.describe('KDS kiosk multi-context (POS)', () => {
         .filter({ hasText: PRODUCT_NAME });
       await expect(historyCard).toBeVisible({ timeout: 15000 });
       await expect(historyCard).toHaveAttribute('data-ticket-status', 'bumped');
+
+      await kitchenPage.locator('[data-testid="kds-view-expo"]').click();
+      await expect(
+        kitchenPage
+          .locator('[data-testid="kds-expo-group"]')
+          .filter({ hasText: `Meja E2E ${RUN}` }),
+      ).toBeVisible({ timeout: 15000 });
+      await kitchenPage.locator('[data-testid="kds-view-board"]').click();
+      await expect(historyCard).toBeVisible({ timeout: 15000 });
 
       await expect(historyCard.locator('[data-testid="kds-ticket-recall-btn"]')).toBeVisible({
         timeout: 5000,
@@ -302,6 +392,156 @@ test.describe('KDS kiosk multi-context (POS)', () => {
     } finally {
       await kitchenContext.close().catch(() => undefined);
       await cashierContext.close().catch(() => undefined);
+    }
+  });
+
+  test('tiket dengan void sebagian menampilkan Konfirmasi Void, mengunci Selesaikan, dan membuka kunci setelah Terima Void', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await loginKitchen(page);
+    await selectOurStation(page);
+
+    const voidCard = page
+      .locator('[data-testid="kds-lane-ready"] [data-testid="kds-ticket-card"]')
+      .filter({ hasText: VOID_PRODUCT_NAME });
+    await expect(voidCard).toBeVisible({ timeout: 15000 });
+    await expect(voidCard.locator('[data-testid="kds-ticket-status"]')).toContainText(
+      'VOID PERLU KONFIRMASI',
+    );
+    await expect(voidCard.locator('[data-testid="kds-ticket-bump-btn"]')).toBeDisabled();
+    await expect(voidCard).toContainText('Konfirmasi void dulu');
+
+    const [ackResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' && response.url().includes('/ack-void'),
+      ),
+      voidCard.locator('[data-testid="kds-ack-void"]').click(),
+    ]);
+    expect(ackResponse.status()).toBe(200);
+    await expect(voidCard.locator('[data-testid="kds-ticket-bump-btn"]')).toBeEnabled({
+      timeout: 15000,
+    });
+    await expect(voidCard.locator('[data-testid="kds-ticket-status"]')).not.toContainText(
+      'VOID PERLU KONFIRMASI',
+    );
+  });
+
+  test('layout 1280x720: header/control bar ramping, 3 lane >= 320px, font >= 14px, aksi utama >= 56px, dan tema bertahan', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+
+    try {
+      await loginKitchen(page);
+      await selectOurStation(page);
+      await expect(page.locator('[data-testid="kds-ticket-card"]').first()).toBeVisible({
+        timeout: 15000,
+      });
+
+      const headerBox = await page.locator('[data-testid="kds-layout-header"]').boundingBox();
+      const controlBox = await page.locator('[data-testid="kds-control-bar"]').boundingBox();
+      expect(headerBox).not.toBeNull();
+      expect(controlBox).not.toBeNull();
+      expect(headerBox!.height).toBeLessThanOrEqual(64);
+      expect(controlBox!.height).toBeLessThanOrEqual(52);
+
+      await expect(page.locator('[data-testid="kds-all-day-counts"]')).toHaveCount(0);
+      for (const lane of ['new', 'in_progress', 'ready']) {
+        const laneBox = await page.locator(`[data-testid="kds-lane-${lane}"]`).boundingBox();
+        expect(laneBox).not.toBeNull();
+        expect(laneBox!.width).toBeGreaterThanOrEqual(320);
+      }
+
+      const primaryBox = await page
+        .locator('[data-testid="kds-ticket-card"] button.kds-action-primary')
+        .first()
+        .boundingBox();
+      expect(primaryBox).not.toBeNull();
+      expect(primaryBox!.height).toBeGreaterThanOrEqual(56);
+
+      const smallText = await page.evaluate(() => {
+        const root = document.querySelector('[data-testid="kds-layout"]');
+        if (!root) return ['missing root'];
+        const offenders: string[] = [];
+        const tags = new Set(['SCRIPT', 'STYLE', 'OPTION', 'SVG', 'PATH', 'NOSCRIPT']);
+
+        for (const element of Array.from(root.querySelectorAll('*'))) {
+          if (tags.has(element.tagName)) continue;
+          const html = element as HTMLElement;
+          if (html.getClientRects().length === 0) continue;
+          const hasText = Array.from(element.childNodes).some(
+            (node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '',
+          );
+          if (!hasText) continue;
+          const size = Number.parseFloat(getComputedStyle(element).fontSize);
+          if (Number.isFinite(size) && size < 14) {
+            offenders.push(
+              `${element.tagName}.${String(element.className).slice(0, 60)}:${size}px:${(element.textContent ?? '').trim().slice(0, 30)}`,
+            );
+          }
+        }
+
+        return offenders;
+      });
+      expect(smallText).toEqual([]);
+
+      await page.locator('[data-testid="kds-settings-btn"]').click();
+      await expect(page.locator('#kds-settings-panel')).toBeVisible();
+      await page.locator('[data-testid="kds-theme-light"]').click();
+      await expect(page.locator('[data-testid="kds-layout"]')).toHaveAttribute(
+        'data-kds-theme',
+        'light',
+      );
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-testid="kds-layout"]')).toHaveAttribute(
+        'data-kds-theme',
+        'light',
+        { timeout: 15000 },
+      );
+    } finally {
+      await context.close().catch(() => undefined);
+    }
+  });
+
+  test('layout 1440x900: sidebar Total Item Aktif terbuka dan klik item menyorot tiket', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+
+    try {
+      await loginKitchen(page);
+      await selectOurStation(page);
+
+      const sidebar = page.locator('[data-testid="kds-all-day-counts"]');
+      await expect(sidebar).toBeVisible({ timeout: 15000 });
+      await expect(sidebar).toContainText('Total Item Aktif');
+      await expect(sidebar).toContainText('seluruh outlet');
+      const sidebarBox = await sidebar.boundingBox();
+      expect(sidebarBox).not.toBeNull();
+      expect(sidebarBox!.width).toBeGreaterThanOrEqual(240);
+
+      const itemButton = sidebar.locator('[data-testid="kds-all-day-item"]').filter({
+        hasText: SIDEBAR_PRODUCT_NAME,
+      });
+      await expect(itemButton).toBeVisible();
+      const targetCard = page
+        .locator('[data-testid="kds-ticket-card"]')
+        .filter({ hasText: SIDEBAR_PRODUCT_NAME });
+      await expect(targetCard).toHaveAttribute('data-highlighted', 'false');
+
+      await itemButton.click();
+      await expect(targetCard).toHaveAttribute('data-highlighted', 'true');
+
+      await itemButton.click();
+      await expect(targetCard).toHaveAttribute('data-highlighted', 'false');
+    } finally {
+      await context.close().catch(() => undefined);
     }
   });
 

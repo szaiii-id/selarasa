@@ -1,6 +1,6 @@
 # Spesifikasi Review — Self Order, Gambar Katalog, dan Redesign KDS
 
-- **Status:** Gambar di Katalog **SELESAI** (`PRD-SR-CAT-001`, PR #81); Self Order & Redesign KDS masih DRAFT untuk review
+- **Status:** Gambar di Katalog **SELESAI** (`PRD-SR-CAT-001`, PR #81); Redesign KDS **SELESAI** (`PRD-SR-KDS-002 v1.1`, PR #82); Self Order masih DRAFT untuk review
 - **Tanggal:** 27 Desember 2026 (diperbarui 28 Desember 2026)
 - **Ruang lingkup:** POS + Back Office + API
 - **Cara membaca:** setiap bagian berisi kondisi saat ini, masalah, spesifikasi usulan, acceptance criteria, dan pertanyaan yang perlu diputuskan sebelum implementasi.
@@ -376,6 +376,8 @@ Kesimpulan: backend dan BO sudah setengah jalan, tetapi POS belum menampilkan ga
 ---
 
 # 3. Redesign KDS
+
+> **Status implementasi: SELESAI (`PRD-SR-KDS-002 v1.1`, PR #82).** Seluruh isi §3.1–§3.11 di bawah adalah arsip review awal dan **superseded** oleh keputusan final: default tema **Gelap Graphite** + **Terang** opsional dengan token WCAG AA terisolasi `.kds-root`; header `≤ 64px` + control bar `≤ 52px` (total overhead `≤ 116px` di `1280×720`) dengan popover **Pengaturan**; **2 sumbu navigasi** `Papan/Expo` × `Aktif/Riwayat` (Expo + Riwayat tetap tersedia); papan **3 lane `Baru → Diproses → Siap`** (1 kartu = 1 tiket stasiun); sidebar collapsible **`Total Item Aktif · seluruh outlet`** (default collapsed `< 1440px`, terbuka `240px` `≥ 1440px`); **`Terima Void` per item** dengan `Selesaikan` disabled + alasan `"Konfirmasi void dulu"`; SLA tetap memakai `warning_minutes`/`overdue_minutes` existing (`Batas {overdue_minutes} mnt`); durasi Riwayat dihitung client dari `created_at → bumped_at/cancelled_at`; copy Indonesia penuh; audio chime baru vs void, Wake Lock toggle, toast `Urungkan` via `recall`, dan shortcut keyboard. `0` perubahan pada kontrak API backend.
 
 ## 3.1 Kondisi saat ini
 
